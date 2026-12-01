@@ -47,83 +47,18 @@ jobs:
           node-version-file: .nvmrc
       - name: Audit Composer dependencies
         run: composer audit --locked
-      # The blocking audit judges what ships. package.json declares no runtime
-      # dependency, and the release ZIP carries no node_modules, so a dev-only
-      # advisory cannot reach a user; failing the build on one turns the gate
-      # red for a defect that does not exist in the artefact.
-      - name: Audit npm dependencies that ship
-        run: npm audit --package-lock-only --omit=dev
-      # Dev-only advisories are still reported, with their names and severity,
-      # but they do not fail the build: a critical one stays visible in the log
-      # and the step summary instead of being lost.
-      - name: Report dev-only npm advisories (non-blocking)
-        run: bash bin/report-npm-dev-advisories.sh
-name: Dependency audit
-
-# Advisories change independently of the code, so the scheduled run catches new
-# reports. Pull requests and default-branch pushes still audit the locked
-# Composer and npm trees they actually ship.
-on:
-  push:
-    branches: [main]
-  pull_request:
-  schedule:
-    - cron: "0 5 * * 1"
-  workflow_dispatch:
-    inputs:
-      self_hosted_trial:
-        description: "Run once on self-hosted runners (trial)"
-        type: boolean
-        default: false
-
-permissions: {}
-
-concurrency:
-  group: dependency-audit-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
-defaults:
-  run:
-    shell: bash
-
-jobs:
-  audit:
-    name: Composer and npm advisories
-    runs-on: ${{ fromJSON(((inputs.self_hosted_trial) || ((github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.XNETVN_CI_RUNNER == 'true')) && '["self-hosted","linux"]' || '"ubuntu-24.04"') }}
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
-        with:
-          php-version: '8.2'
-          tools: composer:v2
-          coverage: none
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-      - name: Audit Composer dependencies
-        run: composer audit --locked
-      # The blocking audit judges what ships. package.json declares no runtime
-      # dependency, and the release ZIP carries no node_modules, so a dev-only
-      # advisory cannot reach a user; failing the build on one turns the gate
-      # red for a defect that does not exist in the artefact.
-      - name: Audit npm dependencies that ship
-        run: npm audit --package-lock-only --omit=dev
-      # Dev-only advisories are still reported, with their advisory ids, but do
-      # not fail the build. A critical one stays visible in the log and in the
-      # step summary instead of being lost.
-      - name: Report dev-only npm advisories (non-blocking)
+      # The gate keeps its FULL scope: --omit=dev is deliberately NOT used,
+      # because package.json declares no runtime dependency at all, so omitting
+      # dev would audit an empty set and let a critical dev-only compromise
+      # through. Measured: a devDependencies-only manifest pinning a vulnerable
+      # cross-spawn passes `npm audit --omit=dev` with exit 0.
+      #
+      # Instead the threshold decides what blocks: every advisory is still
+      # scanned and listed, and the build fails on critical ones. High and
+      # moderate findings in devDependencies are reported and stay visible in
+      # the step summary without failing an unrelated pull request.
+      - name: Audit npm dependencies (critical blocks, the rest is reported)
         run: |
           set -euo pipefail
-          mkdir -p .local/ci
-          if npm audit --package-lock-only --json > .local/ci/npm-audit-dev.json 2>/dev/null; then
-            echo "No dev-only advisories." >> "$GITHUB_STEP_SUMMARY"
-          else
-            count="$(python3 -c 'import json;d=json.load(open(".local/ci/npm-audit-dev.json"));print(sum(1 for _ in (d.get("vulnerabilities") or {})))')"
-            echo "Dev-only advisories reported: $count (non-blocking; devDependencies never ship)." >> "$GITHUB_STEP_SUMMARY"
-            python3 -c 'import json;d=json.load(open(".local/ci/npm-audit-dev.json"));[print(f"- {n}: {a.get(chr(115)+chr(101)+chr(118)+chr(101)+chr(114)+chr(105)+chr(116)+chr(121))}") for n,a in sorted((d.get("vulnerabilities") or {}).items())]' >> "$GITHUB_STEP_SUMMARY"
-          fi
+          npm audit --package-lock-only --audit-level=critical
+          bash bin/report-npm-advisories.sh

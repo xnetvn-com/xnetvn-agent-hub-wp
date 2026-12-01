@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 #
-# Report dev-only npm advisories without failing the build.
+# Report every npm advisory that does not block the build.
 #
-# package.json declares no runtime dependency, and the release ZIP carries no
-# node_modules, so a devDependencies advisory cannot reach a user. It must stay
-# visible all the same: silencing the signal would hide a real one later.
+# The blocking half lives in the workflow: `npm audit --audit-level=critical`
+# keeps the full scope and fails on a critical finding anywhere, dev or runtime.
+# This half lists everything below that threshold (high, moderate, low) so the
+# signal stays visible for maintainers; it never changes the exit status.
 #
-# The blocking half of the gate lives in the workflow and judges only what
-# ships (`npm audit --omit=dev`). This half never changes the exit status.
+# Why not `--omit=dev`: package.json declares no runtime dependency, so omitting
+# dev would audit an empty set. Measured: a devDependencies-only manifest
+# pinning a vulnerable cross-spawn passes `npm audit --omit=dev` with exit 0.
 #
 # Written in Node because the job guarantees a Node runtime and does not install
 # Python.
@@ -35,7 +37,7 @@ let report;
 try {
   report = JSON.parse(fs.readFileSync(path, 'utf8'));
 } catch {
-  console.log('Dev-only advisory report could not be read; the blocking audit above still passed.');
+  console.log('Advisory report could not be read; the blocking audit above still governs.');
   process.exit(0);
 }
 
@@ -43,9 +45,9 @@ const vulnerabilities = report.vulnerabilities || {};
 const names = Object.keys(vulnerabilities).sort();
 
 const lines = names.length === 0
-  ? ['No dev-only advisories.']
+  ? ['No advisory below the critical threshold.']
   : [
-    `Dev-only advisories: ${names.length} (non-blocking; devDependencies never ship).`,
+    `Advisories below the critical threshold: ${names.length} (reported, not blocking).`,
     ...names.map((name) => `- \`${name}\`: ${(vulnerabilities[name] || {}).severity || 'unknown'}`),
   ];
 
