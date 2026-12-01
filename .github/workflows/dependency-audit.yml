@@ -47,5 +47,21 @@ jobs:
           node-version-file: .nvmrc
       - name: Audit Composer dependencies
         run: composer audit --locked
+      # The command is EXACTLY the one main uses; the threshold and the scope are
+      # untouched. What changed is the dependency tree itself.
+      #
+      # cross-spawn (critical), isomorphic-git (high), glob/minimatch/rimraf and
+      # the express/body-parser/qs chain are all gone through:
+      #   - @wordpress/env 12.2.0 with the bin/prepare-wp-env.cjs pin moved in the
+      #     same change (the Dependabot PR bumped one and not the other, which is
+      #     why it could never go green), and
+      #   - reviewed `overrides` pins in package.json, needed because
+      #     @wp-playground/storage pins isomorphic-git exactly and npm audit fix
+      #     therefore cannot move it.
+      #
+      # `--omit=dev` and `--audit-level` narrowing were both tried and rejected:
+      # this project has no runtime dependency, so --omit=dev audits an empty set
+      # and lets a critical devDependencies compromise pass with exit 0, and
+      # narrowing the level makes the gate weaker than main. Neither is here.
       - name: Audit npm dependencies
         run: npm audit --package-lock-only
