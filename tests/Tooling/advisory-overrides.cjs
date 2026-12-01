@@ -143,8 +143,9 @@ for (const command of auditCommands) {
 }
 
 // A literal-command check is not the same as an effective-execution check. These
-// two patterns were measured to neutralise the step while the command text stayed
-// byte-identical, so they are rejected explicitly.
+// neutralisers were MEASURED on the known-red base: each left the command text
+// byte-identical while `npm audit --package-lock-only` went from exit 1 to exit 0.
+// So they are rejected explicitly instead of being trusted to stay correct.
 assert.doesNotMatch(
   workflow,
   /^\s*continue-on-error:\s*true\s*$/m,
@@ -154,6 +155,29 @@ assert.doesNotMatch(
   workflow,
   /^\s*NPM_CONFIG_OMIT\s*:/m,
   'the environment must not narrow the audited set',
+);
+assert.doesNotMatch(
+  workflow,
+  /^\s*NODE_ENV\s*:/m,
+  'NODE_ENV=production makes npm audit omit devDependencies and exit 0 on a known-red tree',
+);
+assert.doesNotMatch(
+  workflow,
+  /^\s*NPM_CONFIG_AUDIT_LEVEL\s*:/m,
+  'the severity threshold must not be moved through the environment',
+);
+assert.doesNotMatch(
+  workflow,
+  /^\s*NPM_CONFIG_PRODUCTION\s*:/m,
+  'the legacy production flag also omits devDependencies from the audit',
+);
+
+// A committed `.npmrc` is the other silent narrowing path: `omit=dev` or
+// `production=true` in that file changes what the unchanged command audits.
+const npmrcPath = path.join(root, '.npmrc');
+assert.ok(
+  !fs.existsSync(npmrcPath),
+  'a repository .npmrc can narrow the audit (omit=dev / production=true) without changing the command',
 );
 
 // No live registry call here: the dedicated workflow owns advisory enforcement,

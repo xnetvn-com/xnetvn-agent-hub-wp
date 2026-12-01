@@ -7,13 +7,13 @@
     "remote:plan": "python3 -I -B \"$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py\" plan --compose-file compose.yaml --site wp69:80 --site wp71:80",
     "remote:up": "python3 -I -B \"$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py\" up",
     "test:e2e": "python3 -I -B \"$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py\" e2e -- sh -c \"npm ci --ignore-scripts --no-audit --no-fund && npx playwright test --config=tests/E2E/playwright.remote.config.js\"",
-    "test:tooling": "npm run tooling:prepare && node tests/Tooling/dependency-contracts.cjs && node tests/Tooling/advisory-overrides.cjs",
+    "test:tooling": "npm run tooling:prepare && node tests/Tooling/dependency-contracts.cjs && node tests/Tooling/advisory-overrides.cjs && node tests/Tooling/installed-versions.cjs",
     "postinstall": "node bin/prepare-wp-env.cjs",
     "tooling:prepare": "node bin/prepare-wp-env.cjs"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.1",
-    "@playwright/test": "^1.65.1",
+    "@axe-core/playwright": "^4.14.0",
+    "@playwright/test": "^1.65.0",
     "@wordpress/env": "12.2.0"
   },
   "overrides": {
