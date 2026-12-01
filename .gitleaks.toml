@@ -13,6 +13,16 @@ paths = ['''(?:^|/)tests/Unit/Domain/ScopeTest\.php$''']
 regexTarget = "secret"
 regexes = ['''^0123456789abcdef$''']
 
+[[rules.allowlists]]
+description = "Two public sequential-hex correlator fixtures used across the test suite; not credentials"
+condition = "AND"
+# Anchored to the repository's own tests/ root on purpose: an unanchored
+# (?:^|/)tests/ would also match a nested tests directory anywhere, widening the
+# exemption beyond the reviewed one.
+paths = ['''^tests/''']
+regexTarget = "secret"
+regexes = ['''^0123456789abcdef$''', '''^fedcba9876543210$''']
+
 [[rules]]
 id = "xnetvn-agent-hub-token"
 description = "Agent Hub bearer token with a non-fixture secret"

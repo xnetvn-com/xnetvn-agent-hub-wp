@@ -71,9 +71,14 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.sha }}
           CONFIG: ${{ steps.policy.outputs.config }}
+          # Reports live OUTSIDE the scanned tree. Writing them into `.` made the
+          # working-tree scan read the history report it had just produced, so a
+          # finding was reported twice and the SARIF itself became the leak.
+          REPORT_DIR: ${{ runner.temp }}/gitleaks-reports
         run: |
           set -euo pipefail
           status=0
+          mkdir -p "$REPORT_DIR"
           config_args=()
           if [ -n "${CONFIG:-}" ]; then
             config_args=(--config "$CONFIG")
@@ -84,7 +89,7 @@ jobs:
             if [ -n "$BASE_SHA" ] && [[ ! "$BASE_SHA" =~ ^0+$ ]] && \
               git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
               gitleaks git "${config_args[@]}" --no-banner --redact --report-format sarif \
-                --report-path gitleaks-history.sarif \
+                --report-path "$REPORT_DIR/gitleaks-history.sarif" \
                 --log-opts="${BASE_SHA}..${HEAD_SHA} -m" . || status=$?
             else
               # The base object is unavailable. Never fail open to a tree-only
@@ -92,27 +97,27 @@ jobs:
               # still reported.
               echo "::warning title=History scan fallback::The pull-request base revision is unavailable; scanning all fetched history instead."
               gitleaks git "${config_args[@]}" --no-banner --redact --report-format sarif \
-                --report-path gitleaks-history.sarif --log-opts="--all -m" . || status=$?
+                --report-path "$REPORT_DIR/gitleaks-history.sarif" --log-opts="--all -m" . || status=$?
             fi
             # Scan the final merge tree as well, so the merge result itself is
             # covered even if a merge diff is empty.
             gitleaks dir "${config_args[@]}" --no-banner --redact --report-format sarif \
-              --report-path gitleaks-working-tree.sarif . || status=$?
+              --report-path "$REPORT_DIR/gitleaks-working-tree.sarif" . || status=$?
           elif [ "$EVENT_NAME" = "push" ] && [ -n "$BEFORE_SHA" ] && [[ ! "$BEFORE_SHA" =~ ^0+$ ]]; then
             gitleaks git "${config_args[@]}" --no-banner --redact --report-format sarif \
-              --report-path gitleaks-history.sarif \
+              --report-path "$REPORT_DIR/gitleaks-history.sarif" \
               --log-opts="${BEFORE_SHA}..${HEAD_SHA} -m" . || status=$?
           else
             gitleaks git "${config_args[@]}" --no-banner --redact --report-format sarif \
-              --report-path gitleaks-history.sarif --log-opts="--all -m" . || status=$?
+              --report-path "$REPORT_DIR/gitleaks-history.sarif" --log-opts="--all -m" . || status=$?
           fi
           exit "$status"
       - name: Upload Gitleaks SARIF artifacts
-        if: always() && hashFiles('gitleaks-*.sarif') != ''
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: gitleaks-sarif
-          path: gitleaks-*.sarif
+          path: ${{ runner.temp }}/gitleaks-reports/gitleaks-*.sarif
           if-no-files-found: warn
           retention-days: 14
 
