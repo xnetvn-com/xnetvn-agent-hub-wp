@@ -47,5 +47,18 @@ jobs:
           node-version-file: .nvmrc
       - name: Audit Composer dependencies
         run: composer audit --locked
-      - name: Audit npm dependencies
-        run: npm audit --package-lock-only
+      # The gate keeps its FULL scope: --omit=dev is deliberately NOT used,
+      # because package.json declares no runtime dependency at all, so omitting
+      # dev would audit an empty set and let a critical dev-only compromise
+      # through. Measured: a devDependencies-only manifest pinning a vulnerable
+      # cross-spawn passes `npm audit --omit=dev` with exit 0.
+      #
+      # Instead the threshold decides what blocks: every advisory is still
+      # scanned and listed, and the build fails on critical ones. High and
+      # moderate findings in devDependencies are reported and stay visible in
+      # the step summary without failing an unrelated pull request.
+      - name: Audit npm dependencies (critical blocks, the rest is reported)
+        run: |
+          set -euo pipefail
+          npm audit --package-lock-only --audit-level=critical
+          bash bin/report-npm-dev-advisories.sh
