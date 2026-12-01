@@ -1,6 +1,6 @@
 // Guard the reviewed npm `overrides` that keep the advisory gate green without
-// weakening it. If someone removes an override, this fails with the reason
-// instead of leaving a silent regression that only CI would notice weeks later.
+// weakening it. If someone removes an override or silently downgrades it, this
+// fails with the reason instead of leaving a regression only CI would notice.
 //
 // Scope: this checks the declared and resolved DEPENDENCY tree only. It says
 // nothing about code bundled inside an upstream tarball; the audit gate is the
@@ -14,108 +14,120 @@ const root = path.join(__dirname, '..', '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 const lock = JSON.parse(fs.readFileSync(path.join(root, 'package-lock.json'), 'utf8'));
 
-// Each entry: the pin, and why a weaker mechanism cannot replace it.
-const reviewed = {
+// Every required pin states its floor HERE, as a constant. Never derive a floor
+// from the manifest: the manifest is the thing under test, so a coordinated
+// declaration+lockfile downgrade would otherwise supply its own passing floor.
+const REQUIRED = {
+  // floor: the version main resolved or the reviewed minimum, whichever is higher.
+  ajv: { floor: '8.20.0', why: 'inherited from main; a silent downgrade is a regression' },
+  ws: { floor: '8.22.0', why: 'inherited from main' },
+  'fast-xml-parser': { floor: '5.12.0', why: 'inherited from main' },
   'isomorphic-git': {
-    reason: '@wp-playground/storage pins isomorphic-git to one exact version, so npm audit fix cannot move it',
-    minimum: '1.44.19',
+    floor: '1.44.19',
+    why: '@wp-playground/storage pins isomorphic-git to one exact version, so npm audit fix cannot move it',
   },
-  glob: { reason: 'moderate traversal advisory below 14.0.7', minimum: '14.0.7' },
-  minimatch: { reason: 'moderate DoS advisory below 11.0.10', minimum: '11.0.10' },
-  qs: { reason: 'moderate DoS advisory below 6.17.0', minimum: '6.17.0' },
-  rimraf: { reason: 'transitive through the vulnerable glob', minimum: '6.1.4' },
+  glob: { floor: '14.0.7', why: 'moderate traversal advisory below 14.0.7' },
+  minimatch: { floor: '11.0.10', why: 'moderate DoS advisory below 11.0.10' },
+  qs: { floor: '6.17.1', why: 'moderate DoS advisory below 6.17.0; 6.17.1 is the reviewed pin' },
+  rimraf: { floor: '6.1.4', why: 'transitive through the vulnerable glob' },
 };
 
-// Pins that `main` already carried before this change. Losing one is a
-// regression even while `npm audit` stays silent, so they are asserted by both
-// presence here and a resolution floor below. The floors are the versions main
-// resolved, because a silent downgrade once slipped through a presence-only
-// check: ajv 8.20.0 fell to 8.18.0 and js-yaml 5.4.3 fell to 3.15.2 while the
-// audit still reported zero vulnerabilities.
-const inherited = {
-  ajv: '8.20.0',
-  ws: '8.22.0',
-  'fast-xml-parser': '5.12.0',
-  '@wordpress/env': null,
+// Nested pins live under the `@wordpress/env` override object. They are listed
+// separately because deleting a child key previously left the parent present and
+// the old check iterated whatever keys remained, so a missing child passed.
+const REQUIRED_NESTED = {
+  '@wordpress/env': {
+    'simple-git': { floor: '4.0.2', why: 'inherited from main' },
+    'js-yaml': { floor: '5.4.3', why: 'inherited from main; 3.15.2 was the silent downgrade' },
+  },
 };
 
-const cmp = (a, b) => {
-  const pa = String(a).split('.').map(Number);
-  const pb = String(b).split('.').map(Number);
+// Strict, stable-version aware comparison. A loose string/numeric compare once
+// let `8.20.0-rc.1` pass as >= `8.20.0`, which is false: a prerelease sorts
+// BEFORE its release.
+const parse = (value) => {
+  const match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(String(value).trim());
+  assert.ok(match, `unparseable version: ${value}`);
+  return {
+    parts: [Number(match[1]), Number(match[2]), Number(match[3])],
+    pre: match[4] === undefined ? null : match[4],
+  };
+};
+
+const cmp = (left, right) => {
+  const a = parse(left);
+  const b = parse(right);
   for (let i = 0; i < 3; i += 1) {
-    if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
+    if (a.parts[i] !== b.parts[i]) return a.parts[i] - b.parts[i];
   }
-  return 0;
+  if (a.pre === b.pre) return 0;
+  if (a.pre === null) return 1; // a release outranks any prerelease of it
+  if (b.pre === null) return -1;
+  return a.pre < b.pre ? -1 : 1;
 };
 
 const overrides = manifest.overrides || {};
-for (const [name, spec] of Object.entries(reviewed)) {
+
+// 1. The declaration must contain every required key.
+for (const [name, spec] of Object.entries(REQUIRED)) {
   assert.ok(
     Object.prototype.hasOwnProperty.call(overrides, name),
-    `${name} override is missing: ${spec.reason}`,
+    `${name} override is missing: ${spec.why}`,
   );
-}
-for (const name of Object.keys(inherited)) {
   assert.ok(
-    Object.prototype.hasOwnProperty.call(overrides, name),
-    `${name} override was inherited from main and must not be dropped`,
+    cmp(overrides[name], spec.floor) >= 0,
+    `${name} is declared as ${overrides[name]}, below the required floor ${spec.floor}`,
   );
 }
-
-// Resolution must be checked in the LOCKFILE, not by assuming root hoisting.
-// The earlier version of this check skipped a missing node_modules entry, so
-// deleting the installed copy passed; and reading one hoisted path cannot see
-// a nested copy that still resolves below the floor.
-const packages = lock.packages || {};
-const resolved = (name) =>
-  Object.entries(packages)
-    .filter(([entry]) => entry === `node_modules/${name}` || entry.endsWith(`/node_modules/${name}`))
-    .map(([entry, meta]) => ({ entry, version: meta.version }))
-    // Link entries carry no version of their own; the target entry is checked too.
-    .filter((item) => typeof item.version === 'string');
-
-for (const [name, spec] of Object.entries(reviewed)) {
-  const copies = resolved(name);
-  assert.ok(copies.length > 0, `${name} is declared but resolves to nothing in package-lock.json`);
-  for (const copy of copies) {
+for (const [parent, children] of Object.entries(REQUIRED_NESTED)) {
+  assert.ok(
+    overrides[parent] && typeof overrides[parent] === 'object',
+    `${parent} override is missing; its nested pins must be preserved`,
+  );
+  for (const [name, spec] of Object.entries(children)) {
     assert.ok(
-      cmp(copy.version, spec.minimum) >= 0,
-      `${name}@${copy.version} at ${copy.entry} is below the reviewed ${spec.minimum}`,
+      Object.prototype.hasOwnProperty.call(overrides[parent], name),
+      `${parent} -> ${name} override is missing: ${spec.why}`,
+    );
+    assert.ok(
+      cmp(overrides[parent][name], spec.floor) >= 0,
+      `${parent} -> ${name} is declared as ${overrides[parent][name]}, below ${spec.floor}`,
     );
   }
 }
 
-// Inherited pins keep their own floor so a silent downgrade fails here even
-// when nobody publishes an advisory for it.
-for (const [name, floor] of Object.entries(inherited)) {
-  if (floor === null) continue;
+// 2. Every declared override must also be enforced in the dependency tree.
+//    A declaration without resolution is decoupled from what gets installed.
+const resolved = (name) => {
+  const out = [];
+  for (const [entry, meta] of Object.entries(lock.packages || {})) {
+    if (entry === `node_modules/${name}` || entry.endsWith(`/node_modules/${name}`)) {
+      if (typeof meta.version === 'string') out.push({ entry, version: meta.version });
+    }
+  }
+  return out;
+};
+
+const assertResolved = (name, floor) => {
   const copies = resolved(name);
-  assert.ok(copies.length > 0, `${name} was inherited from main but now resolves to nothing`);
+  assert.ok(copies.length > 0, `${name} is required but resolves to nothing in package-lock.json`);
   for (const copy of copies) {
     assert.ok(
       cmp(copy.version, floor) >= 0,
-      `${name}@${copy.version} at ${copy.entry} is below main's ${floor}`,
+      `${name}@${copy.version} at ${copy.entry} is below the required floor ${floor}`,
     );
   }
+};
+
+for (const [name, spec] of Object.entries(REQUIRED)) assertResolved(name, spec.floor);
+for (const children of Object.values(REQUIRED_NESTED)) {
+  for (const [name, spec] of Object.entries(children)) assertResolved(name, spec.floor);
 }
 
-// `@wordpress/env` is an object of nested pins; assert them explicitly.
-const wpEnv = overrides['@wordpress/env'];
-assert.equal(typeof wpEnv, 'object', '@wordpress/env overrides must keep their nested pins');
-for (const [name, expected] of Object.entries(wpEnv)) {
-  const copies = resolved(name);
-  assert.ok(copies.length > 0, `@wordpress/env override for ${name} resolves to nothing`);
-  for (const copy of copies) {
-    assert.ok(
-      cmp(copy.version, expected) >= 0,
-      `${name}@${copy.version} at ${copy.entry} is below the @wordpress/env pin ${expected}`,
-    );
-  }
-}
-
-// The audit must stay clean at the SAME threshold main uses: no narrowing flag.
-// Inspect only the executed `run:` lines, not the explanatory comments: the
-// comments name the rejected flags on purpose so the next reader knows why.
+// 3. The audit must stay clean at the SAME threshold main uses: no narrowing
+//    flag, and no workflow-level way to neutralise the step while leaving the
+//    command text intact. Comments are excluded: they name the rejected flags
+//    on purpose so the next reader knows why.
 const workflow = fs.readFileSync(path.join(root, '.github/workflows/dependency-audit.yml'), 'utf8');
 const auditCommands = workflow
   .split('\n')
@@ -129,6 +141,20 @@ for (const command of auditCommands) {
     `${command} must keep the full scope and the default threshold`,
   );
 }
+
+// A literal-command check is not the same as an effective-execution check. These
+// two patterns were measured to neutralise the step while the command text stayed
+// byte-identical, so they are rejected explicitly.
+assert.doesNotMatch(
+  workflow,
+  /^\s*continue-on-error:\s*true\s*$/m,
+  'the audit step must not be allowed to fail without failing the job',
+);
+assert.doesNotMatch(
+  workflow,
+  /^\s*NPM_CONFIG_OMIT\s*:/m,
+  'the environment must not narrow the audited set',
+);
 
 // No live registry call here: the dedicated workflow owns advisory enforcement,
 // and a duplicate network audit turned a tooling check into a flaky gate that
