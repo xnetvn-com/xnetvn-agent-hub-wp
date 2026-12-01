@@ -28,6 +28,7 @@
     },
     "glob": "14.0.7",
     "minimatch": "11.0.1",
-    "rimraf": "6.1.4"
+    "rimraf": "6.1.4",
+    "cross-spawn": "7.1.2"
   }
 }

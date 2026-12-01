@@ -26,6 +26,14 @@ Changes use Semantic Versioning and the Keep a Changelog format.
 ### Security
 - Harden management REST nonce input handling: a present `X-WP-Nonce` header must contain exactly one nonempty string and never falls back to a parameter; an absent header may use one nonempty string `_wpnonce`; sanitizer-changing values are rejected and only the unchanged candidate reaches `wp_verify_nonce()`. Cookie, capability, owner and error-vocabulary boundaries are unchanged, and no vulnerability is claimed.
 
+## [Unreleased]
+
+### Changed
+- Move four locked development dependencies so `npm audit --package-lock-only` reports no advisories, without changing the audit command, its scope or its threshold: `@wordpress/env` `12.1.0` → `12.2.0`, `isomorphic-git` `1.38.6` → `1.44.19`, `glob` `14.0.2` → `14.0.7`, and `rimraf` `6.1.3` → `6.1.4`. `bin/prepare-wp-env.cjs` moves with the `@wordpress/env` pin because it verifies that exact version and the installed `simpleGit` import shape. Every `overrides` entry the previous release carried is preserved and none is lowered.
+
+### Security
+- This removes known advisories from the **development and CI toolchain only**. The release ZIP carries no npm artefact and no WordPress runtime dependency changed, so no shipped vulnerability is claimed fixed. The audit reports on the locked resolutions; it does not inspect the installed tree and does not cover code bundled inside an upstream tarball.
+
 ## [1.0.0] - 2026-11-04
 
 ### Added
