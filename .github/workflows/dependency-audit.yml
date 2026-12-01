@@ -50,14 +50,29 @@ jobs:
       # The command is EXACTLY the one main uses; the threshold and the scope are
       # untouched. What changed is the dependency tree itself.
       #
+      # Scope of this gate: it reports on what is DECLARED AND RESOLVED in the
+      # lockfile. It does not inspect code bundled inside an upstream tarball.
+      # In particular, @wp-playground/storage ships a bundled subset built from
+      # isomorphic-git 1.37.6; the override below moves the separately installed
+      # package, not that bundle. Nothing here asserts that the bundled subset is
+      # untriggerable. That is a known, unchanged residual risk, and it is not
+      # made worse by this change, which adds no runtime dependency.
+      #
       # cross-spawn (critical), isomorphic-git (high), glob/minimatch/rimraf and
-      # the express/body-parser/qs chain are all gone through:
+      # the express/body-parser/qs chain no longer REPORT through this audit,
+      # through:
       #   - @wordpress/env 12.2.0 with the bin/prepare-wp-env.cjs pin moved in the
       #     same change (the Dependabot PR bumped one and not the other, which is
       #     why it could never go green), and
       #   - reviewed `overrides` pins in package.json, needed because
       #     @wp-playground/storage pins isomorphic-git exactly and npm audit fix
       #     therefore cannot move it.
+      #
+      # The overrides that main already carried (ajv, ws, fast-xml-parser and the
+      # nested @wordpress/env pins simple-git/js-yaml) are preserved here, not
+      # replaced. Because `npm audit` can stay silent while a pin silently
+      # regresses, tests/Tooling/advisory-overrides.cjs asserts both the declared
+      # pins and their resolved floors in package-lock.json.
       #
       # `--omit=dev` and `--audit-level` narrowing were both tried and rejected:
       # this project has no runtime dependency, so --omit=dev audits an empty set
