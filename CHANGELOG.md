@@ -18,6 +18,7 @@ Changes use Semantic Versioning and the Keep a Changelog format.
 - Move the `workflow-lint.yml` jobs onto the same guarded switch, so the automation guard runs instead of failing at a hosted job the account cannot start. The draft release and the Pages deployment stay on hosted runners because they hold a write token or an OIDC identity; the labeler is handled in the entry above.
 - Guard `release.yml` against a tag that is not `vMAJOR.MINOR.PATCH` or that disagrees with the plugin version before the draft job installs a dependency, move the eight repository invariants into `bin/check-repo-invariants.sh` so the pull-request gate and `compliance-check.yml` share one implementation, and remove the zero-run weekly schedule from `performance-test.yml` while keeping its dispatch trigger, contract test and 300 s packaging budget.
 - Report a tolerated experimental integration failure as a warning annotation, run the repository-invariant fixture suite before the check inside `composer check:repo`, and correct the CI guide so it calls the performance workflow manually dispatched and describes the current release tag and compliance checks.
+- Move seven locked development dependencies so `npm audit --package-lock-only` reports no advisories, without changing the audit command, its scope or its threshold: `@wordpress/env` `12.1.0` → `12.2.0`, `cross-spawn` `7.0.6` → `7.1.2` (added as an `overrides` entry, because both `@wordpress/env` versions declare `^7.0.6` and the bump alone cannot move it), `isomorphic-git` `1.38.6` → `1.44.19`, `glob` `14.0.2` → `14.0.7`, `rimraf` `6.1.3` → `6.1.4`, and `minimatch` `11.0.1` → `11.0.10` and `ws` `8.22.0` → `8.23.1` for two advisories published after this change was first reviewed. `bin/prepare-wp-env.cjs` moves with the `@wordpress/env` pin because it verifies that exact version and the installed `simpleGit` import shape. Every other `overrides` entry is preserved and none is lowered.
 
 ### Fixed
 - Keep activation independent of the MCP Adapter: the plugin no longer declares the hard `Requires Plugins` header, so a site without the adapter can activate it, see the requirement notice, and keep MCP disabled until a supported adapter is active.
@@ -25,6 +26,7 @@ Changes use Semantic Versioning and the Keep a Changelog format.
 
 ### Security
 - Harden management REST nonce input handling: a present `X-WP-Nonce` header must contain exactly one nonempty string and never falls back to a parameter; an absent header may use one nonempty string `_wpnonce`; sanitizer-changing values are rejected and only the unchanged candidate reaches `wp_verify_nonce()`. Cookie, capability, owner and error-vocabulary boundaries are unchanged, and no vulnerability is claimed.
+- This removes known advisories from the **development and CI toolchain only**. The release ZIP carries no npm artefact and no WordPress runtime dependency changed, so no shipped vulnerability is claimed fixed. The audit reports on the locked resolutions; it does not inspect the installed tree and does not cover code bundled inside an upstream tarball.
 
 ## [1.0.0] - 2026-11-04
 
