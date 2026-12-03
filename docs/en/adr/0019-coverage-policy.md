@@ -24,7 +24,13 @@ The coverage gate is a release-quality signal, not a substitute for behaviour te
   - `unit.Domain >= 90`, `unit.PureAuth >= 90`
 - D2 (owner, 2026-10-31): remove the absolute `unit.overall >= 80` floor. The unit suite keeps the no-regression comparison (`572/2794` baseline) instead of an absolute target that the suite was never designed to meet.
 - D3: keep the no-regression rule for every measure recorded in the baseline: `combined.overall`, `combined.Domain`, `combined.Auth`, `combined.Policy`, `unit.Domain`, `unit.PureAuth`, and `unit.overall`.
-- D4: keep the skip contract that accepts exactly 17 single-site and 12 multisite skips for lab-only cases, and rejects every other skip count.
+- D4: keep the skip contract that accepts exactly 31 single-site and 12 multisite skips for cases that cannot run on
+  that site, and rejects every other skip count. The single-site figure moved from 17 to 31 because the remediation
+  added 14 test cases that cannot run single-site, guarded by three new `skipWithoutMultisite()` call sites (four in
+  total, one of them pre-existing). The figure is the one the executable gate enforces in
+  `.github/scripts/CoverageGate.php` (`SINGLE_EXPECTED_SKIPS = 31`); the historical `Native coverage -
+  WordPress 6.9 single` junit roster that first produced it was not re-verified in this checkout and stays
+  UNVERIFIED here. Owner decision 2026-12-02 (amendment A2).
 - D5: do not lower any threshold again without a new owner decision and a superseding ADR.
 
 ## Amendments
@@ -38,3 +44,4 @@ The coverage gate is a release-quality signal, not a substitute for behaviour te
 - Local evidence at this change: `unit.overall 1627/7846 = 20.74%` (above the `20.47%` baseline), `combined.overall 6574/7862 = 83.62%`, `combined.Auth 395/435 = 90.81%`, `combined.Domain 68/69 = 98.55%`, `unit.Domain 68/69 = 98.55%`.
 - Raising the numbers later is a normal ratchet: add tests first, then change this ADR and the gate in the same reviewed pull request. The 95/80 numbers may return as release gates once the source reaches them with measured evidence.
 - The gate remains a numeric check on measured lines. It does not replace integration, runtime, client or production acceptance.
+- A2 (owner, 2026-12-02): accept 31 single-site skips in place of 17, because the remediation added 14 test cases that genuinely cannot run single-site, guarded by three new `skipWithoutMultisite()` call sites (four in total). The multisite figure stays 12. No coverage percentage threshold is lowered, and the no-regression rule is unchanged.
