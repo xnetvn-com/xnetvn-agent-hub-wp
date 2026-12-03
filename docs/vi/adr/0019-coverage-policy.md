@@ -26,11 +26,15 @@ Cổng độ bao phủ là tín hiệu chất lượng phát hành, không thay 
 - D3: giữ quy tắc không giảm cho mọi chỉ số có trong baseline: `combined.overall`, `combined.Domain`, `combined.Auth`, `combined.Policy`, `unit.Domain`, `unit.PureAuth` và `unit.overall`.
 - D4: giữ hợp đồng skip chấp nhận đúng 31 skip single-site và 12 skip multisite cho các ca không chạy được ở site
   đó, và từ chối mọi con số skip khác. Con số single-site tăng từ 17 lên 31 vì gói sửa lỗi thêm 14 ca kiểm thử
-  không chạy được ở single-site, có 3 chỗ gọi `skipWithoutMultisite()` mới (tổng cộng 4, một chỗ đã có sẵn);
-  con số này là con số cổng thực thi ép buộc trong `.github/scripts/CoverageGate.php`
-  (`SINGLE_EXPECTED_SKIPS = 31`); danh sách junit lịch sử `Native coverage - WordPress 6.9 single` đã sinh ra
-  nó lần đầu chưa được kiểm lại trong bản checkout này và vẫn ghi là CHƯA XÁC MINH.
-  Quyết định của chủ dự án 2026-12-02 (sửa đổi A2).
+  không chạy được ở single-site. Mười bốn ca này chia theo cách bảo vệ: 3 ca được bảo vệ bởi một trong ba chỗ gọi
+  `skipWithoutMultisite()` mới, 1 ca được bảo vệ bởi chỗ gọi `skipWithoutMultisite()` đã có sẵn trong
+  `MultisiteTest::set_up()`, và 10 ca mang guard `! is_multisite()` trực tiếp. Vậy 4 ca dùng chỗ gọi helper
+  (3 mới, 1 đã có sẵn) và 10 ca nằm trên 6 vị trí guard trực tiếp phân biệt: năm guard inline cộng một guard
+  `set_up` của lớp dùng chung cho năm ca. Tổng cộng 10 vị trí guard phân biệt phủ 14 ca (4 helper, 6 trực tiếp);
+  số ca và số vị trí guard khác nhau, không được lẫn lộn. Con số này là con số cổng thực thi ép buộc trong
+  `.github/scripts/CoverageGate.php` (`SINGLE_EXPECTED_SKIPS = 31`); danh sách junit lịch sử
+  `Native coverage - WordPress 6.9 single` đã sinh ra nó lần đầu chưa được kiểm lại trong bản checkout này và
+  vẫn ghi là CHƯA XÁC MINH. Quyết định của chủ dự án 2026-12-02 (sửa đổi A2).
 - D5: không hạ ngưỡng nào lần nữa nếu không có quyết định mới của chủ dự án và một ADR thay thế.
 
 ## Sửa đổi
@@ -44,4 +48,4 @@ Cổng độ bao phủ là tín hiệu chất lượng phát hành, không thay 
 - Bằng chứng cục bộ tại lần thay đổi này: `unit.overall 1627/7846 = 20.74%` (trên baseline `20.47%`), `combined.overall 6574/7862 = 83.62%`, `combined.Auth 395/435 = 90.81%`, `combined.Domain 68/69 = 98.55%`, `unit.Domain 68/69 = 98.55%`.
 - Nâng số về sau là bánh cóc bình thường: thêm test trước, rồi đổi ADR này và đổi cổng trong cùng một pull request đã review. Các con số 95/80 có thể trở lại làm cổng phát hành khi mã nguồn đạt tới chúng bằng bằng chứng đo được.
 - Cổng vẫn là kiểm tra số trên số dòng đo được. Nó không thay thế nghiệm thu integration, runtime, client hay production.
-- A2 (chủ dự án, 2026-12-02): chấp nhận 31 skip single-site thay cho 17, vì gói sửa lỗi thêm 14 ca kiểm thử thật sự không chạy được ở single-site, có 3 chỗ gọi `skipWithoutMultisite()` mới (tổng cộng 4). Con số multisite giữ nguyên 12. Không hạ ngưỡng phần trăm coverage nào, và quy tắc không giảm vẫn giữ nguyên.
+- A2 (chủ dự án, 2026-12-02): chấp nhận 31 skip single-site thay cho 17, vì gói sửa lỗi thêm 14 ca kiểm thử thật sự không chạy được ở single-site: 3 ca được bảo vệ bởi ba chỗ gọi `skipWithoutMultisite()` mới, 1 ca được bảo vệ bởi chỗ gọi `skipWithoutMultisite()` đã có sẵn, và 10 ca mang guard `! is_multisite()` trực tiếp trên 6 vị trí guard trực tiếp phân biệt. Tổng cộng 10 vị trí guard phân biệt phủ 14 ca (4 helper, 6 trực tiếp), nên số ca và số vị trí guard khác nhau. Con số multisite giữ nguyên 12. Không hạ ngưỡng phần trăm coverage nào, và quy tắc không giảm vẫn giữ nguyên.
