@@ -24,7 +24,13 @@ Cổng độ bao phủ là tín hiệu chất lượng phát hành, không thay 
   - `unit.Domain >= 90`, `unit.PureAuth >= 90`
 - D2 (chủ dự án, 2026-10-31): bỏ sàn tuyệt đối `unit.overall >= 80`. Bộ unit giữ so sánh không giảm so với baseline `572/2794` thay vì một mục tiêu tuyệt đối mà bộ này chưa từng được thiết kế để đạt.
 - D3: giữ quy tắc không giảm cho mọi chỉ số có trong baseline: `combined.overall`, `combined.Domain`, `combined.Auth`, `combined.Policy`, `unit.Domain`, `unit.PureAuth` và `unit.overall`.
-- D4: giữ hợp đồng skip chấp nhận đúng 17 skip single-site và 12 skip multisite cho các ca chỉ chạy được trong lab, và từ chối mọi con số skip khác.
+- D4: giữ hợp đồng skip chấp nhận đúng 31 skip single-site và 12 skip multisite cho các ca không chạy được ở site
+  đó, và từ chối mọi con số skip khác. Con số single-site tăng từ 17 lên 31 vì gói sửa lỗi thêm 14 ca kiểm thử
+  không chạy được ở single-site, có 3 chỗ gọi `skipWithoutMultisite()` mới (tổng cộng 4, một chỗ đã có sẵn);
+  con số này là con số cổng thực thi ép buộc trong `.github/scripts/CoverageGate.php`
+  (`SINGLE_EXPECTED_SKIPS = 31`); danh sách junit lịch sử `Native coverage - WordPress 6.9 single` đã sinh ra
+  nó lần đầu chưa được kiểm lại trong bản checkout này và vẫn ghi là CHƯA XÁC MINH.
+  Quyết định của chủ dự án 2026-12-02 (sửa đổi A2).
 - D5: không hạ ngưỡng nào lần nữa nếu không có quyết định mới của chủ dự án và một ADR thay thế.
 
 ## Sửa đổi
@@ -38,3 +44,4 @@ Cổng độ bao phủ là tín hiệu chất lượng phát hành, không thay 
 - Bằng chứng cục bộ tại lần thay đổi này: `unit.overall 1627/7846 = 20.74%` (trên baseline `20.47%`), `combined.overall 6574/7862 = 83.62%`, `combined.Auth 395/435 = 90.81%`, `combined.Domain 68/69 = 98.55%`, `unit.Domain 68/69 = 98.55%`.
 - Nâng số về sau là bánh cóc bình thường: thêm test trước, rồi đổi ADR này và đổi cổng trong cùng một pull request đã review. Các con số 95/80 có thể trở lại làm cổng phát hành khi mã nguồn đạt tới chúng bằng bằng chứng đo được.
 - Cổng vẫn là kiểm tra số trên số dòng đo được. Nó không thay thế nghiệm thu integration, runtime, client hay production.
+- A2 (chủ dự án, 2026-12-02): chấp nhận 31 skip single-site thay cho 17, vì gói sửa lỗi thêm 14 ca kiểm thử thật sự không chạy được ở single-site, có 3 chỗ gọi `skipWithoutMultisite()` mới (tổng cộng 4). Con số multisite giữ nguyên 12. Không hạ ngưỡng phần trăm coverage nào, và quy tắc không giảm vẫn giữ nguyên.
