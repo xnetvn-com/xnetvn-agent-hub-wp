@@ -1,8 +1,9 @@
 # Site machine keys contract
 
-- Status: Accepted design (2026-11-17). Implementation is planned by the
-  47-ticket suite; product, integration and directory checks are `NOT RUN`
-  until their tickets produce evidence.
+- Status: Accepted design (2026-11-17). Site-key issuance, authentication,
+  policy enforcement and the `/site-keys` REST surface are implemented. FR_18
+  machine comment workflows and the product, integration and directory checks
+  remain `NOT RUN` until their tickets produce evidence.
 - Authority: owner decisions `OD-01` through `OD-08` in
   [ADR-0020](../adr/0020-site-machine-principals.md). The English document is
   canonical; the Vietnamese file is a parity translation.
@@ -48,8 +49,10 @@ execution privilege from the credit.
 - Prefix: `xns_`.
 - Body: 12 lowercase base32 characters for the key ID, then `_`, then 43
   unpadded base64url characters carrying 32 random bytes.
-- Total length: exactly 60 characters. Uppercase, whitespace, wrong length,
-  wrong alphabet, and `xnv_` input are rejected.
+- Total length: exactly 60 characters. An uppercase `xns_` prefix, whitespace,
+  wrong length, a key ID outside lowercase base32, a secret outside the
+  43-character base64url alphabet, and `xnv_` input are rejected. Uppercase
+  letters are valid inside the secret.
 - Generation uses the platform CSPRNG. The secret is revealed exactly once
   through `IssuedSiteKey::reveal()`; a second reveal, clone, serialize or
   debug dump must not disclose it.
@@ -165,12 +168,15 @@ Secrets appear only in the issuance and rotation responses.
 `SiteAuthenticator::authenticate()` runs in this order before binding:
 
 1. Site MCP enabled; HTTPS; allowed Origin.
-2. IP rate budget and site/key rate budget.
-3. Active state: not revoked and not expired.
-4. Intersected site and key IP allowlists.
-5. Constant-time secret verification.
-6. A dummy HMAC when the key ID is unknown, so timing does not reveal
-   existence.
+2. Failed-authentication IP budget.
+3. Exact format parse and key lookup; a dummy HMAC when the key ID is
+   unknown, so timing does not reveal existence.
+4. Active state: same blog, not revoked and not expired.
+5. Site and key IP allowlists are evaluated; the denial is returned only
+   after secret verification so the response does not distinguish causes.
+6. Constant-time secret verification with the current pepper, including the
+   pepper identifier.
+7. Per-key rate budget, then bind the site identity.
 
 Errors use the existing safe `401`, `403`, `429` and `503` shapes.
 
@@ -228,9 +234,10 @@ not passed through `register()`, is never a dynamic class or callback, and no
 input supplies a handler, class or callback. The same resolution drives
 `has_handler()` and `execute()`, it runs only after `SitePolicy`, and
 `register()` rejects its reserved name as a duplicate. The same resolution
-covers the nine reviewed taxonomy names, which are fixed, code-owned built-ins
-and are never passed through `register()`; every other operation runs only
-through an explicitly registered handler. A missing handler is
+covers the nine reviewed taxonomy names and the nineteen reviewed content
+operation names, which are fixed, code-owned built-ins and are never passed
+through `register()`; every other operation runs only through an explicitly
+registered handler. A missing handler is
 indistinguishable from an unavailable one and never falls back to a human
 closure.
 
@@ -262,7 +269,8 @@ Content creation requires an explicit eligible author for machine requests;
 `EditorialAuthors::require_eligible()` re-reads the user, checks current blog
 membership, `edit_posts`, non-banned state and non-protected eligibility.
 `list-content-authors` returns only `{id, name}`, scans at most 1,000
-candidates, and fails closed with a `503` instead of silently truncating.
+candidates, and fails closed with the fixed `internal_error` tool reason
+instead of silently truncating.
 Ordinary edits preserve the previous author. Duplicate, revision restore,
 meta writes and bulk writes stay inside the KSES and object guards, and a
 partial mutation returns an explicit receipt.
@@ -407,11 +415,11 @@ private payload or account existence beyond the safe contract.
 
 ## CI integration window
 
-`FR_13` adds the 63rd ability. Full integration tests that assert hardcoded
-`62` counts, and the per-pack `content => 19` expectation, are expected to
-stay red between `FR_13` and `ISSUE_08`. This is a planned transition window,
-not a reason to weaken an assertion. The catalog, skill pack and role matrix
-are updated atomically in `ISSUE_07` and `ISSUE_08`.
+`FR_13` added the 63rd ability and the 20th content tool. The transition
+window is closed: integration tests now assert `63` abilities and
+`content => 20`, and the catalog, skill pack and role matrix were updated in
+`ISSUE_07` and `ISSUE_08`. The historical expectation is not a reason to
+weaken an assertion.
 
 ## Original laws L-01..L-20
 

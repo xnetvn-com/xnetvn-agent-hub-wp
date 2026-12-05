@@ -32,13 +32,14 @@ xNetVN Agent Hub WP tích hợp trực tiếp vào công cụ Quản lý Quyền
 - Thông qua lớp `PrivacyEraser`, khi Quản trị viên xác nhận yêu cầu xóa dữ liệu cá nhân của một người dùng:
   - Hệ thống sẽ xóa vĩnh viễn toàn bộ các khóa API thuộc quyền sở hữu của tài khoản đó.
   - Xóa bỏ các tùy chọn thông báo vòng đời khóa liên quan.
-  - Ẩn danh hóa (anonymize) các bản ghi trong nhật ký kiểm toán: chuyển đổi `user_id` thành `0` để duy trì tính toàn vẹn số liệu thống kê hệ thống mà không còn liên kết đến danh tính cá nhân.
+  - Ẩn danh hóa (anonymize) các bản ghi trong nhật ký kiểm toán: đặt `user_id` thành `NULL` để duy trì tính toàn vẹn số liệu thống kê hệ thống mà không còn liên kết đến danh tính cá nhân.
+  - Xóa tham chiếu `created_by` và `revoked_by` tới người dùng đó trên khóa máy theo website mà không xóa khóa của site.
   - Nếu người dùng này từng thu hồi khóa của người dùng khác, trường `revoked_by` trên khóa của người khác sẽ được xóa mà không làm mất khóa của chủ sở hữu còn lại.
 
 ---
 
 ## 3. Che Dấu Địa Chỉ IP (IP Masking & Anonymization)
 - Hệ thống hỗ trợ chế độ che dấu địa chỉ IP tự động:
-  - Đối với IPv4: Thay thế byte cuối cùng bằng số 0 (ví dụ: `198.51.100.45` trở thành `198.51.100.0/24`).
-  - Đối với IPv6: Thay thế 80 bit cuối cùng bằng số 0 (ví dụ: `2001:db8:85a3::8a2e:370:7334` trở thành `2001:db8:85a3::/48`).
+  - Đối với IPv4: Thay thế byte cuối cùng bằng số 0 (ví dụ: `198.51.100.45` trở thành `198.51.100.0`).
+  - Đối với IPv6: Thay thế 80 bit cuối cùng bằng số 0 (ví dụ: `2001:db8:85a3::8a2e:370:7334` trở thành `2001:db8:85a3::`).
 - Giúp bảo vệ danh tính vị trí địa lý của người dùng trong khi vẫn lưu lại thông tin mạng cơ bản phục vụ việc phát hiện tấn công.

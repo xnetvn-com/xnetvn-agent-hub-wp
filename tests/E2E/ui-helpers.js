@@ -1,3 +1,7 @@
+/**
+ * Shared Playwright helpers: owned fixture logins, view locators, secret cleanup and artifact checks.
+ */
+
 const { expect } = require('@playwright/test');
 const fs = require('node:fs');
 const path = require('node:path');

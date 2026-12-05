@@ -1,7 +1,8 @@
 # Hợp đồng khóa máy theo website
 
-- Trạng thái: Thiết kế đã chấp nhận (2026-11-17). Việc triển khai do bộ 47
-  phiếu lập kế hoạch; kiểm thử sản phẩm, tích hợp và thư mục là `NOT RUN` cho
+- Trạng thái: Thiết kế đã chấp nhận (2026-11-17). Việc cấp, xác thực, áp chính
+  sách và bề mặt REST `/site-keys` của khóa site đã được hiện thực. Quy trình
+  bình luận máy FR_18 và kiểm thử sản phẩm, tích hợp, thư mục vẫn `NOT RUN` cho
   đến khi phiếu tương ứng tạo bằng chứng.
 - Thẩm quyền: quyết định của chủ dự án `OD-01` đến `OD-08` trong
   [ADR-0020](../adr/0020-site-machine-principals.md). Bản tiếng Anh là chuẩn;
@@ -47,8 +48,9 @@ quyền thực thi từ việc ghi công.
 - Tiền tố: `xns_`.
 - Thân: 12 ký tự base32 thường cho mã khóa, rồi `_`, rồi 43 ký tự base64url
   không đệm mang 32 byte ngẫu nhiên.
-- Tổng độ dài: đúng 60 ký tự. Chữ hoa, khoảng trắng, sai độ dài, sai bảng
-  ký tự và đầu vào `xnv_` đều bị từ chối.
+- Tổng độ dài: đúng 60 ký tự. Tiền tố `xns_` viết hoa, khoảng trắng, sai độ
+  dài, mã khóa ngoài base32 thường, bí mật ngoài bảng base64url 43 ký tự và đầu
+  vào `xnv_` đều bị từ chối. Chữ hoa vẫn hợp lệ bên trong bí mật.
 - Sinh khóa dùng CSPRNG của nền tảng. Bí mật chỉ được tiết lộ một lần qua
   `IssuedSiteKey::reveal()`; lần hai, clone, serialize hoặc debug không được
   làm lộ.
@@ -162,11 +164,14 @@ phản hồi cấp và xoay.
 `SiteAuthenticator::authenticate()` chạy theo thứ tự trước khi gắn ngữ cảnh:
 
 1. MCP site được bật; HTTPS; Origin được phép.
-2. Hạn mức tần suất theo IP và theo site/khóa.
-3. Trạng thái hoạt động: chưa thu hồi và chưa hết hạn.
-4. Giao danh sách IP cho phép của site và khóa.
-5. Xác minh bí mật thời gian hằng.
-6. HMAC giả khi không biết mã khóa, để thời gian không tiết lộ tồn tại.
+2. Hạn mức xác thực thất bại theo IP.
+3. Phân tích đúng định dạng và tra mã khóa; HMAC giả khi không biết mã khóa,
+   để thời gian không tiết lộ tồn tại.
+4. Trạng thái hoạt động: cùng blog, chưa thu hồi và chưa hết hạn.
+5. Danh sách IP cho phép của site và khóa được đánh giá; phản hồi từ chối chỉ
+   trả sau khi xác minh bí mật để không phân biệt nguyên nhân.
+6. Xác minh bí mật thời gian hằng với pepper hiện tại, gồm cả định danh pepper.
+7. Hạn mức theo khóa, rồi gắn danh tính site.
 
 Lỗi dùng dạng an toàn hiện có `401`, `403`, `429` và `503`.
 
@@ -220,9 +225,9 @@ dựng sẵn không đi qua `register()`, không bao giờ là lớp hay callbac
 và đầu vào không cung cấp handler, lớp hay callback; cùng cách phân giải điều
 khiển `has_handler()` và `execute()`, nó chỉ chạy sau `SitePolicy`, và
 `register()` từ chối tên dành riêng của nó như một bản trùng. Cùng cách phân
-giải áp cho chín tên taxonomy đã rà soát; chúng là handler dựng sẵn cố định
-do mã sở hữu và không đi qua `register()`; mọi thao tác khác vẫn chỉ chạy
-qua handler đã đăng ký rõ ràng. Handler thiếu không phân
+giải áp cho chín tên taxonomy và mười chín tên thao tác nội dung đã rà soát;
+chúng là handler dựng sẵn cố định do mã sở hữu và không đi qua `register()`;
+mọi thao tác khác vẫn chỉ chạy qua handler đã đăng ký rõ ràng. Handler thiếu không phân
 biệt được với không khả dụng và không bao giờ rơi về closure người.
 
 `Registry::names_for_site_scope()` chỉ trả tên có handler máy đã đăng ký, qua
@@ -253,7 +258,7 @@ Tạo nội dung máy cần tác giả đủ điều kiện rõ ràng;
 `EditorialAuthors::require_eligible()` đọc lại người dùng, kiểm thành viên
 blog hiện tại, `edit_posts`, không bị cấm và đủ điều kiện không được bảo vệ.
 `list-content-authors` chỉ trả `{id, name}`, quét tối đa 1.000 ứng viên và
-đóng an toàn bằng `503` thay vì cắt lặng. Sửa thường giữ tác giả trước.
+đóng an toàn bằng lý do công cụ cố định `internal_error` thay vì cắt lặng. Sửa thường giữ tác giả trước.
 Nhân bản, khôi phục bản sửa, ghi meta và ghi hàng loạt nằm trong biên kiểm
 đối tượng và KSES; thay đổi một phần trả biên lai rõ ràng.
 
@@ -391,11 +396,10 @@ riêng hay sự tồn tại tài khoản ngoài hợp đồng an toàn.
 
 ## Cửa sổ tích hợp CI
 
-`FR_13` thêm năng lực thứ 63. Kiểm thử tích hợp đầy đủ đang khẳng định cứng
-số `62`, và kỳ vọng `content => 19` theo gói, được dự kiến sẽ đỏ giữa `FR_13`
-và `ISSUE_08`. Đây là cửa sổ chuyển tiếp có kế hoạch, không phải lý do hạ
-assertion. Danh mục, gói kỹ năng và ma trận vai trò được cập nhật nguyên tử
-trong `ISSUE_07` và `ISSUE_08`.
+`FR_13` đã thêm năng lực thứ 63 và tool nội dung thứ 20. Cửa sổ chuyển tiếp
+đã đóng: kiểm thử tích hợp nay khẳng định `63` năng lực và `content => 20`,
+danh mục, gói kỹ năng và ma trận vai trò đã được cập nhật trong `ISSUE_07` và
+`ISSUE_08`. Kỳ vọng lịch sử không phải lý do hạ assertion.
 
 ## Luật gốc L-01..L-20
 

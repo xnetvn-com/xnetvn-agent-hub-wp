@@ -17,10 +17,11 @@
 | Loại Dữ Liệu | Nơi Lưu Trữ | Thời Hạn Lưu Trữ Mặc Định | Cơ Chế Hủy Bỏ |
 |---|---|---|---|
 | **Khóa API Đang Hoạt Động** | `*_xnetvn_agent_hub_wp_keys` | Tối đa 365 ngày (hoặc theo ngày hết hạn `expires_at` do người dùng đặt) | Tự động hết hiệu lực khi đến ngày; thu hồi lập tức khi người dùng yêu cầu |
-| **Khóa API Đã Thu Hồi / Hết Hạn** | `*_xnetvn_agent_hub_wp_keys` | 30 ngày sau khi thu hồi/hết hạn | Tự động dọn dẹp qua tiến trình Cron hàng ngày |
-| **Nhật Ký Kiểm Toán (Audit Logs)** | `*_xnetvn_agent_hub_wp_audit` | **90 ngày** (Có thể cấu hình từ 30 đến 365 ngày trong Cài đặt) | Tự động xóa theo lô nhỏ qua Cron hàng ngày |
-| **Bộ Đếm Giới Hạn Tần Suất** | `wp_options` / Redis Cache | 60 giây (theo cửa sổ trượt) | Tự động hết hạn (TTL) hoặc xóa khi quá 5 phút |
-| **Dữ Liệu Cá Nhân Của Người Dùng Đã Bị Xóa** | `*_xnetvn_agent_hub_wp_keys` & `audit` | Ngay lập tức khi có lệnh xóa | Kích hoạt qua quy trình WordPress Erase Personal Data |
+| **Khóa API Đã Thu Hồi / Hết Hạn** | `*_xnetvn_agent_hub_wp_keys` | Giữ lại sau khi thu hồi/hết hạn | Chưa có cơ chế tự động dọn bảng khóa; bản ghi còn đến khi xóa dữ liệu cá nhân hoặc gỡ plugin |
+| **Khóa máy theo website** | `*_xnetvn_agent_hub_wp_site_keys` | Đến ngày `expires_at`; thu hồi ngay khi có yêu cầu | Hết hiệu lực sau khi hết hạn; ghi nhận thu hồi trong `revoked_at` (chưa có cơ chế tự động dọn) |
+| **Nhật Ký Kiểm Toán (Audit Logs)** | `*_xnetvn_agent_hub_wp_audit` | **90 ngày** mặc định (validator chấp nhận 1 đến 4.194.304 ngày trong Cài đặt) | Tự động xóa theo lô nhỏ qua Cron hàng ngày |
+| **Bộ Đếm Giới Hạn Tần Suất** | `wp_options` / Redis Cache | 60 giây (theo cửa sổ trượt) | Hết hạn theo TTL, và được dọn khi cũ hơn 3 phút |
+| **Dữ Liệu Cá Nhân Của Người Dùng Đã Bị Xóa** | `*_xnetvn_agent_hub_wp_keys`, `*_xnetvn_agent_hub_wp_site_keys` & `*_xnetvn_agent_hub_wp_audit` | Ngay lập tức khi có lệnh xóa | Kích hoạt qua quy trình WordPress Erase Personal Data |
 
 ---
 
@@ -29,15 +30,15 @@
 1. **Lập lịch Cron Job:**  
    Hệ thống đăng ký sự kiện cron hàng ngày `xnetvn_agent_hub_wp_purge_audit`.
 2. **Xóa theo lô có giới hạn (Bounded Batches):**  
-   - Tiến trình thực hiện xóa tối đa **500 bản ghi** trong một câu lệnh `DELETE ... WHERE created_at < ... LIMIT 500`.
-   - Nếu số lượng bản ghi cần xóa lớn hơn 500, hệ thống sẽ tự động lập lịch tiếp theo để xử lý phần tồn đọng nhằm không gây khóa bảng cơ sở dữ liệu dài hoặc làm chậm các truy vấn của người dùng website.
-3. **Ghi nhận kết quả dọn dẹp:**  
-   Số lượng bản ghi đã được dọn dẹp thành công sẽ được ghi nhận vào nhật ký hệ thống để phục vụ công tác giám sát.
+   - Tiến trình thực hiện xóa tối đa **1.000 bản ghi** trong một câu lệnh `DELETE ... WHERE occurred_at < ... LIMIT 1000`.
+   - Nếu số lượng bản ghi cần xóa lớn hơn 1.000, hệ thống sẽ tự động lập lịch tiếp theo để xử lý phần tồn đọng nhằm không gây khóa bảng cơ sở dữ liệu dài hoặc làm chậm các truy vấn của người dùng website.
+3. **Tín hiệu khi thất bại:**
+   Lần dọn thất bại kích hoạt action `xnetvn_agent_hub_wp_audit_unavailable`. Không có số lượng thành công nào được ghi vào log.
 
 ---
 
 ## 4. Xử Lý Khi Gỡ Bỏ Hoàn Toàn Plugin (Uninstallation)
 
 - Khi plugin bị gỡ bỏ thông qua menu Quản trị Plugins hoặc lệnh `wp plugin delete`:
-  - **Mặc định:** Quy trình `uninstall.php` sẽ xóa bỏ hoàn toàn tất cả các bảng cơ sở dữ liệu (`wp_xnetvn_agent_hub_wp_keys`, `wp_xnetvn_agent_hub_wp_audit`), khóa Pepper và toàn bộ các options liên quan.
-  - **Bảo lưu dữ liệu:** Nếu Quản trị viên đã bật tùy chọn `preserve_on_uninstall` trong trang Cài đặt, toàn bộ dữ liệu bảng sẽ được giữ nguyên vẹn để phục vụ việc kích hoạt lại sau này.
+  - **Mặc định:** Quy trình `uninstall.php` sẽ xóa bỏ hoàn toàn tất cả các bảng cơ sở dữ liệu (`wp_xnetvn_agent_hub_wp_keys`, `wp_xnetvn_agent_hub_wp_site_keys`, `wp_xnetvn_agent_hub_wp_audit`), khóa Pepper và toàn bộ các options liên quan.
+  - **Bảo lưu dữ liệu:** Nếu Quản trị viên đã tắt tùy chọn `delete_data_on_uninstall` (mặc định bật) trong trang Cài đặt, toàn bộ dữ liệu bảng sẽ được giữ nguyên vẹn để phục vụ việc kích hoạt lại sau này.

@@ -48,6 +48,7 @@
 /bin/ @xnetvn-com/devops-team
 /infra/ @xnetvn-com/devops-team
 
-# Official Documentation (Single Source of Truth)
+# Documentation (docs/en is canonical, docs/vi is its translation)
+/docs/en/ @xnetvn-com/docs-team
 /docs/vi/ @xnetvn-com/docs-team
 ```

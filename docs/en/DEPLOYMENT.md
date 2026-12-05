@@ -27,8 +27,8 @@ The `bin/build-zip.sh` script will:
 1. Create a temporary directory and copy clean source code.
 2. Run `composer install --no-dev --optimize-autoloader` to package only runtime libraries.
 3. Remove all development files: `.git`, `tests/`, `infra/`, `.github/`, linter configuration, etc.
-4. Package the `xnetvn-agent-hub-wp-v[VERSION].zip` file.
-5. Run `bin/verify-zip.sh` to check file integrity and size.
+4. Package the `xnetvn-agent-hub-wp-[VERSION].zip` file.
+5. Run `bin/verify-zip.sh` to check the required runtime files and the excluded development paths.
 
 ---
 
@@ -96,15 +96,16 @@ RewriteRule ^ - [E=HTTP_AUTHORIZATION:%1]
 When a website is behind a CDN or intermediary Proxy:
 1. Open the WordPress administration page: **Agent Hub → Settings**.
 2. Add CDN/Proxy IP addresses to **"Trusted Proxy CIDRs"**.
-3. Select the header containing the original IP (for example, `HTTP_CF_CONNECTING_IP` for Cloudflare or `HTTP_X_FORWARDED_FOR`).
-4. The plugin accepts HTTPS authentication and real IP information only when requests come from an allowed proxy IP range.
+3. Enable `X-Forwarded-Proto` as the trusted proxy header. This is the only forwarded header the plugin accepts; `HTTP_CF_CONNECTING_IP` and `HTTP_X_FORWARDED_FOR` are rejected.
+4. The plugin accepts the HTTPS assertion only when the request comes from an allowed proxy IP range. It never takes the client IP from a forwarded header; it uses the socket peer address.
 
 ---
 
 ## 4. Backup & Rollback Plan
 
 ### 4.1 Data to Back Up
-- `wp_xnetvn_agent_hub_wp_keys` table: Contains the users' API key list.
+- `wp_xnetvn_agent_hub_wp_keys` table: Contains the users' personal API key list.
+- `wp_xnetvn_agent_hub_wp_site_keys` table: Contains the accountless site machine keys.
 - `wp_xnetvn_agent_hub_wp_audit` table: Contains audit logs.
 - `xnetvn_agent_hub_wp_pepper` option: Contains the site's secret Pepper. **Losing this Pepper makes all existing API keys impossible to decrypt/authenticate!**
 - `xnetvn_agent_hub_wp_settings` option: Site-wide configuration.

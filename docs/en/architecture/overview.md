@@ -38,7 +38,7 @@ Official sources: [Abilities API](https://developer.wordpress.org/apis/abilities
 
 ## Policy truth-table evidence
 
-The64 combinations of ability/key/site tiers assert ability risk <= both ceilings. Additional cases independently deny missing HTTP context, unknown transport, disabled site, missing WordPress capability, absent toolset, explicit allow/deny restriction, disabled admin tier and unapproved third-party descriptors. Extra policy hooks preserve the base intersection and may deny more; malformed/error hook results deny. Tier hooks may only raise risk. Registry permission and handler layers bind the current actor and recheck policy. Output schemas are revalidated after redaction/bounding.
+The 64 combinations of ability/key/site tiers assert ability risk <= both ceilings. Additional cases independently deny missing HTTP context, unknown transport, disabled site, missing WordPress capability, absent toolset, explicit allow/deny restriction, disabled admin tier and unapproved third-party descriptors. Extra policy hooks preserve the base intersection and may deny more; malformed/error hook results deny. Tier hooks may only raise risk. Registry permission and handler layers bind the current actor and recheck policy. Output schemas are revalidated after redaction/bounding.
 
 ## Sanctioned media writes
 

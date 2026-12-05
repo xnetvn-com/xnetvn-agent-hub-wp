@@ -8,7 +8,8 @@
 
 To restore 100% of xNetVN Agent Hub WP functionality without losing users' keys:
 1. **Database Tables:**
-   - `{$wpdb->prefix}xnetvn_agent_hub_wp_keys`: Contains API key information and hashes.
+   - `{$wpdb->prefix}xnetvn_agent_hub_wp_keys`: Contains personal API key information and hashes.
+   - `{$wpdb->prefix}xnetvn_agent_hub_wp_site_keys`: Contains the accountless site machine keys.
    - `{$wpdb->prefix}xnetvn_agent_hub_wp_audit`: Contains audit logs.
 2. **Option Records in the `wp_options` Table:**
    - `xnetvn_agent_hub_wp_pepper`: **Critical.** Losing this value prevents all existing API keys from authenticating.
@@ -38,6 +39,7 @@ echo "Starting xNetVN Agent Hub table backup..."
 # 1. Back up dedicated data tables
 mysqldump -u "$DB_USER" -p"$DB_PASS" "$DB_NAME" \
   "${WP_PREFIX}xnetvn_agent_hub_wp_keys" \
+  "${WP_PREFIX}xnetvn_agent_hub_wp_site_keys" \
   "${WP_PREFIX}xnetvn_agent_hub_wp_audit" \
   > "$BACKUP_DIR/tables_backup.sql"
 

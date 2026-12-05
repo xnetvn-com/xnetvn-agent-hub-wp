@@ -1,3 +1,10 @@
+/**
+ * Playwright configuration for the browser suite.
+ *
+ * Traces, screenshots and videos stay off so credential-management responses are
+ * never captured; global-setup.js refuses to start outside the remote lab.
+ */
+
 const { defineConfig } = require('@playwright/test');
 
 module.exports = defineConfig({

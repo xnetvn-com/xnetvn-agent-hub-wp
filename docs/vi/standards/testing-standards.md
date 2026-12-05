@@ -55,8 +55,8 @@
 
 ## 4. Đo Lường Độ Bao Phủ Mã Nguồn (Code Coverage Requirements)
 
-- **Mục tiêu Coverage:**
-  - Tối thiểu **90%** Line & Branch Coverage đối với các tầng: `Domain`, `Auth`, `Policy`.
+- **Mục tiêu Coverage (độ phủ dòng thực thi; cổng không đo branch coverage):**
+  - Tối thiểu **90%** độ phủ dòng đối với các tầng: `Domain`, `Auth`, `Policy`.
   - Tối thiểu **80%** toàn bộ dự án cho các phiên bản phát hành chính thức.
 - **Lệnh tạo báo cáo Coverage:**
   ```bash

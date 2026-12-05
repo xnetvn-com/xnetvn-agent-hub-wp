@@ -27,10 +27,7 @@
 
 ### Step 2: Containment
 - For exposed or suspected stolen keys:
-  - Immediately execute emergency key revocation through WP-CLI or the administration interface:
-    ```bash
-    wp eval 'xnetvn_revoke_key("key_id");'
-    ```
+  - Immediately revoke the key in **Agent Hub → Keys**, or send `DELETE /wp-json/xnetvn-agent-hub-wp/v1/keys/{id}` with a cookie session and a valid `X-WP-Nonce`. No WP-CLI revocation command exists.
 - For Pepper secret leakage:
   - Generate a new Pepper and revoke all existing API keys to require users to create new keys.
 - For DDoS / Brute-force attacks:

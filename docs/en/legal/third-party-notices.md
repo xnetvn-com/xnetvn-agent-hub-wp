@@ -28,7 +28,7 @@ This project uses and distributes the following third-party open-source librarie
 - **Description:** Mocking framework for Unit testing in a WordPress environment.
 
 ### 2.3 Opis JSON Schema
-- **Author:** Opis (Sorin Pop)
+- **Author:** Sorin Sarca and Marius Sarca
 - **License:** Apache-2.0
 - **Link:** https://opis.io/json-schema
 

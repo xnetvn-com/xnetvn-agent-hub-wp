@@ -60,17 +60,19 @@ Dự án hỗ trợ môi trường kiểm thử cô lập thông qua `docker com
 npm run env:start
 
 # Hoặc dùng script của Remote Test Lab
-python3 -I -B "$HOME/.agents/skills/remote-test-lab/scripts/rtl.py" up
+python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" up
 ```
 
 ---
 
 ## 3. Quá Trình Khởi Tạo & Migration Cơ Sở Dữ Liệu
 
-Khi plugin được kích hoạt, thành phần `MigrationProvider` sẽ tự động kiểm tra phiên bản schema và khởi tạo 2 bảng dữ liệu riêng biệt:
-1. `wp_xnetvn_agent_hub_wp_keys`: Quản lý danh sách khóa API, băm HMAC, thời hạn và phạm vi quyền.
+Khi plugin được kích hoạt, thành phần `MigrationProvider` sẽ tự động kiểm tra phiên bản schema và khởi tạo 3 bảng dữ liệu riêng biệt:
+1. `wp_xnetvn_agent_hub_wp_keys`: Quản lý khóa API cá nhân, băm HMAC, thời hạn và phạm vi quyền.
 2. `wp_xnetvn_agent_hub_wp_audit`: Lưu trữ nhật ký kiểm toán yêu cầu MCP.
-3. Sinh khóa bí mật Pepper (32 bytes ngẫu nhiên) và lưu tại option `xnetvn_agent_hub_wp_pepper` với cấu hình không autoload (`autoload = 'no'`).
+3. `wp_xnetvn_agent_hub_wp_site_keys`: Quản lý khóa máy theo website, không gắn tài khoản.
+
+Plugin cũng sinh khóa bí mật Pepper (32 bytes ngẫu nhiên) và lưu tại option `xnetvn_agent_hub_wp_pepper` với cấu hình không autoload (`autoload = 'no'`).
 
 Nếu triển khai trên WordPress Multisite, schema sẽ tự động được tạo riêng biệt cho từng site khi site đó kích hoạt plugin hoặc khi có yêu cầu đầu tiên đến site đó.
 
@@ -80,7 +82,7 @@ Nếu triển khai trên WordPress Multisite, schema sẽ tự động được 
 
 1. **Kiểm tra HTTPS:** Đảm bảo chứng chỉ SSL/TLS hoạt động bình thường trên tên miền website.
 2. **Cấu hình Reverse Proxy / Load Balancer (Nếu có):**
-   - Nếu website nằm sau Cloudflare, AWS ALB hoặc Nginx Reverse Proxy, hãy cấu hình các dải IP proxy tin cậy (`trusted_proxy_cidrs`) và tiêu đề proxy (`trusted_proxy_headers`) trong menu **Agent Hub → Cài đặt** để plugin nhận diện đúng giao thức HTTPS và địa chỉ IP thực tế của client.
+   - Nếu website nằm sau Cloudflare, AWS ALB hoặc Nginx Reverse Proxy, hãy cấu hình các dải IP proxy tin cậy (`trusted_proxy_cidrs`) và bật `X-Forwarded-Proto` trong `trusted_proxy_headers` tại menu **Agent Hub → Cài đặt** để plugin xác nhận HTTPS. Plugin không lấy IP client từ header chuyển tiếp; nó dùng địa chỉ peer của socket.
 3. **Cấu hình Nguồn Gốc (Origin):**
    - Mặc định, plugin cho phép các client phi trình duyệt (không gửi header `Origin`).
    - Nếu kết nối qua Web Browser hoặc Web-based AI Tools, hãy thêm URL nguồn gốc vào danh sách tin cậy tại cài đặt.

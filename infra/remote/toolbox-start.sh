@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Bootstrap the lab toolbox: install Composer dependencies and provision both sites.
 set -euo pipefail
 cd /work
 composer install --prefer-dist --no-interaction --no-progress

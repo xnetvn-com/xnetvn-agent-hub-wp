@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Exercise real MCP clients against the lab sites without reusing prior state.
 set -euo pipefail
 [[ "${XNETVN_RTL:-}" == '1' ]] || { printf 'Remote lab required.\n' >&2; exit 2; }
 test ! -e /work/.local/mcp-clients-run

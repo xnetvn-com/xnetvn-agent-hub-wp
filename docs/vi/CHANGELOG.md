@@ -13,6 +13,11 @@ Tất cả các thay đổi đáng chú ý của dự án **xNetVN Agent Hub WP*
 - **Bộ công cụ người dùng (12 tools, toolset `users`):** vùng bảo vệ Admin, chặn vai trò gán được, vai trò `banned` không quyền kèm bản chụp và hủy phiên, công cụ hồ sơ chính chủ, tạo tài khoản đúng một vai trò với mật khẩu ngẫu nhiên, mã lỗi an toàn và bộ lọc chỉ-từ-chối.
 - **Bộ công cụ taxonomy (9 tools, toolset `taxonomy`):** phân giải taxonomy quản lý được, chặn cha-con vòng, bảo vệ term mặc định, xóa thử dry_run, gán trực tiếp chỉ ID nguyên có lấp mặc định và chặn bài rác, tạo/gán hàng loạt giới hạn và term meta chỉ khóa đã đăng ký.
 - **Bộ công cụ bình luận (10 tools, toolset `comments`):** kiểm duyệt đúng quyền từng bình luận qua hàm lõi (giữ IP gốc), tạo mới mặc định chờ duyệt, ép lọc KSES, xóa vĩnh viễn hai bước và dọn spam/thùng rác theo lô có mốc chốt.
+- **Bộ công cụ nội dung (19 tools) và phương tiện (7 tools):** quyền đối tượng hiện hành của WordPress core, schema nghiêm ngặt, DTO an toàn, phát hiện xung đột theo UTC, upload raw-body có giới hạn và hook mở rộng chỉ-từ-chối.
+- **Tải HTTPS riêng tư theo yêu cầu:** chính sách DNS trả lời đầy đủ, ghim cURL trước khi gửi, giới hạn theo luồng và cấu hình mặc định tắt.
+- **Hủy kích hoạt:** Xóa bốn sự kiện cron thuộc sở hữu plugin trên site hiện tại; khi hủy kích hoạt toàn mạng, duyệt mọi site theo trang giới hạn với `switch_to_blog()`/`restore_current_blog()` trong `finally`. Khóa, dòng kiểm toán và cài đặt không bị xóa.
+- **Chính sách HTTP của site:** Remote media fetch kiểm tra `WP_HTTP_BLOCK_EXTERNAL` và `WP_ACCESSIBLE_HOSTS` trước khi phân giải DNS và trên mỗi bước chuyển hướng; host được phép không vượt qua chính sách địa chỉ riêng và phân giải DNS đầy đủ.
+- **Biên nhận thay đổi đáng tin cậy:** xác thực qua projection/output và khe đồng thời cho công việc tốn kém theo từng khóa.
 - **Tách biệt xác thực REST & MCP:** Quản trị qua REST API chỉ dùng Cookie + Nonce, hiển thị khóa 1 lần duy nhất, xoay vòng khóa nguyên tử, yêu cầu xác thực lại mật khẩu đối với khóa có cấp độ rủi ro cao.
 - **Kiểm toán & Quyền riêng tư:** Bộ đệm nhật ký kiểm toán, dọn dẹp định kỳ (retention), hỗ trợ xuất và xóa dữ liệu cá nhân theo GDPR/CCPA, thông báo vòng đời khóa và hỗ trợ gỡ cài đặt sạch cron.
 - **Giao diện quản trị:** Trang Profile và 6 trang quản trị (Overview, Keys, Audit, Policy, Settings, Diagnostics) với hộp thoại bí mật thuần JS, khôi phục focus, Clipboard API và render DOM an toàn đạt chuẩn tiếp cận WCAG 2.2 AA.
@@ -24,8 +29,6 @@ Tất cả các thay đổi đáng chú ý của dự án **xNetVN Agent Hub WP*
 - **Bảo vệ giao vận & Nguồn gốc:** Bắt buộc TLS/HTTPS và kiểm duyệt tiêu đề Origin.
 - **Bộ giới hạn tần suất trượt:** 120 yêu cầu/phút/khóa và 10 lần thử sai/phút/IP (hỗ trợ Redis Object Cache).
 - **Bộ tài liệu tiếng Việt hoàn chỉnh:** Xây dựng toàn diện thư mục `docs/vi/` cho người đọc tiếng Việt.
-- **Hủy kích hoạt:** Xóa bốn sự kiện cron thuộc sở hữu plugin trên site hiện tại; khi hủy kích hoạt toàn mạng, duyệt mọi site theo trang giới hạn với `switch_to_blog()`/`restore_current_blog()` trong `finally`. Khóa, dòng kiểm toán và cài đặt không bị xóa.
-- **Chính sách HTTP của site:** Remote media fetch kiểm tra `WP_HTTP_BLOCK_EXTERNAL` và `WP_ACCESSIBLE_HOSTS` trước khi phân giải DNS và trên mỗi bước chuyển hướng; host được phép không vượt qua chính sách địa chỉ riêng và phân giải DNS đầy đủ.
 
 ### Đã thay đổi (Changed)
 - Chốt bản phát hành ứng viên 1.0.0 dưới tên hiển thị xNetVN Agent Hub WP; slug, tệp chính, thư mục và text domain giữ nguyên `xnetvn-agent-hub-wp`.

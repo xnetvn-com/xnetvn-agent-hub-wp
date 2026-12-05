@@ -19,7 +19,7 @@ Quy chế GDPR đặt ra các yêu cầu khắt khe về việc thu thập, xử
    - Khóa API và nhật ký kiểm toán chỉ được sử dụng duy nhất cho mục đích xác thực, phân quyền và đảm bảo an toàn vận hành hệ thống máy chủ MCP.
 3. **Giảm thiểu dữ liệu (Data Minimization):**
    - Không lưu trữ giá trị tham số yêu cầu (ví dụ: văn bản prompt, nội dung bí mật).
-   - Chỉ lưu trữ tên tham số cấp cao nhất (`arg_names`).
+   - Chỉ lưu trữ tên tham số cấp cao nhất (`arg_keys`).
    - Khóa API chỉ lưu trữ dưới dạng băm một chiều `HMAC-SHA256`.
 4. **Giới hạn lưu trữ (Storage Limitation):**
    - Quy định thời hạn lưu trữ nhật ký kiểm toán tối đa (mặc định 90 ngày) và tự động dọn dẹp qua cron job.
@@ -46,5 +46,6 @@ Dự án tích hợp sâu vào giao diện Quản lý Quyền riêng tư của W
 - Khi yêu cầu xóa dữ liệu được xác nhận:
   - Xóa toàn bộ các khóa API của người dùng đó khỏi cơ sở dữ liệu.
   - Xóa thông tin tùy chọn nhận email thông báo của người dùng.
-  - Ẩn danh hóa các bản ghi kiểm toán bằng cách gán `user_id = 0`, đảm bảo xóa sạch mối liên hệ cá nhân trong khi giữ lại số liệu thống kê kỹ thuật tổng quát.
+  - Ẩn danh hóa các bản ghi kiểm toán bằng cách đặt `user_id = NULL`, đảm bảo xóa sạch mối liên hệ cá nhân trong khi giữ lại số liệu thống kê kỹ thuật tổng quát.
+  - Xóa tham chiếu `created_by` và `revoked_by` trên khóa site mà không xóa khóa của site.
   - Nếu người dùng từng đóng vai trò thu hồi khóa của người khác, trường tham chiếu `revoked_by` sẽ được xóa bỏ an toàn mà không làm ảnh hưởng đến khóa của chủ sở hữu khác.

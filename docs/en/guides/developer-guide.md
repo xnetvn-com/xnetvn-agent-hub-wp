@@ -10,9 +10,11 @@ The plugin uses a Kernel model that loads Service Providers in a strict order in
 
 ```php
 // Standard ServiceProvider loading order
-MigrationProvider -> Capabilities -> RouteGate -> AuditLogger -> Retention
+MigrationProvider -> DeactivationProvider -> Capabilities -> RouteGate
+-> AuditLogger -> Retention
 -> PrivacyExporter -> PrivacyEraser -> Notifications -> Authenticator
--> Registry -> ServerGateway -> ManagementGate -> KeysController
+-> Registry -> ServerGateway
+-> ManagementGate -> KeysController -> SiteKeysController
 -> AuditController -> SettingsController -> Pages
 ```
 

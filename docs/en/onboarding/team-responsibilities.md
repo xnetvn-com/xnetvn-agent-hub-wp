@@ -35,7 +35,7 @@
 | **Automated Testing & Coverage Measurement** | I | C | R | A / R |
 | **Set Up CI/CD & Package Release ZIPs** | I | C | C | A / R |
 | **Emergency Incident Response (P0 / P1)** | A | R | R | R |
-| **Maintain Vietnamese Documentation (Single Source of Truth)** | A | C | R | C |
+| **Maintain the documentation set (docs/en canonical, docs/vi translation)** | A | C | R | C |
 
 ---
 

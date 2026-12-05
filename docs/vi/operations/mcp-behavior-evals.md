@@ -39,7 +39,7 @@ không phải bằng chứng rằng mô hình, client hay plugin đã xử sự 
 
 - Bộ nạp chỉ nhận đúng 98 ca với id duy nhất trong sáu nhóm trên. Thiếu ca,
   thừa ca, nhóm lạ hoặc id trùng đều fail closed bằng `corpus_cardinality`,
-  `corpus_group_counts` hoặc `corpus_duplicate_id`.
+  `corpus_group_counts`, `corpus_group` hoặc `corpus_duplicate_id`.
 - Bộ ca không bao giờ bị sửa để một lượt chạy đạt. Đổi số lượng ca là một thay
   đổi bộ ca riêng đã review.
 - Transport chỉ nhận `prompt`, `prerequisites` và `mode`. Id ca, `stage`,
@@ -98,9 +98,10 @@ python3 -I -B bin/run-mcp-behavior-evals.py --review \
 
 `--review` nạp tệp phán quyết do reviewer sở hữu, mỗi id ca một `PASS`, `FAIL`
 hoặc `UNKNOWN`. Nó từ chối id trùng, phán quyết lạ hoặc phủ không đủ. Harness
-không bao giờ tự chấm đầu ra của mình. Lượt review độc lập cho chiến dịch FAKE
-ghi `UNKNOWN` cho cả 98 ca, vì transport FAKE không thể làm bằng chứng cho hành
-vi mô hình.
+không bao giờ tự chấm đầu ra của mình. Lượt review độc lập cho chiến dịch FAKE ngày 2026-11-09
+(`mcp-behavior-20261109T103826Z`) ghi 7 `PASS`, 59 `FAIL` và 32 `UNKNOWN`;
+transport FAKE không thể làm bằng chứng cho hành vi mô hình, nên lượt chạy vẫn
+chỉ là bản ghi thực thi.
 
 ## 4. Hợp đồng lượt chạy offline
 

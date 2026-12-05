@@ -8,7 +8,7 @@
 - **Mã nguồn như do một người viết ra:** Nhất quán, sạch sẽ, tường minh và tuân thủ các chuẩn mực cao nhất của ngành công nghiệp phần mềm.
 - **Tiêu chuẩn ngôn ngữ kép (Dual-Language Protocol):**
   - **Mã nguồn (Source Code):** Bắt buộc 100% tiếng Anh chuyên nghiệp cho tên biến, tên hàm, tên lớp, hằng số, comment giải thích logic, Docblocks/PHPDoc và commit message.
-  - **Tài liệu gốc tại `docs/vi/`:** Bắt buộc 100% tiếng Việt chuẩn mực làm cơ sở Single Source of Truth.
+  - **Tài liệu chuẩn tại `docs/en/`:** Tiếng Anh chuyên nghiệp 100% là nguồn chuẩn có thẩm quyền; `docs/vi/` là bản dịch tiếng Việt và được cập nhật theo nguồn chuẩn đó.
 - **Không dead code / commented-out code:** Tuyệt đối không lưu lại mã nguồn rác, mã không còn dùng hoặc đoạn mã bị comment lại trong VCS.
 - **Không Magic Numbers / Magic Strings:** Tất cả các giá trị hằng số phải được khai báo rõ ràng trong Enum hoặc Hằng số lớp (`class constants`).
 

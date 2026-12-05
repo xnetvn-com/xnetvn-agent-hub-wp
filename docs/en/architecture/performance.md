@@ -29,15 +29,15 @@ The complete-request target is `< 55 ms` since 2026-11-09, when the project owne
 
 A like-for-like fresh-connection comparison reduced the 60-tool policy median from 5.128 to 3.731 ms by memoizing only pure validation of an exactly identical option value. Every read still calls `get_option()` for the current site. Changed/corrupt values are rechecked; current capabilities and extension decisions remain live. Source-only review and freshness/corruption tests cover that boundary. The later connection-reuse comparison changes client behavior and is not attributed to the production optimization.
 
-The unknown-key authentication median was 2.668 ms and wrong-secret median 2.705 ms, a ratio of 1.014 across interleaved samples. Both responses remain401 with the same generic body. This supports N-03/N-04 for this configuration; it is not universal constant-time or side-channel proof.
+The unknown-key authentication median was 2.668 ms and wrong-secret median 2.705 ms, a ratio of 1.014 across interleaved samples. Both responses remain 401 with the same generic body. This supports N-03/N-04 for this configuration; it is not universal constant-time or side-channel proof.
 
 ## Shared storage and outage evidence
 
-Ten independent WordPress processes each incremented a shared bucket twenty times: expected200, observed200. A separate WordPress7.1.2 site retained a positive control written by a different process and read zero for the first site's bucket. Cleanup proves backend availability and forced absence before deleting its state. These are real Redis checks, not a filesystem imitation or an in-process mock.
+Ten independent WordPress processes each incremented a shared bucket twenty times: expected 200, observed 200. A separate WordPress 7.1.2 site retained a positive control written by a different process and read zero for the first site's bucket. Cleanup proves backend availability and forced absence before deleting its state. These are real Redis checks, not a filesystem imitation or an in-process mock.
 
-All35 original negative HTTP IDs also passed with persistent cache active, including revocation, role loss, key/IP limits and cached-cookie identity. Controlled backend stop denied a previously permitted request with HTTP500 and no RPC result; restarting Redis restored a successful sixty-tool list. The global object-cache drop-in aborts WordPress before Agent Hub loads, so that500 must not be reported as this plugin's503 unavailable response. Unsupported graceful cache mode is not enabled. Other drop-ins/backends and failover setups are unverified.
+All 35 original negative HTTP IDs also passed with persistent cache active, including revocation, role loss, key/IP limits and cached-cookie identity. Controlled backend stop denied a previously permitted request with HTTP 500 and no RPC result; restarting Redis restored a successful sixty-tool list. The global object-cache drop-in aborts WordPress before Agent Hub loads, so that 500 must not be reported as this plugin's503 unavailable response. Unsupported graceful cache mode is not enabled. Other drop-ins/backends and failover setups are unverified.
 
-The lab uses an integer one-second read timeout. The installed Predis group-flush implementation restores the timeout via `stream_set_timeout(seconds)`; a fractional0.25 value is truncated to0 and caused subsequent reads to fail. Choosing the documented default fixed that lab integration without patching vendor code. An owned sentinel prevents an empty-group flush result from being mistaken for an unavailable operation. Group flush requires explicit support and never falls back to flushing the entire cache.
+The lab uses an integer one-second read timeout. The installed Predis group-flush implementation restores the timeout via `stream_set_timeout(seconds)`; a fractional 0.25 value is truncated to 0 and caused subsequent reads to fail. Choosing the documented default fixed that lab integration without patching vendor code. An owned sentinel prevents an empty-group flush result from being mistaken for an unavailable operation. Group flush requires explicit support and never falls back to flushing the entire cache.
 
 Cache drop-ins were disabled after the checkpoint; temporary users, keys, options, instrumentation and private credential files were removed with ownership/readback checks. Redis itself remains an isolated lab service. No server-wide settings were changed.
 
@@ -49,11 +49,11 @@ The cost of one request is split with the analysis marks of the benchmark MU-plu
 
 Remaining: complete-request performance target, final business-pack/tool/token-size measurements, preservation of the separately measured coverage thresholds, two real client applications, manual accessibility, other backend/host combinations and full milestone acceptance. The original plan's literal N-02 database wording also needs reconciliation with its audit/shared-rate fallback requirements; current evidence proves zero credential-table lookups, not zero application-wide SQL.
 
-Official references verified 2026-10-05: [Redis Object Cache configuration and unsupported graceful mode](https://github.com/rhubarbgroup/redis-cache/blob/develop/README.md), [Redis8.10.2 release](https://github.com/redis/redis/releases/tag/8.10.2), [WordPress atomic cache increment](https://developer.wordpress.org/reference/functions/wp_cache_incr/), [libcurl reset semantics](https://curl.se/libcurl/c/curl_easy_reset.html), [PHP stream timeout arguments](https://www.php.net/manual/en/function.stream-set-timeout.php).
+Official references verified 2026-10-05: [Redis Object Cache configuration and unsupported graceful mode](https://github.com/rhubarbgroup/redis-cache/blob/develop/README.md), [Redis 8.10.2 release](https://github.com/redis/redis/releases/tag/8.10.2), [WordPress atomic cache increment](https://developer.wordpress.org/reference/functions/wp_cache_incr/), [libcurl reset semantics](https://curl.se/libcurl/c/curl_easy_reset.html), [PHP stream timeout arguments](https://www.php.net/manual/en/function.stream-set-timeout.php).
 
 ## Real Content/Media descriptors — 2026-10-08
 
-The real HTTPS Content/Media matrix listed exactly31 tools (5 System,19 Content,7 Media), validated all26 new openWorldHint values and completed the post/media lifecycle outside DIR_TESTDATA. Twenty sequential, bounded, connection-reused tools/list responses contained53,515 logical descriptor bytes; median complete HTTPS latency was58.62245ms and p95 was66.233643ms on the shared one-CPU/512MiB WordPress6.9 fixture. These are complete client-observed HTTP timings, not isolated policy or server dispatch timings. The complete-request 50 ms target was not met (historical, <50 ms>). Samples are not a production capacity claim, and controlled load, cold TLS, tokenizer size and expanded SSRF acceptance remain separate evidence.
+The real HTTPS Content/Media matrix listed exactly 31 tools (5 System, 19 Content, 7 Media), validated all 26 new openWorldHint values and completed the post/media lifecycle outside DIR_TESTDATA. Twenty sequential, bounded, connection-reused tools/list responses contained 53,515 logical descriptor bytes; median complete HTTPS latency was 58.62245ms and p95 was 66.233643ms on the shared one-CPU/512MiB WordPress 6.9 fixture. These are complete client-observed HTTP timings, not isolated policy or server dispatch timings. The complete-request 50 ms target was not met (historical, <50 ms>). Samples are not a production capacity claim, and controlled load, cold TLS, tokenizer size and expanded SSRF acceptance remain separate evidence.
 
 ## Real Users descriptors — 2026-10-10
 
@@ -61,7 +61,7 @@ The managed inventory is now sixty-two tools (5 System, 19 Content, 7 Media, 10 
 
 ## Real Taxonomy descriptors — 2026-10-09
 
-The managed inventory is now fifty tools (5 System,19 Content,7 Media,10 Comments,9 Taxonomy); per-pack counts are asserted by contract and inventory tests. The nine canonical taxonomy definitions contribute2,190 description bytes and10,586 input/output schema bytes (12,776 logical bytes, computed locally from the registered definitions). Added to the previously measured31-tool53,515-byte payload, a fifty-tool list is estimated near66 kilobytes before comments-payload delta and wire framing; bytes are not a tokenizer measurement. Full fifty-tool tools/list timing on real HTTPS remains pending and stays in the remaining gates below.
+The managed inventory is now fifty tools (5 System, 19 Content, 7 Media, 10 Comments, 9 Taxonomy); per-pack counts are asserted by contract and inventory tests. The nine canonical taxonomy definitions contribute 2,190 description bytes and 10,586 input/output schema bytes (12,776 logical bytes, computed locally from the registered definitions). Added to the previously measured 31-tool 53,515-byte payload, a fifty-tool list is estimated near 66 kilobytes before comments-payload delta and wire framing; bytes are not a tokenizer measurement. Full fifty-tool tools/list timing on real HTTPS remains pending and stays in the remaining gates below.
 
 ## Product round 2026-10-21 — measured at revision `20874a3`
 
@@ -78,12 +78,12 @@ same isolation and the same unchanged thresholds.
 | Combined authentication and policy p50 | 7.494 ms | 9.400 ms | 7.059 / 7.097 / 7.081 ms |
 | REST dispatch through response filtering p50 | 12.600 ms | 13.427 ms | 11.502 / 11.518 / 11.500 ms |
 | Complete warmed HTTPS request p50 | 55.868 ms | 79.049 ms | 55.784 / 55.915 / 55.865 ms |
-| Conservative memory bound (peak minus MU-plugin baseline) | 5 509 680 B | 8 705 720 B | 6 170 600 / 6 170 600 / 6 171 048 B |
-| Logical decoded list JSON | 33 191 B | 33 191 B | 33 191 B |
+| Conservative memory bound (peak minus MU-plugin baseline) | 5,509,680 B | 8,705,720 B | 6,170,600 / 6,170,600 / 6,171,048 B |
+| Logical decoded list JSON | 33,191 B | 33,191 B | 33,191 B |
 | Visible tools | 60 | 60 | 60 |
 
 The measured root cause was the eager creation of the adapter MCP server
-with the whole ability catalog on every REST request — 0.272 ms and 32 303 B
+with the whole ability catalog on every REST request — 0.272 ms and 32,303 B
 per advertised tool — and not the ability registration, which costs 0.87 ms
 for 120 abilities. The change builds the server only for the exact MCP route
 and only with the names the presented delegation scope can use, so the
@@ -111,8 +111,8 @@ Sections 3.3 and 8.2.
 | Combined authentication and policy p50 | 7.494 ms | 7.059 / 7.097 / 7.081 ms | 7.038 / 7.055 / 7.158 / 7.108 ms | 4.385 / 4.362 / 4.364 ms |
 | REST dispatch through response filtering p50 | 12.600 ms | 11.502 / 11.518 / 11.500 ms | 11.250 / 11.453 / 11.007 / 11.570 ms | 8.291 / 8.267 / 8.287 ms |
 | Complete warmed HTTPS request p50 | 55.868 ms | 55.784 / 55.915 / 55.865 ms | 55.715 / 55.745 / 55.524 / 55.491 ms | 52.780 / 52.830 / 52.603 ms |
-| Conservative memory bound (peak minus MU-plugin baseline) | 5 509 680 B | 6 170 600 / 6 170 600 / 6 171 048 B | 6 173 448 / 6 173 448 / 6 173 448 / 6 170 824 B | 6 173 448 / 6 173 448 / 6 173 448 B |
-| Logical decoded list JSON | 33 191 B | 33 191 B | 33 191 B | 33 191 B |
+| Conservative memory bound (peak minus MU-plugin baseline) | 5,509,680 B | 6,170,600 / 6,170,600 / 6,171,048 B | 6,173,448 / 6,173,448 / 6,173,448 / 6,170,824 B | 6,173,448 / 6,173,448 / 6,173,448 B |
+| Logical decoded list JSON | 33,191 B | 33,191 B | 33,191 B | 33,191 B |
 | Visible tools | 60 | 60 | 60 | 60 |
 
 The measured root cause of the policy window was the repeated live capability

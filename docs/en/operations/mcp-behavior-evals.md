@@ -40,7 +40,7 @@ in any particular way.
 
 - The loader accepts exactly 98 cases with unique ids in the six groups above.
   A missing case, an extra case, an unknown group or a duplicate id fails
-  closed with `corpus_cardinality`, `corpus_group_counts` or
+  closed with `corpus_cardinality`, `corpus_group_counts`, `corpus_group` or
   `corpus_duplicate_id`.
 - The corpus is never edited to make a run pass. Changing cardinality is a
   separate reviewed corpus change.
@@ -102,8 +102,9 @@ python3 -I -B bin/run-mcp-behavior-evals.py --review \
 `--review` imports a reviewer-owned verdict file with one `PASS`, `FAIL` or
 `UNKNOWN` per case id. It refuses duplicate ids, an unknown verdict or
 incomplete coverage. The harness never grades its own output. The independent
-review of the FAKE campaign recorded `UNKNOWN` for all 98 cases, because a
-FAKE transport cannot evidence model behaviour.
+review of the 2026-11-09 FAKE campaign (`mcp-behavior-20261109T103826Z`)
+recorded 7 `PASS`, 59 `FAIL` and 32 `UNKNOWN`; a FAKE transport cannot
+evidence model behaviour, so the run remains an execution-only record.
 
 ## 4. Offline run contract
 

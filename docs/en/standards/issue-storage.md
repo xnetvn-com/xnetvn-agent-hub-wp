@@ -16,16 +16,16 @@ The store belongs to the main checkout (`git rev-parse --path-format=absolute --
 
 ```
 .local/docs/en/issues/
-├── v0.1/
+├── v1.0/
 │   ├── bugs/
 │   ├── feature_requests/
-│   ├── others/
-│   └── refactor/
-├── .journal.jsonl        write journal (one JSON line per tool write)
-├── .migrated-from        migration provenance
-├── .migration-report.md  per-ticket migration result
-└── .translation-report.md per-ticket translation result
+│   └── others/
+└── .journal.jsonl        write journal (one JSON line per tool write)
 ```
+
+The current tree contains only `v1.0/` and `.journal.jsonl`. The migration
+helper files named in the dated record below are not present in the current
+tree.
 
 ## Rules
 

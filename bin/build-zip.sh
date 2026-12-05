@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# Stage and verify the WordPress release ZIP without publishing it.
+#
+# Runtime paths are copied through an allowlist plus .distignore, Composer
+# installs production dependencies, and bin/verify-zip.sh checks the archive.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 plugin_slug=xnetvn-agent-hub-wp

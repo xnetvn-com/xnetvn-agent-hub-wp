@@ -4,13 +4,13 @@
 
 | Phạm vi | Đã bao phủ / có thể thực thi | Độ bao phủ |
 |---|---:|---:|
-| Toàn bộ 95 tệp PHP production, gồm bootstrap/uninstall |2325 /2795|83.1843%|
-| Domain, kết hợp |63 /67|94.0299%|
-| Auth, kết hợp |387 /429|90.2098%|
-| Policy, kết hợp |48 /53|90.5660%|
-| Domain, chỉ kiểm thử đơn vị |63 /67|94.0299%|
-| Helper Auth thuần, chỉ kiểm thử đơn vị |57 /60|95.0000%|
-| Toàn bộ namespace Auth, chỉ kiểm thử đơn vị |191 /429|44.5221%|
+| Toàn bộ 95 tệp PHP production, gồm bootstrap/uninstall | 2325 / 2795 | 83.1843% |
+| Domain, kết hợp | 63 / 67 | 94.0299% |
+| Auth, kết hợp | 387 / 429 | 90.2098% |
+| Policy, kết hợp | 48 / 53 | 90.5660% |
+| Domain, chỉ kiểm thử đơn vị | 63 / 67 | 94.0299% |
+| Helper Auth thuần, chỉ kiểm thử đơn vị | 57 / 60 | 95.0000% |
+| Toàn bộ namespace Auth, chỉ kiểm thử đơn vị | 191 / 429 | 44.5221% |
 
 Auth thuần gồm FailureReason, GeneratedKey, HeaderExtractor, IssuedKey, KeyGenerator, KeyHasher, ParsedToken, Pepper, StoredKey và TokenParser. Các lớp này không gọi API WordPress; service nền tảng/lưu trữ vẫn thuộc phạm vi Auth kết hợp. Phân biệt này theo yêu cầu PHP thuần của M1-S01 gốc và không loại service đó khỏi độ bao phủ phát hành. Không được báo độ bao phủ đơn vị toàn bộ Auth là 95%.
 

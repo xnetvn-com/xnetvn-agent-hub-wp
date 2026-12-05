@@ -2,7 +2,7 @@
 
 Design authority: ET-01 through ET-16 approved on 2026-10-09 (ADR-0017).
 Implementation is present; complete runtime acceptance and the independent
-security gate remain open. Content (19 tools) and Media (7 tools) are
+security gate remain open. Content (19 tools at the 2026-10-08 amendment; 20 now, including the FR_13 author lookup) and Media (7 tools) are
 implemented under the 2026-10-08 amendment; Comments (10 tools) under
 ADR-0016. Blocks remains planned.
 

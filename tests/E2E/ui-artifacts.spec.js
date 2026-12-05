@@ -1,3 +1,7 @@
+/**
+ * UI-ART artifact scanner self-test: credential-like content, size caps and silent failures.
+ */
+
 const { test, expect } = require('@playwright/test');
 const fs = require('node:fs');
 const path = require('node:path');
