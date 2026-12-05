@@ -48,6 +48,7 @@
 /bin/ @xnetvn-com/devops-team
 /infra/ @xnetvn-com/devops-team
 
-# Tài liệu chính thức (Single Source of Truth)
+# Tài liệu (docs/en là nguồn chuẩn, docs/vi là bản dịch)
+/docs/en/ @xnetvn-com/docs-team
 /docs/vi/ @xnetvn-com/docs-team
 ```

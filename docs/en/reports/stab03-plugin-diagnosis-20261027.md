@@ -14,7 +14,7 @@
 | 2 | 53.112690 ms | 3.112690 ms | 40.898085 | 8.795498 | 11.729598 | 0 | 60 |
 | 3 | 52.907789 ms | 2.907789 ms | 40.775061 | 8.808198 | 11.702498 | 0 | 60 |
 
-All three rounds reported `request_errors=0`, `visible_tools=60` and a payload of 33 191 logical JSON bytes. Five of the six gates pass; `list_http_p50_lt_50_ms` misses in 3 of 3.
+All three rounds reported `request_errors=0`, `visible_tools=60` and a payload of 33,191 logical JSON bytes. Five of the six gates pass; `list_http_p50_lt_50_ms` misses in 3 of 3.
 
 Report file hashes:
 
@@ -47,7 +47,7 @@ The values below are aggregate p50 marks, not a per-sample split; nested phases 
 | `policy_ms` | 0.659300 ms |
 | `ttfb_ms` | 51.663000 ms |
 | `http_ms` | 52.956692 ms |
-| memory peak | 6 173 232 B |
+| memory peak | 6,173,232 B |
 
 ## 3. Attribution
 
@@ -84,7 +84,7 @@ Excluded options (the conclusion of Section 8.2 stands):
 - Reflection into `$component_registry` or `add_mcp_tool()` breaks the encapsulation of the dependency.
 - Calling `register_tools()` after the server is built is impossible: the registry is private and has no getter.
 - Adding records inside `mcp_adapter_tools_list` cannot help: the filter receives already projected records and the build cost is paid earlier.
-- Advertising fewer tools changes the contract and the 33 191-byte payload.
+- Advertising fewer tools changes the contract and the 33,191-byte payload.
 - A persistent tool-object cache would store request-bound objects (abilities, schemas, permissions) outside their request.
 - `create_server()` refuses calls outside `mcp_adapter_init` (`McpAdapter.php:278`); building the server at the first `tools/list` is refused as well.
 

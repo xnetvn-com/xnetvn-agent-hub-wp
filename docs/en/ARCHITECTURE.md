@@ -14,7 +14,7 @@
    - AI Agents receive only the minimum permissions necessary to complete their tasks.
    - Arbitrary code execution, direct SQL queries and server system configuration edits are prohibited.
 3. **Capability Intersection:**
-   - An API key can never grant permissions beyond those of the user who owns it.
+   - A personal API key can never grant permissions beyond those of the user who owns it. An accountless site key has no WordPress user; it is bounded by the site policy and the static machine envelope.
 4. **Defense in Depth:**
    - Each MCP request must pass 7 consecutive control stages: Route Matcher -> Transport/TLS Guard -> Origin Guard -> Authenticator (Token Parsing & HMAC) -> Rate Limiter -> Capability/Policy Engine -> Object-level Authorization.
 
@@ -33,7 +33,7 @@
                                │
 ┌─────────────────────────────────────────────────────────────┐
 │ 2. AUTH & RATE LIMIT LAYER                                 │
-│    - TokenParser: Parse xnv_<key_id>_<secret> syntax        │
+│    - TokenParser: Parse xnv_/xns_ token syntax              │
 │    - KeyHasher & PepperStore: HMAC-SHA256, timing-safe      │
 │    - Authenticator: Create request-local AuthContext       │
 │    - SlidingWindowLimiter: 120 req/min/key, 10 fail/min/ip  │
@@ -52,7 +52,7 @@
 ┌─────────────────────────────────────────────────────────────┐
 │ 4. ABILITY PACKS LAYER                                     │
 │    - SystemPack: 5 system tools (Discovery, Info, Exec)     │
-│    - ContentPack (19): posts, revisions, meta, media links  │
+│    - ContentPack (20): posts, revisions, meta, media links  │
 │    - Taxonomy (9), Media (7), Comments (10), Users (12)     │
 │    - OutputPipeline: Filter data, check Schema, Redaction   │
 └─────────────────────────────────────────────────────────────┘
@@ -75,7 +75,7 @@ The system commits to maintaining the following security boundaries absolutely i
 
 ### 3.1 Route Authentication Boundary (Exact Route Matching)
 - **MCP route (`/wp-json/xnetvn-agent-hub-wp/mcp`):**
-  - Accept only the `Authorization: Bearer` header; tokens use the `xnv_<key_id>_<secret>` format.
+  - Accept only the `Authorization: Bearer` header; tokens use the `xnv_<key_id>_<secret>` personal format or the `xns_<key_id>_<secret>` accountless site format.
   - Reject all requests using session Cookies, even with a valid `wp_rest` nonce. This completely prevents CSRF attacks through the user's browser.
 - **Management REST routes (`/wp-json/xnetvn-agent-hub-wp/v1/*`):**
   - Accept only a logged-in WordPress user's session Cookie + a valid `wp_rest` nonce.

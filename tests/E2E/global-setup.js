@@ -1,3 +1,7 @@
+/**
+ * Playwright global setup: refuse local service startup and synchronise the lab fixture.
+ */
+
 const { execFileSync } = require('node:child_process');
 
 module.exports = async () => {

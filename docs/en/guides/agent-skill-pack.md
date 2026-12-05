@@ -15,12 +15,12 @@ The public skill pack for xNetVN Agent Hub WP: one folder of Markdown that teach
 ## What it covers
 
 - The MCP endpoint, the request headers and the per-request `_meta` block. The primary profile is the sessionless 2026-07-28 revision; the 2025-11-25 legacy handshake is described separately and the two shapes are never mixed.
-- The ability model. The server publishes 62 private abilities in six groups: system (5), content (19), taxonomy (9), media (7), comments (10) and users (12). The four tiers total read 27, write 24, destructive 5 and admin 6, and each tier carries its own confirmation rule.
+- The ability model. The server publishes 63 private abilities in six groups: system (5), content (20), taxonomy (9), media (7), comments (10) and users (12). The four tiers total read 28 (including the policy-bound `execute-ability`), write 24, destructive 5 and admin 6, and each tier carries its own confirmation rule.
 - The canonical name and the wire name, and the discovery sequence that reads the session, the visible tools and one input schema before a call.
 - The safety contract: human confirmation, untrusted site content, no secret printing, no scope widening, reconciliation before retry, and verification by reading the object back.
 - The error and reconciliation rules for 400, 401, 403, 429, tool-level failures and uncertain mutations.
 
-The 62 ability names stay in the [ability catalog](../architecture/ability-catalog.md); this guide links to them and does not repeat the catalog.
+The 63 ability names stay in the [ability catalog](../architecture/ability-catalog.md); this guide links to them and does not repeat the catalog.
 
 ## Before you start
 

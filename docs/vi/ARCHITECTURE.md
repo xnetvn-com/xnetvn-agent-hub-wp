@@ -14,7 +14,7 @@
    - AI Agent chỉ được cấp quyền tối thiểu cần thiết để hoàn thành nhiệm vụ.
    - Không cho phép thực thi mã nguồn tự do, truy vấn SQL trực tiếp hoặc chỉnh sửa cấu hình hệ thống máy chủ.
 3. **Phân Quyền Giao Thoa (Capability Intersection):**
-   - Khóa API không bao giờ có thể cấp quyền vượt quá quyền hạn của chính người dùng sở hữu khóa đó.
+   - Khóa API cá nhân không bao giờ có thể cấp quyền vượt quá quyền hạn của chính người dùng sở hữu khóa đó. Khóa máy theo website không gắn với tài khoản WordPress; nó bị giới hạn bởi chính sách site và envelope máy tĩnh.
 4. **Phòng Thủ Đa Tầng (Defense in Depth):**
    - Mỗi yêu cầu MCP phải vượt qua 7 vòng kiểm soát liên tiếp: Route Matcher -> Transport/TLS Guard -> Origin Guard -> Authenticator (Token Parsing & HMAC) -> Rate Limiter -> Capability/Policy Engine -> Object-level Authorization.
 
@@ -33,7 +33,7 @@
                                │
 ┌─────────────────────────────────────────────────────────────┐
 │ 2. TẦNG XÁC THỰC & GIỚI HẠN (AUTH & RATE LIMIT LAYER)       │
-│    - TokenParser: Phân tích cú pháp xnv_<key_id>_<secret>   │
+│    - TokenParser: Phân tích cú pháp xnv_/xns_               │
 │    - KeyHasher & PepperStore: HMAC-SHA256, timing-safe      │
 │    - Authenticator: Sinh AuthContext request-local          │
 │    - SlidingWindowLimiter: 120 req/min/key, 10 fail/min/ip  │
@@ -52,7 +52,7 @@
 ┌─────────────────────────────────────────────────────────────┐
 │ 4. TẦNG GÓI CHỨC NĂNG (ABILITY PACKS)                       │
 │    - SystemPack: 5 công cụ hệ thống (Discovery, Info, Exec) │
-│    - ContentPack (19): bài viết, bản sửa đổi, meta, media   │
+│    - ContentPack (20): bài viết, bản sửa đổi, meta, media   │
 │    - Taxonomy (9), Media (7), Comments (10), Users (12)     │
 │    - OutputPipeline: Lọc dữ liệu, kiểm tra Schema, Redaction│
 └─────────────────────────────────────────────────────────────┘
@@ -75,7 +75,7 @@ Hệ thống cam kết duy trì tuyệt đối các ranh giới bảo mật sau 
 
 ### 3.1 Ranh Giới Xác Thực Tuyến Đường (Exact Route Matching)
 - **Tuyến MCP (`/wp-json/xnetvn-agent-hub-wp/mcp`):**
-  - Chỉ chấp nhận header `Authorization: Bearer`; token có dạng `xnv_<key_id>_<secret>`.
+  - Chỉ chấp nhận header `Authorization: Bearer`; token có dạng `xnv_<key_id>_<secret>` cho khóa cá nhân hoặc `xns_<key_id>_<secret>` cho khóa máy theo website.
   - Từ chối mọi yêu cầu sử dụng Cookie session, ngay cả khi có `wp_rest` nonce hợp lệ. Điều này ngăn chặn hoàn toàn tấn công CSRF thông qua trình duyệt người dùng.
 - **Tuyến Quản Trị REST (`/wp-json/xnetvn-agent-hub-wp/v1/*`):**
   - Chỉ chấp nhận Cookie phiên người dùng đăng nhập WordPress + `wp_rest` nonce hợp lệ.

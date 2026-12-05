@@ -65,7 +65,7 @@ sequenceDiagram
     REST->>REST: Authenticate Cookie & Check wp_rest Nonce
     REST->>Lock: Request exclusive user lock (WpOwnerLock)
     alt Unable to Acquire Lock
-        Lock-->>Admin: Return 409 Conflict (Operation in progress)
+        Lock-->>Admin: Return 503 unavailable (operation in progress)
     else Lock Acquired
         Lock->>Service: Rotate key
         Service->>DB: Start mysqli BEGIN TRANSACTION

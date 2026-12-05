@@ -7,14 +7,14 @@
 ## 1. Công Việc Định Kỳ Của Quản Trị Viên
 
 ### 1.1 Quản Lý & Giám Sát Khóa API
-- Định kỳ hàng tuần, truy cập **Agent Hub → API Keys**:
+- Định kỳ hàng tuần, truy cập **Agent Hub → Keys (Khóa)**:
   - Rà soát danh sách các khóa API đang hoạt động (`active`).
   - Thu hồi các khóa không còn sử dụng hoặc thuộc về nhân sự đã luân chuyển công tác.
   - Kiểm tra cột **Lần cuối sử dụng (Last Used)** để phát hiện các khóa bất thường.
   - Nhắc nhở người dùng thực hiện xoay vòng khóa (Rotate) đối với các khóa sắp hết hạn (hệ thống tự động gửi email thông báo trước 7 ngày).
 
 ### 1.2 Giám Sát Nhật Ký Kiểm Toán (Audit Trail)
-- Truy cập **Agent Hub → Nhật ký (Audit Logs)**:
+- Truy cập **Agent Hub → Activity (Nhật ký hoạt động)**:
   - Lọc theo kết quả `denied` để phát hiện các nỗ lực xâm nhập hoặc token sai.
   - Kiểm tra tần suất yêu cầu từ các IP lạ.
   - Đảm bảo tiến trình dọn dẹp nhật ký (`Retention`) hoạt động đều đặn để dung lượng bảng không vượt quá ngưỡng cho phép.
@@ -49,6 +49,6 @@ Nếu phát hiện cơ sở dữ liệu bị lộ lọt và cần vô hiệu hó
    ```bash
    wp option delete xnetvn_agent_hub_wp_pepper
    ```
-3. Khởi động lại hoặc kích hoạt lại plugin. Plugin sẽ tự động sinh một mã Pepper ngẫu nhiên 32-byte hoàn toàn mới.
+3. Ở yêu cầu xác thực MCP kế tiếp, plugin sinh một mã Pepper ngẫu nhiên 32-byte hoàn toàn mới vì option đã mất. Chỉ tải trang hoặc khởi động lại plugin thì chưa sinh Pepper.
 4. **Kết quả:** Toàn bộ các khóa API hiện tại sẽ lập tức trở nên vô hiệu (khi đối chiếu HMAC sẽ không khớp), bảo vệ an toàn cho website ngay lập tức.
 5. Thông báo cho người dùng tạo khóa API mới để tiếp tục sử dụng.

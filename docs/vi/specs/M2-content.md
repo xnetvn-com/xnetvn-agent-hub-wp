@@ -1,6 +1,6 @@
 # M2 — Nội dung, taxonomy và block
 
-Trạng thái: Content đã được hiện thực theo phê duyệt ngày 2026-10-08; nghiệm thu chạy thật đầy đủ và rà soát bảo mật M1 độc lập vẫn mở. Taxonomy và Blocks vẫn trong kế hoạch. Giữ danh mục 32 tool của milestone; tính năng này chỉ triển khai 19 tool nội dung.
+Trạng thái: Content đã được hiện thực theo phê duyệt ngày 2026-10-08 và nay có 20 tool sau khi FR_13 thêm `list-content-authors`; nghiệm thu chạy thật đầy đủ và rà soát bảo mật M1 độc lập vẫn mở. Taxonomy đã được hiện thực theo ADR-0017; Blocks vẫn trong kế hoạch. Giữ danh mục 32 tool của milestone.
 
 ## Thẩm quyền và ranh giới
 

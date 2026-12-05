@@ -1,6 +1,6 @@
 # Vận hành và ranh giới xác minh
 
-Lõi triển khai sáu pack ability riêng tư (62 tool), xác thực có scope, quản lý thông tin xác thực, kiểm toán/quyền riêng tư và trang hồ sơ/quản trị. Nghiệm thu runtime đầy đủ và các cột mốc sau vẫn còn mở. Một phần kiểm tra đạt không xác lập mức sẵn sàng production.
+Lõi triển khai sáu pack ability riêng tư (63 tool), xác thực có scope, quản lý thông tin xác thực, kiểm toán/quyền riêng tư và trang hồ sơ/quản trị. Nghiệm thu runtime đầy đủ và các cột mốc sau vẫn còn mở. Một phần kiểm tra đạt không xác lập mức sẵn sàng production.
 
 ## Khóa
 

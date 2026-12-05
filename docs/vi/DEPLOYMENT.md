@@ -27,8 +27,8 @@ Script `bin/build-zip.sh` sẽ thực hiện:
 1. Tạo thư mục tạm và sao chép mã nguồn sạch.
 2. Chạy `composer install --no-dev --optimize-autoloader` để chỉ đóng gói thư viện runtime.
 3. Loại bỏ toàn bộ tệp phát triển: `.git`, `tests/`, `infra/`, `.github/`, cấu hình linter, v.v.
-4. Đóng gói thành tệp `xnetvn-agent-hub-wp-v[VERSION].zip`.
-5. Chạy `bin/verify-zip.sh` để kiểm tra tính toàn vẹn và dung lượng tệp.
+4. Đóng gói thành tệp `xnetvn-agent-hub-wp-[VERSION].zip`.
+5. Chạy `bin/verify-zip.sh` để kiểm tra các tệp runtime bắt buộc và các đường dẫn phát triển bị loại trừ.
 
 ---
 
@@ -96,15 +96,16 @@ RewriteRule ^ - [E=HTTP_AUTHORIZATION:%1]
 Khi website đặt sau CDN hoặc Proxy trung gian:
 1. Vào trang quản trị WordPress: **Agent Hub → Cài đặt**.
 2. Thêm danh sách IP của CDN/Proxy vào mục **"Dải IP Proxy Tin Cậy" (Trusted Proxy CIDRs)**.
-3. Chọn tiêu đề chứa IP gốc (ví dụ: `HTTP_CF_CONNECTING_IP` cho Cloudflare hoặc `HTTP_X_FORWARDED_FOR`).
-4. Plugin sẽ chỉ chấp nhận xác thực HTTPS và IP thực khi yêu cầu đến từ dải IP proxy được cho phép.
+3. Bật `X-Forwarded-Proto` làm tiêu đề proxy tin cậy. Đây là tiêu đề chuyển tiếp duy nhất plugin chấp nhận; `HTTP_CF_CONNECTING_IP` và `HTTP_X_FORWARDED_FOR` bị từ chối.
+4. Plugin chỉ chấp nhận xác nhận HTTPS khi yêu cầu đến từ dải IP proxy được cho phép. Plugin không lấy IP client từ header chuyển tiếp; nó dùng địa chỉ peer của socket.
 
 ---
 
 ## 4. Kế Hoạch Sao Lưu & Khôi Phục (Backup & Rollback)
 
 ### 4.1 Dữ Liệu Cần Sao Lưu
-- Bảng `wp_xnetvn_agent_hub_wp_keys`: Chứa danh sách khóa API của người dùng.
+- Bảng `wp_xnetvn_agent_hub_wp_keys`: Chứa danh sách khóa API cá nhân của người dùng.
+- Bảng `wp_xnetvn_agent_hub_wp_site_keys`: Chứa khóa máy theo website, không gắn tài khoản.
 - Bảng `wp_xnetvn_agent_hub_wp_audit`: Chứa nhật ký kiểm toán.
 - Option `xnetvn_agent_hub_wp_pepper`: Chứa khóa Pepper bí mật của site. **Mất khóa Pepper này sẽ khiến toàn bộ các khóa API hiện có không thể giải mã/xác thực được!**
 - Option `xnetvn_agent_hub_wp_settings`: Cấu hình toàn site.

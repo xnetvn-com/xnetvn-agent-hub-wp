@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Verify a staged release ZIP: required runtime files present, development files absent.
 set -euo pipefail
 archive=${1:?Pass the release ZIP path.}
 entries=$(unzip -Z1 "$archive")

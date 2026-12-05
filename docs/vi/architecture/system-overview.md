@@ -46,7 +46,7 @@ Hệ thống được tổ chức theo các phân hệ nghiệp vụ độc lậ
 ### 2.2 Phân Hệ MCP Gateway & Abilities (`src/Mcp/`, `src/Abilities/`)
 - **`ServerGateway`:** Điểm duy nhất trong toàn bộ plugin tương tác với plugin bên ngoài `mcp-adapter`. Đóng gói chuyển đổi giao thức mạng sang lời gọi Ability nội bộ.
 - **`Registry`:** Quản lý kho danh mục Abilities được phép, đăng ký các Ability Pack và áp dụng chính sách phân quyền.
-- **`OutputPipeline`:** Chuỗi xử lý đầu ra: loại bỏ trường nhạy cảm, ẩn thông tin PII, định dạng text (`rendered` / `raw`) và xác thực lại tính toàn vẹn với JSON Schema.
+- **`OutputPipeline`:** Chuỗi xử lý đầu ra: loại bỏ các tên thuộc tính nhạy cảm cố định, giới hạn đầu ra đã mã hóa theo trần byte đã cấu hình và xác thực lại kết quả với JSON Schema. Các projection của pack như `PostProjection` tạo text `rendered` / `raw`.
 
 ### 2.3 Phân Hệ Chính Sách & Đánh Giá Quyền (`src/Policy/`)
 - **`TierResolver`:** Phân giải và so sánh các cấp độ rủi ro (`read` < `write` < `destructive` < `admin`).

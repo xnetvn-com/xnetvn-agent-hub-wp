@@ -41,12 +41,13 @@ As AI Agent models (such as Claude Desktop, Cursor, OpenAI Agents, etc.) develop
 
 ## ✨ Key Features
 
-- **User-Owned API Keys:**
-  - API keys in `xnv_<key_id>_<secret>` format (60 characters, Base32 + Base64URL).
+- **Personal and Site API Keys:**
+  - Personal API keys in `xnv_<key_id>_<secret>` format and accountless site keys in `xns_<key_id>_<secret>` format (60 characters, Base32 + Base64URL).
   - Hashing using `HMAC-SHA256` combined with an independent 32-byte Pepper for each website.
   - Secrets appear only 1 time when issued or rotated (rotation).
 - **Capability Intersection:**
-  - Actual Agent permissions are the intersection: $\text{User Permissions} \cap \text{Key Scope} \cap \text{Site Ceiling} \cap \text{Toolset}$
+  - For personal keys, actual Agent permissions are the intersection: $\text{User Permissions} \cap \text{Key Scope} \cap \text{Site Ceiling} \cap \text{Toolset}$
+  - Site keys skip the user term and are bounded by the site ceiling, the key scope and the static machine envelope.
   - Risk Tiers: `read` < `write` < `destructive` < `admin` (the default site ceiling is `destructive`; `admin` is disabled by default).
 - **Route & Authentication Separation (Transport Separation):**
   - MCP route (`/wp-json/xnetvn-agent-hub-wp/mcp`): Accepts only Bearer Tokens, rejects all Cookies.
@@ -67,8 +68,8 @@ As AI Agent models (such as Claude Desktop, Cursor, OpenAI Agents, etc.) develop
   3. `xnetvn/discover-abilities`: Discover available tools.
   4. `xnetvn/get-ability-info`: Retrieve the detailed JSON Schema of a specific tool.
   5. `xnetvn/execute-ability`: Delegate execution of an allowed tool with strict schema enforcement.
-- **Implemented business packs (57 tools beyond the system set):**
-  - **Content (19):** posts, revisions, metadata, featured media, sticky state, bulk updates and search.
+- **Implemented business packs (58 tools beyond the system set):**
+  - **Content (20):** posts, revisions, metadata, featured media, sticky state, bulk updates, search and eligible-author lookup.
   - **Taxonomy (9):** taxonomies, terms, assignment and bounded bulk operations.
   - **Media (7):** listing, reading, updating, URL/data upload, limits and deletion.
   - **Comments (10):** reading, creation, replies, editing, moderation, bulk moderation and permanent deletion.
@@ -160,8 +161,8 @@ See [Installation Documentation (INSTALL.md)](INSTALL.md) for detailed instructi
 ## 🔑 API Key Management (API Keys)
 
 1. Log in to WordPress administration with an account having `edit_posts` or higher permissions.
-2. Navigate to your **Profile** or **Agent Hub → API Keys**.
-3. Click **"Create New Key"**:
+2. Navigate to your **Profile** or **Agent Hub → Keys**.
+3. Click **Create key**:
    - Give the key a memorable name.
    - Select the maximum risk tier (`read`, `write`, `destructive`).
    - Select allowed toolsets (`system`, `content`,...).

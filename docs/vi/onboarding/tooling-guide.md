@@ -48,7 +48,7 @@ composer build
 - **`bin/make-pot.sh`:**  
   Trích xuất toàn bộ các chuỗi bản địa hóa đa ngôn ngữ từ mã nguồn PHP và JavaScript ra tệp `languages/xnetvn-agent-hub-wp.pot`.
 - **`bin/test-integration.sh`:**  
-  Script khởi chạy môi trường kiểm thử tích hợp tự động với WordPress database.
+  Script chạy ma trận kiểm thử tích hợp qua lab dùng chung; nó không khởi chạy môi trường.
 
 ---
 

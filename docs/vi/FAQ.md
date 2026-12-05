@@ -8,7 +8,7 @@
 **Trả lời:**  
 WordPress REST API được thiết kế cho các ứng dụng web thông thường sử dụng Cookie hoặc Application Passwords với quyền hạn bằng đúng quyền của người dùng. Trong khi đó, **xNetVN Agent Hub**:
 1. Chuẩn hóa giao thức theo chuẩn **Model Context Protocol (MCP)** dành riêng cho AI Agents.
-2. Cung cấp cơ chế **Khóa API sở hữu cá nhân (User-Owned API Keys)** với khả năng giới hạn phạm vi hạt mịn (Scope narrowing), giới hạn trần rủi ro (`read`, `write`, `destructive`) và giới hạn theo từng bộ công cụ (Toolsets).
+2. Cung cấp **khóa API cá nhân** (`xnv_`) và **khóa máy theo website không gắn tài khoản** (`xns_`) với khả năng giới hạn phạm vi hạt mịn (Scope narrowing), giới hạn trần rủi ro (`read`, `write`, `destructive`) và giới hạn theo từng bộ công cụ (Toolsets).
 3. Tách biệt hoàn toàn xác thực: Tuyến MCP **chỉ nhận Bearer Token** và từ chối Cookie để triệt tiêu nguy cơ CSRF.
 4. Tích hợp sẵn bộ lọc dữ liệu nhạy cảm (Output Pipeline), giới hạn tần suất trượt và nhật ký kiểm toán không lưu secret.
 

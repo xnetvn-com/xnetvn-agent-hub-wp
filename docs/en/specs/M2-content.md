@@ -1,6 +1,6 @@
 # M2 — Content, taxonomy and blocks
 
-Status: Content implementation is present under the approved 2026-10-08 amendment; complete runtime acceptance and independent M1 security review remain open. Taxonomy and Blocks remain planned. The original 32-tool milestone roster is retained; this feature implements its 19 content tools only.
+Status: Content implementation is present under the approved 2026-10-08 amendment and now carries 20 tools after FR_13 added `list-content-authors`; complete runtime acceptance and independent M1 security review remain open. Taxonomy is implemented under ADR-0017; Blocks remains planned. The original 32-tool milestone roster is retained.
 
 ## Authority and boundaries
 
@@ -18,7 +18,7 @@ Default `content_format=rendered`; allowed formats are raw/rendered/excerpt. Req
 
 ## S02 — Content pack
 
-Toolset `content`; visibility defaults to `edit_posts` while object/type-specific checks remain authoritative. Read/write/destructive tiers below are frozen. Input schemas reject unknown fields. Collection page>=1, per_page1..100, bulk IDs1..50 by default, positive object IDs, bounded strings and ISO8601 timestamps are mandatory. Creation defaults to draft; omission in update means preserve the existing field.
+Toolset `content`; visibility defaults to `edit_posts` while object/type-specific checks remain authoritative. Read/write/destructive tiers below are frozen. Input schemas reject unknown fields. Collection page>=1, per_page 1..100, bulk IDs 1..50 by default, positive object IDs, bounded strings and ISO8601 timestamps are mandatory. Creation defaults to draft; omission in update means preserve the existing field.
 
 | Ability | Tier | Backing and additional checks | Logical output |
 |---|---|---|---|
@@ -62,16 +62,16 @@ Parsing/validation/rendering bounds input bytes, nesting depth and block/node co
 
 ## Acceptance matrix and sequence
 
-1. Add failing helper contracts and remote integration fixtures for Editor, Author, Contributor, unavailable route/ID,403/404 and forbidden raw context. Implement the helper and prove private output projection.
+1. Add failing helper contracts and remote integration fixtures for Editor, Author, Contributor, unavailable route/ID, 403/404 and forbidden raw context. Implement the helper and prove private output projection.
 2. Implement thin content slices in table order, each with reused pack contract, valid action, missing permission, missing ID and invalid-schema cases. Test custom REST-enabled types and type mismatches, Author vs another owner's post, Contributor publish/future refusal, terms/media checks and registered/unregistered meta.
 3. Test duplicate and bulk partial outcomes,>50 items, revision-parent swaps, raw-data access, invalid status/date/order fields, KSES preservation and destructive-key tier denial.
 4. Implement taxonomy with hierarchical/non-hierarchical/default-term/assignment role matrices. Implement blocks with paragraph/heading, unknown name/schema, deep nesting, dynamic rendering budgets and script sanitization.
-5. Run the approved remote fixtures on WordPress6.9 and7.1.2, source quality/coverage gates, production ZIP and Plugin Check. Exercise a real MCP client creating/updating/deleting permitted content and denying cross-owner mutations. Measure tools/list with all three packs enabled and retain M1 security regressions.
+5. Run the approved remote fixtures on WordPress 6.9 and 7.1.2, source quality/coverage gates, production ZIP and Plugin Check. Exercise a real MCP client creating/updating/deleting permitted content and denying cross-owner mutations. Measure tools/list with all three packs enabled and retain M1 security regressions.
 6. Update catalog/controller coverage, operations/changelog and milestone report. Mark M2 accepted only when all required evidence exists; hosted CI, production and publishing remain separate gates.
 
 ## Verified official sources
 
-Verified2026-10-05 with current official references and the downloaded6.9 core source: [internal REST dispatch](https://developer.wordpress.org/reference/functions/rest_do_request/), [Posts REST schema and routes](https://developer.wordpress.org/rest-api/reference/posts/), [revision restoration](https://developer.wordpress.org/reference/functions/wp_restore_post_revision/), [reusable-block REST controller](https://developer.wordpress.org/rest-api/reference/blocks/). Runtime controller/schema discovery on both approved remote fixtures is required before coding controller-specific assumptions.
+Verified 2026-10-05 with current official references and the downloaded 6.9 core source: [internal REST dispatch](https://developer.wordpress.org/reference/functions/rest_do_request/), [Posts REST schema and routes](https://developer.wordpress.org/rest-api/reference/posts/), [revision restoration](https://developer.wordpress.org/reference/functions/wp_restore_post_revision/), [reusable-block REST controller](https://developer.wordpress.org/rest-api/reference/blocks/). Runtime controller/schema discovery on both approved remote fixtures is required before coding controller-specific assumptions.
 
 ## Approved content/media amendment (2026-10-08)
 

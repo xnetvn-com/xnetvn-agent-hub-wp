@@ -48,7 +48,7 @@ composer build
 - **`bin/make-pot.sh`:**  
   Extracts all localization strings from PHP and JavaScript source into `languages/xnetvn-agent-hub-wp.pot`.
 - **`bin/test-integration.sh`:**  
-  Script that starts the automated integration testing environment with a WordPress database.
+  Script that runs the integration test matrix through the shared lab; it does not start the environment.
 
 ---
 

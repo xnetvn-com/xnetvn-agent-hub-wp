@@ -59,7 +59,7 @@ Build a gold-standard MCP Server platform for the entire WordPress ecosystem, en
 
 ### Milestone 2: Content, Taxonomy & Blocks (M2 - Content, Taxonomy, Blocks) — [IN PROGRESS 🔄]
 - [ ] Build the `RestBackedAbility` helper for safe internal calls through `rest_do_request()`.
-- [x] Implement `ContentPack` (19 abilities; acceptance pending):
+- [x] Implement `ContentPack` (20 abilities; acceptance pending):
   - List post types and statuses (`list-post-types`, `list-post-statuses`).
   - Read, search and filter post lists (`list-posts`, `get-post`, `search-content`).
   - Create, update, trash, restore and permanently delete posts (`create-post`, `update-post`, `trash-post`, `restore-post`, `delete-post`).

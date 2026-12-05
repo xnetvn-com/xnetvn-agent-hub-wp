@@ -1,3 +1,7 @@
+/**
+ * Remote-lab Playwright configuration: restricted to this project's lab hosts.
+ */
+
 const { defineConfig } = require('@playwright/test');
 const base = require('./playwright.config');
 

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Run WP-CLI against one lab site with its table prefix and domain applied.
+#
+# Usage: run-wp.sh <wp69|wp71> -- <wp-cli arguments>
 set -euo pipefail
 site="${1:?Select wp69 or wp71}"
 shift

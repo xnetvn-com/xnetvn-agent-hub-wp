@@ -8,7 +8,8 @@
 
 Để có thể khôi phục 100% hoạt động của plugin xNetVN Agent Hub WP mà không làm mất khóa của người dùng:
 1. **Bảng Cơ Sở Dữ Liệu:**
-   - `{$wpdb->prefix}xnetvn_agent_hub_wp_keys`: Chứa thông tin khóa API và mã băm.
+   - `{$wpdb->prefix}xnetvn_agent_hub_wp_keys`: Chứa thông tin khóa API cá nhân và mã băm.
+   - `{$wpdb->prefix}xnetvn_agent_hub_wp_site_keys`: Chứa khóa máy theo website, không gắn tài khoản.
    - `{$wpdb->prefix}xnetvn_agent_hub_wp_audit`: Chứa nhật ký kiểm toán.
 2. **Các Bản Ghi Tùy Chọn trong bảng `wp_options`:**
    - `xnetvn_agent_hub_wp_pepper`: **Tối quan trọng.** Nếu mất giá trị này, toàn bộ các khóa API hiện tại sẽ không thể xác thực được.
@@ -38,6 +39,7 @@ echo "Bắt đầu sao lưu các bảng xNetVN Agent Hub..."
 # 1. Sao lưu các bảng dữ liệu chuyên biệt
 mysqldump -u "$DB_USER" -p"$DB_PASS" "$DB_NAME" \
   "${WP_PREFIX}xnetvn_agent_hub_wp_keys" \
+  "${WP_PREFIX}xnetvn_agent_hub_wp_site_keys" \
   "${WP_PREFIX}xnetvn_agent_hub_wp_audit" \
   > "$BACKUP_DIR/tables_backup.sql"
 

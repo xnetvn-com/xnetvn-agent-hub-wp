@@ -65,7 +65,7 @@ sequenceDiagram
     REST->>REST: Xác thực Cookie & Kiểm tra wp_rest Nonce
     REST->>Lock: Yêu cầu khóa độc quyền người dùng (WpOwnerLock)
     alt Không lấy được khóa
-        Lock-->>Admin: Phản hồi 409 Conflict (Thao tác đang diễn ra)
+        Lock-->>Admin: Phản hồi 503 unavailable (thao tác đang diễn ra)
     else Khóa thành công
         Lock->>Service: Thực hiện xoay vòng khóa
         Service->>DB: Khởi động giao dịch mysqli BEGIN TRANSACTION

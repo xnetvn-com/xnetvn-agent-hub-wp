@@ -13,7 +13,7 @@ Require mcp-adapter as a plugin and gate MCP to >=0.7.0 <0.8.0 after the complet
 
 ## Consequences
 
-The plugin must remain loadable with a diagnostic when adapter compatibility fails. Installed0.7.0 accepted a private custom-server ability; Inspector2.9 listed and called it over STDIO and listed it in modern protocol mode. Hook signatures and runtime version are recorded in adapter-notes.md. Realm-only401 triggers Inspector OAuth fallback; document this behavior for key-only clients. Product-key HTTP, other clients and production remain separate unverified gates.
+The plugin must remain loadable with a diagnostic when adapter compatibility fails. Installed 0.7.0 accepted a private custom-server ability; Inspector 2.9 listed and called it over STDIO and listed it in modern protocol mode. Hook signatures and runtime version are recorded in adapter-notes.md. Realm-only 401 triggers Inspector OAuth fallback; document this behavior for key-only clients. Product-key HTTP, other clients and production remain separate unverified gates.
 
 ## Alternatives considered
 

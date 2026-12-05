@@ -61,8 +61,9 @@ frozen-baseline checkpoint of **2026-10-05** in
 [docs/en/reports/M1-60-tools.json](../reports/M1-60-tools.json))
 is a **different measurement run** on the same pinned baseline, and this
 document does **not** replace it. The two runs disagree on the verdict: the
-2026-10-05 checkpoint met 4 of the 6 original gates (policy p50 3.714 ms, HTTP
-p50 55.868 ms, memory max 5.254 MiB), while the 2026-10-20 run met 2 of 6
+2026-10-05 checkpoint met 4 of the 6 original gates (auth, policy, dispatch and
+memory); HTTP p50 55.868 ms failed the <50 ms gate and the combined auth+policy
+p50 7.562 ms failed the <5 ms gate, while the 2026-10-20 run met 2 of 6
 (Section 3). Both are kept as they are: neither supersedes the other until the
 gap between them is explained.
 
@@ -134,7 +135,7 @@ procedure and the same unchanged thresholds on the same lab; the run ids are
 `perf-f1-20261021-0445z`, `perf-f2-20261021-0445z` and
 `perf-f3-20261021-0445z`, with a pre-change baseline round
 `perf-base-20261021-0400z` measured on the same day. Every run reported
-`request_errors: 0`, 60 visible tools and 33 191 logical JSON bytes, so the
+`request_errors: 0`, 60 visible tools and 33,191 logical JSON bytes, so the
 advertised payload, the tool count and the denial results are unchanged. The
 change removes the eager build of the adapter MCP server on every REST
 request and the repeated per-tool site setting reads; the measured root cause
@@ -148,7 +149,7 @@ and the same unchanged thresholds on the same lab; the run ids are
 `local-20261022T055048Z`, `local-20261022T055256Z` and
 `local-20261022T055457Z`, with four pre-change rounds of the same day
 (`local-20261022T045956Z` … `local-20261022T051346Z`) measured on the same
-stack. Every run reported `request_errors: 0`, 60 visible tools and 33 191
+stack. Every run reported `request_errors: 0`, 60 visible tools and 33,191
 logical JSON bytes, so the advertised payload, the tool count and the denial
 results are unchanged. One live capability decision per user, capability and
 object inside one advertised tool list round brings the policy median to
@@ -168,7 +169,7 @@ sha256 `ac9bc801a372857522cb50fd0320e9eb5b719c8d718e9099add8210cb6e1d1ec`,
 the same `flock`/`trap` procedure and the same unchanged thresholds; the run
 ids are `local-20261026T225819Z`, `local-20261026T225910Z` and
 `local-20261026T225952Z`. Every round reported `request_errors: 0`, 60
-visible tools and 33 191 logical JSON bytes, so the advertised payload, the
+visible tools and 33,191 logical JSON bytes, so the advertised payload, the
 tool count and the denial results are unchanged. The complete-HTTPS median is
 53.465 / 53.374 / 53.359 ms, i.e. 3.465 / 3.374 / 3.359 ms above the original
 `< 50 ms` threshold, while the other five gates pass in all three rounds:
@@ -187,7 +188,7 @@ ran the same wp69 cache-on procedure three times at revision
 `536873f1ad73f774f4cf0417b640ebb8247caeb4`, with the same benchmark sha256
 `ac9bc801a372857522cb50fd0320e9eb5b719c8d718e9099add8210cb6e1d1ec` and
 adapter `0.7.0`; the run id is `20261031T0602Z`. Every round reported
-`request_errors: 0`, 60 visible tools and 33 191 logical JSON bytes. The
+`request_errors: 0`, 60 visible tools and 33,191 logical JSON bytes. The
 complete-HTTPS median is 52.957 / 53.113 / 52.908 ms, i.e. 2.957 / 3.113 /
 2.908 ms above the original threshold, while the other five gates pass in all
 three rounds. The adapter build alone is 11.72 ms; the plugin-only candidates
@@ -286,8 +287,9 @@ Noise sources that the isolated run did remove, and the ones it did not:
 
 1. The **caller** enables the owned cache fixture with
    `infra/remote/cache-fixture.sh enable wp69` —
-   `infra/remote/run-benchmark.sh` does not enable the cache, it only
-   refuses to run without the persistent cache — then runs
+   `infra/remote/run-benchmark.sh` does not enable the cache and does not
+   check it; `tests/E2E/benchmark.php` refuses to run when the persistent
+   cache is absent — then runs
    `infra/remote/run-benchmark.sh` unmodified on wp69, and disables the fixture
    again with `infra/remote/cache-fixture.sh disable wp69`; run no other suite
    in the same lab namespace during measurement.
@@ -321,14 +323,14 @@ Noise sources that the isolated run did remove, and the ones it did not:
 
 The rollback position is: **keep the original gates and record shared-lab
 numbers only**. No new threshold replaces a gate in `tests/E2E/benchmark.php`
-(lines 260-265) as a result of shared-lab noise. This position is historical:
+(lines 267-272) as a result of shared-lab noise. This position is historical:
 the separate 2026-11-09 owner requirement change above revises only the
 complete-HTTPS p50 budget and is not a response to shared-lab noise.
 
 The following are prohibited:
 
 - Editing any threshold in `ISSUE_v0.1_2026-10-16_06`.
-- Editing any gate in `tests/E2E/benchmark.php` (including lines 260-265)
+- Editing any gate in `tests/E2E/benchmark.php` (including lines 267-272)
   to make a gate pass.
 - Reading shared-lab numbers as production load commitments.
 - Reading the shared-lab numbers of Section 3 as a measurement of this ticket:

@@ -12,12 +12,12 @@
 - [ ] Read [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) and [CONTRIBUTING.md](../CONTRIBUTING.md).
 - [ ] Read [standards/coding-standards.md](../standards/coding-standards.md) to understand the coding standards.
 
-### Days 2 - 3: Set Up the Local Development Environment
+### Days 2 - 3: Set Up the Development Environment
 - [ ] Install PHP 8.2+ and Composer 2.x on your workstation.
-- [ ] Install Node.js 20+ and npm.
+- [ ] Install Node.js 24 (the version in `.nvmrc`) and npm.
 - [ ] Clone the project repository: `git clone https://github.com/xnetvn-com/xnetvn-agent-hub-wp.git`.
 - [ ] Run `composer install` and `npm install`.
-- [ ] Start the local WordPress environment through wp-env or Docker Compose: `npm run env:start`.
+- [ ] Start the shared remote-lab WordPress stack: `npm run env:start` (it runs `rtl.py up`; do not start wp-env on this workstation).
 - [ ] Run the initial quality checks: `composer check` (ensure 100% green).
 
 ### Days 4 - 5: Understand the Processing Flow & Run Test Cases

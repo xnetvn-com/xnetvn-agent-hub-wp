@@ -16,16 +16,15 @@ Kho thuộc checkout chính (`git rev-parse --path-format=absolute --git-common-
 
 ```
 .local/docs/en/issues/
-├── v0.1/
+├── v1.0/
 │   ├── bugs/
 │   ├── feature_requests/
-│   ├── others/
-│   └── refactor/
-├── .journal.jsonl        sổ nhật ký ghi (mỗi lần công cụ ghi một dòng JSON)
-├── .migrated-from        nguồn gốc chuyển đổi
-├── .migration-report.md  kết quả chuyển từng phiếu
-└── .translation-report.md kết quả dịch từng phiếu
+│   └── others/
+└── .journal.jsonl        sổ nhật ký ghi (mỗi lần công cụ ghi một dòng JSON)
 ```
+
+Cây hiện tại chỉ có `v1.0/` và `.journal.jsonl`. Các tệp hỗ trợ chuyển đổi
+được nêu trong bản ghi lịch sử bên dưới không còn trong cây hiện tại.
 
 ## Quy tắc
 

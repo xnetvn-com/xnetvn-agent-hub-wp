@@ -43,7 +43,7 @@
 Một yêu cầu `tools/list` MCP nhắm wp69 với cache bền vững bật, đúng yêu cầu mà
 benchmark vẫn luôn đo, cộng các mốc **chỉ để phân tích** chia yêu cầu đó thành
 các pha. Sáu ngưỡng cổng, đơn vị, tên và ý nghĩa của
-`X-Xnetvn-Benchmark-Memory-Bytes` không đổi (`tests/E2E/benchmark.php:260-265`).
+`X-Xnetvn-Benchmark-Memory-Bytes` không đổi (`tests/E2E/benchmark.php:267-272`).
 
 Các mốc mới do MU-plugin của lab ghi (`tests/E2E/benchmark-mu-plugin.php`) và chỉ
 benchmark đọc (`tests/E2E/benchmark.php`); không cổng nào đọc chúng:
@@ -483,7 +483,7 @@ hiện có đã chỉ đúng vào sản phẩm, và quyết định của điề
 giữ cả phép đo lẫn ngưỡng.
 
 **Ngưỡng: không đổi trong phân tích này.** Tại thời điểm phân tích, sáu cổng gốc
-giữ nguyên giá trị, đơn vị và tên trong `tests/E2E/benchmark.php:260-265`, trong
+giữ nguyên giá trị, đơn vị và tên trong `tests/E2E/benchmark.php:267-272`, trong
 `docs/en/operations/performance-slo.md` và trong các phiếu được tham chiếu. Một
 thay đổi yêu cầu riêng do chủ dự án uỷ quyền ngày 2026-11-09 chỉ hạ cổng p50
 HTTPS đầy đủ; mục 8.6 ghi lại thay đổi đó, và mọi phán quyết trước đây trong tài

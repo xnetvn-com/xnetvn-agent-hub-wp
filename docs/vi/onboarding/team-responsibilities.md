@@ -35,7 +35,7 @@
 | **Kiểm thử tự động & Đo lường Coverage** | I | C | R | A / R |
 | **Thiết lập CI/CD & Đóng gói phát hành ZIP** | I | C | C | A / R |
 | **Phản hồi sự cố khẩn cấp (P0 / P1)** | A | R | R | R |
-| **Duy trì tài liệu tiếng Việt (Single Source of Truth)** | A | C | R | C |
+| **Duy trì bộ tài liệu (docs/en là nguồn chuẩn, docs/vi là bản dịch)** | A | C | R | C |
 
 ---
 

@@ -55,8 +55,10 @@ leg name.
 Every executable job declares `timeout-minutes` and minimal permissions;
 reusable-workflow calls inherit the timeouts of the jobs they invoke. Third-party
 actions are pinned to full commit SHAs. A repository variable can select an
-owner-managed runner; otherwise jobs use `ubuntu-24.04`. Jobs that hold a write
-token or an OIDC identity always run on GitHub-hosted infrastructure.
+owner-managed runner; otherwise jobs use `ubuntu-24.04`. Jobs that hold an OIDC identity run on GitHub-hosted infrastructure. The
+pull-request labeler is the single write-token job on the self-hosted runner;
+it never checks out pull-request code and runs only for same-repository pull
+requests.
 
 ---
 

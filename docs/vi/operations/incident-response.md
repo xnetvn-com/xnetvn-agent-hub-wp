@@ -12,7 +12,7 @@
 
 ### Các bước xử lý ngay lập tức:
 1. **Thu hồi khóa khẩn cấp:**
-   - Đăng nhập vào trang quản trị WordPress: **Agent Hub → API Keys**.
+   - Đăng nhập vào trang quản trị WordPress: **Agent Hub → Keys (Khóa)**.
    - Tìm kiếm theo `key_id` bị nghi ngờ và bấm nút **Thu hồi (Revoke)**.
    - Thao tác thu hồi có hiệu lực ngay lập tức, không có thời gian trễ.
 2. **Kiểm tra nhật ký kiểm toán:**
@@ -34,7 +34,7 @@
    cd /var/www/html
    wp option delete xnetvn_agent_hub_wp_pepper
    ```
-2. Tải lại trang web hoặc thực hiện 1 request bất kỳ để plugin tự động sinh mã Pepper mới.
+2. Thực hiện yêu cầu xác thực MCP kế tiếp để plugin sinh Pepper mới vì option đã mất. Chỉ tải trang hoặc khởi động lại plugin thì chưa sinh Pepper.
 3. Khi Pepper thay đổi, 100% các khóa API hiện tại sẽ không còn khớp mã băm HMAC nữa và bị vô hiệu hóa tức thì.
 4. Đăng thông báo nội bộ yêu cầu tất cả người dùng tạo khóa API mới.
 
