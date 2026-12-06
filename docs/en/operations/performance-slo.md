@@ -63,7 +63,7 @@ is a **different measurement run** on the same pinned baseline, and this
 document does **not** replace it. The two runs disagree on the verdict: the
 2026-10-05 checkpoint met 4 of the 6 original gates (auth, policy, dispatch and
 memory); HTTP p50 55.868 ms failed the <50 ms gate and the combined auth+policy
-p50 7.562 ms failed the <5 ms gate, while the 2026-10-20 run met 2 of 6
+p50 7.494 ms failed the <5 ms gate, while the 2026-10-20 run met 2 of 6
 (Section 3). Both are kept as they are: neither supersedes the other until the
 gap between them is explained.
 

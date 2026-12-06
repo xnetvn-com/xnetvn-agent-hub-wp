@@ -40,7 +40,7 @@ Every audit record created must include all of the following standard structured
 | `ua_short` | `VARCHAR(120)` | Truncated User-Agent string. |
 | `arg_keys` | `TEXT` | JSON list of supplied top-level argument names only. |
 | `principal_type` | `VARCHAR(16)` | `user` or `site`. |
-| `credential_ref` | `VARCHAR(16)` | Bounded credential reference for a site principal. |
+| `credential_ref` | `VARCHAR(16)` | Bounded reference such as `xnv:<key_id>` for a user key or `xns:<key_id>` for a site key. |
 | `blog_id` | `BIGINT UNSIGNED` | Blog ID in a multisite network. |
 
 ---

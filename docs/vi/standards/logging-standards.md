@@ -40,7 +40,7 @@ Mỗi bản ghi kiểm toán được tạo ra phải chứa đầy đủ các t
 | `ua_short` | `VARCHAR(120)` | Chuỗi User-Agent đã cắt gọn. |
 | `arg_keys` | `TEXT` | Danh sách JSON chỉ gồm tên tham số cấp cao nhất. |
 | `principal_type` | `VARCHAR(16)` | `user` hoặc `site`. |
-| `credential_ref` | `VARCHAR(16)` | Tham chiếu chứng thực có giới hạn cho principal site. |
+| `credential_ref` | `VARCHAR(16)` | Tham chiếu có giới hạn như `xnv:<key_id>` cho khóa người dùng hoặc `xns:<key_id>` cho khóa site. |
 | `blog_id` | `BIGINT UNSIGNED` | ID blog trong mạng multisite. |
 
 ---

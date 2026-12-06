@@ -397,10 +397,11 @@ existing admin asset pipeline.
 
 Site-key records are site data. Privacy export and erasure handle them under
 the site's policy without inventing an owner email or a WordPress user.
-Lifecycle cleanup removes only revoked or expired site-key rows and their
-metadata; uninstall removes the plugin tables and options according to the
-existing uninstall contract. Packaging includes the new classes, migration
-and assets, and excludes local evidence and secrets. Deactivation does not
+No automatic site-key cleanup is implemented; revoked or expired rows and
+their metadata remain until privacy erasure or uninstall. Uninstall removes
+the plugin tables and options according to the existing uninstall contract.
+Packaging includes the new classes, migration and assets, and excludes local
+evidence and secrets. Deactivation does not
 silently grant or widen any credential.
 
 ## Errors and limits

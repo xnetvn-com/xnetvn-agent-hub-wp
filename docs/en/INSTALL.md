@@ -72,7 +72,7 @@ When the plugin is activated, `MigrationProvider` automatically checks the schem
 2. `wp_xnetvn_agent_hub_wp_audit`: Stores MCP request audit logs.
 3. `wp_xnetvn_agent_hub_wp_site_keys`: Manages accountless site machine keys.
 
-It also generates a secret Pepper (32 random bytes) and stores it in `xnetvn_agent_hub_wp_pepper` without autoload (`autoload = 'no'`).
+The plugin creates the secret Pepper (32 random bytes) lazily on the first MCP credential request and stores it in `xnetvn_agent_hub_wp_pepper` without autoload (`autoload = 'no'`).
 
 On WordPress Multisite, the schema is automatically created separately for each site when it activates the plugin or receives its first request.
 
@@ -92,5 +92,5 @@ On WordPress Multisite, the schema is automatically created separately for each 
 ## 5. Uninstallation
 
 When deleting the plugin through the WordPress interface or `wp plugin delete`:
-- By default, `uninstall.php` removes all `*_xnetvn_agent_hub_wp_keys`, `*_xnetvn_agent_hub_wp_audit` database tables, Pepper and related options.
+- By default, `uninstall.php` removes all `*_xnetvn_agent_hub_wp_keys`, `*_xnetvn_agent_hub_wp_audit` and `*_xnetvn_agent_hub_wp_site_keys` database tables, Pepper and related options.
 - To retain data when uninstalling (for upgrading or later reinstallation), turn off **"Delete plugin data when uninstalled"** in Settings before deleting the plugin. That switch is on by default.

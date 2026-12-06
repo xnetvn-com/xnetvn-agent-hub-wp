@@ -379,8 +379,9 @@ dùng giả. Mọi hành động dùng cookie, nonce mới, kiểm năng lực t
 
 Bản ghi khóa site là dữ liệu của site. Xuất và xóa theo chính sách quyền
 riêng tư xử lý chúng mà không tạo email chủ sở hữu hay người dùng WordPress
-giả. Dọn vòng đời chỉ xóa dòng khóa đã thu hồi hoặc hết hạn và siêu dữ liệu
-của chúng; gỡ cài đặt xóa bảng và tùy chọn theo hợp đồng hiện có. Đóng gói
+giả. Chưa có cơ chế tự động dọn khóa site; dòng đã thu hồi hoặc hết hạn và
+siêu dữ liệu của chúng còn đến khi xóa dữ liệu cá nhân hoặc gỡ cài đặt. Gỡ
+cài đặt xóa bảng và tùy chọn theo hợp đồng hiện có. Đóng gói
 gồm lớp mới, di trú và tài nguyên, loại trừ bằng chứng cục bộ và bí mật. Vô
 hiệu hóa không âm thầm cấp hay mở rộng khóa.
 

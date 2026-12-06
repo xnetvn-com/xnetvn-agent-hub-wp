@@ -18,10 +18,10 @@
 |---|---|---|---|
 | **Active API Keys** | `*_xnetvn_agent_hub_wp_keys` | Up to 365 days (or the user-defined `expires_at` date) | Automatically become invalid on that date; revoked immediately upon user request |
 | **Revoked / Expired API Keys** | `*_xnetvn_agent_hub_wp_keys` | Kept after revocation/expiry | No automatic key-table purge is implemented; rows remain until privacy erasure or uninstall |
-| **Site machine keys** | `*_xnetvn_agent_hub_wp_site_keys` | Until `expires_at`; revoked immediately on request | Invalid after expiry; revocation is recorded in `revoked_at` (no automatic purge is implemented) |
+| **Site machine keys** | `*_xnetvn_agent_hub_wp_site_keys` | Kept after expiry; revoked immediately on request | Invalid after expiry; revocation is recorded in `revoked_at`; no automatic key-table purge is implemented |
 | **Audit Logs** | `*_xnetvn_agent_hub_wp_audit` | **90 days** by default (the validator accepts 1 to 4,194,304 days in Settings) | Automatically deleted in small batches by daily Cron |
-| **Rate Limit Counters** | `wp_options` / Redis Cache | 60 seconds (sliding window) | Expire by TTL, and are purged once older than 3 minutes |
-| **Personal Data of Deleted Users** | `*_xnetvn_agent_hub_wp_keys`, `*_xnetvn_agent_hub_wp_site_keys` & `*_xnetvn_agent_hub_wp_audit` | Immediately upon a deletion command | Triggered through the WordPress Erase Personal Data workflow |
+| **Rate Limit Counters** | `wp_options` / Redis Cache | 60 seconds (sliding window) | Expire by TTL, and are purged by the daily audit cron once older than 3 minutes |
+| **Personal Data of Deleted Users** | `*_xnetvn_agent_hub_wp_keys`, `*_xnetvn_agent_hub_wp_site_keys` & `*_xnetvn_agent_hub_wp_audit` | Immediately upon an erasure request | Personal keys are deleted; audit rows and site-key `created_by`/`revoked_by` references are anonymized through the WordPress Erase Personal Data workflow |
 
 ---
 

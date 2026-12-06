@@ -72,7 +72,7 @@ Khi plugin được kích hoạt, thành phần `MigrationProvider` sẽ tự đ
 2. `wp_xnetvn_agent_hub_wp_audit`: Lưu trữ nhật ký kiểm toán yêu cầu MCP.
 3. `wp_xnetvn_agent_hub_wp_site_keys`: Quản lý khóa máy theo website, không gắn tài khoản.
 
-Plugin cũng sinh khóa bí mật Pepper (32 bytes ngẫu nhiên) và lưu tại option `xnetvn_agent_hub_wp_pepper` với cấu hình không autoload (`autoload = 'no'`).
+Plugin chỉ tạo khóa bí mật Pepper (32 bytes ngẫu nhiên) ở yêu cầu xác thực MCP đầu tiên và lưu tại option `xnetvn_agent_hub_wp_pepper` với cấu hình không autoload (`autoload = 'no'`).
 
 Nếu triển khai trên WordPress Multisite, schema sẽ tự động được tạo riêng biệt cho từng site khi site đó kích hoạt plugin hoặc khi có yêu cầu đầu tiên đến site đó.
 
@@ -92,5 +92,5 @@ Nếu triển khai trên WordPress Multisite, schema sẽ tự động được 
 ## 5. Gỡ Bỏ Plugin (Uninstallation)
 
 Khi xóa plugin qua giao diện WordPress hoặc lệnh `wp plugin delete`:
-- Mặc định, quy trình `uninstall.php` sẽ xóa toàn bộ các bảng cơ sở dữ liệu `*_xnetvn_agent_hub_wp_keys`, `*_xnetvn_agent_hub_wp_audit`, khóa Pepper và các options liên quan.
+- Mặc định, quy trình `uninstall.php` sẽ xóa toàn bộ các bảng cơ sở dữ liệu `*_xnetvn_agent_hub_wp_keys`, `*_xnetvn_agent_hub_wp_audit` và `*_xnetvn_agent_hub_wp_site_keys`, khóa Pepper và các options liên quan.
 - Nếu muốn giữ lại dữ liệu khi gỡ bỏ (để nâng cấp hoặc cài đặt lại sau này), hãy tắt tùy chọn **"Xóa dữ liệu plugin khi gỡ bỏ" (Delete plugin data when uninstalled)** trong phần Cài đặt trước khi tiến hành xóa plugin. Tùy chọn này mặc định bật.

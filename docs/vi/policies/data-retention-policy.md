@@ -18,10 +18,10 @@
 |---|---|---|---|
 | **Khóa API Đang Hoạt Động** | `*_xnetvn_agent_hub_wp_keys` | Tối đa 365 ngày (hoặc theo ngày hết hạn `expires_at` do người dùng đặt) | Tự động hết hiệu lực khi đến ngày; thu hồi lập tức khi người dùng yêu cầu |
 | **Khóa API Đã Thu Hồi / Hết Hạn** | `*_xnetvn_agent_hub_wp_keys` | Giữ lại sau khi thu hồi/hết hạn | Chưa có cơ chế tự động dọn bảng khóa; bản ghi còn đến khi xóa dữ liệu cá nhân hoặc gỡ plugin |
-| **Khóa máy theo website** | `*_xnetvn_agent_hub_wp_site_keys` | Đến ngày `expires_at`; thu hồi ngay khi có yêu cầu | Hết hiệu lực sau khi hết hạn; ghi nhận thu hồi trong `revoked_at` (chưa có cơ chế tự động dọn) |
+| **Khóa máy theo website** | `*_xnetvn_agent_hub_wp_site_keys` | Giữ lại sau khi hết hạn; thu hồi ngay khi có yêu cầu | Hết hiệu lực sau khi hết hạn; ghi nhận thu hồi trong `revoked_at`; chưa có cơ chế tự động dọn bảng khóa |
 | **Nhật Ký Kiểm Toán (Audit Logs)** | `*_xnetvn_agent_hub_wp_audit` | **90 ngày** mặc định (validator chấp nhận 1 đến 4.194.304 ngày trong Cài đặt) | Tự động xóa theo lô nhỏ qua Cron hàng ngày |
-| **Bộ Đếm Giới Hạn Tần Suất** | `wp_options` / Redis Cache | 60 giây (theo cửa sổ trượt) | Hết hạn theo TTL, và được dọn khi cũ hơn 3 phút |
-| **Dữ Liệu Cá Nhân Của Người Dùng Đã Bị Xóa** | `*_xnetvn_agent_hub_wp_keys`, `*_xnetvn_agent_hub_wp_site_keys` & `*_xnetvn_agent_hub_wp_audit` | Ngay lập tức khi có lệnh xóa | Kích hoạt qua quy trình WordPress Erase Personal Data |
+| **Bộ Đếm Giới Hạn Tần Suất** | `wp_options` / Redis Cache | 60 giây (theo cửa sổ trượt) | Hết hạn theo TTL, và được dọn bởi cron kiểm toán hàng ngày khi cũ hơn 3 phút |
+| **Dữ Liệu Cá Nhân Của Người Dùng Đã Bị Xóa** | `*_xnetvn_agent_hub_wp_keys`, `*_xnetvn_agent_hub_wp_site_keys` & `*_xnetvn_agent_hub_wp_audit` | Ngay khi có yêu cầu xóa | Khóa cá nhân bị xóa; bản ghi audit và tham chiếu `created_by`/`revoked_by` trên khóa site được ẩn danh qua quy trình WordPress Erase Personal Data |
 
 ---
 

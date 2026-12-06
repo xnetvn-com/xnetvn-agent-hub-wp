@@ -57,7 +57,7 @@ Tài liệu này chỉ bao phép đo wp69 cache-on ngày **2026-10-20**. Checkpo
 **một lượt đo khác** trên cùng baseline đã ghim, và tài liệu này **không** thay
 thế nó. Hai lượt khác nhau ở phán quyết: checkpoint 2026-10-05 đạt 4/6 cổng gốc
 (auth, policy, dispatch và bộ nhớ); HTTP p50 55.868 ms trượt cổng <50 ms và p50
-auth+policy 7.562 ms trượt cổng <5 ms, còn lượt 2026-10-20 đạt 2/6 (mục 3). Cả hai được giữ nguyên: không bên nào thay bên kia
+auth+policy 7.494 ms trượt cổng <5 ms, còn lượt 2026-10-20 đạt 2/6 (mục 3). Cả hai được giữ nguyên: không bên nào thay bên kia
 cho tới khi giải thích được khoảng cách giữa chúng.
 
 ## 2. Bảng SLO theo đích
