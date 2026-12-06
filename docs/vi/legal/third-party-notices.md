@@ -28,7 +28,7 @@ Dự án này sử dụng và phân phối kèm theo các thư viện mã nguồ
 - **Mô tả:** Khung giả lập (Mocking framework) cho Unit testing môi trường WordPress.
 
 ### 2.3 Opis JSON Schema
-- **Tác giả:** Opis (Sorin Pop)
+- **Tác giả:** Sorin Sarca và Marius Sarca
 - **Giấy phép:** Apache-2.0
 - **Liên kết:** https://opis.io/json-schema
 

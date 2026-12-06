@@ -1,6 +1,6 @@
 # Triển khai lưu trữ theo site và các lớp bảo vệ
 
-Lõi chỉ tạo các bảng khóa/kiểm toán đã ghi trong tài liệu và option phiên bản schema chỉ tiến về phía trước. Migration dùng lease option được chiếm quyền nguyên tử thay vì đọc/sửa/ghi transient, và chỉ chủ sở hữu lease mới được giải phóng. Activation và plugins_loaded chạy cùng phép kiểm tra phiên bản nhẹ. Từ chối phiên bản schema tương lai; site vẫn tải với chẩn đoán an toàn được trì hoãn.
+Lõi chỉ tạo các bảng khóa, site_keys và kiểm toán đã ghi trong tài liệu cùng option phiên bản schema chỉ tiến về phía trước (phiên bản hiện tại 3). Migration dùng lease option được chiếm quyền nguyên tử thay vì đọc/sửa/ghi transient, và chỉ chủ sở hữu lease mới được giải phóng. Activation và plugins_loaded chạy cùng phép kiểm tra phiên bản nhẹ. Từ chối phiên bản schema tương lai; site vẫn tải với chẩn đoán an toàn được trì hoãn.
 
 Tra cứu khóa dùng lượt đọc cơ sở dữ liệu mới qua chỉ mục. Đối tượng metadata ApiKey an toàn không chứa bí mật, HMAC hay pepper. StoredKey giữ bộ xác minh mờ có HMAC nằm ngoài các thuộc tính đối tượng có thể xuất. Va chạm định danh bị từ chối khi chèn; cập nhật scope so sánh nguyên tử với bản chụp đã đọc và chỉ được thu hẹp. Thu hồi không có khoảng thời gian cache thông tin xác thực lỗi thời. Ghi lần dùng cuối tối đa một lần mỗi năm phút.
 
@@ -18,7 +18,7 @@ Kiểm thử capability multisite bao phủ cơ chế bỏ qua của lõi dành 
 
 Các bộ tích hợp multisite lõi 6.9 và 7.1.2 đầy đủ đã đạt 94 kiểm thử/503 assertion trong lab có phạm vi. Lượt single-site chạy các trường hợp gốc và dùng helper `skipWithoutMultisite()` rõ ràng của lõi cho bốn trường hợp chỉ dành cho network. Fixture kết nối độc lập khởi tạo blog ID thực tế trước khi kiểm thử tranh chấp khóa chủ sở hữu; fixture xóa chủ sở hữu network xóa tài khoản thay vì chỉ xóa tư cách thành viên. Những sửa chữa này giữ nguyên ngữ nghĩa lỗi bắt buộc. Nghiệm thu HTTP/client/cache/hiệu năng đầy đủ vẫn tách riêng.
 
-Hook đã triển khai: xnetvn_agent_hub_wp_loaded(kernel), xnetvn_agent_hub_wp_auth_failed(reason, peer_ip), xnetvn_agent_hub_wp_allowed_origins(origins). Auth chạy tại determine_current_user20 / REST auth80; bảo vệ Origin/TLS chạy tại REST auth5. Giữ nguyên từ chối trước đó và xác thực thành công trước đó không thay thế được context khóa plugin hợp lệ. Trạng thái yêu cầu được đặt lại tại shutdown.
+Hook đã triển khai: xnetvn_agent_hub_wp_loaded(kernel), xnetvn_agent_hub_wp_auth_failed(reason, peer_ip), xnetvn_agent_hub_wp_allowed_origins(origins). Auth chạy tại determine_current_user 20 / REST auth 80; bảo vệ Origin/TLS chạy tại REST auth 5. Giữ nguyên từ chối trước đó và xác thực thành công trước đó không thay thế được context khóa plugin hợp lệ. Trạng thái yêu cầu được đặt lại tại shutdown.
 
 Kiểm thử đã sử dụng cơ sở dữ liệu WordPress thực tế, thay đổi vai trò, tuyến chính xác, điều kiện Origin/TLS, xác minh thông tin xác thực, mất/khôi phục vai trò, thu hồi, hết hạn, thiếu header và chia sẻ bộ đếm. N-01–N-35 đầy đủ và nghiệm thu adapter/quản lý/kiểm toán vẫn là các cửa riêng về sau.
 

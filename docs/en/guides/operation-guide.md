@@ -7,14 +7,14 @@
 ## 1. Periodic Administrator Tasks
 
 ### 1.1 API Key Management and Monitoring
-- Every week, visit **Agent Hub → API Keys**:
+- Every week, visit **Agent Hub → Keys**:
   - Review the list of API keys that are currently `active`.
   - Revoke unused keys or keys belonging to personnel who have changed assignments.
   - Check the **Last Used** column to identify unusual keys.
   - Remind users to Rotate keys that are approaching expiry (the system automatically sends an email notification 7 days in advance).
 
 ### 1.2 Audit Trail Monitoring
-- Visit **Agent Hub → Audit Logs**:
+- Visit **Agent Hub → Activity**:
   - Filter by the `denied` outcome to identify intrusion attempts or incorrect tokens.
   - Check request frequency from unfamiliar IP addresses.
   - Ensure that the log cleanup process (`Retention`) runs regularly so that table size stays within the permitted threshold.
@@ -49,6 +49,6 @@ If a database leak is detected and all API keys in the ecosystem need to be inva
    ```bash
    wp option delete xnetvn_agent_hub_wp_pepper
    ```
-3. Restart or reactivate the plugin. The plugin automatically generates a completely new random 32-byte Pepper.
+3. On the next MCP credential request, the plugin creates a completely new random 32-byte Pepper because the option is missing. A page load or plugin restart alone does not create it.
 4. **Result:** All existing API keys immediately become invalid (HMAC comparisons no longer match), protecting the website immediately.
 5. Notify users to create new API keys to continue using the service.

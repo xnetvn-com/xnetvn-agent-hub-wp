@@ -33,7 +33,7 @@ Mục tiêu: giao diện quản trị của xNetVN Agent Hub WP hướng tới t
 
 - 100% các thành phần tương tác (nút bấm, liên kết, ô nhập liệu, modal) đều có thể truy cập và thao tác hoàn toàn bằng bàn phím (`Tab`, `Shift+Tab`, `Enter`, `Space`, `Esc`).
 - Hộp thoại Modal phải có tính năng bẫy tiêu điểm (Focus Trap) khi đang mở và khôi phục tiêu điểm (Focus Restoration) về nút kích hoạt ban đầu sau khi đóng.
-- Có chỉ báo tiêu điểm rõ ràng (Visible Focus Ring: `outline: 2px solid #2271b1`).
+- Có chỉ báo tiêu điểm rõ ràng (Visible Focus Ring: `outline: 2px solid #135e96`).
 
 ### 2.3 Nhãn Ngữ Nghĩa Cho Trình Đọc Màn Hình (Screen Readers & ARIA)
 
@@ -99,7 +99,7 @@ Mọi mục đọc (`overview`, `activity`, `tools`, danh sách Keys) đều k�
 ## 8. Bàn Phím, Reflow và RTL
 
 - Bàn phím: mọi điều khiển ở §4–§7 đều tới và thao tác được bằng bàn phím; các `details` gỡ sự cố mở được bằng bàn phím; field Settings sai giữ focus, nút Save vẫn bấm được và thông báo assertive (`Settings were not sent. Check the highlighted field.`).
-- Focus: vòng focus `outline: 2px solid #2271b1` (`:focus-visible`); dialog bí mật và dialog hành động bẫy focus khi mở và trả focus về nút đã gọi khi đóng; bảng giữ focus bàn phím qua các lần kiểm reflow.
+- Focus: vòng focus `outline: 2px solid #135e96` (`:focus-visible`); dialog bí mật và dialog hành động bẫy focus khi mở và trả focus về nút đã gọi khi đóng; bảng giữ focus bàn phím qua các lần kiểm reflow.
 - Reflow: UI kiểm viewport `390px`, `768px`, `1440px` và reflow `320px` không tràn ngang cấp trang (`document.documentElement.scrollWidth - clientWidth <= 1`); tên dài, Unicode và endpoint tự xuống dòng (`overflow-wrap: anywhere`); bảng cuộn trong `.xnetvn-table-wrap` (`tabindex="0"`, `role="region"`).
 - RTL: kiểm bố cục `right-to-left` giữ nội dung trong viewport; không cần stylesheet RTL riêng vì bố cục dùng luồng logic và selector `.xnetvn-` có phạm vi.
 - Chuyển động: `prefers-reduced-motion: reduce` tắt chuyển động không cần thiết.

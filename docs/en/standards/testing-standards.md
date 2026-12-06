@@ -55,8 +55,8 @@
 
 ## 4. Code Coverage Requirements
 
-- **Coverage Targets:**
-  - At least **90%** Line & Branch Coverage for the `Domain`, `Auth`, `Policy` layers.
+- **Coverage Targets (executable-line coverage; the gate does not measure branch coverage):**
+  - At least **90%** line coverage for the `Domain`, `Auth`, `Policy` layers.
   - At least **80%** across the project for official releases.
 - **Coverage Report Command:**
   ```bash

@@ -12,7 +12,7 @@
 
 ### Immediate Response Steps:
 1. **Emergency key revocation:**
-   - Log in to WordPress administration: **Agent Hub → API Keys**.
+   - Log in to WordPress administration: **Agent Hub → Keys**.
    - Search for the suspected `key_id` and click **Revoke**.
    - Revocation takes effect immediately, without delay.
 2. **Review audit logs:**
@@ -34,7 +34,7 @@
    cd /var/www/html
    wp option delete xnetvn_agent_hub_wp_pepper
    ```
-2. Reload the website or make any 1 request so that the plugin automatically generates a new Pepper.
+2. Make the next MCP credential request so that the plugin creates a new Pepper because the option is missing. A plain page load or plugin restart does not create it.
 3. Once the Pepper changes, 100% of existing API keys no longer match their HMAC hashes and are immediately invalidated.
 4. Publish an internal notice requiring all users to create new API keys.
 

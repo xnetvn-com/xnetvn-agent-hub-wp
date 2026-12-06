@@ -12,12 +12,12 @@
 - [ ] Đọc [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) và [CONTRIBUTING.md](../CONTRIBUTING.md).
 - [ ] Đọc [standards/coding-standards.md](../standards/coding-standards.md) để nắm chuẩn viết code.
 
-### Ngày 2 - 3: Thiết Lập Môi Trường Phát Triển Cục Bộ
+### Ngày 2 - 3: Thiết Lập Môi Trường Phát Triển
 - [ ] Cài đặt PHP 8.2+ và Composer 2.x trên máy trạm.
-- [ ] Cài đặt Node.js 20+ và npm.
+- [ ] Cài đặt Node.js 24 (phiên bản trong `.nvmrc`) và npm.
 - [ ] Clone kho lưu trữ dự án: `git clone https://github.com/xnetvn-com/xnetvn-agent-hub-wp.git`.
 - [ ] Chạy `composer install` và `npm install`.
-- [ ] Khởi động môi trường WordPress cục bộ qua wp-env hoặc Docker Compose: `npm run env:start`.
+- [ ] Khởi động stack WordPress của lab dùng chung: `npm run env:start` (lệnh chạy `rtl.py up`; không khởi động wp-env trên máy trạm này).
 - [ ] Chạy kiểm tra chất lượng ban đầu: `composer check` (đảm bảo 100% xanh).
 
 ### Ngày 4 - 5: Tìm Hiểu Luồng Xử Lý & Chạy Thử Test Cases

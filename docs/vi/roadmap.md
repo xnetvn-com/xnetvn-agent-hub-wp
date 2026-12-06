@@ -59,12 +59,13 @@ Xây dựng một nền tảng MCP Server tiêu chuẩn vàng cho toàn bộ h�
 
 ### Cột Mốc 2: Nội Dung, Phân Loại & Khối (M2 - Content, Taxonomy, Blocks) — [ĐANG TRIỂN KHAI 🔄]
 - [ ] Xây dựng trợ thủ `RestBackedAbility` gọi nội bộ an toàn qua `rest_do_request()`.
-- [x] Triển khai `ContentPack` (19 abilities; chờ nghiệm thu):
+- [x] Triển khai `ContentPack` (20 abilities; chờ nghiệm thu):
   - Danh sách kiểu bài viết, trạng thái bài viết (`list-post-types`, `list-post-statuses`).
   - Đọc, tìm kiếm, lọc danh sách bài viết (`list-posts`, `get-post`, `search-content`).
   - Tạo, cập nhật, xóa tạm, khôi phục, xóa vĩnh viễn bài viết (`create-post`, `update-post`, `trash-post`, `restore-post`, `delete-post`).
   - Nhân bản bài viết an toàn (`duplicate-post`) và cập nhật hàng loạt có giới hạn (`bulk-update-posts`).
   - Quản lý bản sửa đổi bài viết (`list-revisions`, `get-revision`, `restore-revision`).
+  - Quản lý ảnh đại diện và trạng thái ghim (`set-featured-media`, `stick-post`).
   - Quản lý siêu dữ liệu bài viết (`get-post-meta`, `update-post-meta`) theo danh sách trắng đã đăng ký.
 - [x] Triển khai `TaxonomyPack` (9 abilities, ADR-0017):
   - Danh sách phân loại, điều khoản phân loại (`list-taxonomies`, `list-terms`, `get-term`).

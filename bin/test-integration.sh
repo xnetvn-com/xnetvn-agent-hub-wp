@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# Run the single-site integration matrix locally in CI or through the lab.
+#
+# XNETVN_TEST_MULTISITE=1 switches the harness to the multisite matrix; the lab
+# wrapper owns the WordPress sites and database.
 set -euo pipefail
 case "${XNETVN_TEST_MULTISITE:-0}" in
   0|1) ;;

@@ -1,6 +1,6 @@
 # Operations and verification boundaries
 
-The core implements six private ability packs (62 tools), scoped authentication, credential management, audit/privacy and profile/admin pages. Full runtime acceptance and later milestones remain open. Passing a subset does not establish production readiness.
+The core implements six private ability packs (63 tools), scoped authentication, credential management, audit/privacy and profile/admin pages. Full runtime acceptance and later milestones remain open. Passing a subset does not establish production readiness.
 
 ## Keys
 
@@ -32,7 +32,7 @@ Uninstall removes every owned cron hook, including events with arguments. Defaul
 
 Deactivation is separate from uninstall. On a single site it clears the plugin's four owned scheduled events on the current site. Network-wide deactivation visits every site in bounded pages and runs the same cleanup under `switch_to_blog()`, restoring the current blog in `finally`. Keys, audit rows, settings and user preferences remain in place.
 
-Persistent cache must provide shared atomic increments and fail on unavailable storage. Do not enable the Redis provider's unsupported graceful mode: a local-memory fallback can lose shared counters. A global cache failure can stop WordPress before this plugin loads, returning a core500 rather than Agent Hub's503 unavailable response. Recover the backend first; reconcile an unknown mutation outcome before retrying. Cache restart/flush can remove ephemeral rate buckets, so infrastructure operations must remain outside delegated tools that could reset their own limits. The lab uses bounded memory with `noeviction`, unique site prefixes and an integer read timeout compatible with its pinned provider.
+Persistent cache must provide shared atomic increments and fail on unavailable storage. Do not enable the Redis provider's unsupported graceful mode: a local-memory fallback can lose shared counters. A global cache failure can stop WordPress before this plugin loads, returning a core 500 rather than Agent Hub's503 unavailable response. Recover the backend first; reconcile an unknown mutation outcome before retrying. Cache restart/flush can remove ephemeral rate buckets, so infrastructure operations must remain outside delegated tools that could reset their own limits. The lab uses bounded memory with `noeviction`, unique site prefixes and an integer read timeout compatible with its pinned provider.
 
 ## Taxonomy operations
 
@@ -48,12 +48,12 @@ The Admin protection zone has no exceptions: administrators, super administrator
 
 ## Remote lab
 
-Service/database/website/browser/E2E work goes through `remote-test-lab`. The compose file has WordPress6.9/7.1.2, a database and toolbox with2560 MiB of limits; Playwright temporarily adds2048 MiB. Ports are loopback-only and Hestia exposes HTTPS. Ignored `.env.rtl` contains test values; real environments and private keys are not synchronized.
+Service/database/website/browser/E2E work goes through `remote-test-lab`. The compose file has WordPress 6.9/7.1.2, a database and toolbox with 2560 MiB of limits; Playwright temporarily adds 2048 MiB. Ports are loopback-only and Hestia exposes HTTPS. Ignored `.env.rtl` contains test values; real environments and private keys are not synchronized.
 
-Review the lab's rendered resource and secret boundaries before deployment. Server-wide changes require separate user approval. Version/digest-pinned images and the SHA-256-verified official6.9 archive provide reproducible inputs. Domain names, addresses, trusted proxy CIDRs and test passwords are supplied through ignored environment configuration rather than committed internal literals. Remote browser configuration accepts only the configured project lab sites, handles their self-signed certificates, disables recordings and clears credential fields before automatic failure snapshots.
+Review the lab's rendered resource and secret boundaries before deployment. Server-wide changes require separate user approval. Version/digest-pinned images and the SHA-256-verified official 6.9 archive provide reproducible inputs. Domain names, addresses, trusted proxy CIDRs and test passwords are supplied through ignored environment configuration rather than committed internal literals. Remote browser configuration accepts only the configured project lab sites, handles their self-signed certificates, disables recordings and clears credential fields before automatic failure snapshots.
 
 `infra/remote/check-package.sh` checks the built ZIP in a separate CLI-only WordPress installation and table prefix. It copies core and test dependencies, activates the packaged plugin without development vendor files and runs Plugin Check. Its mail sink prevents outbound mail and it does not modify the browser-site tables. Package validation is separate from source-directory scans and full milestone acceptance.
 
 Initial preflight reported the original hourly Docker prune and two stale firewall bridge rule sets. Keep the owned stack running and capture `diagnose` immediately on failures. Cron/firewall/server-wide changes require separate authorization; none were made.
 
-Official references, verified2026-10-05: [REST authentication](https://developer.wordpress.org/rest-api/using-the-rest-api/authentication/), [exporter](https://developer.wordpress.org/plugins/privacy/adding-the-personal-data-exporter-to-your-plugin/), [eraser](https://developer.wordpress.org/plugins/privacy/adding-the-personal-data-eraser-to-your-plugin/), [uninstall](https://developer.wordpress.org/plugins/plugin-basics/uninstall-methods/), [named locks](https://dev.mysql.com/doc/refman/8.4/en/locking-functions.html), [WCAG2.2](https://www.w3.org/TR/WCAG22/). Remote core integration suites have passed, but complete milestone runtime and production acceptance remain unverified.
+Official references, verified 2026-10-05: [REST authentication](https://developer.wordpress.org/rest-api/using-the-rest-api/authentication/), [exporter](https://developer.wordpress.org/plugins/privacy/adding-the-personal-data-exporter-to-your-plugin/), [eraser](https://developer.wordpress.org/plugins/privacy/adding-the-personal-data-eraser-to-your-plugin/), [uninstall](https://developer.wordpress.org/plugins/plugin-basics/uninstall-methods/), [named locks](https://dev.mysql.com/doc/refman/8.4/en/locking-functions.html), [WCAG 2.2](https://www.w3.org/TR/WCAG22/). Remote core integration suites have passed, but complete milestone runtime and production acceptance remain unverified.

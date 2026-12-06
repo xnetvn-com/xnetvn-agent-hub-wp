@@ -27,12 +27,9 @@
 
 ### Bước 2: Cô Lập & Ngăn Chặn Thiệt Hại (Containment)
 - Đối với sự cố lộ khóa hoặc nghi ngờ khóa bị đánh cắp:
-  - Lập tức thực hiện lệnh thu hồi khóa khẩn cấp thông qua WP-CLI hoặc giao diện quản trị:
-    ```bash
-    wp eval 'xnetvn_revoke_key("key_id");'
-    ```
+  - Thu hồi khóa ngay trong **Agent Hub → Keys (Khóa)**. Với khóa cá nhân, gửi `DELETE /wp-json/xnetvn-agent-hub-wp/v1/keys/{id}`; với khóa site, gửi `DELETE /wp-json/xnetvn-agent-hub-wp/v1/site-keys/{id}`. Cả hai cần phiên cookie và `X-WP-Nonce` hợp lệ. Không có lệnh thu hồi qua WP-CLI.
 - Đối với sự cố rò rỉ mã bí mật Pepper:
-  - Sinh lại Pepper mới và thu hồi toàn bộ các khóa API hiện tại để buộc người dùng tạo lại khóa mới.
+  - Sinh lại Pepper mới và thu hồi toàn bộ khóa API cá nhân và khóa site hiện tại để buộc tạo khóa mới.
 - Đối với sự cố tấn công DDoS / Brute-force:
   - Chặn dải IP độc hại ngay tại tầng Web Server (Nginx) hoặc CDN (Cloudflare).
 

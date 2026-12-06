@@ -8,7 +8,7 @@
 - **Code as though written by one person:** Consistent, clean, explicit and compliant with the highest software industry standards.
 - **Dual-Language Protocol:**
   - **Source Code:** 100% professional English is required for variable names, function names, class names, constants, logic comments, Docblocks/PHPDoc and commit messages.
-  - **Original documentation in `docs/vi/`:** 100% standard Vietnamese is required as the Single Source of Truth.
+  - **Canonical documentation in `docs/en/`:** 100% professional English is the authoritative source; `docs/vi/` carries the Vietnamese translation and is brought back in line with it.
 - **No dead code / commented-out code:** Never retain discarded, unused or commented-out source code in VCS.
 - **No Magic Numbers / Magic Strings:** All constant values must be explicitly declared in Enums or class constants (`class constants`).
 

@@ -1,3 +1,8 @@
+/**
+ * UI-KY management coverage: owner-scoped listing, overlapping actions, secret dialogs
+ * and current-password checks for destructive tiers.
+ */
+
 const { test, expect } = require('@playwright/test');
 const { loginAs, loginFresh, LOGINS, installSecretCleanup } = require('./ui-helpers');
 

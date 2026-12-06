@@ -50,7 +50,7 @@
 
 An MCP client gives an AI agent hands. The hard part is not connecting it; it is keeping those hands inside the permissions of the person who asked for the work, and being able to prove afterwards what happened. A shared token with broad rights is easy to set up and impossible to defend.
 
-xNetVN Agent Hub WP adds that control layer to WordPress 6.9 and later. Every key belongs to one WordPress user, the key can only narrow what that user may already do, the owner's capabilities are rechecked on every request, and each call can be reviewed in an audit log.
+xNetVN Agent Hub WP adds that control layer to WordPress 6.9 and later. Every personal key belongs to one WordPress user and can only narrow what that user may already do; accountless site keys belong to the website and stay inside the site policy. The owner's capabilities are rechecked on every request, and each call can be reviewed in an audit log.
 
 - **Capability intersection, not a parallel permission system**: a call passes only when the owner's core capability, the key tier and toolsets, the site ceiling, the allow/deny lists and the authenticated transport all agree (`src/Policy/Policy.php`).
 - **Split authentication**: the MCP route accepts bearer keys only; key management accepts a login cookie plus a REST nonce only, and a cookie identity never substitutes for a key (`src/Rest/ManagementGate.php`).
@@ -61,9 +61,10 @@ xNetVN Agent Hub WP adds that control layer to WordPress 6.9 and later. Every ke
 | | Feature | What you get |
 |---|---|---|
 | 🔑 | User-owned keys | `xnv_…` keys bound to one WordPress user; the secret is shown once and stored as HMAC-SHA256 with a separate random per-site pepper. |
+| 🖥️ | Site machine keys | `xns_…` accountless keys bound to the website, with no WordPress account and a separate `/site-keys` management surface. |
 | 🛡️ | Capability intersection | A call succeeds only when core capabilities, key scope, tier ceiling, toolset and site settings all allow it. The `admin` tier is off by default. |
 | 🔀 | Split authentication | Bearer keys on the MCP route; cookie plus `wp_rest` nonce on management routes. Neither credential works on the other surface. |
-| 🧰 | 62 reviewed abilities | Six toolsets: system (5), content (19), taxonomy (9), media (7), comments (10) and users (12), each with a strict input and output schema. **[See the catalog][catalog]**. |
+| 🧰 | 63 reviewed abilities | Six toolsets: system (5), content (20), taxonomy (9), media (7), comments (10) and users (12), each with a strict input and output schema. **[See the catalog][catalog]**. |
 | 🧾 | Audit and privacy | Top-level argument names only, bounded retention, optional IP anonymisation, and WordPress personal-data export and erasure support. |
 | 🚫 | Permanent exclusions | No arbitrary PHP, SQL or shell execution, no file editors, no secret or key-management tools, and no public abilities. |
 
@@ -211,14 +212,14 @@ Yes, to use MCP. Install and activate the official MCP Adapter `0.7.x`. The plug
 <details>
 <summary><strong>Can agents run arbitrary PHP, SQL or shell commands?</strong></summary>
 
-No. Those capabilities are permanently excluded. The 62 abilities cover content, taxonomy, media, comments, users and safe system discovery, each with fixed descriptions and strict schemas.
+No. Those capabilities are permanently excluded. The 63 abilities cover content, taxonomy, media, comments, users and safe system discovery, each with fixed descriptions and strict schemas.
 
 </details>
 
 <details>
 <summary><strong>How are API keys stored?</strong></summary>
 
-A key is 60 characters in the form `xnv_<key_id>_<secret>`. The plaintext is shown once and never stored; the database keeps an HMAC-SHA256 hash and a key identifier, with a separate random 32-byte pepper in the site options.
+A personal key is 60 characters in the form `xnv_<key_id>_<secret>`; an accountless site key uses `xns_<key_id>_<secret>`. The plaintext is shown once and never stored; the database keeps an HMAC-SHA256 hash and a key identifier, with a separate random 32-byte pepper in the site options.
 
 </details>
 

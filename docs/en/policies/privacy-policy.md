@@ -32,13 +32,14 @@ xNetVN Agent Hub WP integrates directly with WordPress core Privacy Management t
 - Through the `PrivacyEraser` class, when an Administrator confirms a user's personal data erasure request:
   - The system permanently deletes all API keys owned by that account.
   - It deletes related key lifecycle notification preferences.
-  - It anonymizes audit records: changes `user_id` to `0` to preserve the integrity of system statistics without linking them to a personal identity.
+  - It anonymizes audit records: sets `user_id` to `NULL` to preserve the integrity of system statistics without linking them to a personal identity.
+  - It clears `created_by` and `revoked_by` references to that user on accountless site keys without deleting the site's keys.
   - If this user previously revoked another user's key, the `revoked_by` field on the other user's key is cleared without deleting the remaining owner's key.
 
 ---
 
 ## 3. IP Masking & Anonymization
 - The system supports automatic IP address masking:
-  - For IPv4: Replace the last byte with 0 (e.g. `198.51.100.45` becomes `198.51.100.0/24`).
-  - For IPv6: Replace the final 80 bits with 0 (e.g. `2001:db8:85a3::8a2e:370:7334` becomes `2001:db8:85a3::/48`).
+  - For IPv4: Replace the last byte with 0 (e.g. `198.51.100.45` becomes `198.51.100.0`).
+  - For IPv6: Replace the final 80 bits with 0 (e.g. `2001:db8:85a3::8a2e:370:7334` becomes `2001:db8:85a3::`).
 - This helps protect users' geographic location identity while retaining basic network information for attack detection.

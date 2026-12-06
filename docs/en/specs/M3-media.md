@@ -30,12 +30,12 @@ All tool descriptions are fixed English and treat site content as untrusted data
 ## Input contracts
 
 Every root input is an object with additionalProperties=false. IDs are positive
-integers; post=0 detaches an attachment. page>=1; per_page=1..100, default20.
+integers; post=0 detaches an attachment. page>=1; per_page=1..100, default 20.
 content_format is raw/rendered/excerpt, default rendered. fields only narrows the
 reviewed DTO; id/status always remain. Raw access must never fall back to rendered.
 
-list-media accepts search<=200, media_type (up to5 reviewed categories),
-mime_type (up to10 MIME strings), parent>=0, author IDs (up to20), after/before
+list-media accepts search<=200, media_type (up to 5 reviewed categories),
+mime_type (up to 10 MIME strings), parent>=0, author IDs (up to 20), after/before
 ISO8601 with explicit timezone, status inherit/private, reviewed orderby/order,
 page/per_page and content_format/fields. Core retains private-content permissions
 and returns pagination totals. Unsupported or malformed filters are rejected.
@@ -46,7 +46,7 @@ guid, MIME or file replacement input exists. A nonzero parent must exist, must
 not be an attachment/revision and must be editable by the current actor.
 
 Data upload requires filename (1..255), declared mime_type<=127 and data_base64.
-The static encoded ceiling is11184812 characters; the dynamic decoded limit is
+The static encoded ceiling is 11184812 characters; the dynamic decoded limit is
 checked before and after strict decoding. Noncanonical padding, whitespace and
 data: prefixes are rejected. Upload metadata follows the update allowlist.
 
@@ -63,7 +63,7 @@ and sorted allowed_mime_types. It exposes no server paths or credentials.
 The strict attachment DTO permits id, date/date_gmt, modified/modified_gmt, slug,
 status, link, title/caption/description, alt_text, media_type, mime_type,
 source_url, author, post, media_details and optional truncated. UTC timestamps
-have Z; unattached core post=null normalizes to0. Text follows content_format.
+have Z; unattached core post=null normalizes to 0. Text follows content_format.
 media_details only permits width/height/filesize, a safe relative file path and
 sizes mapping to width/height/mime_type/source_url. No EXIF/image_meta, guid,
 _links, _embedded, arbitrary metadata, absolute paths or file bytes are returned.
@@ -100,7 +100,7 @@ attachment-ID response header from the enclosing MCP response.
 ## Remote fetch safety
 
 Remote fetching defaults off. Require cURL/Requests and pinning constants; fail
-closed when unavailable. Validate HTTPS only, no userinfo, port443 only, DNS names
+closed when unavailable. Validate HTTPS only, no userinfo, port 443 only, DNS names
 only, no single-label/local/internal/own-site host. Normalize IDN only with intl.
 Check every A and AAAA answer against explicit prohibited ranges; empty, excessive
 or mixed public/private answers are refused. WordPress URL validation is an
@@ -115,12 +115,12 @@ set the validated URL, clear CONNECT_TO/proxy, pin the checked IP, restrict
 protocols to HTTPS, verify peer/host with core CA roots, clear arbitrary headers,
 disable decompression and enforce time/stream byte bounds. No global HTTP hook is
 registered. Redirects are manual; each hop repeats the complete policy and pin.
-Accept only200, nonempty bounded bytes and no encoded response. Ignore remote
+Accept only 200, nonempty bounded bytes and no encoded response. Ignore remote
 MIME and filename declarations. Delete every intermediate/error temporary file.
 All policy refusals use the same remote_fetch_refused reason/message.
 
 Requests max_bytes limits stored bytes but does not stop the transfer. Apply the
-same ceiling to storage and use CURLOPT_XFERINFOFUNCTION returning1 on overflow;
+same ceiling to storage and use CURLOPT_XFERINFOFUNCTION returning 1 on overflow;
 CURLE_ABORTED_BY_CALLBACK avoids Requests' write-error retry. Do not rely on
 throwing from request.progress: the installed PHP/cURL runtime deferred that
 exception until the delayed response tail. A real TLS regression checks abort
@@ -140,14 +140,14 @@ while work is still running. Storage failure never becomes an available slot.
 ## Settings and acceptance
 
 ENVIRONMENT.md is the canonical complete settings inventory. Media defaults:
-remote enabled=false; remote max10485760 bytes (1024..67108864), timeout15 seconds
-(3..30), redirects3 (0..5), data max1048576 bytes (1024..8388608), pixels40000000
+remote enabled=false; remote max 10485760 bytes (1024..67108864), timeout 15 seconds
+(3..30), redirects 3 (0..5), data max 1048576 bytes (1024..8388608), pixels 40000000
 (1000000..100000000), MIME denylist empty. Numeric defaults are provisional budgets,
 not production capacity measurements. Persistence, management REST and UI share
 these bounds; management remains cookie+nonce+capability protected.
 
 Acceptance requires MD-01..35 and SS-01..24 from the approved request, both
-WordPress6.9/7.1.2 fixtures and multisite, no-DIR_TESTDATA HTTP upload, all N-01..35
+WordPress 6.9/7.1.2 fixtures and multisite, no-DIR_TESTDATA HTTP upload, all N-01..35
 regressions, real MCP application behavior, browser accessibility, packaged Plugin
 Check and independent security review. A successful public HTTPS sample does not
 prove controlled DNS rebinding, redirect, compressed-stream or cleanup matrices.

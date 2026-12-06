@@ -60,17 +60,19 @@ The project supports isolated testing environments through `docker compose` and 
 npm run env:start
 
 # Or use the Remote Test Lab script
-python3 -I -B "$HOME/.agents/skills/remote-test-lab/scripts/rtl.py" up
+python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" up
 ```
 
 ---
 
 ## 3. Database Initialization & Migration
 
-When the plugin is activated, `MigrationProvider` automatically checks the schema version and initializes 2 separate data tables:
-1. `wp_xnetvn_agent_hub_wp_keys`: Manages API keys, HMAC hashes, expiry and permission scopes.
+When the plugin is activated, `MigrationProvider` automatically checks the schema version and initializes 3 separate data tables:
+1. `wp_xnetvn_agent_hub_wp_keys`: Manages personal API keys, HMAC hashes, expiry and permission scopes.
 2. `wp_xnetvn_agent_hub_wp_audit`: Stores MCP request audit logs.
-3. Generates a secret Pepper (32 random bytes) and stores it in `xnetvn_agent_hub_wp_pepper` without autoload (`autoload = 'no'`).
+3. `wp_xnetvn_agent_hub_wp_site_keys`: Manages accountless site machine keys.
+
+The plugin creates the secret Pepper (32 random bytes) lazily the first time a credential is created, rotated or verified, and stores it in `xnetvn_agent_hub_wp_pepper` without autoload (`autoload = 'no'`).
 
 On WordPress Multisite, the schema is automatically created separately for each site when it activates the plugin or receives its first request.
 
@@ -80,7 +82,7 @@ On WordPress Multisite, the schema is automatically created separately for each 
 
 1. **Check HTTPS:** Ensure the SSL/TLS certificate works properly on the website domain.
 2. **Configure Reverse Proxy / Load Balancer (if applicable):**
-   - If the website is behind Cloudflare, AWS ALB or an Nginx Reverse Proxy, configure trusted proxy IP ranges (`trusted_proxy_cidrs`) and proxy headers (`trusted_proxy_headers`) under **Agent Hub → Settings** so the plugin correctly identifies HTTPS and the client's real IP address.
+   - If the website is behind Cloudflare, AWS ALB or an Nginx Reverse Proxy, configure trusted proxy IP ranges (`trusted_proxy_cidrs`) and enable `X-Forwarded-Proto` in `trusted_proxy_headers` under **Agent Hub → Settings** so the plugin can confirm HTTPS. The plugin does not take the client IP from forwarded headers; it uses the socket peer address.
 3. **Configure Origin:**
    - By default, the plugin allows non-browser clients (that send no `Origin` header).
    - For Web Browser or Web-based AI Tools connections, add the origin URL to the trusted list in settings.
@@ -90,5 +92,5 @@ On WordPress Multisite, the schema is automatically created separately for each 
 ## 5. Uninstallation
 
 When deleting the plugin through the WordPress interface or `wp plugin delete`:
-- By default, `uninstall.php` removes all `*_xnetvn_agent_hub_wp_keys`, `*_xnetvn_agent_hub_wp_audit` database tables, Pepper and related options.
+- By default, `uninstall.php` removes all `*_xnetvn_agent_hub_wp_keys`, `*_xnetvn_agent_hub_wp_audit` and `*_xnetvn_agent_hub_wp_site_keys` database tables, Pepper and related options.
 - To retain data when uninstalling (for upgrading or later reinstallation), turn off **"Delete plugin data when uninstalled"** in Settings before deleting the plugin. That switch is on by default.

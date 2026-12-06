@@ -19,7 +19,7 @@ GDPR imposes strict requirements on the collection, processing and storage of pe
    - API keys and audit logs are used solely for authentication, authorization and ensuring secure MCP server operation.
 3. **Data Minimization:**
    - Do not store request argument values (e.g. prompt text, confidential content).
-   - Store only top-level argument names (`arg_names`).
+   - Store only top-level argument names (`arg_keys`).
    - API keys are stored only as one-way `HMAC-SHA256` hashes.
 4. **Storage Limitation:**
    - Define a maximum audit log retention period (90 days by default) and automatically clean up through a cron job.
@@ -46,5 +46,6 @@ The project integrates deeply with the WordPress Core Privacy Management interfa
 - When the data erasure request is confirmed:
   - Delete all of that user's API keys from the database.
   - Delete the user's email notification preferences.
-  - Anonymize audit records by assigning `user_id = 0`, ensuring personal links are completely removed while retaining general technical statistics.
+  - Anonymize audit records by setting `user_id = NULL`, ensuring personal links are completely removed while retaining general technical statistics.
+  - Clear `created_by` and `revoked_by` references on site keys without deleting the site's keys.
   - If the user previously revoked another user's key, the `revoked_by` reference field is safely cleared without affecting the other owner's key.

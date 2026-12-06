@@ -1,3 +1,7 @@
+/**
+ * Admin profile smoke tests: secret clearing, keyboard safety and accessibility checks.
+ */
+
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
 

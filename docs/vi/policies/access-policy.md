@@ -11,7 +11,7 @@
   - Cấp độ rủi ro tối đa cho phép (`tier_max`).
   - Danh sách các bộ công cụ cụ thể được phép sử dụng (`toolsets`).
   - Tùy chọn danh sách cho phép (Allowlist) và danh sách cấm (Denylist) đối với từng công cụ riêng biệt.
-  - Tùy chọn giới hạn địa chỉ IP mạng cho phép gọi khóa (`cidr_restrictions`).
+  - Tùy chọn giới hạn địa chỉ IP mạng cho phép gọi khóa (`ip_allowlist`).
 
 ---
 
@@ -35,7 +35,7 @@ Plugin định nghĩa hai quyền hạn động (Dynamic Meta Capabilities) dự
 - **Quản trị viên (Site Administrator):**
   - Có quyền xem danh sách khóa toàn site (nhưng không thể xem secret).
   - Có quyền **Thu hồi (Revoke)** bất kỳ khóa nào của bất kỳ người dùng nào nếu nghi ngờ bị lộ hoặc vi phạm chính sách bảo mật.
-  - Có quyền cấu hình trần rủi ro của site (`site_ceiling`) và danh sách các Toolsets được kích hoạt trên hệ thống.
+  - Có quyền cấu hình trần rủi ro của site (`tier_ceiling`) và danh sách các Toolsets được kích hoạt trên hệ thống.
 
 ---
 

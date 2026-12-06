@@ -11,7 +11,7 @@
 > `ISSUE_v0.1_2026-10-21_01` was measured with the same harness. The
 > measured root cause was **not** the ability registration (0.87 ms for 120
 > abilities) but the eager creation of the adapter MCP server with the whole
-> catalog on every REST request (33.89 ms and 3 876 432 B for 120 tools).
+> catalog on every REST request (33.89 ms and 3,876,432 B for 120 tools).
 > Building the server only for the MCP route and only with the names the
 > presented scope can use makes `policy_median_lt_5_ms` and
 > `memory_max_lt_8_mib` pass in all three runs; the visible payload, the
@@ -50,7 +50,7 @@ same request the benchmark has always measured, plus new **analysis-only**
 marks that split that request into phases. The six gate thresholds, their
 units, their names and the meaning of
 `X-Xnetvn-Benchmark-Memory-Bytes` are unchanged
-(`tests/E2E/benchmark.php:260-265`).
+(`tests/E2E/benchmark.php:267-272`).
 
 The new marks are written by the lab MU-plugin
 (`tests/E2E/benchmark-mu-plugin.php`) and only read by the benchmark
@@ -181,24 +181,24 @@ medians of twelve warmed requests on the same lab, cache on.
 | Measured part of one request | Baseline | After the change |
 |---|---|---|
 | `wp_abilities_api_init` (registering the abilities with core) | 0.99 ms | 0.78 ms |
-| adapter `create_server()` with 120 tool names | **33.89 ms / 3 876 432 B** | 11.79 ms / 1 444 984 B |
+| adapter `create_server()` with 120 tool names | **33.89 ms / 3,876,432 B** | 11.79 ms / 1,444,984 B |
 | the plugin's own `mcp_adapter_tools_list` handler | 5.64 ms | 3.35 ms |
 | `mcp_adapter_init` (whole action) | 34.84 ms | 11.81 ms |
 | `rest_api_init` (whole action) | 39.19 ms | 15.34 ms |
 | `pre_dispatch_ms` | 67.21 ms | 40.95 ms |
-| `memory_request_bytes` | 7 091 336 B | 4 557 584 B |
+| `memory_request_bytes` | 7,091,336 B | 4,557,584 B |
 
 The per-tool cost of the adapter is linear and was measured by advertising
-0, 30, 60 and 120 tool names in the same session: 0.165 ms and 4 936 B for
-the server itself, then **0.272 ms and 32 303 B per advertised tool**
+0, 30, 60 and 120 tool names in the same session: 0.165 ms and 4,936 B for
+the server itself, then **0.272 ms and 32,303 B per advertised tool**
 (0.205 ms per tool for the small synthetic schemas, 0.34 ms for the real
 business schemas). The adapter projects every advertised tool into every
 supported MCP protocol revision before the request is served, so the cost is
 paid for every name it is given, not only for the tools a client may use.
 
 **The ability registration was never the dominant cost.** Registering 120
-abilities with core costs 0.87 ms and 365 560 B; building the 120 adapter
-tool objects costs 33.89 ms and 3 876 432 B, that is 39 times the time and
+abilities with core costs 0.87 ms and 365,560 B; building the 120 adapter
+tool objects costs 33.89 ms and 3,876,432 B, that is 39 times the time and
 10.6 times the memory. The parent ticket's hypothesis is therefore refuted by
 measurement, and the product change follows the measurement: the server is
 built with no tool outside the exact MCP route and, on that route, with only
@@ -239,7 +239,7 @@ it.
 | `auth_policy_median_lt_5_ms` | `< 5 ms` | 7.038 / 7.055 / 7.158 / 7.108 ms | 4.384696 ms | 4.362197 ms | 4.364095 ms | **Pass now (3/3)** |
 | `list_dispatch_p50_lt_50_ms` | `< 50 ms` | 11.250 / 11.453 / 11.007 / 11.570 ms | 8.290991 ms | 8.267292 ms | 8.286591 ms | Pass (3/3) |
 | `list_http_p50_lt_50_ms` (historical, <50 ms>) | `< 50 ms` | 55.715 / 55.745 / 55.524 / 55.491 ms | 52.779746 ms | 52.829945 ms | 52.603445 ms | **Miss (3/3)** |
-| `memory_max_lt_8_mib` | `< 8 MiB` | 6 173 448 / 6 173 448 / 6 173 448 / 6 170 824 B | 6 173 448 B | 6 173 448 B | 6 173 448 B | Pass (3/3) |
+| `memory_max_lt_8_mib` | `< 8 MiB` | 6,173,448 / 6,173,448 / 6,173,448 / 6,170,824 B | 6,173,448 B | 6,173,448 B | 6,173,448 B | Pass (3/3) |
 
 The advertised payload, the tool count, the number of failing requests and the
 memory peak are unchanged; the policy window drops from 3.34–3.43 ms to
@@ -467,12 +467,12 @@ old revision; the remainder that cannot be attributed is written down as
 | Row | Checkpoint 2026-10-05 | New runs (mean of 3) | Delta | Explained by the measurement | Not yet explained |
 |---|---|---|---|---|---|
 | auth p50 | 3.771296 ms | 3.816197 ms | +0.044901 ms (+1.19 %) | the window is unchanged product code; the delta is inside the noise of two different days | 0.044901 ms |
-| policy p50 | 3.714196 ms | 5.699628 ms | +1.985432 ms (+53.46 %) | the whole delta sits inside the product's policy window; the visible payload did not change (33 191 logical JSON bytes in both) | the internal split of the 1.985 ms inside the window (not measured) |
+| policy p50 | 3.714196 ms | 5.699628 ms | +1.985432 ms (+53.46 %) | the whole delta sits inside the product's policy window; the visible payload did not change (33,191 logical JSON bytes in both) | the internal split of the 1.985 ms inside the window (not measured) |
 | auth+policy p50 | 7.494492 ms | 9.526458 ms | +2.031966 ms (+27.11 %) | the sum of the two product windows above | 0.001633 ms of the sum is not attributable to either single window (percentiles of a sum are not the sum of percentiles) |
 | dispatch p50 | 12.599588 ms | 14.351054 ms | +1.751466 ms (+13.90 %) | inside the REST dispatch window | 1.751466 ms of internal split (not measured) |
 | HTTP p50 | 55.867646 ms | 79.904361 ms | +24.036715 ms (+43.02 %) | +1.751 ms in the dispatch window and +22.285 ms **before** `rest_pre_dispatch` | the split of the 22.285 ms at the checkpoint (the artifact has no phase marks) |
 | HTTP p50 − dispatch p50 | 43.268058 ms | 65.553307 ms | +22.285249 ms (+51.51 %) | the new measurement splits it: 7.313 ms core start-up + 2.888 ms plugin load + 4.161 ms pack load + 47.782 ms abilities/adapter window | the checkpoint's split of the same 43.268 ms |
-| memory max | 5 509 680 B (5.2544 MiB) | 8 688 848 B (8.2863 MiB) | +3 179 168 B (+57.70 %) | the new measurement places 81.5 % of the peak in the request phase and 18.5 % in startup | 3 179 168 B (the checkpoint artifact has no memory split) |
+| memory max | 5,509,680 B (5.2544 MiB) | 8,688,848 B (8.2863 MiB) | +3,179,168 B (+57.70 %) | the new measurement places 81.5 % of the peak in the request phase and 18.5 % in startup | 3,179,168 B (the checkpoint artifact has no memory split) |
 | `concurrent_10` HTTP p50 | 1101.586029 ms | 1562.495519 ms | +460.909490 ms (+41.84 %) | the same single-request phases, amplified by ten concurrent workers on one CPU | 460.909490 ms (no concurrent phase marks) |
 
 **What the code delta says.** `git diff --stat c98ca1c..HEAD -- src` reports
@@ -486,9 +486,9 @@ measured a site that registered only the 5 system abilities, the read fixture
 and the 54 synthetic descriptors (60 in total). The site now registers 117
 abilities (62 real ones plus the 54 synthetic descriptors and the read
 fixture) on every request, while the visible MCP payload is byte-identical
-(33 191 logical JSON bytes in both the checkpoint and the new runs).
+(33,191 logical JSON bytes in both the checkpoint and the new runs).
 
-That is the most likely cause of the +3 179 168 B of memory and of the
+That is the most likely cause of the +3,179,168 B of memory and of the
 +22.285 ms that now sits before `rest_pre_dispatch`: the product loads and
 registers roughly twice as many ability definitions on every request. It is
 still a **hypothesis with documentary support, not a measured attribution**:
@@ -518,7 +518,7 @@ measurement and the threshold.
 
 **Thresholds: unchanged in this analysis.** At the time of this analysis the
 six original gates kept their values, units and names in
-`tests/E2E/benchmark.php:260-265`, in
+`tests/E2E/benchmark.php:267-272`, in
 `docs/en/operations/performance-slo.md` and in the referenced tickets. A
 separate owner-authorized requirement change of 2026-11-09 revises only the
 complete-HTTPS p50 gate; Section 8.6 records it, and every earlier verdict
@@ -536,7 +536,7 @@ scope and the denial results are unchanged.
 | `policy_median_lt_5_ms` | 5.5983 ms | 3.3462 / 3.3626 / 3.3468 ms | **Pass (3/3)** |
 | `auth_policy_median_lt_5_ms` | 9.4001 ms | 7.0587 / 7.0973 / 7.0808 ms | **Miss (3/3)** — the window is 3.71–3.74 ms of authentication plus 3.35 ms of policy; the 60 live `user_can()` checks alone cost 2.62 ms and must stay live |
 | `list_http_p50_lt_50_ms` (historical, <50 ms>) | 79.0488 ms | 55.7839 / 55.9147 / 55.8650 ms | **Miss (3/3)** — 40.95 ms is spent before `rest_pre_dispatch` (7.3 ms core start-up, 2.9 ms plugin load, 4.2 ms pack load, 11.8 ms adapter server build for the 60 advertised tools, the rest is core REST dispatch) and 11.50 ms in the dispatch window |
-| `memory_max_lt_8_mib` | 8 705 720 B | 6 170 600 / 6 170 600 / 6 171 048 B | **Pass (3/3)** |
+| `memory_max_lt_8_mib` | 8,705,720 B | 6,170,600 / 6,170,600 / 6,171,048 B | **Pass (3/3)** |
 
 **Why the two remaining gates still miss.**
 
@@ -576,7 +576,7 @@ path stays live.
 | `policy_median_lt_5_ms` | 3.3462 / 3.3626 / 3.3468 ms | 0.655599 / 0.644300 / 0.645499 ms | Pass (3/3) |
 | `auth_policy_median_lt_5_ms` | 7.0587 / 7.0973 / 7.0808 ms | 4.384696 / 4.362197 / 4.364095 ms | **Pass (3/3)** — the window is 3.71 ms of authentication plus 0.64–0.66 ms of policy |
 | `list_http_p50_lt_50_ms` (historical, <50 ms>) | 55.7839 / 55.9147 / 55.8650 ms | 52.779746 / 52.829945 / 52.603445 ms | **Miss (3/3)** — 2.779746 / 2.829945 / 2.603445 ms above the original threshold |
-| `memory_max_lt_8_mib` | 6 170 600 / 6 170 600 / 6 171 048 B | 6 173 448 / 6 173 448 / 6 173 448 B | Pass (3/3) |
+| `memory_max_lt_8_mib` | 6,170,600 / 6,170,600 / 6,171,048 B | 6,173,448 / 6,173,448 / 6,173,448 B | Pass (3/3) |
 
 **Why `list_http_p50_lt_50_ms` (historical, <50 ms>) cannot be met inside the plugin.** The three
 rounds agree on the conclusion, and every number below comes from the same
@@ -643,7 +643,7 @@ three report files.
      receives the already projected records, and the initial build cost is
      paid before the filter runs.
    - Advertising fewer tools changes the `tools/list` contract and the
-     payload of 33 191 logical bytes.
+     payload of 33,191 logical bytes.
    - Caching the tool objects persistently would store request-bound objects
      (abilities, schemas, permissions) outside their request.
    - Patching or upgrading the dependency is outside the plugin and outside
@@ -673,7 +673,7 @@ revision `53b272e96f36b85cea4734d9b4cb53a9821fe469`, with
 `flock`/`trap` procedure and the same unchanged thresholds; the run ids are
 `local-20261026T225819Z`, `local-20261026T225910Z` and
 `local-20261026T225952Z`. Every round reported `request_errors: 0`, 60
-visible tools and 33 191 logical JSON bytes. The complete-HTTPS median is
+visible tools and 33,191 logical JSON bytes. The complete-HTTPS median is
 53.465 / 53.374 / 53.359 ms, i.e. 3.465 / 3.374 / 3.359 ms above the original
 `< 50 ms` threshold, while the other five gates pass in all three rounds, so
 the gap is unchanged in nature and slightly larger than the 2.603–2.830 ms of
@@ -719,13 +719,13 @@ the last round both `/sites/wp69/wp-content/object-cache.php` and
 | `list_http_p50_lt_50_ms` (historical, <50 ms>) | `< 50 ms` | 52.956692 ms | 53.112690 ms | 52.907789 ms | **Miss (3/3)** |
 | `memory_max_lt_8_mib` | `< 8 MiB` | pass | pass | pass | Pass (3/3) |
 
-Every round reported `request_errors: 0`, `visible_tools: 60` and 33 191
+Every round reported `request_errors: 0`, `visible_tools: 60` and 33,191
 logical JSON bytes. The distance to the HTTP threshold is 2.956692, 3.112690
 and 2.907789 ms. The p50 timeline of run 1 is: `bootstrap_ms` 10.334969,
 `init_ms` 14.428139, `pre_dispatch_ms` 40.772915, `dispatch_ms` 8.766199,
 `phase_mcp_adapter_init_ms` 11.721398, `phase_wp_abilities_api_init_ms`
 0.749500, `phase_categories_init_ms` 0.109600, `auth_ms` 3.662600,
-`policy_ms` 0.659300, `mu_load_ms` 7.200003 and memory 6 173 232 B. These are
+`policy_ms` 0.659300, `mu_load_ms` 7.200003 and memory 6,173,232 B. These are
 aggregate phase values, not a per-sample split; nested phases are not added
 twice.
 

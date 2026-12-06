@@ -53,8 +53,9 @@ song; `ci-result` gộp toàn bộ kết quả. Luật nhánh chỉ nên yêu c�
 Mọi job thực thi khai báo `timeout-minutes` và quyền tối thiểu; job gọi
 reusable workflow kế thừa timeout của các job được gọi. Action bên thứ ba được
 ghim vào commit đầy đủ. Biến kho có thể chọn runner do chủ kho quản lý; nếu
-không, job dùng `ubuntu-24.04`. Job giữ token ghi hoặc danh tính OIDC luôn chạy
-trên hạ tầng GitHub-hosted.
+không, job dùng `ubuntu-24.04`. Job giữ danh tính OIDC chạy trên hạ tầng GitHub-hosted. Pull-request labeler là
+job giữ token ghi duy nhất trên runner self-hosted; nó không bao giờ checkout mã
+của pull request và chỉ chạy cho pull request có nhánh đầu nằm trong kho này.
 
 ---
 

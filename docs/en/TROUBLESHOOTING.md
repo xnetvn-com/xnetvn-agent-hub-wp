@@ -7,15 +7,15 @@
 ## 1. Common Error Codes & Remedies
 
 ### 1.1 401 Unauthorized (Authentication failed)
-- **Symptoms:** The client receives HTTP `401 Unauthorized` with the generic message `Invalid or missing credentials`.
+- **Symptoms:** The client receives HTTP `401 Unauthorized` with the generic message `Authentication required.`
 - **Potential causes:**
-  1. The `Authorization` header is missing or does not match `Bearer xnv_<key_id>_<secret>` format.
+  1. The `Authorization` header is missing or does not match the `Bearer xnv_<key_id>_<secret>` personal format or the `Bearer xns_<key_id>_<secret>` site format.
   2. The web server (Nginx/Apache) strips `Authorization` before forwarding to PHP-FPM.
   3. The API key has expired (`expires_at`), been revoked (`revoked_at`) or its owner has been deleted.
   4. The website's secret Pepper has been changed or lost.
 - **Remedies:**
   - Check whether Nginx/Apache configuration allows forwarding the `Authorization` header (see [DEPLOYMENT.md](DEPLOYMENT.md)).
-  - Log in to WordPress administration and check key status under **Profile** or **Agent Hub → API Keys**.
+  - Log in to WordPress administration and check key status under **Profile** or **Agent Hub → Keys**.
   - Try creating a new API key and reconnecting.
 
 ### 1.2 403 Forbidden (Access denied)
@@ -24,7 +24,7 @@
   1. **TLS/HTTPS error:** The request is sent over an insecure HTTP connection.
   2. **Origin error:** The browser's `Origin` header is not in the `allowed_origins` allowlist or is `null`.
   3. **Capability error:** The key owner lacks the corresponding WordPress capability (for example, an account with only `subscriber` permissions calls a post creation tool requiring `edit_posts`).
-  4. **Risk Tier error:** The tool requires `destructive` or `admin`, but the API key or site ceiling (`site_ceiling`) allows only `read` or `write`.
+  4. **Risk Tier error:** The tool requires `destructive` or `admin`, but the API key or the site tier ceiling (`tier_ceiling`) allows only `read` or `write`.
   5. **IP restriction error:** The request comes from an IP address outside the CIDR range specified for the API key.
 - **Remedies:**
   - Ensure the client sends requests over HTTPS.
@@ -35,7 +35,7 @@
 - **Symptoms:** The client receives HTTP `429 Too Many Requests` with a `Retry-After` header.
 - **Causes:**
   - The API key sends more than 120 requests within 60 seconds.
-  - The IP address sends more than 10 consecutive failed authentication requests within 60 seconds.
+  - The IP address sends more than 10 failed authentication attempts inside the sliding one-minute window.
 - **Remedies:**
   - Configure the AI Agent to lower its request rate or apply Exponential Backoff based on the `Retry-After` header.
   - If higher quotas are needed for an enterprise system, an administrator can adjust them under **Agent Hub → Settings**.
@@ -66,8 +66,8 @@ When connection issues occur between an AI Agent and WordPress, check the follow
    └─► Run the automated check to see whether the web server receives the Authorization header.
           │
           ▼
-[Step 3: Check Audit Logs]
-   └─► Open Agent Hub -> Audit Logs.
+[Step 3: Check the Activity log]
+   └─► Open Agent Hub -> Activity.
    └─► View recent requests, check the "Outcome" column and the Denied reason.
           │
           ▼

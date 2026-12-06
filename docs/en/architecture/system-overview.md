@@ -46,7 +46,7 @@ The system is organized into independent business subsystems that communicate th
 ### 2.2 MCP Gateway and Abilities Subsystem (`src/Mcp/`, `src/Abilities/`)
 - **`ServerGateway`:** The only point in the entire plugin that interacts with the external `mcp-adapter` plugin. Encapsulates conversion from network protocol to internal Ability calls.
 - **`Registry`:** Manage the catalog of permitted Abilities, register Ability Packs, and apply authorization policy.
-- **`OutputPipeline`:** Output processing chain: remove sensitive fields, hide PII, format text (`rendered` / `raw`), and revalidate integrity against JSON Schema.
+- **`OutputPipeline`:** Output processing chain: remove fixed sensitive property names, bound the encoded output to the configured byte ceiling, and revalidate the result against its JSON Schema. Pack projections such as `PostProjection` produce `rendered` / `raw` text.
 
 ### 2.3 Policy and Permission Evaluation Subsystem (`src/Policy/`)
 - **`TierResolver`:** Resolve and compare risk tiers (`read` < `write` < `destructive` < `admin`).

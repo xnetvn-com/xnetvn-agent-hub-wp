@@ -60,16 +60,18 @@ Every tool must belong to exactly 1 of 4 tiers:
 - **HTTP Methods:**
   - `GET`: Query data (no side effects).
   - `POST`: Create a resource (e.g. create an API key).
-  - `PATCH` / `PUT`: Update a resource (permission narrowing only - narrow-only).
+  - `PATCH`: Update a resource in place; API key scope edits can only narrow permissions.
+  - `PUT`: Apply one or more site settings fields; omitted fields keep their current values. It is not a narrow-only operation.
   - `DELETE`: Delete or revoke a resource (e.g. revoke an API key).
 - **Main endpoints:**
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/keys`: List the user's or site-wide API keys.
   - `POST /wp-json/xnetvn-agent-hub-wp/v1/keys`: Create an API key.
   - `POST /wp-json/xnetvn-agent-hub-wp/v1/keys/{id}/rotate`: Atomically rotate an API key.
   - `DELETE /wp-json/xnetvn-agent-hub-wp/v1/keys/{id}`: Revoke an API key.
+  - `/wp-json/xnetvn-agent-hub-wp/v1/site-keys`: List, create, rotate and revoke accountless site keys (mirrors the personal-key routes).
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/audit`: Query paginated audit logs.
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/settings`: Get site-wide configuration.
-  - `POST /wp-json/xnetvn-agent-hub-wp/v1/settings`: Update site configuration.
+  - `PUT /wp-json/xnetvn-agent-hub-wp/v1/settings`: Update site configuration fields; the request is merged with the current settings.
 
 ### 3.2 HTTP Response Status Code Standards (Status Codes)
 - `200 OK`: Successful request with returned data.

@@ -2,7 +2,7 @@
 
 Căn cứ thiết kế: ET-01 đến ET-16 đã duyệt ngày 2026-10-09 (ADR-0017).
 Hiện thực đã có; nghiệm thu runtime đầy đủ và cổng bảo mật độc lập vẫn còn mở.
-Content (19 tool) và Media (7 tool) đã hiện thực theo sửa đổi 2026-10-08;
+Content (19 tool tại sửa đổi 2026-10-08; nay 20 tool, gồm tra cứu tác giả của FR_13) và Media (7 tool) đã hiện thực theo sửa đổi 2026-10-08;
 Comments (10 tool) theo ADR-0016. Blocks vẫn trong kế hoạch.
 
 ## Ranh giới thực thi riêng tư

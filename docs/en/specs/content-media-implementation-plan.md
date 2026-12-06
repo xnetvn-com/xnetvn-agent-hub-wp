@@ -137,17 +137,17 @@ Full-codebase audit, runtime acceptance and independent review remain in progres
 ## Verified progress checkpoint — 2026-10-08 resume
 
 - Local composer check passed before the latest receipt/file-policy refinements:
-  PHPCS/bootstrap compatibility, PHPStan level8 with no baseline,184 unit tests,
+  PHPCS/bootstrap compatibility, PHPStan level 8 with no baseline, 184 unit tests,
   50,478 assertions. Rerun after the final source changes.
-- WordPress7.1.2 single-site integration passed128 tests/940 assertions with four
+- WordPress 7.1.2 single-site integration passed 128 tests/940 assertions with four
   intentional multisite skips before the latest receipt refinements.
-- Original HTTP N-01..35 passed35/35 with no remaining IDs.
-- Real Content/Media HTTPS matrix passed54 assertions, exactly31 tools, all26 new
+- Original HTTP N-01..35 passed 35/35 with no remaining IDs.
+- Real Content/Media HTTPS matrix passed 54 assertions, exactly 31 tools, all 26 new
   openWorldHint annotations, cross-owner/Contributor/read-key denials, matching
   UTC conflict token, raw-body PNG upload outside DIR_TESTDATA, update/delete.
-- Browser baseline passed3 cases; a fourth media-settings accessibility/range
+- Browser baseline passed 3 cases; a fourth media-settings accessibility/range
   case has been added and must be executed on the final source.
-- Root cause of the HTTP-only upload failure: root-owned755 uploads directories
+- Root cause of the HTTP-only upload failure: root-owned 755 uploads directories
   on the lab prevented Apache writes. Fixed only this project's uploads volumes
   to www-data and added scoped startup ownership preparation. CLI upload probes
   and all temporary production/fixture exception instrumentation were removed.
@@ -159,7 +159,7 @@ Full-codebase audit, runtime acceptance and independent review remain in progres
 - Valid filenames with spaces and canonical WAV detector alias were reproduced
   as failing tests and fixed; both targeted remote cases now pass.
 
-Historical remaining-work list at that checkpoint (superseded where later evidence is recorded): final full6.9/7.1.2 single/multisite,
+Historical remaining-work list at that checkpoint (superseded where later evidence is recorded): final full 6.9/7.1.2 single/multisite,
 all expanded CT/MD/SS cases and controlled DNS/redirect/encoded-stream fixtures,
 final browser run, public-trust certificate provisioning for published real-client
 HTTP apps, packaged Plugin Check/build, complete EN/VI synchronization and a final
@@ -172,7 +172,7 @@ Owner instructed autonomous certificate creation and confirmed no controlled pub
 HTTPS endpoint was available. A seven-day test certificate was generated inside
 this project's wp69 container, outside its document root; its private key was never
 exported. Only the public certificate was transferred through rtl.py into the
-root-only toolbox trust directory. The fixture listens on container443 with no
+root-only toolbox trust directory. The fixture listens on container 443 with no
 additional host port mapping. The lab-only bootstrap recognizes Apache's native
 TLS separately from proxy headers. Hestia's public certificates were not replaced.
 
@@ -189,7 +189,7 @@ A separate required review regression reproduced RELEASE_LOCK failure after a
 successful mutation. Cleanup now preserves the result and closes further costly
 work; its three budget tests pass. Release structure rejects SUPPORT.md after
 Plugin Check flagged that unnecessary root release document. The latest packaged
-checkpoint before that exclusion had0 errors/22 visible warnings (21 known
+checkpoint before that exclusion had 0 errors/22 visible warnings (21 known
 baseline findings plus SUPPORT.md). Final artifact validation must rerun after
 source changes. Controlled DNS/redirect/encoded-stream/cleanup acceptance remains
 incomplete; use the owned TLS fixture for the next deterministic network layer.
@@ -197,30 +197,30 @@ incomplete; use the owned TLS fixture for the next deterministic network layer.
 
 ## Native transfer abort and regression checkpoint — 2026-10-08
 
-The owned TLS fixture flushed its first2048 body bytes immediately; throwing in
+The owned TLS fixture flushed its first 2048 body bytes immediately; throwing in
 Requests request.progress still returned only after its two-second tail. This
 was reproduced with callback timing, not inferred from the failing test. Native
-CURLOPT_XFERINFOFUNCTION now returns1 on overflow, while max_bytes bounds stored
-bytes to the same ceiling. The original fixture and1.5-second assertion remain.
+CURLOPT_XFERINFOFUNCTION now returns 1 on overflow, while max_bytes bounds stored
+bytes to the same ceiling. The original fixture and 1.5-second assertion remain.
 No deferred PHP exception or CURLE_WRITE_ERROR retry is used to stop the transfer.
 The headers fixture has a positive control proving explicit synthetic
 Authorization/Cookie headers are detected before asserting production omission.
 
 Current-source checks:
 
-- composer check:185 unit tests/50,482 assertions; PHPCS, bootstrap PHP7.2 and
-  PHPStan level8 passed without a baseline.
-- Integration:147 tests on each WordPress6.9/7.1.2 fixture, single-site1,019
-  assertions with5 intentional multisite skips; multisite1,045 assertions,
+- composer check: 185 unit tests/50,482 assertions; PHPCS, bootstrap PHP 7.2 and
+  PHPStan level 8 passed without a baseline.
+- Integration: 147 tests on each WordPress 6.9/7.1.2 fixture, single-site 1,019
+  assertions with 5 intentional multisite skips; multisite 1,045 assertions,
   no skips. This includes exhausted-quota checks for both upload paths.
-- Owned real TLS/network:6 tests/56 assertions on each core version, including
+- Owned real TLS/network: 6 tests/56 assertions on each core version, including
   pinning an otherwise unresolved hostname, manual redirect visibility, gzip
   preservation, immediate byte abort, fractional deadline and credential omission.
 - Deterministic orchestration: mixed-address DNS rebinding on a later hop,
-  private/downgrade/userinfo/non443/oversized redirects, bounded loops, intermediate
+  private/downgrade/userinfo/non 443/oversized redirects, bounded loops, intermediate
   cleanup, provider errors/exceptions, empty/status/encoded responses and explicit
   successful-file cleanup. Provider messages/data remain redacted.
-- N-01..35 HTTP regression:35 passed. Published FastMCP rerun passed create/update,
+- N-01..35 HTTP regression: 35 passed. Published FastMCP rerun passed create/update,
   cross-owner denial plus reconciliation, PNG upload, featured media and deletion
   through verified owned-container TLS.
 - Independent read-only review found no new concrete blocker in the revised
@@ -230,7 +230,7 @@ The suite is split deliberately: public URL policy is never weakened to permit
 private test IPs. Native transport tests use internal prevalidated test targets;
 policy/orchestration tests inject DNS and a deterministic transport. This is not
 proof of every named CT/MD/SS case or a live public DNS-rebinding fixture.
-U-FETCH-4 PHP8.3/8.4 runtime checks, the remaining exact acceptance-case mapping,
+U-FETCH-4 PHP 8.3/8.4 runtime checks, the remaining exact acceptance-case mapping,
 complete C-01..18/L-01..20 evidence, EN/VI consistency and final milestone review
 remain open. Packaging and HTTPS tool-list evidence are recorded after their
 separate checks. No hosted-CI, production, commit, push or publishing claim follows.
@@ -241,23 +241,23 @@ separate checks. No hosted-CI, production, commit, push or publishing claim foll
 Two further RED/GREEN regressions closed search widening through core query
 filters (recheck actual ID/type/publish before projection) and wrong-type raw
 requests (not_found precedes object raw permission). Missing attachment parent
-data now remains omitted; only explicit core null normalizes to0. Independent
+data now remains omitted; only explicit core null normalizes to 0. Independent
 read-only review found no concrete blocker in these changes.
 
-Latest product-source integration passed149 tests on all four version/site
-combinations:1,023 assertions plus5 intentional skips on single-site;1,049
-assertions without skips on multisite. composer check passed186 unit tests and
-50,485 assertions. check:docs now compares the30 EN/VI settings/defaults against
+Latest product-source integration passed 149 tests on all four version/site
+combinations: 1,023 assertions plus 5 intentional skips on single-site; 1,049
+assertions without skips on multisite. composer check passed 186 unit tests and
+50,485 assertions. check:docs now compares the 30 EN/VI settings/defaults against
 actual PHP constants; intentional default drift was rejected and restoration
 passed. No case-insensitive documentation filename collisions remain. EN/VI file
 symmetry is not complete: the old VI M2 request remains absent by owner decision,
 the active VI feature request still needs its English counterpart, and the new
 VI Comments request is outside this task and remains untouched.
 
-Latest HTTPS matrices each passed54 checks/31 tools and50,722 descriptor bytes.
-WP6.9 list p50/p95:57.826168/60.494067ms; WP7.1.2:61.285566/63.619065ms.
-These whole-request measurements exceed50ms; they do not isolate policy cost.
+Latest HTTPS matrices each passed 54 checks/31 tools and 50,722 descriptor bytes.
+WP 6.9 list p50/p95:57.826168/60.494067ms; WP7.1.2:61.285566/63.619065ms.
+These whole-request measurements exceed 50ms; they do not isolate policy cost.
 The package checker now removes only its disposable prior plugin extraction
 before unzipping: overlay extraction had retained excluded SUPPORT.md from an
-older run. Clean extraction returns0 errors/21 known baseline warnings. Exact
+older run. Clean extraction returns 0 errors/21 known baseline warnings. Exact
 artifact hashes are checkpoint-specific and must be read from the current build.

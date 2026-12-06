@@ -10,9 +10,11 @@ Plugin hoạt động dựa trên mô hình Kernel nạp các Service Providers 
 
 ```php
 // Thứ tự nạp ServiceProvider tiêu chuẩn
-MigrationProvider -> Capabilities -> RouteGate -> AuditLogger -> Retention 
--> PrivacyExporter -> PrivacyEraser -> Notifications -> Authenticator 
--> Registry -> ServerGateway -> ManagementGate -> KeysController 
+MigrationProvider -> DeactivationProvider -> Capabilities -> RouteGate
+-> AuditLogger -> Retention
+-> PrivacyExporter -> PrivacyEraser -> Notifications -> Authenticator
+-> Registry -> ServerGateway
+-> ManagementGate -> KeysController -> SiteKeysController
 -> AuditController -> SettingsController -> Pages
 ```
 

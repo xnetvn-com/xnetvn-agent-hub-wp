@@ -1,3 +1,7 @@
+/**
+ * Shared admin-view coverage: every hub page loads without PHP errors and passes axe checks.
+ */
+
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
 const { loginAs, loginFresh, hubFor, installSecretCleanup, assertSafeArtifacts } = require('./ui-helpers');

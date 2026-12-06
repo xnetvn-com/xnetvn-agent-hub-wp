@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Run the WordPress 6.9 / 7.1.2 integration matrix inside the lab toolbox.
 set -euo pipefail
 cd /work
 version="${1:-6.9}"

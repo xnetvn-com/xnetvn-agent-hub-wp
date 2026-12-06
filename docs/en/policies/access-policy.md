@@ -11,7 +11,7 @@
   - The maximum permitted risk tier (`tier_max`).
   - The specific toolsets it may use (`toolsets`).
   - An optional Allowlist and Denylist for individual tools.
-  - Optional network IP address restrictions for calls using the key (`cidr_restrictions`).
+  - Optional network IP address restrictions for calls using the key (`ip_allowlist`).
 
 ---
 
@@ -35,7 +35,7 @@ The plugin defines two Dynamic Meta Capabilities based on WordPress core capabil
 - **Site Administrator:**
   - May view the site-wide key list (but cannot view secrets).
   - May **Revoke** any key belonging to any user if exposure or a security policy violation is suspected.
-  - May configure the site's risk ceiling (`site_ceiling`) and the list of Toolsets enabled on the system.
+  - May configure the site's risk ceiling (`tier_ceiling`) and the list of Toolsets enabled on the system.
 
 ---
 

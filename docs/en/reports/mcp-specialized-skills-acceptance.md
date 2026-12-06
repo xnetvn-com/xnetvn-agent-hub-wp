@@ -34,7 +34,7 @@
 |---|---|---|
 | Asset structure and manifest | `python3 -I -B .agents/evals/check-test-debug-assets.py --stage all --self-test` | exit 0, `64/64 passed` |
 | Asset manifest | `python3 -I -B .agents/evals/check-test-debug-assets.py --stage all --manifest` | exit 0, **22** files; checker sha256 `95bf0c9a34445c3b33447aeca82fd16e70efad0c371b5e8956d40bee876c9277` |
-| Project gates | `composer check` | exit 0: PHPCS clean, PHP 7.2 bootstrap syntax, PHPStan level 8 with no baseline, **224 unit tests / 50 962 assertions**, settings docs 30 keys per language |
+| Project gates | `composer check` | exit 0: PHPCS clean, PHP 7.2 bootstrap syntax, PHPStan level 8 with no baseline, **224 unit tests / 50,962 assertions**, settings docs 30 keys per language |
 | Release staging | `composer build` | exit 0, `Release ZIP structure verified`, ZIP sha256 `14793ef800512b1e5b85f52f5d44c7da7a95b9ff5645cda81d3b600daf3bcf49` (build-specific: `zip` stores file mtimes, so this hash is not reproducible across builds) |
 
 The structural check proves structure only. It is not runtime evidence and it is not a model-behavior result.
@@ -43,15 +43,15 @@ The structural check proves structure only. It is not runtime evidence and it is
 
 | Check | Command | Result |
 |---|---|---|
-| Integration, WordPress 6.9 | `composer test:integration -- 6.9` | exit 0, **344 tests / 8 051 assertions / 6 skipped** |
-| Integration, WordPress 7.1.2 | `composer test:integration -- 7.1.2` | exit 0, **344 tests / 8 051 assertions / 6 skipped** |
-| Integration, multisite 7.1.2 | `XNETVN_TEST_MULTISITE=1 composer test:integration -- 7.1.2` | exit 0, **344 tests / 8 077 assertions / 1 skipped** |
+| Integration, WordPress 6.9 | `composer test:integration -- 6.9` | exit 0, **344 tests / 8,051 assertions / 6 skipped** |
+| Integration, WordPress 7.1.2 | `composer test:integration -- 7.1.2` | exit 0, **344 tests / 8,051 assertions / 6 skipped** |
+| Integration, multisite 7.1.2 | `XNETVN_TEST_MULTISITE=1 composer test:integration -- 7.1.2` | exit 0, **344 tests / 8,077 assertions / 1 skipped** |
 | HTTP matrix | `composer test:http` | exit 0, **35/35 passed, 0 failed** |
 | Acceptance campaign, single phase | `bash infra/remote/run-role-seo-acceptance.sh single role-seo-20261027T021126Z` | 422 pass, 0 fail, 0 skip, 1 not applicable, 1 open gate |
 | Acceptance campaign, network phase | `bash infra/remote/run-role-seo-acceptance.sh network role-seo-20261027T021126Z` | 416 pass, 0 fail, 0 skip |
 | Campaign verifier | `php tests/E2E/role-seo-acceptance.php verify --campaign role-seo-20261027T021126Z …` | exit 0, `problems=[]`, `open_gates.hit=["case:STAB-03@wp69"]` |
 
-The integration totals include 10 tests added by the two regression files merged before the final campaign (`RoleSeoAcceptanceGateTest`, `RoleSeoFixtureCronStabilityTest`); the earlier measurements in this session were 334/7 990/6 and 334/8 016/1 and are not the final totals.
+The integration totals include 10 tests added by the two regression files merged before the final campaign (`RoleSeoAcceptanceGateTest`, `RoleSeoFixtureCronStabilityTest`); the earlier measurements in this session were 334/7,990/6 and 334/8,016/1 and are not the final totals.
 
 The six skipped tests are the known environment-dependent skips; no skip was added by this acceptance. The multisite run keeps its single known skip.
 
@@ -159,7 +159,7 @@ Do not run a destructive suite against the retained review objects, and do not u
 ## 7. Handover and retention
 
 - Articles: wp69 post 4028, wp71 post 1823. Trial posts: wp69 4007, 4012, 4017, 4022, 4033, 4038; wp71 1818.
-- Media: wp69 4025–4027, 4030–4032, 4035–4037; wp71 1820–1822. Terms: wp69 597–605, wp71 237–239. Authors: wp69 1015, 1017, 1019; wp71 233.
+- Media: wp69 4025–4027, 4030–4032, 4035–4037; wp71 1820–1822. Terms: wp69,597–605, wp71,237–239. Authors: wp69 1015, 1017, 1019; wp71,233.
 - Journals: `/work/.local/seo-review/private/<target>/review-20261026T153406Z/journal.json` on the lab.
 - The website stays available for the project owner; no retained resource is deleted or reassigned.
 
@@ -182,12 +182,12 @@ Do not run a destructive suite against the retained review objects, and do not u
 |---|---|---|
 | Asset structure | `check-test-debug-assets.py --stage all --self-test` | exit 0, `64/64 passed` |
 | Client structure | `check-client-assets.py --self-test` | exit 0, `13/13 passed` |
-| Project gates | `composer check` | exit 0, **253 unit tests / 51 029 assertions**, PHPStan L8, 30 settings docs keys |
+| Project gates | `composer check` | exit 0, **253 unit tests / 51,029 assertions**, PHPStan L8, 30 settings docs keys |
 | Packaging | `composer test:packaging`, `composer build` | exit 0; ZIP sha256 `d1ea14e3e04d5bb1e8833234b5e4d2b9608cce0174a3d2ffa8f507a500a1b377` (build-specific) |
 | Offline behaviour | `run-mcp-behavior-evals.py --run` + `--verify`, run `mcp-behavior-s8-20261101T031138Z` | 98/98 `success` records; verify `problems=[]`. This is the offline FAKE controller, **not** model behaviour; no independent T3 rubric review yet |
 | HTTP matrix | `composer test:http` | 35/35 cases true, exit 0 |
 | Integration 6.9 (documented command) | `composer test:integration -- 6.9` | **exit 1**: 344 tests, **11 failures**, 6 skipped. All 11 `RoleSeoStabilityTest` cases fail on `XNETVN_MATRIX_SITE`/`XNETVN_ROLE_SEO_RUN_ID` because the wrapper does not pass the variables |
-| Integration 6.9/7.1.2 (variables set in the toolbox) | `bash /work/infra/remote/run-integration.sh <version>` | both **exit 1**: 344 tests / 8 109 assertions / **1 failure** / 6 skipped, the same `test_stability_phase_leaves_nothing_behind_after_a_cron_drift` |
+| Integration 6.9/7.1.2 (variables set in the toolbox) | `bash /work/infra/remote/run-integration.sh <version>` | both **exit 1**: 344 tests / 8,109 assertions / **1 failure** / 6 skipped, the same `test_stability_phase_leaves_nothing_behind_after_a_cron_drift` |
 | Catalog wp69 | `run-catalog-role.sh wp69 cat-20261101T031743Z` | **0 failures**: 595 declared, 528 executed, 67 documented N/A, 62 tools, 843 requests, 10/10 gates true; cleanup and reconcile true; audit 646 rows, `bad=0` |
 | Catalog wp71 | `run-catalog-role.sh wp71 cat-20261101T040828Z` | **57 failures**: 530 executed, 65 N/A, `matrix=false`, `counts_stable=false`; 50 `internal_error` HTTP 503 + 7 `unavailable`, clustered at indexes 28–87; cleanup and reconcile true (15 users/keys, 64 posts, 15 terms, 11 media, 18 comments); audit 575 rows, `bad=0` |
 | Retained article | `run-seo-review.sh <site> review-20261026T153406Z verify` and `reconcile` | both sites exit 0, **13/13 checks true**, retained `post 1 / media 3 / terms 3 / users 2`; keys revoked, credentials and temp removed |
@@ -200,13 +200,13 @@ Do not run a destructive suite against the retained review objects, and do not u
 
 **Rerun verdict:** ACCEPT-01 passes; ACCEPT-02 covers the offline controller only and still lacks the independent rubric review; ACCEPT-03 **does not pass**; ACCEPT-04 and ACCEPT-05 pass again on the retained article; ACCEPT-06 awaits the T3 reviewer. The article, images, terms and author stay on the lab volume.
 
-**Next steps from the rerun:** (1) reopen a fix ticket for the stability `phase-cleanup`/abort path and rerun that group; (2) add `XNETVN_MATRIX_SITE` and `XNETVN_ROLE_SEO_RUN_ID` to the integration wrapper or documentation; (3) investigate the wp71 503 window and rerun that scope with a new campaign; (4) run the network matrix after the reds close.
+**Next steps from the rerun:** (1) reopen a fix ticket for the stability `phase-cleanup`/abort path and rerun that group; (2) add `XNETVN_MATRIX_SITE` and `XNETVN_ROLE_SEO_RUN_ID` to the integration wrapper or documentation; (3) investigate the wp71,503 window and rerun that scope with a new campaign; (4) run the network matrix after the reds close.
 
 ## 10. Re-acceptance of 2026-11-09 (revision `037d289`)
 
 **Why this section exists.** Section 9 ended with three reds and one untested area: the stability drift case failed on both suites, the wp71 catalog carried a block of `internal_error` cases, and the network matrix was never run because the flow stopped at the first red. This section records a fresh campaign set at revision `037d289eb257ed77b9acf47d53725409048c505d` and what closed each red.
 
-- **Stability case.** The 2026-11-01 rerun left one `test_stability_phase_leaves_nothing_behind_after_a_cron_drift` failure, plus eleven `RoleSeoStabilityTest` failures when `XNETVN_MATRIX_SITE` and `XNETVN_ROLE_SEO_RUN_ID` were absent, so the case failed in `set_up()` before any mutation. After the lab repair of 2026-11-07, the same case passes with both variables supplied: `run-integration.sh 6.9` and `7.1.2` each return 354 tests / 8 232 assertions / **0 failed** / 6 skipped. No product, test, threshold or fixture change was made, and `BUG_v0.1_2026-10-27_03` stays Cancelled.
+- **Stability case.** The 2026-11-01 rerun left one `test_stability_phase_leaves_nothing_behind_after_a_cron_drift` failure, plus eleven `RoleSeoStabilityTest` failures when `XNETVN_MATRIX_SITE` and `XNETVN_ROLE_SEO_RUN_ID` were absent, so the case failed in `set_up()` before any mutation. After the lab repair of 2026-11-07, the same case passes with both variables supplied: `run-integration.sh 6.9` and `7.1.2` each return 354 tests / 8,232 assertions / **0 failed** / 6 skipped. No product, test, threshold or fixture change was made, and `BUG_v0.1_2026-10-27_03` stays Cancelled.
 - **wp71 `internal_error`.** The cause is a harness identifier collision, not a product fault: `tests/E2E/catalog-role-matrix.php` treated every payload integer in the reserved 5000–5999 range as a logical fixture id and rewrote it through the ledger, while wp71's real post identifiers had grown into that range (section 9 recorded 57 such cases; the 2026-11-07 rerun recorded 95). The harness now resolves only explicit logical markers and passes every other integer through unchanged; wp71 is green in the campaign below.
 - **Network.** With the single-site campaigns green, the flow switched to `compose.ui-network.yaml` and ran the network phase on both blogs; `network-main` is green below and the child-blog row is recorded in the table below.
 
@@ -216,10 +216,10 @@ Do not run a destructive suite against the retained review objects, and do not u
 | Catalog wp71 | `run-catalog-role.sh wp71 cat-20261109T040535Z` | **0 failed**: 595 declared, 530 executed, 65 documented N/A, 849 requests; gates 10/10 true |
 | Network main | `run-catalog-role.sh network-main cat-20261109T044825Z` | **0 failed**: 595 declared, 594 executed, 1 documented N/A, 983 requests; `gates.matrix=true`, 10/10 gates true |
 | Network child | `run-catalog-role.sh network-child cat-20261109T102043Z` | **0 failed**: 595 declared, 594 executed, 1 documented N/A, 983 requests; `gates.matrix=true`, 10/10 gates true; blog 2 |
-| Integration 6.9 | `run-integration.sh 6.9` | **0 failed**: 354 tests / 8 232 assertions / 6 skipped |
-| Integration 7.1.2 | `run-integration.sh 7.1.2` | **0 failed**: 354 tests / 8 232 assertions / 6 skipped |
+| Integration 6.9 | `run-integration.sh 6.9` | **0 failed**: 354 tests / 8,232 assertions / 6 skipped |
+| Integration 7.1.2 | `run-integration.sh 7.1.2` | **0 failed**: 354 tests / 8,232 assertions / 6 skipped |
 | Offline controller | `run-mcp-behavior-evals.py --run` + `--verify` + `--review`, run `mcp-behavior-20261109T103826Z` | 98/98 records `success` (execution status only); `--verify` `problems=[]`; records sha256 `b4a8ba79ce1e0fdf3e42566614f7341c62fe9d4dd6fae737bdb4e90c308f067b`; corpus sha256 `2660a3fa…`; rubric `7 PASS / 59 FAIL / 32 UNKNOWN`. Offline FAKE transport only, **not** model behaviour |
-| Structural baseline | `check-test-debug-assets.py --stage all --self-test` and `--manifest`, `check-client-assets.py --self-test`, `composer check`, `composer build`, `bin/verify-zip.sh` | asset checker 64/64; manifest 22 files; client 20/20; `composer check` exit 0 (**269 unit tests / 51 070 assertions**); `composer build` and `verify-zip` exit 0, ZIP sha256 `b0256c9e8ce87dd2f583d88edbcd63393441fee3dc128c62015749df42fe4cf3` (build-specific) |
+| Structural baseline | `check-test-debug-assets.py --stage all --self-test` and `--manifest`, `check-client-assets.py --self-test`, `composer check`, `composer build`, `bin/verify-zip.sh` | asset checker 64/64; manifest 22 files; client 20/20; `composer check` exit 0 (**269 unit tests / 51,070 assertions**); `composer build` and `verify-zip` exit 0, ZIP sha256 `b0256c9e8ce87dd2f583d88edbcd63393441fee3dc128c62015749df42fe4cf3` (build-specific) |
 | Retained article | `run-seo-review.sh <site> review-20261026T153406Z verify` | wp69 post 4028 and wp71 post 1823: **13/13 checks true**, `post 1 / media 3 / terms 3 / users 2`, author unchanged, nothing deleted or reassigned |
 
 **Cause of the 503 windows.** The 503 windows that interrupted seeding and the matrix are WordPress automatic updates running in maintenance mode. The site debug log records `[08-Nov-2026 04:38:51]` and `[09-Nov-2026 03:14:41]` at the boundaries of those windows, and the same revision and fixtures are green outside them. This is an environment event, not a product or harness defect: no threshold, test or fixture was changed, and the campaigns above are fresh runs, not retries over a failed one.

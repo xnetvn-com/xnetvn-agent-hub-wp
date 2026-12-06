@@ -28,22 +28,22 @@ openWorldHint=true. Tool đọc và update-media có tính idempotent; upload v�
 ## Đầu vào
 
 Mọi schema gốc là object, additionalProperties=false. ID là số nguyên dương;
-post=0 nghĩa là gỡ cha. page>=1; per_page=1..100, mặc định20. content_format là
+post=0 nghĩa là gỡ cha. page>=1; per_page=1..100, mặc định 20. content_format là
 raw/rendered/excerpt, mặc định rendered. fields chỉ thu hẹp DTO, luôn giữ id/status.
 Không được chuyển raw bị từ chối thành rendered.
 
-list-media nhận search<=200, media_type tối đa5 loại đã duyệt, mime_type tối đa10,
-parent>=0, author tối đa20 ID, after/before ISO8601 có múi giờ, status inherit/private,
+list-media nhận search<=200, media_type tối đa 5 loại đã duyệt, mime_type tối đa 10,
+parent>=0, author tối đa 20 ID, after/before ISO8601 có múi giờ, status inherit/private,
 orderby/order đã duyệt, phân trang và content_format/fields. Quyền xem nội dung riêng
 tư và tổng số trang do core quyết định. Bộ lọc sai hoặc không được hỗ trợ bị từ chối.
 
 update-media cần id và ít nhất một trường: title<=1000, alt_text<=1000,
 caption<=5000, description<=10000, post>=0. Không nhận author/status/slug/source_url,
-guid/MIME hoặc thay tệp. Cha khác0 phải tồn tại, không là attachment/revision và
+guid/MIME hoặc thay tệp. Cha khác 0 phải tồn tại, không là attachment/revision và
 người hiện tại phải có quyền sửa cha đó.
 
-Upload dữ liệu cần filename dài1..255, mime_type khai báo<=127 và data_base64.
-Trần chuỗi tĩnh là11184812 ký tự; giới hạn byte động được kiểm trước/sau giải mã
+Upload dữ liệu cần filename dài 1..255, mime_type khai báo<=127 và data_base64.
+Trần chuỗi tĩnh là 11184812 ký tự; giới hạn byte động được kiểm trước/sau giải mã
 strict. Từ chối padding không chuẩn, khoảng trắng và tiền tố data:. Metadata dùng
 cùng allowlist của update-media.
 
@@ -60,7 +60,7 @@ và allowed_mime_types đã sắp xếp. Không trả đường dẫn hoặc th�
 DTO đóng chỉ cho id, date/date_gmt, modified/modified_gmt, slug, status, link,
 title/caption/description, alt_text, media_type, mime_type, source_url, author,
 post, media_details và truncated tùy chọn. UTC có hậu tố Z; post=null của core được
-chuẩn hóa thành0. Văn bản theo content_format. media_details chỉ cho
+chuẩn hóa thành 0. Văn bản theo content_format. media_details chỉ cho
 width/height/filesize, file tương đối an toàn và sizes chứa
 width/height/mime_type/source_url. Không EXIF/image_meta, guid, _links, _embedded,
 meta tùy ý, đường dẫn tuyệt đối hoặc byte tệp. Danh sách trả
@@ -95,7 +95,7 @@ quyền và hook core. Gỡ header attachment-ID khỏi phản hồi MCP bao ngo
 ## An toàn tải từ xa
 
 Mặc định tắt. Cần cURL/Requests và hằng số ghim IP; thiếu thì từ chối. Chỉ HTTPS,
-không userinfo, chỉ cổng443, chỉ tên miền; cấm nhãn đơn/local/internal/host chính
+không userinfo, chỉ cổng 443, chỉ tên miền; cấm nhãn đơn/local/internal/host chính
 site. IDN chỉ chuẩn hóa khi có intl. Kiểm mọi bản ghi A/AAAA theo dải IP cấm; từ
 chối tập rỗng/quá nhiều hoặc lẫn địa chỉ công khai và riêng. Kiểm URL của WordPress
 chỉ là lớp bổ sung, không được mở rộng chính sách riêng. `WP_HTTP_BLOCK_EXTERNAL` và
@@ -107,7 +107,7 @@ ADR-0014 thay cách hook HTTP toàn cục bằng Requests đi kèm core, chọn 
 Hooks riêng. Trước truyền: đặt URL đã duyệt, xóa CONNECT_TO/proxy, ghim IP đã kiểm,
 chỉ HTTPS, xác minh peer/host bằng CA core, đặt header cố định, tắt giải nén và giới
 hạn thời gian/byte stream. Không đăng ký hook HTTP toàn cục. Chuyển hướng thủ công;
-mỗi bước kiểm lại toàn bộ chính sách và ghim lại. Chỉ nhận200, byte không rỗng/không
+mỗi bước kiểm lại toàn bộ chính sách và ghim lại. Chỉ nhận 200, byte không rỗng/không
 quá trần, không Content-Encoding. Bỏ qua MIME/tên do server xa khai. Xóa tệp tạm
 trung gian/lỗi. Mọi từ chối chính sách cùng mã/thông điệp remote_fetch_refused.
 
@@ -118,7 +118,7 @@ trên một connection để vượt trần. Không có TTL hết hạn khi côn
 storage không bao giờ được hiểu là slot trống.
 
 Requests max_bytes chỉ giới hạn số byte lưu, không dừng đường truyền. Dùng cùng
-giới hạn cho lưu trữ và callback CURLOPT_XFERINFOFUNCTION trả1 khi vượt trần;
+giới hạn cho lưu trữ và callback CURLOPT_XFERINFOFUNCTION trả 1 khi vượt trần;
 CURLE_ABORTED_BY_CALLBACK tránh nhánh thử lại của Requests khi lỗi ghi. Không dựa
 vào ngoại lệ trong request.progress: PHP/cURL đã cài trì hoãn ngoại lệ tới phần
 đuôi phản hồi. Hồi quy TLS thật kiểm tra dừng trước phần đuôi, giữ nguyên ngưỡng
@@ -126,18 +126,18 @@ thời gian và kích thước fixture ban đầu.
 
 Trên multisite, cả hai đường upload kiểm tra is_upload_space_available trước khi
 giải mã hoặc tải mạng. Hết hạn ngạch trả quota_exceeded, thay vì hiểu giới hạn
-upload bằng0 của core thành dữ liệu sai hoặc payload quá lớn. Core vẫn kiểm tra
+upload bằng 0 của core thành dữ liệu sai hoặc payload quá lớn. Core vẫn kiểm tra
 lại hạn ngạch khi lưu attachment.
 
 ## Cài đặt và nghiệm thu
 
 ENVIRONMENT.md là danh mục cài đặt chuẩn. Mặc định media: remote enabled=false;
-remote max10485760 byte (1024..67108864), timeout15 giây (3..30), redirects3 (0..5),
-data max1048576 byte (1024..8388608), pixels40000000 (1000000..100000000), denylist
+remote max 10485760 byte (1024..67108864), timeout 15 giây (3..30), redirects 3 (0..5),
+data max 1048576 byte (1024..8388608), pixels 40000000 (1000000..100000000), denylist
 MIME rỗng. Đây là ngân sách đề xuất, không phải năng lực production đã đo. Storage,
 REST quản lý và UI dùng chung khoảng; quản lý vẫn cần cookie+nonce+capability.
 
-Nghiệm thu cần MD-01..35, SS-01..24; WordPress6.9/7.1.2 và multisite; HTTP upload
+Nghiệm thu cần MD-01..35, SS-01..24; WordPress 6.9/7.1.2 và multisite; HTTP upload
 ngoài DIR_TESTDATA; N-01..35; ứng dụng MCP thật; accessibility trình duyệt; Plugin
 Check cho ZIP và review độc lập. Một mẫu HTTPS công khai thành công không chứng
 minh ma trận DNS rebinding, chuyển hướng, stream nén hoặc cleanup có kiểm soát.

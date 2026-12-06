@@ -149,7 +149,7 @@ A. Tự kiểm tra bạn có nên nhận việc này không. Trả lời CÓ ho�
    (c) Trạng thái đang là `Sẵn sàng`, chưa có người nhận, và mọi issue ở "Phải xong trước" đã `Hoàn thành`?
    (d) Tôi đã đọc hiểu từng bước, không có bước nào phải đoán?
    Đạt khi: cả bốn câu là CÓ. Một câu KHÔNG hoặc "không chắc" = KHÔNG → làm theo "Cách DỪNG".
-B. Dựng chỗ làm việc rồi nhận việc: chạy `python3 ~/.agents/skills/lc-udev-managing-git-repositories/scripts/worktree_tool.py create --root <gốc dự án> --name <NN>-<slug> --branch issue/<ID> --base origin/<nhánh chính> --agent <danh-tính>` (cây nằm dưới `.worktrees/`; dự án có quy ước nhánh khác thì theo quy ước đó), rồi TRONG cây đó điền "Người nhận việc", đặt trạng thái `Đang làm`, thêm một dòng "Nhật ký trạng thái" (ai, khi nào, "nhận việc") và điền "Nhánh làm việc". Đạt khi: cây đã có và các chỗ đó đã ghi. Đã có người nhận trước bạn → bỏ việc này, chọn việc khác.
+B. Dựng chỗ làm việc rồi nhận việc: chạy `python3 ~/.agents/skills/lc-udev-managing-git-repositories/scripts/worktree_tool.py create --root <gốc dự án> --name <NN>-<slug> --branch issue/<ID> --base origin/<nhánh chính> --agent <danh-tính>` (cây nằm dưới `.worktrees/`; dự án có quy ước nhánh khác thì theo quy ước đó), rồi chạy `issue_tool.py claim` để ghi "Người nhận việc", trạng thái `Đang làm`, "Nhánh làm việc" và một dòng "Nhật ký trạng thái" (ai, khi nào, "nhận việc"); không sửa metadata phiếu bằng tay trong cây làm việc. Đạt khi: cây đã có và lệnh claim đã được ghi. Đã có người nhận trước bạn → bỏ việc này, chọn việc khác.
 C. Chạy lệnh ở hàng "Lệnh kiểm nền" TRƯỚC khi sửa bất cứ gì; ghi kết quả vào nhật ký. Đạt khi: có kết quả và khớp "kết quả mong đợi". Đã đỏ sẵn → DỪNG (không phải lỗi của bạn).
 
 Làm đúng thứ tự:
@@ -162,7 +162,7 @@ Làm đúng thứ tự:
 
 **Sau bước cuối — Bàn giao (làm đủ D, E, F):**
 
-D. Theo mức tự chủ của dự án (theo lc-udev-agent-autonomy, gồm override hiệu lực và giới hạn cha). Mức M0 hoặc có khối M0: KHÔNG đẩy, KHÔNG mở PR; báo người dùng. Từ M1 trở lên: đẩy nhánh làm việc và mở PR bằng tiếng Anh theo `pr_template.md`, liên kết tệp này. Từ M2 trở lên: một reviewer độc lập chấm và gộp, rồi dọn nhánh và cây làm việc; trình tự đầy đủ ở `references/lifecycle.md` của skill `lc-udev-resolving-project-issues`.
+D. Theo mức tự chủ của dự án (theo lc-udev-agent-autonomy, gồm override hiệu lực và giới hạn cha). Mức M0 hoặc có khối M0: KHÔNG đẩy, KHÔNG mở PR; báo người dùng. Từ M1 trở lên: đẩy nhánh làm việc và mở PR bằng tiếng Anh theo `pr_template.md`, liên kết tệp này; quy tắc `AGENTS.md` của dự án cấm commit, push hoặc publish khi chưa có phép rõ ràng sẽ override bước chung này. Từ M2 trở lên: một reviewer độc lập chấm và gộp, rồi dọn nhánh và cây làm việc; trình tự đầy đủ ở `references/lifecycle.md` của skill `lc-udev-resolving-project-issues`.
 E. Điền "Báo cáo kết quả" (lệnh và kết quả thực tế của từng `AC-NNN`) và ghi một dòng vào "Nhật ký trạng thái" (người nhận việc, người hoặc AI). KHÔNG sửa các mục yêu cầu; cần đổi yêu cầu thì thêm câu hỏi vào "Câu hỏi mở" và báo bên duyệt. Ghi vào "Báo cáo kết quả" URL của PR và dòng `Theo dõi sau gộp: bình luận bằng chứng của PR <URL>` (mã merge và kết quả dọn nằm ở bình luận đó). Đặt trạng thái `Chờ duyệt`, KHÔNG đặt `Hoàn thành`.
 F. Để môi trường sạch: `git status` không còn tệp tạm; không để dịch vụ chạy nền.
 

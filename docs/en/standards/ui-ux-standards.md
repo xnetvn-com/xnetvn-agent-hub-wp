@@ -33,7 +33,7 @@ Target: the xNetVN Agent Hub WP administration interface targets the internation
 
 - 100% of interactive components (buttons, links, input fields, modals) can be accessed and operated entirely by keyboard (`Tab`, `Shift+Tab`, `Enter`, `Space`, `Esc`).
 - Modal dialogs must implement a Focus Trap while open and Focus Restoration to the original trigger button after closing.
-- Provide a Visible Focus Ring: `outline: 2px solid #2271b1`.
+- Provide a Visible Focus Ring: `outline: 2px solid #135e96`.
 
 ### 2.3 Semantic Labels for Screen Readers & ARIA
 
@@ -99,7 +99,7 @@ Every read section (`overview`, `activity`, `tools`, Keys listing) renders the s
 ## 8. Keyboard, Reflow and RTL
 
 - Keyboard: all controls from §4–§7 are reachable and operable by keyboard; troubleshooting `details` elements open by keyboard; invalid Settings fields keep focus, an enabled Save button and an assertive announcement (`Settings were not sent. Check the highlighted field.`).
-- Focus: visible ring `outline: 2px solid #2271b1` (`:focus-visible`); secret and action dialogs trap focus while open and restore focus to the invoking button on close; tables keep keyboard focus across reflow checks.
+- Focus: visible ring `outline: 2px solid #135e96` (`:focus-visible`); secret and action dialogs trap focus while open and restore focus to the invoking button on close; tables keep keyboard focus across reflow checks.
 - Reflow: UI checks viewports `390px`, `768px`, `1440px` and reflow at `320px` with no page-level horizontal overflow (`document.documentElement.scrollWidth - clientWidth <= 1`); long names, Unicode and endpoint values wrap (`overflow-wrap: anywhere`); tables scroll inside `.xnetvn-table-wrap` (`tabindex="0"`, `role="region"`).
 - RTL: the `right-to-left` layout check keeps content inside the viewport; no separate RTL stylesheet is required because layout uses logical flow and scoped `.xnetvn-` selectors.
 - Motion: `prefers-reduced-motion: reduce` disables non-essential motion.

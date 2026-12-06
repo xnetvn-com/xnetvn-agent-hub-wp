@@ -60,16 +60,18 @@ Mọi công cụ phải thuộc đúng 1 trong 4 cấp độ:
 - **Phương thức HTTP (HTTP Methods):**
   - `GET`: Truy vấn dữ liệu (không có side-effects).
   - `POST`: Tạo mới tài nguyên (ví dụ: tạo khóa API).
-  - `PATCH` / `PUT`: Cập nhật tài nguyên (chỉ cho phép thu hẹp quyền - narrow-only).
+  - `PATCH`: Cập nhật tài nguyên tại chỗ; sửa scope của khóa API chỉ được thu hẹp quyền.
+  - `PUT`: Áp một hoặc nhiều trường cài đặt site; trường bị bỏ qua giữ giá trị hiện tại. Đây không phải thao tác narrow-only.
   - `DELETE`: Xóa hoặc thu hồi tài nguyên (ví dụ: thu hồi khóa API).
 - **Các endpoint chính:**
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/keys`: Danh sách khóa API của người dùng hoặc toàn site.
   - `POST /wp-json/xnetvn-agent-hub-wp/v1/keys`: Tạo khóa API mới.
   - `POST /wp-json/xnetvn-agent-hub-wp/v1/keys/{id}/rotate`: Xoay vòng khóa API nguyên tử.
   - `DELETE /wp-json/xnetvn-agent-hub-wp/v1/keys/{id}`: Thu hồi khóa API.
+  - `/wp-json/xnetvn-agent-hub-wp/v1/site-keys`: Liệt kê, tạo, xoay và thu hồi khóa site không gắn tài khoản (gương các tuyến khóa cá nhân).
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/audit`: Truy vấn nhật ký kiểm toán có phân trang.
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/settings`: Lấy cấu hình toàn site.
-  - `POST /wp-json/xnetvn-agent-hub-wp/v1/settings`: Cập nhật cấu hình site.
+  - `PUT /wp-json/xnetvn-agent-hub-wp/v1/settings`: Cập nhật các trường cấu hình site; yêu cầu được trộn với cấu hình hiện tại.
 
 ### 3.2 Quy Chuẩn Mã Phản Hồi HTTP (Status Codes)
 - `200 OK`: Yêu cầu thành công, có dữ liệu trả về.

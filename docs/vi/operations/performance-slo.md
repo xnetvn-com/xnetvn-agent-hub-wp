@@ -47,7 +47,7 @@ Các SLO này áp cho luồng MCP/HTTPS thật trên **wp69 cache-on** tại bas
 | WordPress | 6.9 |
 | PHP | 8.2.x |
 | Adapter | 0.7.0 |
-| Cache bền vững | Bật (Redis 8.10.2 / Redis Object Cache 3.0.0 / Predis); người gọi bật fixture cache thuộc sở hữu bằng `infra/remote/cache-fixture.sh enable wp69` trước khi chạy, vì `infra/remote/run-benchmark.sh` không tự bật cache |
+| Cache bền vững | Bật (Redis 8.10.2 / Redis Object Cache 3.0.0 / Predis); người gọi bật fixture cache thuộc sở hữu bằng `infra/remote/cache-fixture.sh enable wp69` trước khi chạy, vì `infra/remote/run-benchmark.sh` không tự bật cache và không kiểm tra cache; `tests/E2E/benchmark.php` từ chối chạy khi thiếu cache bền vững |
 | Runner | `infra/remote/run-benchmark.sh` nguyên bản, không chạy suite song song trong lúc đo |
 
 Tài liệu này chỉ bao phép đo wp69 cache-on ngày **2026-10-20**. Checkpoint baseline
@@ -56,8 +56,8 @@ Tài liệu này chỉ bao phép đo wp69 cache-on ngày **2026-10-20**. Checkpo
 [docs/en/reports/M1-60-tools.json](../../en/reports/M1-60-tools.json)) là
 **một lượt đo khác** trên cùng baseline đã ghim, và tài liệu này **không** thay
 thế nó. Hai lượt khác nhau ở phán quyết: checkpoint 2026-10-05 đạt 4/6 cổng gốc
-(policy p50 3.714 ms, HTTP p50 55.868 ms, bộ nhớ đỉnh 5.254 MiB), còn lượt
-2026-10-20 đạt 2/6 (mục 3). Cả hai được giữ nguyên: không bên nào thay bên kia
+(auth, policy, dispatch và bộ nhớ); HTTP p50 55.868 ms trượt cổng <50 ms và p50
+auth+policy 7.494 ms trượt cổng <5 ms, còn lượt 2026-10-20 đạt 2/6 (mục 3). Cả hai được giữ nguyên: không bên nào thay bên kia
 cho tới khi giải thích được khoảng cách giữa chúng.
 
 ## 2. Bảng SLO theo đích
@@ -287,7 +287,7 @@ Nguồn nhiễu mà lượt cô lập đã loại, và nguồn chưa loại:
 ## 5. Quay lui
 
 Vị trí quay lui là: **giữ các cổng gốc và chỉ ghi số liệu lab dùng chung**. Không
-ngưỡng mới nào thay một cổng trong `tests/E2E/benchmark.php` (dòng 260-265) vì
+ngưỡng mới nào thay một cổng trong `tests/E2E/benchmark.php` (dòng 267-272) vì
 nhiễu từ lab dùng chung. Vị trí này là lịch sử: thay đổi yêu cầu riêng ngày
 2026-11-09 ở đầu tài liệu chỉ hạ ngân sách p50 HTTPS đầy đủ và không phải phản
 ứng với nhiễu từ lab dùng chung.
@@ -295,7 +295,7 @@ nhiễu từ lab dùng chung. Vị trí này là lịch sử: thay đổi yêu c
 Các việc bị cấm:
 
 - Sửa bất kỳ ngưỡng nào trong `ISSUE_v0.1_2026-10-16_06`.
-- Sửa bất kỳ cổng nào trong `tests/E2E/benchmark.php` (kể cả dòng 260-265) để
+- Sửa bất kỳ cổng nào trong `tests/E2E/benchmark.php` (kể cả dòng 267-272) để
   một cổng đạt.
 - Đọc số liệu lab dùng chung như cam kết tải production.
 - Đọc số liệu lab dùng chung ở mục 3 như phép đo của phiếu này: chúng là số gián
