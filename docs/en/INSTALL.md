@@ -72,7 +72,7 @@ When the plugin is activated, `MigrationProvider` automatically checks the schem
 2. `wp_xnetvn_agent_hub_wp_audit`: Stores MCP request audit logs.
 3. `wp_xnetvn_agent_hub_wp_site_keys`: Manages accountless site machine keys.
 
-The plugin creates the secret Pepper (32 random bytes) lazily on the first MCP credential request and stores it in `xnetvn_agent_hub_wp_pepper` without autoload (`autoload = 'no'`).
+The plugin creates the secret Pepper (32 random bytes) lazily the first time a credential is created, rotated or verified, and stores it in `xnetvn_agent_hub_wp_pepper` without autoload (`autoload = 'no'`).
 
 On WordPress Multisite, the schema is automatically created separately for each site when it activates the plugin or receives its first request.
 

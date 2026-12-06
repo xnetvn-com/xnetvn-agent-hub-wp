@@ -72,7 +72,7 @@ Khi plugin được kích hoạt, thành phần `MigrationProvider` sẽ tự đ
 2. `wp_xnetvn_agent_hub_wp_audit`: Lưu trữ nhật ký kiểm toán yêu cầu MCP.
 3. `wp_xnetvn_agent_hub_wp_site_keys`: Quản lý khóa máy theo website, không gắn tài khoản.
 
-Plugin chỉ tạo khóa bí mật Pepper (32 bytes ngẫu nhiên) ở yêu cầu xác thực MCP đầu tiên và lưu tại option `xnetvn_agent_hub_wp_pepper` với cấu hình không autoload (`autoload = 'no'`).
+Plugin chỉ tạo khóa bí mật Pepper (32 bytes ngẫu nhiên) ở lần đầu tạo, xoay hoặc xác minh khóa và lưu tại option `xnetvn_agent_hub_wp_pepper` với cấu hình không autoload (`autoload = 'no'`).
 
 Nếu triển khai trên WordPress Multisite, schema sẽ tự động được tạo riêng biệt cho từng site khi site đó kích hoạt plugin hoặc khi có yêu cầu đầu tiên đến site đó.
 
