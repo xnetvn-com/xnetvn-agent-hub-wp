@@ -12,9 +12,9 @@
     "tooling:prepare": "node bin/prepare-wp-env.cjs"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.0",
-    "@playwright/test": "^1.65.0",
-    "@wordpress/env": "12.2.0"
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.2",
+    "@wordpress/env": "12.3.0"
   },
   "overrides": {
     "ajv": "8.20.0",
