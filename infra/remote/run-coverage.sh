@@ -15,6 +15,7 @@ for version in 6.9 7.1.2; do
   for mode in single multisite; do
     export WP_TESTS_DIR="/opt/wp-tests/$version"
     export WP_TESTS_CONFIG_FILE_PATH="$WP_TESTS_DIR/wp-tests-config.php"
+    bash infra/remote/assert-disposable-prefix.sh --version "$version" --config "$WP_TESTS_DIR/wp-tests-config.php"
     if [[ "$mode" == 'multisite' ]]; then export WP_MULTISITE=1; else export WP_MULTISITE=0; fi
     php -d memory_limit=768M vendor/bin/phpunit -c phpunit.integration.xml.dist --coverage-php "$XNETVN_COVERAGE_DIR/$mode-$version.php" > "$XNETVN_COVERAGE_DIR/$mode-$version.log" 2>&1
   done
