@@ -180,6 +180,7 @@ Lệnh `composer check` tương đương với việc thực thi tuần tự:
 2. `composer lint:bootstrap`: Kiểm tra tính tương thích cú pháp PHP 7.2 cho các file bootstrap.
 3. `composer analyse`: Phân tích tĩnh cấp độ cao nhất với PHPStan Level 8.
 4. `composer test:unit`: Chạy toàn bộ Unit Tests.
+5. `composer check:runner-prefix-guard`: Kiểm tra mọi runner phòng lab từ chối tiền tố bảng không disposable trước PHPUnit (`tests/Tooling/check-runner-prefix-guard.py --self-test`, không cần dịch vụ).
 
 `composer check` còn chạy `composer check:docs`: đối chiếu mặc định cài đặt đã ghi với `WpSiteSettings::DEFAULTS` (`bin/check-settings-docs.py`) và kiểm đối xứng tài liệu Anh/Việt cùng mọi liên kết tài liệu tương đối (`bin/check-docs-parity.py`).
 

@@ -180,6 +180,7 @@ The `composer check` command is equivalent to running these sequentially:
 2. `composer lint:bootstrap`: Check PHP 7.2 syntax compatibility for bootstrap files.
 3. `composer analyse`: Highest-level static analysis with PHPStan Level 8.
 4. `composer test:unit`: Run all Unit Tests.
+5. `composer check:runner-prefix-guard`: Check that every lab runner refuses a non-disposable table prefix before PHPUnit (`tests/Tooling/check-runner-prefix-guard.py --self-test`, service-free).
 
 `composer check` also runs `composer check:docs`, which compares the documented setting defaults with `WpSiteSettings::DEFAULTS` (`bin/check-settings-docs.py`) and verifies English/Vietnamese documentation parity plus every relative documentation link (`bin/check-docs-parity.py`).
 
