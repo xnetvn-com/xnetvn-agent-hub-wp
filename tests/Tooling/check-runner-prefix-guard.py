@@ -38,6 +38,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -376,6 +377,75 @@ def check_helper_cases(root: Path, results: Results) -> None:
             f"exit={proc.returncode} stdout={proc.stdout!r} line={line!r}",
         )
     shutil.rmtree(scratch, ignore_errors=True)
+
+
+def check_php_outside_scrubbed_path(root: Path, results: Results) -> None:
+    real_php = shutil.which("php")
+    if real_php is None:
+        results.record(
+            "php outside /usr/bin:/bin is threaded into child PATH",
+            False,
+            "php not found on harness PATH",
+            blocked=True,
+        )
+        return
+    scratch = Path(tempfile.mkdtemp(prefix="prefix-guard-php-path-"))
+    scratch.chmod(0o700)
+    (scratch / "tmp").mkdir()
+    fake_bin = scratch / "fake-bin"
+    fake_bin.mkdir()
+    log = scratch / "php-wrapper.log"
+    wrapper = fake_bin / "php"
+    wrapper.write_text(
+        "#!/bin/sh\n"
+        f"printf '%s\\n' invoked >> {shlex.quote(str(log))}\n"
+        f'exec {shlex.quote(real_php)} "$@"\n',
+        encoding="utf-8",
+    )
+    wrapper.chmod(0o755)
+    saved_path = os.environ.get("PATH")
+    proc = None
+    path_entries: list[str] = []
+    child_env_keys: set[str] = set()
+    log_lines: list[str] = []
+    raised = None
+    try:
+        os.environ["PATH"] = str(fake_bin)
+        child_env = scrubbed_env(scratch)
+        path_entries = child_env["PATH"].split(":")
+        child_env_keys = set(child_env)
+        write_config(scratch / "wp-tests-config.php", prefix_body(VERSION_PREFIXES["6.9"]))
+        proc = run_helper(root, scratch, "6.9", scratch / "wp-tests-config.php")
+    except Exception as exc:
+        raised = type(exc).__name__
+    finally:
+        if saved_path is None:
+            del os.environ["PATH"]
+        else:
+            os.environ["PATH"] = saved_path
+    if log.is_file():
+        log_lines = log.read_text().splitlines()
+    shutil.rmtree(scratch, ignore_errors=True)
+    detail_bits = []
+    if raised is not None:
+        detail_bits.append(f"case raised {raised}")
+    if not path_entries or path_entries[0] != str(fake_bin):
+        detail_bits.append("resolved php directory not first in child PATH")
+    if "/usr/bin" not in path_entries or "/bin" not in path_entries:
+        detail_bits.append("scrubbed base PATH entries lost")
+    if child_env_keys != {"PATH", "HOME", "LC_ALL", "TMPDIR", "XNETVN_RTL", "XNETVN_ROLE_SEO_RUN_ID"}:
+        detail_bits.append("child environment keys changed")
+    if proc is None:
+        detail_bits.append("helper subprocess timed out")
+    elif proc.returncode != 0 or proc.stderr.strip("\n") != "OK version=6.9 prefix=integration69_":
+        detail_bits.append("helper did not admit through wrapper php")
+    if log_lines != ["invoked"]:
+        detail_bits.append("php wrapper outside /usr/bin:/bin was not invoked")
+    results.record(
+        "php outside /usr/bin:/bin is threaded into child PATH",
+        not detail_bits,
+        "; ".join(detail_bits),
+    )
 
 
 def sentinel_line(scratch: Path, indent: str = "") -> str:
@@ -772,6 +842,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     results = Results()
     check_helper_cases(root, results)
+    check_php_outside_scrubbed_path(root, results)
     check_runner_cases(root, results)
     print(
         "check-runner-prefix-guard self-test: "
