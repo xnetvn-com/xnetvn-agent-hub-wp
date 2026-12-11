@@ -90,8 +90,13 @@ FORBIDDEN = (
 
 def scrubbed_env(scratch: Path) -> dict[str, str]:
     """Minimal environment for a synthetic subprocess; no BASH_ENV/ENV."""
+    php = shutil.which("php")
+    path_entries = [str(Path(php).parent)] if php else []
+    for entry in ("/usr/bin", "/bin"):
+        if entry not in path_entries:
+            path_entries.append(entry)
     return {
-        "PATH": "/usr/bin:/bin",
+        "PATH": ":".join(path_entries),
         "HOME": str(scratch),
         "LC_ALL": "C",
         "TMPDIR": str(scratch / "tmp"),
