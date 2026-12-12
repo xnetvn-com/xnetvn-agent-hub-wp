@@ -7,6 +7,7 @@ Changes use Semantic Versioning and the Keep a Changelog format.
 ### Added
 - Public AI-agent skill pack under `skills/xnetvn-agent-hub-wp/` that explains the MCP endpoint, the ability model, the workflow rules, the safety contract and the troubleshooting vocabulary, using placeholders only.
 - WordPress.org listing preparation for the 1.0.0 submission: rewritten public readme, English user guide, banner and icon, ten captured screenshots, Live Preview blueprint and a lab capture fixture; `.wordpress-org` stays out of the release ZIP.
+- Add a fail-closed disposable-prefix guard for the lab runners (`infra/remote/assert-disposable-prefix.sh` plus calls in the integration, network and coverage runners, a service-free `composer check:runner-prefix-guard` regression gate with unfixed fixtures, and the matching EN/VI testing notes), so a test config pointing at a retained table prefix is refused before PHPUnit starts; the lab-only real-config confirmation remains a separate step.
 
 ### Changed
 - Ship minified `assets/admin.min.js` and `assets/admin.min.css` beside their readable sources; the admin pages load the minified file when it is readable and fall back to the source, and `bin/minify-assets.sh` rebuilds both with pinned tool versions.

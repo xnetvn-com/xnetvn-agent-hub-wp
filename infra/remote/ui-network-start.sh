@@ -121,5 +121,10 @@ child_uploads="$site_path/wp-content/uploads/sites"
 if [ -d "$child_uploads" ]; then
   chown -R www-data:www-data "$child_uploads"
 fi
+# Provision the per-version test configs the network guard reads. The site
+# tables keep the ui_network_ prefix exported above; these calls carry the
+# disposable integration prefixes inline, mirroring toolbox-start.sh.
+XNETVN_RTL_SITE_PATH="$site_path" XNETVN_RTL_TABLE_PREFIX='integration69_' php /work/infra/remote/write-test-config.php '6.9'
+XNETVN_RTL_SITE_PATH="$site_path" XNETVN_RTL_TABLE_PREFIX='integration71_' php /work/infra/remote/write-test-config.php '7.1.2'
 touch /tmp/xnetvn-toolbox-ready
 exec sleep infinity
