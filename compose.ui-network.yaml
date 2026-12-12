@@ -52,6 +52,10 @@ services:
       - ui_network_vendor_data:/var/www/html/wp-content/plugins/xnetvn-agent-hub-wp/vendor:ro
       - ui_network_adapter_data:/var/www/html/wp-content/plugins/mcp-adapter:ro
     ports: ['127.0.0.1:20882:80']
+    networks:
+      default:
+        aliases:
+          - wp69
     mem_limit: 512m
     cpus: 1.0
     restart: unless-stopped
