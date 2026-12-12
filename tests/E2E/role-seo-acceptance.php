@@ -1626,6 +1626,7 @@ const XNETVN_AGENT_HUB_WP_ROLE_SEO_REASONS = array(
 	'role_unavailable',
 	'cooldown_active',
 	'internal_error',
+	'tool_unavailable',
 	'unavailable',
 	'not_applicable_target',
 	'unknown_case',

@@ -40,6 +40,7 @@ final class ReasonMapper {
 		'duplicate_user'        => 'A user with this login, email or slug already exists.',
 		'protected_account'     => 'This account cannot be changed through this interface.',
 		'role_unavailable'      => 'The role is unavailable.',
+		'tool_unavailable'      => 'The tool is unavailable.',
 		'cooldown_active'       => 'A recent request for this account is still cooling down.',
 		'internal_error'        => 'The outcome could not be confirmed. Reconcile before retrying any mutation.',
 	);
@@ -140,6 +141,12 @@ final class ReasonMapper {
 		}
 		if ( str_starts_with( $code, 'rest_invalid_' ) || 'rest_post_invalid_page_number' === $code ) {
 			return 'invalid_params';
+		}
+		if ( 'ability_invalid_input' === $code ) {
+			return 'invalid_params';
+		}
+		if ( 'ability_invalid_permissions' === $code ) {
+			return 'tool_unavailable';
 		}
 		return 'internal_error';
 	}

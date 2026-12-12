@@ -328,9 +328,10 @@ $xnetvn_agent_hub_wp_hidden = static function ( array $response ): bool {
  * descriptors, values or credentials.
  *
  * @param array<string,mixed> $response Decoded MCP response.
+ * @param string              $expected_reason Allowlisted reason prefix.
  * @return bool
  */
-$xnetvn_agent_hub_wp_rendered = static function ( array $response ): bool {
+$xnetvn_agent_hub_wp_rendered = static function ( array $response, string $expected_reason ): bool {
 	if ( 200 !== ( $response['status'] ?? 0 ) ) {
 		return false;
 	}
@@ -339,7 +340,7 @@ $xnetvn_agent_hub_wp_rendered = static function ( array $response ): bool {
 		return false;
 	}
 	$text = $result['content'][0]['text'] ?? null;
-	return is_string( $text ) && str_starts_with( $text, 'internal_error: ' );
+	return is_string( $text ) && str_starts_with( $text, $expected_reason . ': ' );
 };
 /**
  * Require a tool denial carrying the allowlisted reason prefix.
@@ -461,7 +462,7 @@ $xnetvn_agent_hub_wp_ok     = $xnetvn_agent_hub_wp_time(
 				),
 			)
 		);
-		return $xnetvn_agent_hub_wp_rendered( $response );
+		return $xnetvn_agent_hub_wp_rendered( $response, 'tool_unavailable' );
 	}
 );
 xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'AUTH-01-wrapper', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
@@ -480,7 +481,7 @@ $xnetvn_agent_hub_wp_ok     = $xnetvn_agent_hub_wp_time(
 				'arguments' => (object) array( 'name' => 'xnetvn/create-post' ),
 			)
 		);
-		return $xnetvn_agent_hub_wp_rendered( $response );
+		return $xnetvn_agent_hub_wp_rendered( $response, 'tool_unavailable' );
 	}
 );
 xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'AUTH-01-info', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
@@ -654,7 +655,7 @@ $xnetvn_agent_hub_wp_ok     = $xnetvn_agent_hub_wp_time(
 				),
 			)
 		);
-		return $xnetvn_agent_hub_wp_rendered( $response );
+		return $xnetvn_agent_hub_wp_rendered( $response, 'invalid_params' );
 	}
 );
 xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'AUTH-03-future', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
@@ -836,7 +837,7 @@ $xnetvn_agent_hub_wp_ok     = $xnetvn_agent_hub_wp_time(
 				'arguments' => (object) array( 'name' => 'xnetvn/delete-user' ),
 			)
 		);
-		return $xnetvn_agent_hub_wp_rendered( $info );
+		return $xnetvn_agent_hub_wp_rendered( $info, 'tool_unavailable' );
 	}
 );
 xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'AUTH-04-hidden', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
@@ -1411,7 +1412,7 @@ $xnetvn_agent_hub_wp_ok            = $xnetvn_agent_hub_wp_time(
 		if ( $xnetvn_agent_hub_wp_denied( $response, 'forbidden' ) ) {
 			return false;
 		}
-		return $xnetvn_agent_hub_wp_rendered( $response );
+		return $xnetvn_agent_hub_wp_rendered( $response, 'invalid_params' );
 	}
 );
 xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'AUTH-10-schema', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
