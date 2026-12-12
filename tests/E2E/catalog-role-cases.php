@@ -1663,15 +1663,13 @@ function xnetvn_agent_hub_wp_catalog_role_cases( array $data ): array {
 			'actor'    => 'editor',
 			'key'      => 'editor',
 			'expected' => $visible ? 'allowed' : 'denied',
-			// 2026-11-21: current product behaviour, not a settled contract.
-			// OutputPipeline sanitizes the handler's tool_unavailable WP_Error,
-			// and ReasonMapper has no `tool_unavailable` message key, so a hidden
-			// declaration degrades to `internal_error`. This is a known
-			// misclassification tracked by the open ReasonMapper classification
-			// ticket; when that fix lands these rows must change to
-			// `tool_unavailable` while keeping the client text
-			// `The tool is unavailable.`. No other assertion changes with it.
-			'reason'   => $visible ? 'unavailable' : 'internal_error',
+			// 2026-11-21: settled contract, not a pending defect.
+			// OutputPipeline sanitizes the handler's tool_unavailable WP_Error and
+			// ReasonMapper now has a `tool_unavailable` message key, so a hidden
+			// declaration reports reason `tool_unavailable` with the client text
+			// `tool_unavailable: The tool is unavailable.`. Provider messages and
+			// argument values still never pass through. No other assertion changes.
+			'reason'   => $visible ? 'unavailable' : 'tool_unavailable',
 			'layer'    => $visible ? 'tool' : 'policy',
 			'target'   => 'none',
 			'payload'  => 'catalog.info',
@@ -1822,7 +1820,7 @@ function xnetvn_agent_hub_wp_catalog_role_cases( array $data ): array {
 				'actor'    => 'editor',
 				'key'      => 'scope_read',
 				'expected' => 'denied',
-				'reason'   => 'internal_error',
+				'reason'   => 'tool_unavailable',
 				'layer'    => 'tool',
 				'target'   => 'none',
 				'payload'  => 'system.execute_denied',
@@ -1836,7 +1834,7 @@ function xnetvn_agent_hub_wp_catalog_role_cases( array $data ): array {
 				'actor'    => 'editor',
 				'key'      => 'editor',
 				'expected' => 'denied',
-				'reason'   => 'internal_error',
+				'reason'   => 'tool_unavailable',
 				'layer'    => 'tool',
 				'target'   => 'none',
 				'payload'  => 'system.info_hidden',
