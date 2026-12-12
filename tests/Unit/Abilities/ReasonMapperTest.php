@@ -83,9 +83,9 @@ final class ReasonMapperTest extends TestCase {
 		require_once dirname( __DIR__, 2 ) . '/Support/StandaloneWordPressError.php';
 		$canary = 'CANARY-ABILITY-VALUE';
 		foreach ( array(
-			'ability_invalid_input'                   => 'xnetvn_agent_hub_wp_invalid_params',
-			'ability_invalid_permissions'             => 'xnetvn_agent_hub_wp_tool_unavailable',
-			'xnetvn_agent_hub_wp_tool_unavailable'    => 'xnetvn_agent_hub_wp_tool_unavailable',
+			'ability_invalid_input'                => 'xnetvn_agent_hub_wp_invalid_params',
+			'ability_invalid_permissions'          => 'xnetvn_agent_hub_wp_tool_unavailable',
+			'xnetvn_agent_hub_wp_tool_unavailable' => 'xnetvn_agent_hub_wp_tool_unavailable',
 		) as $code => $expected ) {
 			$sanitized = ReasonMapper::sanitize( new WP_Error( $code, $canary ) );
 			self::assertSame( $expected, $sanitized->get_error_code() );
