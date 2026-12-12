@@ -17,7 +17,7 @@ xNetVN Agent Hub WP gives an AI agent a reviewed set of WordPress tools without 
 = What you can do =
 
 * **Hand an agent a real, limited identity.** Effective permission is the intersection of the user's capabilities, the key scope, the site ceiling and the selected toolsets. Revoking the key or changing the role applies on the next request.
-* **Choose tools one group at a time.** 62 reviewed abilities in six toolsets: content, taxonomy, media, comments, users and system. System is always on; the others are opt-in, and individual abilities can be denied.
+* **Choose tools one group at a time.** 63 reviewed abilities in six toolsets: content, taxonomy, media, comments, users and system. System is always on; the others are opt-in, and individual abilities can be denied.
 * **Keep risky work behind a higher tier.** Abilities are read, write, destructive or admin. The site ceiling defaults to destructive, admin is off by default, and a destructive or admin key asks for the account password.
 * **See and account for what happened.** Activity lists time, user, ability, outcome and transport, with filters for owner, key, ability, outcome and date range; rows are kept 90 days by default. A personal data exporter and eraser cover the owner's keys, activity and preferences.
 * **Keep credentials out of reach.** A key is shown once; only an HMAC-SHA256 hash keyed with a separate random per-site pepper is stored. The MCP route takes bearer keys only; management routes take a cookie with a REST nonce.
@@ -86,7 +86,7 @@ No. The MCP endpoint is a private route that requires a user-owned bearer key. I
 
 = Can agents run arbitrary PHP, SQL or shell commands? =
 
-No. Those capabilities are permanently excluded. The 62 abilities cover content, taxonomy, media, comments, users and safe system discovery, each with a fixed description and strict schemas.
+No. Those capabilities are permanently excluded. The 63 abilities cover content, taxonomy, media, comments, users and safe system discovery, each with a fixed description and strict schemas.
 
 = How are API keys stored? =
 
