@@ -30,6 +30,7 @@ declare(strict_types=1);
 use XNetVN\AgentHubWP\Tests\E2E\McpClient;
 use XNetVN\AgentHubWP\Tests\E2E\RoleSeoHarness;
 use XNetVN\AgentHubWP\Tests\Support\BenchmarkSummary;
+use XNetVN\AgentHubWP\Tests\Support\LabCoreVersions;
 
 // The selftest mode runs offline inside the toolbox or a local checkout: it
 // proves the measurement contract without a lab, a network or a fixture.
@@ -588,6 +589,7 @@ function xnetvn_agent_hub_wp_role_seo_stability_actor_report( array $buckets, ar
  */
 function xnetvn_agent_hub_wp_role_seo_stability_selftest(): array {
 	$checks           = array();
+	$reports          = array();
 	$prepare_millis   = 250;
 	$request_millis   = 10;
 	$prepared         = array( 'id' => 4242 );
@@ -706,34 +708,178 @@ function xnetvn_agent_hub_wp_role_seo_stability_selftest(): array {
 		}
 	}
 	$checks['a-failed-phase-is-cleaned'] = ( $phase_failed && in_array( 'owned-phase:cleanup', $phase_calls, true ) );
-	// Fake read-only observers cannot reach a fixture action. In particular,
-	// integration core 7.1.2 does not make a 7.1.2 website acceptable.
-	$guard_reads  = array();
-	$guard_seen   = 0;
-	$read_version = static function ( string $site ) use ( &$guard_reads ): string {
+	// Fake read-only observers cannot reach a fixture action. In
+	// particular, the integration core label does not make that
+	// website version acceptable; the expectation is sourced from
+	// LabCoreVersions, never from a literal in this file.
+	$approved_versions                             = LabCoreVersions::approved();
+	$approved_wp69                                 = null === $approved_versions ? null : ( $approved_versions['wp69'] ?? null );
+	$approved_wp71                                 = null === $approved_versions ? null : ( $approved_versions['wp71'] ?? null );
+	$guard_entry                                   = static function ( array $report ): array {
+		$entry = array(
+			'accepted'         => true === ( $report['accepted'] ?? null ),
+			'expected_version' => $report['expected_version'] ?? null,
+			'actual_version'   => $report['actual_version'] ?? null,
+		);
+		if ( array_key_exists( 'guard_version', $report ) ) {
+			$entry['guard_version'] = $report['guard_version'];
+		}
+		if ( array_key_exists( 'reread_version', $report ) ) {
+			$entry['reread_version'] = $report['reread_version'];
+		}
+		return $entry;
+	};
+	$guard_reads                                   = array();
+	$guard_seen                                    = 0;
+	$read_version                                  = static function ( string $site ) use ( &$guard_reads ): string {
 		$guard_reads[] = $site;
 		return '7.1.2';
 	};
-	$exists       = static function () use ( &$guard_seen ): bool {
+	$exists                                        = static function () use ( &$guard_seen ): bool {
 		++$guard_seen;
 		return false;
 	};
-
-	$wrong_version = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp71', 'fake-guard-run', $read_version, $exists );
-
-	$checks['website-drift-blocks-before-fixture'] = false === $wrong_version['accepted'] && '7.1.4' === $wrong_version['expected_version'] && '7.1.2' === $wrong_version['actual_version'] && array( 'wp71' ) === $guard_reads && 0 === $guard_seen;
-
-	$guard_reads  = array();
-	$wrong_target = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp70', 'fake-guard-run', $read_version, $exists );
-	$wrong_run    = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp69', 'FAKE-invalid', $read_version, $exists );
-
+	$wrong_version                                 = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp71', 'fake-guard-run', $read_version, $exists );
+	$checks['website-drift-blocks-before-fixture'] = false === $wrong_version['accepted'] && $approved_wp71 === $wrong_version['expected_version'] && '7.1.2' === $wrong_version['actual_version'] && array( 'wp71' ) === $guard_reads && 0 === $guard_seen;
+	$reports['website-drift-blocks-before-fixture']   = $guard_entry( $wrong_version );
+	$guard_reads                                      = array();
+	$wrong_target                                     = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp70', 'fake-guard-run', $read_version, $exists );
+	$wrong_run                                        = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp69', 'FAKE-invalid', $read_version, $exists );
 	$checks['invalid-target-or-run-never-falls-back'] = false === $wrong_target['accepted'] && false === $wrong_run['accepted'] && array() === $guard_reads && 0 === $guard_seen;
-
-	$known_version = static fn(): string => '6.9';
-	$existing      = static fn(): bool => true;
-	$old_run       = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp69', 'fake-existing', $known_version, $existing );
-
+	$known_version                                    = static fn(): string => '6.9';
+	$existing                                    = static fn(): bool => true;
+	$old_run                                     = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp69', 'fake-existing', $known_version, $existing );
 	$checks['existing-state-blocks-before-seed'] = false === $old_run['accepted'] && 'existing_run_requires_reconcile' === $old_run['status'];
+	$rejection_seen                              = 0;
+	$rejection_exists                            = static function () use ( &$rejection_seen ): bool {
+		++$rejection_seen;
+		return false;
+	};
+	$accepted_exists                             = static fn(): bool => false;
+	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Fixed-shape observer ignores the site argument.
+	$reader_for                                = static fn( ?string $version ): callable => static fn( string $site ): ?string => $version;
+	$approved69                                = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp69', 'fake-guard-run', $reader_for( $approved_wp69 ), $accepted_exists );
+	$checks['manifest-version-accepted-wp69']  = true === $approved69['accepted'] && $approved_wp69 === $approved69['expected_version'] && $approved_wp69 === $approved69['actual_version'];
+	$reports['manifest-version-accepted-wp69'] = $guard_entry( $approved69 );
+	$approved71                                = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp71', 'fake-guard-run', $reader_for( $approved_wp71 ), $accepted_exists );
+	$checks['manifest-version-accepted-wp71']  = true === $approved71['accepted'] && $approved_wp71 === $approved71['expected_version'] && $approved_wp71 === $approved71['actual_version'];
+	$reports['manifest-version-accepted-wp71'] = $guard_entry( $approved71 );
+	$two_component_path                        = tempnam( sys_get_temp_dir(), 'xnetvn-lab-core-' );
+	$two_component                             = array(
+		'accepted'         => false,
+		'expected_version' => null,
+		'actual_version'   => null,
+	);
+	if ( is_string( $two_component_path ) ) {
+		try {
+			file_put_contents( $two_component_path, '{"wp69":"8.2"}' );
+			$two_component = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp69', 'fake-guard-run', $reader_for( '8.2' ), $accepted_exists, $two_component_path );
+		} finally {
+			unlink( $two_component_path );
+		}
+	}
+	$checks['two-component-version-accepted']      = true === $two_component['accepted'] && '8.2' === $two_component['expected_version'] && '8.2' === $two_component['actual_version'];
+	$reports['two-component-version-accepted']     = $guard_entry( $two_component );
+	$four_component                                = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp71', 'fake-guard-run', $reader_for( '7.1.5.1' ), $rejection_exists );
+	$checks['four-component-version-is-rejected']  = false === $four_component['accepted'] && null === $four_component['actual_version'] && $approved_wp71 === $four_component['expected_version'];
+	$reports['four-component-version-is-rejected'] = $guard_entry( $four_component );
+	$non_numeric                                   = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp71', 'fake-guard-run', $reader_for( '7.1.bad' ), $rejection_exists );
+	$checks['non-numeric-component-is-rejected']   = false === $non_numeric['accepted'] && null === $non_numeric['actual_version'];
+	$reports['non-numeric-component-is-rejected']  = $guard_entry( $non_numeric );
+	$empty_version                                 = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp71', 'fake-guard-run', $reader_for( '' ), $rejection_exists );
+	$checks['empty-version-is-rejected']           = false === $empty_version['accepted'] && null === $empty_version['actual_version'];
+	$reports['empty-version-is-rejected']          = $guard_entry( $empty_version );
+	$read_failure                                  = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp71', 'fake-guard-run', $reader_for( null ), $rejection_exists );
+	$checks['read-failure-is-rejected']            = false === $read_failure['accepted'] && null === $read_failure['actual_version'];
+	$reports['read-failure-is-rejected']           = $guard_entry( $read_failure );
+	$synthetic_version                             = null;
+	if ( is_string( $approved_wp71 ) ) {
+		$parts             = explode( '.', $approved_wp71 );
+		$last              = count( $parts ) - 1;
+		$parts[ $last ]    = (string) ( (int) $parts[ $last ] + 1 );
+		$synthetic_version = implode( '.', $parts );
+	}
+	$same_line                                      = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp71', 'fake-guard-run', $reader_for( $synthetic_version ), $rejection_exists );
+	$checks['same-line-patch-differs-is-rejected']  = false === $same_line['accepted'] && $approved_wp71 === $same_line['expected_version'] && $synthetic_version === $same_line['actual_version'];
+	$reports['same-line-patch-differs-is-rejected'] = $guard_entry( $same_line );
+	$manifest_reads                                 = 0;
+	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Fixed-shape observer ignores the site argument.
+	$manifest_reader                         = static function ( string $site ) use ( &$manifest_reads, $approved_wp71 ): ?string {
+		++$manifest_reads;
+		return $approved_wp71;
+	};
+	$missing_manifest                        = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp71', 'fake-guard-run', $manifest_reader, $rejection_exists, sys_get_temp_dir() . '/xnetvn-lab-core-missing-' . uniqid( '', true ) . '.json' );
+	$checks['manifest-missing-is-rejected']  = false === $missing_manifest['accepted'] && null === $missing_manifest['expected_version'] && null === $missing_manifest['actual_version'] && 0 === $manifest_reads;
+	$reports['manifest-missing-is-rejected'] = $guard_entry( $missing_manifest );
+	$malformed_path                          = tempnam( sys_get_temp_dir(), 'xnetvn-lab-core-' );
+	$malformed_manifest                      = array(
+		'accepted'         => false,
+		'expected_version' => null,
+		'actual_version'   => null,
+	);
+	$manifest_reads                          = 0;
+	if ( is_string( $malformed_path ) ) {
+		try {
+			file_put_contents( $malformed_path, '{"wp71":' );
+			$malformed_manifest = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp71', 'fake-guard-run', $manifest_reader, $rejection_exists, $malformed_path );
+		} finally {
+			unlink( $malformed_path );
+		}
+	}
+	$checks['manifest-malformed-is-rejected']        = false === $malformed_manifest['accepted'] && null === $malformed_manifest['expected_version'] && null === $malformed_manifest['actual_version'] && 0 === $manifest_reads;
+	$reports['manifest-malformed-is-rejected']       = $guard_entry( $malformed_manifest );
+	$integration_path                                = dirname( __DIR__ ) . '/Integration/RoleSeoStabilityTest.php';
+	$integration_source                              = is_file( $integration_path ) ? file_get_contents( $integration_path ) : false;
+	$checks['consumers-agree-on-the-manifest']       = is_string( $integration_source ) && str_contains( $integration_source, 'LabCoreVersions::approved_for' ) && $approved_wp71 === $approved71['expected_version'] && $approved_wp69 === $approved69['expected_version'];
+	$reports['consumers-agree-on-the-manifest']      = array(
+		'accepted'         => $checks['consumers-agree-on-the-manifest'],
+		'expected_version' => $approved_wp71,
+		'actual_version'   => $approved_wp71,
+	);
+	$campaign_mutations                              = 0;
+	$campaign_start                                  = xnetvn_agent_hub_wp_role_seo_stability_campaign_start(
+		'wp71',
+		'fake-guard-run',
+		$reader_for( $synthetic_version ),
+		$rejection_exists,
+		static function () use ( &$campaign_mutations ): void {
+			++$campaign_mutations;
+		}
+	);
+	$checks['campaign-start-is-guarded']             = false === $campaign_start['accepted'] && 'version_mismatch' === $campaign_start['status'];
+	$reports['campaign-start-is-guarded']            = $guard_entry( $campaign_start );
+	$checks['campaign-start-mutations-stay-unused']  = $checks['campaign-start-is-guarded'] && 0 === $campaign_mutations;
+	$reports['campaign-start-mutations-stay-unused'] = $guard_entry( $campaign_start );
+	$drift_reads                                     = 0;
+	// phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Fixed-shape observer ignores the site argument.
+	$drift_reader                                = static function ( string $site ) use ( &$drift_reads, $approved_wp71, $synthetic_version ): ?string {
+		++$drift_reads;
+		return 1 === $drift_reads ? $approved_wp71 : $synthetic_version;
+	};
+	$drift_mutations                             = 0;
+	$drift                                       = xnetvn_agent_hub_wp_role_seo_stability_campaign_start(
+		'wp71',
+		'fake-guard-run',
+		$drift_reader,
+		$accepted_exists,
+		static function () use ( &$drift_mutations ): void {
+			++$drift_mutations;
+		}
+	);
+	$checks['mid-run-drift-blocks-the-campaign'] = false === $drift['accepted'] && 'mid_run_drift' === $drift['status'] && 1 === $drift_mutations;
+	$guard_version                               = $drift['guard_version'] ?? null;
+	$reread_version                              = $drift['reread_version'] ?? null;
+	$checks['mid-run-drift-records-both-versions']  = $approved_wp71 === $guard_version && $synthetic_version === $reread_version && $guard_version !== $reread_version;
+	$checks['mid-run-drift-does-not-retry']         = 1 === $drift_mutations && 2 === $drift_reads;
+	$reports['mid-run-drift-blocks-the-campaign']   = $guard_entry( $drift );
+	$reports['mid-run-drift-records-both-versions'] = $guard_entry( $drift );
+	$reports['mid-run-drift-does-not-retry']        = $guard_entry( $drift );
+	$checks['no-fixture-action-on-rejection']       = 0 === $rejection_seen && 0 === $campaign_mutations;
+	$reports['no-fixture-action-on-rejection']      = array(
+		'accepted'         => false,
+		'expected_version' => $approved_wp71,
+		'actual_version'   => null,
+	);
 
 	$ok = array() !== $checks;
 	foreach ( $checks as $passed ) {
@@ -742,8 +888,9 @@ function xnetvn_agent_hub_wp_role_seo_stability_selftest(): array {
 		}
 	}
 	return array(
-		'ok'     => $ok,
-		'checks' => $checks,
+		'ok'      => $ok,
+		'checks'  => $checks,
+		'reports' => $reports,
 	);
 }
 
@@ -752,9 +899,10 @@ if ( 'selftest' === $xnetvn_agent_hub_wp_mode ) {
 	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Machine-readable boolean CLI evidence only.
 	echo json_encode(
 		array(
-			'suite'  => 'role-seo-stability-selftest',
-			'ok'     => $xnetvn_agent_hub_wp_selftest['ok'],
-			'checks' => $xnetvn_agent_hub_wp_selftest['checks'],
+			'suite'   => 'role-seo-stability-selftest',
+			'ok'      => $xnetvn_agent_hub_wp_selftest['ok'],
+			'checks'  => $xnetvn_agent_hub_wp_selftest['checks'],
+			'reports' => $xnetvn_agent_hub_wp_selftest['reports'],
 		),
 		JSON_THROW_ON_ERROR
 	) . "\n";
@@ -1444,19 +1592,17 @@ function xnetvn_agent_hub_wp_role_seo_stability_held_uploads( callable $action, 
 /**
  * Check a disposable regression target before fixture actions.
  *
- * @param mixed    $site Website target from environment.
- * @param mixed    $run Root run identifier from environment.
- * @param callable $read_version Read-only website observer.
- * @param callable $exists Exact run directory observer.
+ * @param mixed       $site Website target from environment.
+ * @param mixed       $run Root run identifier from environment.
+ * @param callable    $read_version Read-only website observer.
+ * @param callable    $exists Exact run directory observer.
+ * @param string|null $manifest_path Manifest path override for offline cases.
  * @return array<string,mixed> Safe guard report, never private state.
  */
-function xnetvn_agent_hub_wp_role_seo_stability_phase_guard( mixed $site, mixed $run, callable $read_version, callable $exists ): array {
-	// The website expectation follows the live lab patch release, never the
+function xnetvn_agent_hub_wp_role_seo_stability_phase_guard( mixed $site, mixed $run, callable $read_version, callable $exists, ?string $manifest_path = null ): array {
+	// The website expectation comes from the reviewed manifest, never the
 	// 7.1.2 label of the integration test-suite directory.
-	$versions = array(
-		'wp69' => '6.9',
-		'wp71' => '7.1.4',
-	);
+	$versions = LabCoreVersions::approved( $manifest_path );
 	$report   = array(
 		'accepted'         => false,
 		'status'           => 'invalid_target_or_run',
@@ -1466,7 +1612,7 @@ function xnetvn_agent_hub_wp_role_seo_stability_phase_guard( mixed $site, mixed 
 		'expected_version' => null,
 		'actual_version'   => null,
 	);
-	if ( ! is_string( $site ) || ! isset( $versions[ $site ] ) || ! is_string( $run ) || 1 !== preg_match( '/\A[a-z0-9-]{1,25}\z/', $run ) ) {
+	if ( ! is_string( $site ) || null === $versions || ! isset( $versions[ $site ] ) || ! is_string( $run ) || 1 !== preg_match( '/\A[a-z0-9-]{1,25}\z/', $run ) ) {
 		return $report;
 	}
 	$report['target']           = $site;
@@ -1489,6 +1635,48 @@ function xnetvn_agent_hub_wp_role_seo_stability_phase_guard( mixed $site, mixed 
 	$report['accepted'] = true;
 	$report['status']   = 'ready';
 	return $report;
+}
+
+/**
+ * Compare a campaign guard read with the re-read after mutation phases.
+ *
+ * @param array<string,mixed> $guard Guard report from the phase guard.
+ * @param mixed               $reread Raw re-read website version.
+ * @return array<string,mixed> Guard report with drift outcome fields.
+ */
+function xnetvn_agent_hub_wp_role_seo_stability_drift_report( array $guard, mixed $reread ): array {
+	$report                   = $guard;
+	$report['guard_version']  = $guard['actual_version'] ?? null;
+	$report['reread_version'] = is_string( $reread ) && 1 === preg_match( '/\A[0-9]+(?:\.[0-9]+){1,2}\z/', $reread ) ? $reread : null;
+	if ( true !== ( $guard['accepted'] ?? false ) ) {
+		$report['accepted'] = false;
+		return $report;
+	}
+	if ( null === $report['reread_version'] || $report['reread_version'] !== $report['guard_version'] ) {
+		$report['accepted'] = false;
+		$report['status']   = 'mid_run_drift';
+	}
+	return $report;
+}
+
+/**
+ * Run one guarded campaign entry: mutation only after guard acceptance.
+ *
+ * @param mixed       $site Website target.
+ * @param mixed       $run Root run identifier.
+ * @param callable    $read_version Read-only website observer.
+ * @param callable    $exists Exact run directory observer.
+ * @param callable    $mutation Mutation callback, run once after acceptance.
+ * @param string|null $manifest_path Manifest override for offline cases.
+ * @return array<string,mixed> Drift-aware guard report.
+ */
+function xnetvn_agent_hub_wp_role_seo_stability_campaign_start( mixed $site, mixed $run, callable $read_version, callable $exists, callable $mutation, ?string $manifest_path = null ): array {
+	$guard = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( $site, $run, $read_version, $exists, $manifest_path );
+	if ( true !== $guard['accepted'] ) {
+		return xnetvn_agent_hub_wp_role_seo_stability_drift_report( $guard, null );
+	}
+	$mutation();
+	return xnetvn_agent_hub_wp_role_seo_stability_drift_report( $guard, $read_version( $site ) );
 }
 
 /**
@@ -1732,6 +1920,23 @@ if ( 'phase-cleanup' === $xnetvn_agent_hub_wp_mode ) {
 }
 
 // Campaign seed state: site totals before round one prove zero leakage.
+$xnetvn_agent_hub_wp_campaign_read_version = static function ( string $site ): ?string {
+	$output  = array();
+	$status  = 0;
+	$command = implode( ' ', array_map( 'escapeshellarg', array( 'bash', '/work/infra/remote/run-wp.sh', $site, 'core', 'version' ) ) );
+	exec( $command, $output, $status );
+	return 0 === $status ? trim( implode( "\n", $output ) ) : null;
+};
+$xnetvn_agent_hub_wp_campaign_exists       = static function ( string $site, string $run ): bool {
+	$dir = '/work/.local/role-seo/private/' . $site . '/' . $run;
+	return file_exists( $dir ) || is_link( $dir );
+};
+$xnetvn_agent_hub_wp_campaign_guard        = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_base_run, $xnetvn_agent_hub_wp_campaign_read_version, $xnetvn_agent_hub_wp_campaign_exists );
+if ( true !== $xnetvn_agent_hub_wp_campaign_guard['accepted'] ) {
+	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Guard report contains only allowlisted target/run/version and status.
+	echo json_encode( $xnetvn_agent_hub_wp_campaign_guard, JSON_THROW_ON_ERROR ) . "\n";
+	exit( 2 );
+}
 $xnetvn_agent_hub_wp_latency        = array(
 	'round_ms'             => array(),
 	'matrix_ms'            => array(),
@@ -2562,6 +2767,15 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 	unset( $xnetvn_agent_hub_wp_round );
 	// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_putenv -- Restore the runner run id after the final round.
 	putenv( 'XNETVN_ROLE_SEO_RUN_ID=' . $xnetvn_agent_hub_wp_base_run );
+// Mid-campaign drift: re-read after the mutation phases; a changed or
+// unreadable version blocks the campaign instead of reporting a pass.
+$xnetvn_agent_hub_wp_campaign_drift = xnetvn_agent_hub_wp_role_seo_stability_drift_report( $xnetvn_agent_hub_wp_campaign_guard, $xnetvn_agent_hub_wp_campaign_read_version( $xnetvn_agent_hub_wp_site ) );
+if ( true !== $xnetvn_agent_hub_wp_campaign_drift['accepted'] ) {
+	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Drift report contains only allowlisted target/run/version and status.
+	echo json_encode( $xnetvn_agent_hub_wp_campaign_drift, JSON_THROW_ON_ERROR ) . "\n";
+	exit( 2 );
+}
+
 
 // STAB-01: all five rounds swept every B-E matrix with no carry-over.
 $xnetvn_agent_hub_wp_record( 'STAB-01', 5 === $xnetvn_agent_hub_wp_rounds_ok, 5 === $xnetvn_agent_hub_wp_rounds_ok ? 'unavailable' : 'internal_error' );
