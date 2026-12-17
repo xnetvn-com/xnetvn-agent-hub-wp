@@ -31,7 +31,8 @@
     "check:listing": "bash bin/check-listing-budget.sh --self-test && bash bin/check-listing-budget.sh",
     "check:version": "bash bin/check-version-consistency.sh",
     "check:repo": ["bash bin/check-repo-invariants.sh --self-test", "bash bin/check-repo-invariants.sh"],
-    "check": ["@lint", "@lint:bootstrap", "@analyse", "@check:version", "@check:repo", "@test:unit", "@check:docs", "@check:skills", "@check:clients", "@check:listing"],
+    "check:runner-prefix-guard": "python3 -I -B tests/Tooling/check-runner-prefix-guard.py --self-test",
+    "check": ["@lint", "@lint:bootstrap", "@analyse", "@check:version", "@check:repo", "@test:unit", "@check:docs", "@check:skills", "@check:clients", "@check:listing", "@check:runner-prefix-guard"],
     "build": ["@test:packaging", "bash bin/build-zip.sh"]
   },
   "require-dev": {

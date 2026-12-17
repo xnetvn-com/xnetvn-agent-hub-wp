@@ -8,4 +8,5 @@ case "$version" in 6.9|7.1.2) ;; *) exit 2;; esac
 export WP_TESTS_DIR="/opt/wp-tests/$version"
 export WP_TESTS_CONFIG_FILE_PATH="$WP_TESTS_DIR/wp-tests-config.php"
 cd /work
+bash infra/remote/assert-disposable-prefix.sh --version "$version" --config "$WP_TESTS_DIR/wp-tests-config.php"
 exec vendor/bin/phpunit -c phpunit.network.xml.dist "$@"

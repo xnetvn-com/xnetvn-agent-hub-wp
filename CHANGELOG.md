@@ -7,6 +7,7 @@ Changes use Semantic Versioning and the Keep a Changelog format.
 ### Added
 - Public AI-agent skill pack under `skills/xnetvn-agent-hub-wp/` that explains the MCP endpoint, the ability model, the workflow rules, the safety contract and the troubleshooting vocabulary, using placeholders only.
 - WordPress.org listing preparation for the 1.0.0 submission: rewritten public readme, English user guide, banner and icon, ten captured screenshots, Live Preview blueprint and a lab capture fixture; `.wordpress-org` stays out of the release ZIP.
+- Add a fail-closed disposable-prefix guard for the lab runners (`infra/remote/assert-disposable-prefix.sh` plus calls in the integration, network and coverage runners, a service-free `composer check:runner-prefix-guard` regression gate with unfixed fixtures, and the matching EN/VI testing notes), so a test config pointing at a retained table prefix is refused before PHPUnit starts; the lab-only real-config confirmation remains a separate step.
 
 ### Changed
 - Declare WordPress 7.2 compatibility in the readme header after both single-site and Multisite integration suites passed on WordPress 7.2 at frozen main commit `6d11fc5c7fa78218047b9553fc3f81c08b20de8e`, and record Plugin Check 2.2.0 parity for the lab package checker and its EN/VI notes while preserving the dated 2.1.0 records.
