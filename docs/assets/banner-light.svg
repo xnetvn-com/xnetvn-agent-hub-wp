@@ -27,7 +27,7 @@
   <text x="96" y="312" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="28" fill="#33475b">Give AI agents real WordPress access — without giving</text>
   <text x="96" y="350" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="28" fill="#33475b">away the site. A capability-scoped MCP server.</text>
   <g font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="22" fill="#135e96">
-    <text x="96" y="430">62 reviewed abilities</text>
+    <text x="96" y="430">63 reviewed abilities</text>
     <text x="330" y="430">Bearer-only MCP route</text>
     <text x="596" y="430">Audited by design</text>
   </g>
