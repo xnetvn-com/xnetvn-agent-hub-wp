@@ -33,6 +33,8 @@ if ( is_string( $xnetvn_agent_hub_wp_peer ) && is_string( $xnetvn_agent_hub_wp_c
 define( 'WP_ENVIRONMENT_TYPE', 'local' );
 define( 'WP_DEBUG_DISPLAY', false );
 define( 'WP_DEBUG_LOG', true );
+// Lab cores are pinned by image and volume; do not move core mid-run.
+define( 'WP_AUTO_UPDATE_CORE', false );
 define( 'XNETVN_AGENT_HUB_WP_ALLOW_INSECURE', false );
 
 $xnetvn_agent_hub_wp_cache_host = getenv( 'XNETVN_RTL_CACHE_HOST' );
