@@ -1803,6 +1803,9 @@ final class SiteContentOperations {
 	 * @return bool
 	 */
 	private function write_meta( int $id, string $key, mixed $value, bool $single ): bool {
+		if ( $id < 1 ) {
+			return false;
+		}
 		if ( null === $value ) {
 			delete_metadata( 'post', $id, $key );
 			return ! metadata_exists( 'post', $id, $key );

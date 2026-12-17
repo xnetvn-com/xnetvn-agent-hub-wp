@@ -84,8 +84,12 @@ abstract class ManagementController extends \WP_REST_Controller implements Servi
 	 * @param mixed $data Logical response.
 	 * @param int   $status HTTP status.
 	 * @return WP_REST_Response
+	 * @throws \InvalidArgumentException For a status outside the HTTP range.
 	 */
 	protected function response( mixed $data, int $status = 200 ): WP_REST_Response {
+		if ( $status < 100 || $status > 599 ) {
+			throw new \InvalidArgumentException( 'Invalid HTTP status.' );
+		}
 		return new WP_REST_Response(
 			$data,
 			$status,

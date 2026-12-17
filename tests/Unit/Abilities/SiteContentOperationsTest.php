@@ -1493,6 +1493,20 @@ final class SiteContentOperationsTest extends TestCase {
 		self::assertSame( array( 'affected_id' => 1 ), $failed->data );
 	}
 
+	/** A non-positive post ID never writes or deletes metadata. */
+	public function test_meta_guard_rejects_non_positive_ids(): void {
+		$operations = new SiteContentOperations( null, null, $this->authors(), $this->assign_terms() );
+		$write      = new \ReflectionMethod( SiteContentOperations::class, 'write_meta' );
+		$write->setAccessible( true );
+		$this->world->post_meta[0]['site_meta_fixture'] = 'keep';
+		self::assertFalse( $write->invoke( $operations, 0, 'site_meta_fixture', null, true ) );
+		self::assertSame( 'keep', $this->world->post_meta[0]['site_meta_fixture'] );
+		self::assertFalse( $write->invoke( $operations, 0, 'site_meta_fixture', 'value', true ) );
+		self::assertFalse( $write->invoke( $operations, -3, 'site_meta_fixture', 'value', true ) );
+		self::assertSame( array(), $this->world->meta_writes );
+		self::assertSame( 'keep', $this->world->post_meta[0]['site_meta_fixture'] );
+	}
+
 	/** A post-write term failure returns the truthful receipt without a term value. */
 	public function test_term_failure_is_a_truthful_receipt(): void {
 		$operations = new SiteContentOperations( null, null, $this->authors(), $this->failing_terms() );

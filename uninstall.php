@@ -90,7 +90,11 @@ if ( ! $xnetvn_agent_hub_wp_preserve_preferences ) {
 			)
 		); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Uninstall consumes bounded plugin-owned metadata batches.
 		foreach ( $xnetvn_agent_hub_wp_users as $xnetvn_agent_hub_wp_user ) {
-			if ( ! delete_user_meta( (int) $xnetvn_agent_hub_wp_user, 'xnetvn_agent_hub_wp_notifications' ) && '' !== get_user_meta( (int) $xnetvn_agent_hub_wp_user, 'xnetvn_agent_hub_wp_notifications', true ) ) {
+			$xnetvn_agent_hub_wp_user_id = (int) $xnetvn_agent_hub_wp_user;
+			if ( $xnetvn_agent_hub_wp_user_id < 1 ) {
+				continue;
+			}
+			if ( ! delete_user_meta( $xnetvn_agent_hub_wp_user_id, 'xnetvn_agent_hub_wp_notifications' ) && '' !== get_user_meta( $xnetvn_agent_hub_wp_user_id, 'xnetvn_agent_hub_wp_notifications', true ) ) {
 				wp_die( esc_html__( 'Agent Hub data removal could not complete.', 'xnetvn-agent-hub-wp' ) );
 			}
 		}
