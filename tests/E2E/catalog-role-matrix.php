@@ -302,7 +302,7 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_reason( array $response ): stri
 	if ( str_starts_with( $text, 'The tool is unavailable.' ) ) {
 		return 'unavailable';
 	}
-	foreach ( array( 'invalid_params', 'forbidden', 'not_found', 'post_type_unavailable', 'invalid_state', 'unsupported_operation', 'conflict', 'partial_failure', 'restore_failed', 'payload_too_large', 'file_type_not_allowed', 'image_too_large', 'quota_exceeded', 'remote_fetch_disabled', 'remote_fetch_refused', 'remote_fetch_failed', 'rate_limited', 'duplicate_comment', 'comments_closed', 'taxonomy_unavailable', 'duplicate_term', 'duplicate_user', 'protected_account', 'role_unavailable', 'cooldown_active', 'internal_error' ) as $reason ) {
+	foreach ( array( 'invalid_params', 'forbidden', 'not_found', 'post_type_unavailable', 'invalid_state', 'unsupported_operation', 'conflict', 'partial_failure', 'restore_failed', 'payload_too_large', 'file_type_not_allowed', 'image_too_large', 'quota_exceeded', 'remote_fetch_disabled', 'remote_fetch_refused', 'remote_fetch_failed', 'rate_limited', 'duplicate_comment', 'comments_closed', 'taxonomy_unavailable', 'duplicate_term', 'duplicate_user', 'protected_account', 'role_unavailable', 'cooldown_active', 'tool_unavailable', 'internal_error' ) as $reason ) {
 		if ( str_starts_with( $text, $reason . ': ' ) ) {
 			return $reason;
 		}
