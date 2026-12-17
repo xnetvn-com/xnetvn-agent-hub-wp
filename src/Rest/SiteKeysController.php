@@ -302,7 +302,7 @@ final class SiteKeysController extends ManagementController {
 	 * @return array<string,mixed>|WP_Error
 	 */
 	private function object_body( WP_REST_Request $request, array $fields ): array|WP_Error {
-		$raw = ltrim( $request->get_body() );
+		$raw = ltrim( $request->get_body() ?? '' );
 		if ( '' === $raw || '[' === $raw[0] ) {
 			return $this->failure( 400 );
 		}

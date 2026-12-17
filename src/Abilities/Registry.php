@@ -214,7 +214,7 @@ final class Registry implements AbilityCatalog, ServiceProvider {
 	public function register_categories(): void {
 		$this->load_packs();
 		foreach ( $this->definitions as $definition ) {
-			$slug = 'xnetvn-' . $definition->descriptor()->toolset;
+			$slug = 'xnetvn-' . strtolower( $definition->descriptor()->toolset );
 			if ( ! wp_has_ability_category( $slug ) ) {
 				wp_register_ability_category(
 					$slug,

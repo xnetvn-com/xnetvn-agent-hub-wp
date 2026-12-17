@@ -66,10 +66,13 @@ final class ManagementGate implements ServiceProvider {
 				return null;
 			}
 			$values = array_values( $header );
-			if ( 1 !== count( $values ) || ! is_string( $values[0] ) || '' === $values[0] ) {
+			if ( 1 !== count( $values ) ) {
 				return null;
 			}
-			$candidate = $values[0];
+			$candidate = $this->nonce_header_value( $values[0] );
+			if ( null === $candidate ) {
+				return null;
+			}
 		} else {
 			$candidate = $request->get_param( '_wpnonce' );
 			if ( ! is_string( $candidate ) || '' === $candidate ) {
@@ -85,6 +88,16 @@ final class ManagementGate implements ServiceProvider {
 			return null;
 		}
 		return $candidate;
+	}
+
+	/**
+	 * Return one non-empty nonce header value only when it is a string.
+	 *
+	 * @param mixed $value Candidate header value.
+	 * @return string|null
+	 */
+	private function nonce_header_value( mixed $value ): ?string {
+		return is_string( $value ) && '' !== $value ? $value : null;
 	}
 
 	/**

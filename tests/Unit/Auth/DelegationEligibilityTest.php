@@ -145,6 +145,13 @@ final class DelegationEligibilityTest extends TestCase {
 		self::assertSame( 'delegation_role_state_unavailable', ( new DelegationEligibility() )->check( 12 )->reason );
 	}
 
+	/** A missing role registry fails closed. */
+	public function test_null_role_registry_is_denied(): void {
+		$this->configure( new EligibilityUser( 23, array( 'editor' ) ), $this->editor_roles(), array( Capabilities::USE ) );
+		Functions\when( 'wp_roles' )->justReturn( null );
+		self::assertSame( 'delegation_role_state_unavailable', ( new DelegationEligibility() )->check( 23 )->reason );
+	}
+
 	/** A role without a usable capability map is denied. */
 	public function test_broken_role_map_is_denied(): void {
 		$this->configure( new EligibilityUser( 13, array( 'editor' ) ), array( 'editor' => array() ), array( Capabilities::USE ) );
