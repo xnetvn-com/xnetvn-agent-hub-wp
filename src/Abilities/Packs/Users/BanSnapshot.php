@@ -344,15 +344,26 @@ final class BanSnapshot {
 			if ( ! function_exists( 'wp_roles' ) ) {
 				return false;
 			}
-			$roles = wp_roles();
-			if ( ! is_object( $roles ) ) {
-				return false;
-			}
-			$map = get_object_vars( $roles );
-			return isset( $map['roles'] ) && is_array( $map['roles'] ) && array_key_exists( $name, $map['roles'] );
+			return self::role_registry_has( wp_roles(), $name );
 		} catch ( \Throwable ) {
 			return false;
 		}
+	}
+
+	/**
+	 * Whether a role registry candidate contains the given role key.
+	 *
+	 * @param mixed  $registry Role registry candidate.
+	 * @param string $name Capability key.
+	 * @return bool
+	 */
+	private static function role_registry_has( mixed $registry, string $name ): bool {
+		if ( ! is_object( $registry ) ) {
+			return false;
+		}
+		$map   = get_object_vars( $registry );
+		$roles = $map['roles'] ?? null;
+		return is_array( $roles ) && array_key_exists( $name, $roles );
 	}
 
 	/**

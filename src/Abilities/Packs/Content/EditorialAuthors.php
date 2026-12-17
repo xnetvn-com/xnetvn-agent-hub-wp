@@ -75,7 +75,7 @@ final class EditorialAuthors {
 			return ReasonMapper::error( 'internal_error' );
 		}
 		$roles = wp_roles();
-		if ( ! $roles instanceof \WP_Roles || ! is_array( $roles->roles ) || array() === $roles->roles ) {
+		if ( ! $this->role_registry_ready( $roles ) ) {
 			return ReasonMapper::error( 'internal_error' );
 		}
 		$eligible = array();
@@ -213,6 +213,21 @@ final class EditorialAuthors {
 	private function database_error(): ?string {
 		$db = $GLOBALS['wpdb'] ?? null;
 		return $db instanceof \wpdb ? $db->last_error : null;
+	}
+
+	/**
+	 * Whether the live role registry exposes a non-empty role map.
+	 *
+	 * @param mixed $registry Role registry candidate.
+	 * @return bool
+	 */
+	private function role_registry_ready( mixed $registry ): bool {
+		if ( ! is_object( $registry ) ) {
+			return false;
+		}
+		$map   = get_object_vars( $registry );
+		$roles = $map['roles'] ?? null;
+		return is_array( $roles ) && array() !== $roles;
 	}
 
 	/**

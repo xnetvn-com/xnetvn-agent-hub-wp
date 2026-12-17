@@ -84,7 +84,7 @@ final class NetworkUserProtection {
 	 */
 	private function inspect( WP_User $user ): Decision {
 		$wp_roles = wp_roles();
-		if ( ! $wp_roles instanceof \WP_Roles || ! is_array( $wp_roles->roles ) || ! is_array( $user->roles ) || ! is_array( $user->caps ) ) {
+		if ( ! $this->role_registry_valid( $wp_roles ) || ! is_array( $user->roles ) || ! is_array( $user->caps ) ) {
 			return Decision::deny( 'network_role_state_unavailable' );
 		}
 		if ( in_array( 'administrator', $user->roles, true ) ) {
@@ -111,5 +111,20 @@ final class NetworkUserProtection {
 			}
 		}
 		return Decision::permit();
+	}
+
+	/**
+	 * Whether a role registry candidate exposes a role map.
+	 *
+	 * @param mixed $registry Role registry candidate.
+	 * @return bool
+	 */
+	private function role_registry_valid( mixed $registry ): bool {
+		if ( ! is_object( $registry ) ) {
+			return false;
+		}
+		$map   = get_object_vars( $registry );
+		$roles = $map['roles'] ?? null;
+		return is_array( $roles );
 	}
 }
