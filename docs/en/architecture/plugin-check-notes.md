@@ -21,7 +21,7 @@ The 2026-11-04 packaged run used Plugin Check 2.1.0 on the release ZIP built by 
 | `WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude` | 2 | False positives: `src/Abilities/Packs/Taxonomy/TaxonomySchemas.php:161` and `src/Abilities/Packs/Users/UserSchemas.php:264` are schema property definitions, not `get_posts()` calls. Keep visible with this line evidence. |
 | `trademarked_term` | 3 | The recorded three warnings come from the earlier title, which contained the `wordpress` term. After the rename, the expected warning is `wp` in the name, readme and slug; the Task 6 rerun must reconfirm it, because that warning has not been observed under the frozen name yet. `wp` is allowed but warned; record it and do not suppress it. The slug remains `xnetvn-agent-hub-wp`, and WordPress.org review may still raise the term. |
 
-The package runner installs Plugin Check from WordPress.org when the isolated package site does not carry it, then requires version 2.1.0 and refuses any other version until that version is recorded and reviewed. Reproduce the check with:
+The package runner installs Plugin Check from WordPress.org when the isolated package site does not carry it, then requires version 2.2.0 and refuses any other version until that version is recorded and reviewed. Reproduce the check with:
 
 ```bash
 python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" sync
@@ -38,3 +38,13 @@ Official sources, verified 2026-10-04:
 - https://developer.wordpress.org/plugins/wordpress-org/how-your-readme-txt-works/
 - https://wordpress.org/plugins/plugin-check/
 - https://developer.wordpress.org/plugins/internationalization/how-to-internationalize-your-plugin/
+
+## Plugin Check 2.2.0 and WordPress 7.2
+
+On 2026-12-17, the official WordPress.org plugin information API reported version `2.2.0`, `requires` `6.3`, `tested` `7.0.9`, `requires_php` `7.4`, and download URL https://downloads.wordpress.org/plugin/plugin-check.2.2.0.zip; the download URL returned HTTP 200. The lab package checker pin in `infra/remote/check-package.sh` now requires version 2.2.0 and refuses any other version. The dated Plugin Check 2.1.0 records above remain the history of those runs, and no packaged run under 2.2.0 has been recorded yet.
+
+WordPress 7.2 compatibility was proved before setting `Tested up to: 7.2`. On 2026-12-17, on frozen main commit `6d11fc5c7fa78218047b9553fc3f81c08b20de8e`, the integration suite passed with `XNETVN_TEST_MULTISITE=0` (531 tests, 11483 assertions, 20 skipped) and `XNETVN_TEST_MULTISITE=1` (531 tests, 11660 assertions, 1 skipped); both runs exited 0 and `wp core version` printed `7.2` before and after each run.
+
+Official sources, verified 2026-12-17:
+- https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&request%5Bslug%5D=plugin-check
+- https://downloads.wordpress.org/plugin/plugin-check.2.2.0.zip
