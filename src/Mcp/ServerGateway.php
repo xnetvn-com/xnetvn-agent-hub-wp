@@ -324,7 +324,7 @@ final class ServerGateway implements ServiceProvider {
 		if ( ! RouteMatcher::matches( $request->get_route(), true ) || null !== $result ) {
 			return $result;
 		}
-		$body = $request->get_body();
+		$body = $request->get_body() ?? '';
 		if ( strlen( $body ) > self::MAX_INPUT_BYTES ) {
 			return new WP_Error( 'xnetvn_agent_hub_wp_payload_limit', 'Request payload exceeds the limit.', array( 'status' => 413 ) );
 		}
@@ -349,7 +349,7 @@ final class ServerGateway implements ServiceProvider {
 		if ( ! RouteMatcher::matches( $request->get_route(), true ) || ! in_array( $response->get_status(), array( 200, 400 ), true ) ) {
 			return $response;
 		}
-		$body = json_decode( $request->get_body(), true, 32 );
+		$body = json_decode( $request->get_body() ?? '', true, 32 );
 		if ( ! is_array( $body ) || 'tools/call' !== ( $body['method'] ?? null ) || ! isset( $body['params']['name'] ) || ! is_string( $body['params']['name'] ) ) {
 			return $response;
 		}
