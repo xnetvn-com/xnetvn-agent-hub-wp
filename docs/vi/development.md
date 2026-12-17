@@ -23,9 +23,9 @@ Sử dụng PHP 8.2+, Composer 2.4+ để kiểm toán bảo mật, Node 24, npm
 | ZIP phát hành | `composer build` |
 | Kiểm thử hồi quy loại trừ khi phát hành | `composer test:packaging` |
 
-Service, cơ sở dữ liệu, website, trình duyệt và E2E/debug chạy qua remote-test-lab. Linter và kiểm thử đơn vị không cần service vẫn chạy local. Toolbox từ xa đã duyệt mặc định dùng WordPress 6.9; `composer test:integration -- 7.1.2` chọn bộ môi trường bản ổn định hiện tại. Tích hợp lõi và site trình duyệt dùng tiền tố bảng riêng. CI được host vẫn chạy wp-env dùng một lần; không khởi động trên máy trạm này.
+Service, cơ sở dữ liệu, website, trình duyệt và E2E/debug chạy qua remote-test-lab. Linter và kiểm thử đơn vị không cần service vẫn chạy local. Toolbox từ xa đã duyệt mặc định dùng WordPress 6.9; `composer test:integration -- 7.1.2` chọn fixture tương thích WordPress 7.1.2 (nhãn là tên fixture, không phải bản vá hiện tại của site lab). Tích hợp lõi và site trình duyệt dùng tiền tố bảng riêng. CI được host vẫn chạy wp-env dùng một lần; không khởi động trên máy trạm này.
 
-`XNETVN_TEST_MULTISITE=1 composer test:integration -- 6.9` chạy bộ kiểm thử lõi cô lập dưới dạng multisite trong toolbox từ xa; dùng 7.1.2 cho bản ổn định hiện tại. Các bản cài trình duyệt không thay đổi. CI thêm hai tổ hợp multisite bắt buộc (PHP 8.2, WordPress tối thiểu/hiện tại, adapter tối thiểu) và truyền `WP_MULTISITE` trong container kiểm thử. Các tổ hợp tích hợp khác vẫn là single-site.
+`XNETVN_TEST_MULTISITE=1 composer test:integration -- 6.9` chạy bộ kiểm thử lõi cô lập dưới dạng multisite trong toolbox từ xa; dùng 7.1.2 cho fixture tương thích WordPress 7.1.2. Các bản cài trình duyệt không thay đổi. CI thêm hai tổ hợp multisite bắt buộc (PHP 8.2, WordPress tối thiểu/hiện tại, adapter tối thiểu) và truyền `WP_MULTISITE` trong container kiểm thử. Các tổ hợp tích hợp khác vẫn là single-site.
 
 Môi trường hiện tại yêu cầu MCP Adapter chính thức, kích hoạt trước plugin này. CI định nghĩa kiểm tra đơn vị PHP 8.2–8.5 và các tổ hợp tích hợp WordPress ổn định. Tích hợp PHP 8.5 và WordPress trunk vẫn thử nghiệm cho đến khi có bằng chứng tương thích thực tế. wp-env 11.16 đánh dấu cài đặt hai môi trường là lỗi thời; vẫn giữ chúng cho cấu hình tests-cli bắt buộc đến khi xác minh việc chuyển sang cấu hình riêng.
 

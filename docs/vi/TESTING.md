@@ -218,6 +218,8 @@ UI_BASE_URL="<địa chỉ HTTPS từ handoff cho một site>"
 
 Đặt `UI_BASE_URL` trong shell từ `rtl.py handoff` của namespace site tương ứng. Đây là địa chỉ thử, không phải credential; không commit và không tự chế. Mọi lệnh E2E dưới đây đọc biến đó qua `--base-url "$UI_BASE_URL"`. Chạy các bộ đã chọn lần lượt cho từng site (`wp69`, rồi `wp71`).
 
+Mọi lệnh `rtl.py` cho lab này dùng namespace đã đăng ký `xnetvn-agent-hub-wp`; không truyền `--name` để ghi đè namespace.
+
 ### 4.4 Chạy Các Bộ
 
 ```bash
@@ -225,7 +227,7 @@ UI_BASE_URL="<địa chỉ HTTPS từ handoff cho một site>"
 composer test:http
 
 # Bộ UI focused, từng site một
-RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --name xnetvn-agent-hub-wp --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test --config=tests/E2E/playwright.remote.config.js --grep UI-OV'
+RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test --config=tests/E2E/playwright.remote.config.js --grep UI-OV'
 ```
 
 Thay tag `--grep` bằng bộ ở §2.7 (`UI-FX`, `UI-COM`, `UI-OV`, `UI-TL`, `UI-KY`, `UI-AC`, `UI-ST`, `UI-HP`, `UI-NT`). Bộ integration và network dùng §2.2 và §2.6. Kiểm UI bao phủ viewport `390px`/`768px`/`1440px` và reflow `320px`, tiếng Anh và RTL, Unicode và tên dài, bàn phím, focus, nhãn, contrast, loading, empty, error, success và ca hết phiên hoặc mất quyền khi áp dụng.
@@ -233,13 +235,13 @@ Thay tag `--grep` bằng bộ ở §2.7 (`UI-FX`, `UI-COM`, `UI-OV`, `UI-TL`, `U
 Bộ nghiệm thu P13 là `tests/E2E/admin.spec.js` cộng mọi file `tests/E2E/ui-*.spec.js`. Chạy không lọc tag, mỗi single-site một lượt:
 
 ```bash
-RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --name xnetvn-agent-hub-wp --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test tests/E2E/admin.spec.js tests/E2E/ui-*.spec.js --config=tests/E2E/playwright.remote.config.js'
+RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test tests/E2E/admin.spec.js tests/E2E/ui-*.spec.js --config=tests/E2E/playwright.remote.config.js'
 ```
 
 Trên multisite network, dùng domain canonical `.local` (alias làm mất blog path), thêm `/ui-second/` cho target con, và chỉ chạy nhóm nghiệm thu network:
 
 ```bash
-RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --name xnetvn-agent-hub-wp --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test tests/E2E/ui-acceptance.spec.js --grep "@ui-acc-net" --config=tests/E2E/playwright.remote.config.js'
+RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test tests/E2E/ui-acceptance.spec.js --grep "@ui-acc-net" --config=tests/E2E/playwright.remote.config.js'
 ```
 
 `tests/E2E/seo-review.spec.js` thuộc luồng bài viết S6 được giữ lại, cần handoff S6 và nằm ngoài P13; không thêm nó vào bộ trên.
@@ -250,7 +252,7 @@ Bộ `tests/E2E/ui-manual-equivalence.spec.js` đo bằng máy những mục mà
 
 ```bash
 # Mỗi site một lượt: địa chỉ của wp69 trước, rồi địa chỉ của wp71.
-RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --name xnetvn-agent-hub-wp --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test --config=tests/E2E/playwright.remote.config.js --grep UI-MANUAL'
+RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test --config=tests/E2E/playwright.remote.config.js --grep UI-MANUAL'
 ```
 
 Bằng chứng của một lượt nằm ở `.local/remote-test/<dấu-thời-gian>/`: `ui-manual-equivalence.json` và một tệp `ui-manual/<biến-thể>--<engine>.json` cho mỗi biến thể và mỗi engine. Ngưỡng của bộ đo là cố định và không bao giờ được hạ để ca đỏ thành xanh:

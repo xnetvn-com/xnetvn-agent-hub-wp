@@ -218,6 +218,8 @@ UI_BASE_URL="<HTTPS address from the handoff for one site>"
 
 Set `UI_BASE_URL` in the shell from the `rtl.py handoff` of the matching site namespace. It is a test address, not a credential; never commit it and never invent it. Every E2E invocation below reads that variable through `--base-url "$UI_BASE_URL"`. Run the selected suites once per site (`wp69`, then `wp71`).
 
+Every `rtl.py` command for this lab uses the registered namespace `xnetvn-agent-hub-wp`; do not pass `--name` to override it.
+
 ### 4.4 Run the Suites
 
 ```bash
@@ -225,7 +227,7 @@ Set `UI_BASE_URL` in the shell from the `rtl.py handoff` of the matching site na
 composer test:http
 
 # Focused UI suites, one site at a time
-RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --name xnetvn-agent-hub-wp --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test --config=tests/E2E/playwright.remote.config.js --grep UI-OV'
+RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test --config=tests/E2E/playwright.remote.config.js --grep UI-OV'
 ```
 
 Replace the `--grep` tag with the suite from §2.7 (`UI-FX`, `UI-COM`, `UI-OV`, `UI-TL`, `UI-KY`, `UI-AC`, `UI-ST`, `UI-HP`, `UI-NT`). Integration and network suites use §2.2 and §2.6. UI checks cover viewports `390px`/`768px`/`1440px` and reflow `320px`, English plus RTL, Unicode and long names, keyboard, focus, labels, contrast, loading, empty, error, success, and expired-session or lost-permission cases where applicable.
@@ -233,13 +235,13 @@ Replace the `--grep` tag with the suite from §2.7 (`UI-FX`, `UI-COM`, `UI-OV`, 
 The P13 acceptance suite is `tests/E2E/admin.spec.js` plus every `tests/E2E/ui-*.spec.js` file. Run it without a tag filter, once per single-site lab:
 
 ```bash
-RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --name xnetvn-agent-hub-wp --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test tests/E2E/admin.spec.js tests/E2E/ui-*.spec.js --config=tests/E2E/playwright.remote.config.js'
+RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test tests/E2E/admin.spec.js tests/E2E/ui-*.spec.js --config=tests/E2E/playwright.remote.config.js'
 ```
 
 On the multisite network, use the canonical `.local` domain (the alias loses the blog path), append `/ui-second/` for the child target, and run only the network acceptance group:
 
 ```bash
-RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --name xnetvn-agent-hub-wp --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test tests/E2E/ui-acceptance.spec.js --grep "@ui-acc-net" --config=tests/E2E/playwright.remote.config.js'
+RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test tests/E2E/ui-acceptance.spec.js --grep "@ui-acc-net" --config=tests/E2E/playwright.remote.config.js'
 ```
 
 `tests/E2E/seo-review.spec.js` belongs to the retained S6 article flow, requires the S6 handoff, and is out of P13; never add it to the suite above.
@@ -250,7 +252,7 @@ The suite `tests/E2E/ui-manual-equivalence.spec.js` measures by machine what the
 
 ```bash
 # One run per site: the address of wp69 first, then the address of wp71.
-RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --name xnetvn-agent-hub-wp --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test --config=tests/E2E/playwright.remote.config.js --grep UI-MANUAL'
+RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test --config=tests/E2E/playwright.remote.config.js --grep UI-MANUAL'
 ```
 
 The evidence of a run lands in `.local/remote-test/<timestamp>/`: `ui-manual-equivalence.json` and one `ui-manual/<variant>--<engine>.json` per variant and engine. The thresholds of the suite are fixed and are never lowered to make a case green:
