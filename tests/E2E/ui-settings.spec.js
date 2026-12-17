@@ -1,5 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const { loginAs, installSecretCleanup, assertSafeArtifacts } = require('./ui-helpers');
+const { restoreSettingsForm } = require('./p13-fixtures');
 
 /**
  * UI-ST Settings: grouped fields, the role override mode and safe submissions.
@@ -18,14 +19,6 @@ const OPTIONS_URL = '**/wp-admin/options.php';
 const ARTIFACTS_DIR = process.env.RTL_ARTIFACTS_DIR;
 
 const GROUP_TITLES = ['Access', 'Network', 'Limits', 'Audit and data', 'Notifications', 'Media'];
-
-/** Documented site defaults this suite writes back after it mutates them. */
-const SITE_DEFAULTS = {
-	max_keys_per_user: 10,
-	rate_limit_key_per_min: 120,
-	tier_ceiling: 'destructive',
-	allowed_roles_override: null,
-};
 
 const DEFAULT_RANGE = [1, 4194304];
 const RANGES = {
@@ -162,18 +155,15 @@ test('UI-ST-01 grouped settings keep every field, its bounds and one saving subm
 	await expect(form.locator('[data-field="allowed_roles_override"] textarea')).toHaveValue('editor');
 	expect(submissions).toEqual(['POST']);
 
-	// Write the documented defaults back so other suites see the same site.
-	await form.locator('[data-field="max_keys_per_user"] input').fill(String(SITE_DEFAULTS.max_keys_per_user));
-	await form.locator('[data-field="rate_limit_key_per_min"] input').fill(String(SITE_DEFAULTS.rate_limit_key_per_min));
-	await form.locator('[data-field="tier_ceiling"] select').selectOption(SITE_DEFAULTS.tier_ceiling);
-	await form.locator('[data-field="allowed_roles_override"] textarea').fill('');
-	await form.locator('[data-field="allowed_roles_override_mode"] input[type="checkbox"]').uncheck();
+	// Restore the exact pre-test snapshot so other suites see the original site options.
+	await restoreSettingsForm(form, before.settings);
 	await saveSettings(page);
 	const restored = await readStored(page, watched);
-	expect(restored.settings.max_keys_per_user).toBe(SITE_DEFAULTS.max_keys_per_user);
-	expect(restored.settings.rate_limit_key_per_min).toBe(SITE_DEFAULTS.rate_limit_key_per_min);
-	expect(restored.settings.tier_ceiling).toBe(SITE_DEFAULTS.tier_ceiling);
-	expect(restored.settings.allowed_roles_override).toBeNull();
+	expect(restored.status).toBe(200);
+	expect(restored.settings.max_keys_per_user).toBe(before.settings.max_keys_per_user);
+	expect(restored.settings.rate_limit_key_per_min).toBe(before.settings.rate_limit_key_per_min);
+	expect(restored.settings.tier_ceiling).toBe(before.settings.tier_ceiling);
+	expect(restored.settings.allowed_roles_override).toEqual(before.settings.allowed_roles_override);
 });
 
 test('UI-ST-02 the role override mode stores null, deny-all and one list', async ({ page }) => {

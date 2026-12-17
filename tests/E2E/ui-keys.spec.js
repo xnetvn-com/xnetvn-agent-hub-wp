@@ -5,8 +5,10 @@
 
 const { test, expect } = require('@playwright/test');
 const { loginAs, loginFresh, LOGINS, installSecretCleanup } = require('./ui-helpers');
+const { selectRevocableLeftovers } = require('./p13-fixtures');
 
 const KEYS_URL = '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-keys';
+const RUN_TAG = 'run-' + process.pid + '-' + Date.now();
 
 test.afterEach(async ({ page }) => {
 	await installSecretCleanup(page);
@@ -47,22 +49,27 @@ function syntheticResult(tag) {
 	};
 }
 
-/** Revoke the actor's own stale test keys. Counts only, never secrets. */
+/** Revoke the actor's own stale test keys from this run. Counts only, never secrets. */
 async function revokeOwnLeftovers(page) {
-	return page.evaluate(async () => {
+	const actorId = await myId(page);
+	const list = await page.evaluate(async () => {
 		const nonce = window.xnetvnAgentHubConfig.nonce;
-		const list = await (await fetch('/wp-json/xnetvn-agent-hub-wp/v1/keys?per_page=100', { headers: { 'X-WP-Nonce': nonce } })).json();
-		let revoked = 0;
-		for (const entry of list) {
-			if (typeof entry.name === 'string' && entry.name.startsWith('UI-KY ') && entry.status === 'active') {
-				const response = await fetch(`/wp-json/xnetvn-agent-hub-wp/v1/keys/${Number(entry.id)}`, { method: 'DELETE', headers: { 'X-WP-Nonce': nonce } });
-				if (response.status === 200) {
-					revoked += 1;
-				}
-			}
-		}
-		return revoked;
+		const response = await fetch('/wp-json/xnetvn-agent-hub-wp/v1/keys?per_page=100', { headers: { 'X-WP-Nonce': nonce } });
+		return response.json();
 	});
+	const revocable = selectRevocableLeftovers(list, actorId, RUN_TAG);
+	let revoked = 0;
+	for (const entry of revocable) {
+		const status = await page.evaluate(async id => {
+			const nonce = window.xnetvnAgentHubConfig.nonce;
+			const response = await fetch(`/wp-json/xnetvn-agent-hub-wp/v1/keys/${Number(id)}`, { method: 'DELETE', headers: { 'X-WP-Nonce': nonce } });
+			return response.status;
+		}, Number(entry.id));
+		if (status === 200) {
+			revoked += 1;
+		}
+	}
+	return revoked;
 }
 
 /** Current fixture user id. Numbers only, never credentials. */
@@ -158,7 +165,7 @@ test('UI-KY-01 management filters scope the listing and profiles lock the owner'
 });
 
 test('UI-KY-01 cross-owner keys stay denied while managers revoke scoped rows', async ({ page }) => {
-	const name = `UI-KY cross ${Date.now()}`;
+	const name = `UI-KY cross ${Date.now()} ${RUN_TAG}`;
 	await loginAs(page, 'editor');
 	await page.goto('/wp-admin/profile.php');
 	const hub = page.locator('.xnetvn-agent-hub[data-view="keys"]');
@@ -343,7 +350,7 @@ test('UI-KY-03 secret dialogs keep focus and clear on close', async ({ page }) =
 	await page.goto('/wp-admin/profile.php');
 	const root = page.locator('.xnetvn-agent-hub[data-view="keys"]');
 	await expect(root).toBeVisible();
-	const name = `UI-KY focus ${Date.now()}`;
+	const name = `UI-KY focus ${Date.now()} ${RUN_TAG}`;
 	await revokeOwnLeftovers(page);
 	await root.locator('[data-field="name"]').fill(name);
 	await root.locator('[data-create]').click();
@@ -417,7 +424,7 @@ test('UI-KY-04 destructive tiers require the current password and strangers are 
 	await expect(group).not.toBeVisible();
 	expect(await current.evaluate(node => node.value.length)).toBe(0);
 	await tier.selectOption('destructive');
-	await root.locator('[data-field="name"]').fill(`UI-KY tier ${Date.now()}`);
+	await root.locator('[data-field="name"]').fill(`UI-KY tier ${Date.now()} ${RUN_TAG}`);
 	await current.fill(password);
 	await root.locator('[data-create]').click();
 	const dialog = root.locator('[data-secret-dialog]');
