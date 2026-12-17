@@ -2567,15 +2567,22 @@ function xnetvn_agent_hub_wp_role_seo_acceptance_selftest_gates( string $owner )
  * @return array<string,mixed>
  */
 function xnetvn_agent_hub_wp_role_seo_acceptance_selftest(): array {
-	$checks = array();
-	$root   = dirname( __DIR__, 2 );
-	$base   = $root . '/.local/role-seo-acceptance-selftest-' . bin2hex( random_bytes( 6 ) );
-	$work   = $base . '/work';
-	$report = $base . '/report';
-	$canary = 'ACCEPTANCE-CANARY-' . bin2hex( random_bytes( 6 ) );
-	if ( ! is_dir( $root . '/.local' ) ) {
-		mkdir( $root . '/.local', 0700, true );
-	}
+	$checks        = array();
+	$root          = dirname( __DIR__, 2 );
+	$home          = getenv( 'HOME' );
+	$resolved_home = ( is_string( $home ) && '' !== $home ) ? realpath( $home ) : false;
+	if ( ! is_string( $resolved_home ) || '' === $resolved_home ) {
+		return array(
+			'ok'     => false,
+			'checks' => array( 'scratch-home-available' => false ),
+		); }
+	$scratch_root = $resolved_home . '/.cache/xnetvn-role-seo-acceptance';
+	$base         = $scratch_root . '/role-seo-acceptance-selftest-' . bin2hex( random_bytes( 6 ) );
+	$work         = $base . '/work';
+	$report       = $base . '/report';
+	$canary       = 'ACCEPTANCE-CANARY-' . bin2hex( random_bytes( 6 ) );
+	if ( ! is_dir( $scratch_root ) ) {
+		mkdir( $scratch_root, 0700, true ); }
 	mkdir( $work, 0700, true );
 	mkdir( $report, 0700, true );
 	// The two gate checks below run against these synthetic tickets, so they
@@ -2614,6 +2621,7 @@ function xnetvn_agent_hub_wp_role_seo_acceptance_selftest(): array {
 	foreach ( array( 'single', 'network' ) as $phase ) {
 		$input = $work . '/' . $phase;
 		if ( ! xnetvn_agent_hub_wp_role_seo_acceptance_selftest_groups( $input, $phase ) ) {
+			xnetvn_agent_hub_wp_role_seo_acceptance_remove( $base );
 			return array(
 				'ok'     => false,
 				'checks' => array( 'fixture-built' => false ),
@@ -2621,6 +2629,7 @@ function xnetvn_agent_hub_wp_role_seo_acceptance_selftest(): array {
 		}
 		$built = xnetvn_agent_hub_wp_role_seo_acceptance_phase( $phase, $campaign, $input, $root );
 		if ( ! $built['ok'] ) {
+			xnetvn_agent_hub_wp_role_seo_acceptance_remove( $base );
 			return array(
 				'ok'     => false,
 				'checks' => array( 'phase-built' => false ),
@@ -2849,6 +2858,8 @@ function xnetvn_agent_hub_wp_role_seo_acceptance_selftest(): array {
 	symlink( $report, $link );
 	$own                                   = xnetvn_agent_hub_wp_role_seo_acceptance_own( $link, true, $owner );
 	$checks['a-symlinked-path-is-refused'] = false === $own['ok'];
+	$refused_link                          = xnetvn_agent_hub_wp_role_seo_acceptance_prepare( $campaign, $link, $root );
+	$checks['a-symlinked-campaign-path-is-refused'] = false === ( $refused_link['ok'] ?? true ) && 'symlink_component' === ( $refused_link['reason'] ?? '' );
 
 	$refused                                   = xnetvn_agent_hub_wp_role_seo_acceptance_prepare( $campaign, $report, $root );
 	$checks['a-campaign-with-data-is-refused'] = false === ( $refused['ok'] ?? true ) && 'campaign_has_data' === ( $refused['reason'] ?? '' );
