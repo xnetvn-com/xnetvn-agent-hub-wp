@@ -25,6 +25,7 @@ use XNetVN\AgentHubWP\RateLimit\SlidingWindowLimiter;
 use XNetVN\AgentHubWP\RateLimit\WpBucketStore;
 use XNetVN\AgentHubWP\RateLimit\WpExpensiveBudget;
 use XNetVN\AgentHubWP\Tests\Support\FrozenClock;
+use XNetVN\AgentHubWP\Tests\Support\LabCoreVersions;
 use XNetVN\AgentHubWP\Tests\Support\MemorySettings;
 
 /** Pins stability rate, budget, denial-chain and reconcile contracts without network. */
@@ -74,15 +75,18 @@ final class RoleSeoStabilityTest extends WP_UnitTestCase {
 			self::markTestSkipped( 'Role/SEO stability contracts require the Remote Test Lab.' );
 		}
 		// Fail before the parent, factory, REST or any database mutation.
-		// The suite directory keeps the 7.1.2 target label while the lab site
-		// tracks the current 7.1.x patch release.
+		// The suite directory keeps the 7.1.2 target label while the lab
+		// site version comes from the reviewed manifest (LabCoreVersions).
 		$targets = array(
-			'/opt/wp-tests/6.9'   => array( 'wp69', '6.9' ),
-			'/opt/wp-tests/7.1.2' => array( 'wp71', '7.1.4' ),
+			'/opt/wp-tests/6.9'   => 'wp69',
+			'/opt/wp-tests/7.1.2' => 'wp71',
 		);
 		$pin     = getenv( 'WP_TESTS_DIR' );
 		self::assertTrue( is_string( $pin ) && isset( $targets[ $pin ] ), 'Unsupported integration core path.' );
-		list( $this->website_target, $this->website_version ) = $targets[ $pin ];
+		$this->website_target = $targets[ $pin ];
+		$expected_version     = LabCoreVersions::approved_for( $this->website_target );
+		self::assertTrue( is_string( $expected_version ), 'Approved core versions manifest is unavailable.' );
+		$this->website_version = $expected_version;
 		self::assertSame( $this->website_target, getenv( 'XNETVN_MATRIX_SITE' ), 'Integration core and E2E target must agree.' );
 		$run = getenv( 'XNETVN_ROLE_SEO_RUN_ID' );
 		self::assertTrue( is_string( $run ) && 1 === preg_match( '/\A[a-z0-9-]{1,25}\z/', $run ), 'A fresh bounded run id is required.' );
