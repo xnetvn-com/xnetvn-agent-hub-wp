@@ -21,7 +21,7 @@ Lần chạy gói ngày 2026-11-04 dùng Plugin Check 2.1.0 trên ZIP phát hàn
 | `WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude` | 2 | Dương tính giả: `src/Abilities/Packs/Taxonomy/TaxonomySchemas.php:161` và `src/Abilities/Packs/Users/UserSchemas.php:264` là định nghĩa thuộc tính schema, không phải lệnh gọi `get_posts()`. Giữ hiển thị kèm bằng chứng dòng này. |
 | `trademarked_term` | 3 | Ba cảnh báo đã ghi nhận đến từ tên cũ, vốn chứa thuật ngữ `wordpress`. Sau khi đổi tên, cảnh báo dự kiến là `wp` trong tên, readme và slug; lần chạy lại của Task 6 phải xác nhận lại vì cảnh báo này chưa được quan sát dưới tên đã chốt. `wp` được phép nhưng có cảnh báo; ghi nhận và không chặn. Slug giữ `xnetvn-agent-hub-wp`, và rà soát WordPress.org vẫn có thể nêu thuật ngữ này. |
 
-Bộ chạy gói cài Plugin Check từ WordPress.org khi site gói biệt lập không có sẵn, sau đó yêu cầu phiên bản 2.1.0 và từ chối mọi phiên bản khác cho tới khi phiên bản đó được ghi nhận và rà soát. Chạy lại kiểm tra bằng:
+Bộ chạy gói cài Plugin Check từ WordPress.org khi site gói biệt lập không có sẵn, sau đó yêu cầu phiên bản 2.2.0 và từ chối mọi phiên bản khác cho tới khi phiên bản đó được ghi nhận và rà soát. Chạy lại kiểm tra bằng:
 
 ```bash
 python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" sync
@@ -38,3 +38,13 @@ Nguồn chính thức, đã xác minh ngày 2026-10-04:
 - https://developer.wordpress.org/plugins/wordpress-org/how-your-readme-txt-works/
 - https://wordpress.org/plugins/plugin-check/
 - https://developer.wordpress.org/plugins/internationalization/how-to-internationalize-your-plugin/
+
+## Plugin Check 2.2.0 và WordPress 7.2
+
+Ngày 2026-12-17, API thông tin plugin chính thức của WordPress.org báo cáo phiên bản `2.2.0`, `requires` `6.3`, `tested` `7.0.9`, `requires_php` `7.4`, và URL tải xuống https://downloads.wordpress.org/plugin/plugin-check.2.2.0.zip; URL tải xuống trả về HTTP 200. Ghim bộ kiểm tra gói trong lab tại `infra/remote/check-package.sh` nay yêu cầu phiên bản 2.2.0 và từ chối mọi phiên bản khác. Các bản ghi Plugin Check 2.1.0 có ngày ở trên vẫn là lịch sử của các lần chạy đó, và chưa ghi nhận lần chạy gói nào dưới 2.2.0.
+
+Tương thích WordPress 7.2 đã được chứng minh trước khi đặt `Tested up to: 7.2`. Ngày 2026-12-17, trên commit main đóng băng `6d11fc5c7fa78218047b9553fc3f81c08b20de8e`, bộ kiểm thử tích hợp đạt với `XNETVN_TEST_MULTISITE=0` (531 kiểm thử, 11483 khẳng định, 20 bỏ qua) và `XNETVN_TEST_MULTISITE=1` (531 kiểm thử, 11660 khẳng định, 1 bỏ qua); cả hai lần chạy thoát 0 và `wp core version` in `7.2` trước và sau mỗi lần chạy.
+
+Nguồn chính thức, đã xác minh ngày 2026-12-17:
+- https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&request%5Bslug%5D=plugin-check
+- https://downloads.wordpress.org/plugin/plugin-check.2.2.0.zip

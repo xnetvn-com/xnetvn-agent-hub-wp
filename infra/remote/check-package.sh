@@ -53,8 +53,8 @@ fi
 # Pin the checker for this release; a newer version must be recorded and reviewed first.
 plugin_check_version="$("${cli[@]}" plugin list --name=plugin-check --field=version)"
 printf 'Plugin Check version: %s\n' "$plugin_check_version"
-if [[ "$plugin_check_version" != '2.1.0' ]]; then
-  printf 'Unexpected Plugin Check version %s (expected 2.1.0); record the new version and rerun.\n' "$plugin_check_version" >&2
+if [[ "$plugin_check_version" != '2.2.0' ]]; then
+  printf 'Unexpected Plugin Check version %s (expected 2.2.0); record the new version and rerun.\n' "$plugin_check_version" >&2
   exit 2
 fi
 # Overlay extraction retains files removed from a newer archive and tests stale code.
