@@ -157,8 +157,8 @@ if ( $xnetvn_agent_hub_wp_meta['target'] !== $xnetvn_agent_hub_wp_site || $xnetv
 	echo "Role SEO fixture marker mismatch; reconcile before running the matrix.\n";
 	exit( 2 );
 }
-$xnetvn_agent_hub_wp_client  = new McpClient( 'https://' . $xnetvn_agent_hub_wp_host, array( $xnetvn_agent_hub_wp_host ), true );
-$xnetvn_agent_hub_wp_harness = new RoleSeoHarness(
+$xnetvn_agent_hub_wp_client           = new McpClient( 'https://' . $xnetvn_agent_hub_wp_host, array( $xnetvn_agent_hub_wp_host ), true );
+$xnetvn_agent_hub_wp_harness          = new RoleSeoHarness(
 	array(
 		'target'        => $xnetvn_agent_hub_wp_site,
 		'blog'          => (int) $xnetvn_agent_hub_wp_blog,
@@ -170,7 +170,8 @@ $xnetvn_agent_hub_wp_harness = new RoleSeoHarness(
 	$xnetvn_agent_hub_wp_client,
 	$xnetvn_agent_hub_wp_ledger
 );
-$xnetvn_agent_hub_wp_failed  = false;
+$xnetvn_agent_hub_wp_failed           = false;
+$xnetvn_agent_hub_wp_protected_reason = 'protected_account';
 
 /**
  * Time one matrix-owned check.
@@ -249,7 +250,7 @@ $xnetvn_agent_hub_wp_send = static function ( McpClient $client, int &$id, ?stri
  * @throws \RuntimeException For a failed fixture control.
  */
 $xnetvn_agent_hub_wp_action = static function ( string $site, string $run_id, string ...$argv ) use ( $xnetvn_agent_hub_wp_host ): array {
-	$allowed_actions = array( 'role-swap', 'site-variant', 'key-temp', 'key-drop', 'cookie', 'content-digest', 'ban-verify', 'ban-reset', 'counts' );
+	$allowed_actions = array( 'role-swap', 'site-variant', 'key-temp', 'key-drop', 'cookie', 'content-digest', 'ban-verify', 'ban-reset', 'counts', 'protected-account' );
 	$allowed_subs    = array( 'demote', 'restore', 'ceiling-write', 'ceiling-admin', 'admin-off', 'admin-on', 'rate-high', 'reset' );
 	foreach ( $argv as $index => $part ) {
 		if ( 0 === $index && ! in_array( $part, $allowed_actions, true ) ) {
@@ -361,9 +362,31 @@ $xnetvn_agent_hub_wp_denied = static function ( array $response, string $reason 
 	return is_string( $text ) && str_starts_with( $text, $reason . ': ' );
 };
 
+/**
+ * Require the exact REST 403 body of a protected-account denial.
+ *
+ * @param array<string,mixed> $response Decoded MCP response.
+ * @return bool
+ */
+$xnetvn_agent_hub_wp_protected_denied = static function ( array $response ): bool {
+	if ( 403 !== ( $response['status'] ?? 0 ) ) {
+		return false;
+	}
+	$body = $response['body'] ?? null;
+	$data = is_array( $body ) ? ( $body['data'] ?? null ) : null;
+	return is_array( $body ) && 3 === count( $body )
+		&& 'xnetvn_agent_hub_wp_forbidden' === ( $body['code'] ?? null )
+		&& 'Access is unavailable.' === ( $body['message'] ?? null )
+		&& is_array( $data ) && 1 === count( $data ) && 403 === ( $data['status'] ?? null );
+};
+
 // Setup: temp keys plus the admin cookie; budgets raised so neighboring
 // denials never mask one another with rate limits.
 try {
+	$xnetvn_agent_hub_wp_protected_probe = $xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'protected-account' );
+	if ( 3 !== count( $xnetvn_agent_hub_wp_protected_probe ) || ! isset( $xnetvn_agent_hub_wp_protected_probe['allowed'], $xnetvn_agent_hub_wp_protected_probe['reason'], $xnetvn_agent_hub_wp_protected_probe['matrix_reason'] ) || false !== $xnetvn_agent_hub_wp_protected_probe['allowed'] || 'delegation_protected_account' !== $xnetvn_agent_hub_wp_protected_probe['reason'] || $xnetvn_agent_hub_wp_protected_reason !== $xnetvn_agent_hub_wp_protected_probe['matrix_reason'] ) {
+		throw new \RuntimeException( 'Role SEO protected-account probe unavailable.' );
+	}
 	$xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'site-variant', 'rate-high' );
 	$xnetvn_agent_hub_wp_made = $xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'key-temp' );
 	if ( 5 !== ( $xnetvn_agent_hub_wp_made['temp_keys'] ?? 0 ) ) {
@@ -775,7 +798,7 @@ $xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub
 $xnetvn_agent_hub_wp_ok     = $xnetvn_agent_hub_wp_time(
 	$xnetvn_agent_hub_wp_timings,
 	'AUTH-04-admin-off',
-	static function () use ( $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_client, $xnetvn_agent_hub_wp_temp_tokens, &$xnetvn_agent_hub_wp_envelope, $xnetvn_agent_hub_wp_action, $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, $xnetvn_agent_hub_wp_users, $xnetvn_agent_hub_wp_hidden ): bool {
+	static function () use ( $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_client, $xnetvn_agent_hub_wp_temp_tokens, &$xnetvn_agent_hub_wp_envelope, $xnetvn_agent_hub_wp_action, $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, $xnetvn_agent_hub_wp_users, $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_protected_denied ): bool {
 		try {
 			$xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'site-variant', 'ceiling-admin' );
 			$xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'site-variant', 'admin-off' );
@@ -793,14 +816,18 @@ $xnetvn_agent_hub_wp_ok     = $xnetvn_agent_hub_wp_time(
 					),
 				)
 			);
-			return $xnetvn_agent_hub_wp_hidden( $response );
+			if ( ! $xnetvn_agent_hub_wp_protected_denied( $response ) ) {
+				return false;
+			}
+			$active = $xnetvn_agent_hub_wp_harness->call( 'author', 'get-session-info', array() );
+			return 200 === ( $active['status'] ?? 0 ) && true !== ( $active['body']['result']['isError'] ?? false );
 		} finally {
 			$xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'site-variant', 'reset' );
 			$xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'site-variant', 'rate-high' );
 		}
 	}
 );
-xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'AUTH-04-admin-off', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
+xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'AUTH-04-admin-off', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? $xnetvn_agent_hub_wp_protected_reason : 'internal_error' );
 $xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 $xnetvn_agent_hub_wp_ok     = $xnetvn_agent_hub_wp_time(
 	$xnetvn_agent_hub_wp_timings,
@@ -923,11 +950,12 @@ $xnetvn_agent_hub_wp_ok     = $xnetvn_agent_hub_wp_time(
 xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'AUTH-05', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
 $xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 
-// AUTH-06: a real MCP ban ends sessions and tokens; unban restores the author.
+// AUTH-06: the protected admin key is denied for ban and unban; the author
+// stays active with its normal role and capabilities.
 $xnetvn_agent_hub_wp_ok = $xnetvn_agent_hub_wp_time(
 	$xnetvn_agent_hub_wp_timings,
 	'AUTH-06-ban',
-	static function () use ( $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_client, $xnetvn_agent_hub_wp_temp_tokens, &$xnetvn_agent_hub_wp_envelope, $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_action, $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, $xnetvn_agent_hub_wp_users ): bool {
+	static function () use ( $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_client, $xnetvn_agent_hub_wp_temp_tokens, &$xnetvn_agent_hub_wp_envelope, $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_action, $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, $xnetvn_agent_hub_wp_users, $xnetvn_agent_hub_wp_protected_denied ): bool {
 		$positive = $xnetvn_agent_hub_wp_harness->call( 'author', 'get-session-info', array() );
 		if ( 200 !== ( $positive['status'] ?? 0 ) ) {
 			return false;
@@ -949,54 +977,52 @@ $xnetvn_agent_hub_wp_ok = $xnetvn_agent_hub_wp_time(
 					),
 				)
 			);
-			if ( 200 !== ( $ban['status'] ?? 0 ) || 'banned' !== ( $ban['body']['result']['structuredContent']['status'] ?? null ) ) {
+			if ( ! $xnetvn_agent_hub_wp_protected_denied( $ban ) ) {
 				return false;
 			}
 			$verify = $xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'ban-verify' );
-			if ( array( 'banned' ) !== ( $verify['roles'] ?? null ) || true !== ( $verify['caps_empty'] ?? null ) || 0 !== ( $verify['sessions'] ?? -1 ) || false !== ( $verify['use'] ?? null ) ) {
+			if ( array( 'author' ) !== ( $verify['roles'] ?? null ) || true === ( $verify['caps_empty'] ?? null ) || true !== ( $verify['use'] ?? null ) ) {
 				return false;
 			}
-			$denied = $xnetvn_agent_hub_wp_harness->call( 'author', 'get-session-info', array() );
-			return 403 === ( $denied['status'] ?? 0 );
+			$active = $xnetvn_agent_hub_wp_harness->call( 'author', 'get-session-info', array() );
+			return 200 === ( $active['status'] ?? 0 ) && true !== ( $active['body']['result']['isError'] ?? false );
 		} finally {
-			$xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'site-variant', 'ceiling-admin' );
-			$xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'site-variant', 'admin-on' );
-			$unban = $xnetvn_agent_hub_wp_send(
-				$xnetvn_agent_hub_wp_client,
-				$xnetvn_agent_hub_wp_envelope,
-				$xnetvn_agent_hub_wp_temp_tokens['temp_admin'],
-				'tools/call',
-				array(
-					'name'      => 'xnetvn-set-user-status',
-					'arguments' => (object) array(
-						'id'     => $xnetvn_agent_hub_wp_users['author'],
-						'status' => 'active',
-					),
-				)
-			);
-			if ( 200 !== ( $unban['status'] ?? 0 ) ) {
-				throw new \RuntimeException( 'Role SEO unban failed.' );
-			}
 			$xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'site-variant', 'reset' );
 			$xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'site-variant', 'rate-high' );
 		}
 	}
 );
-xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'AUTH-06-ban', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
+xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'AUTH-06-ban', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? $xnetvn_agent_hub_wp_protected_reason : 'internal_error' );
 $xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 $xnetvn_agent_hub_wp_ok     = $xnetvn_agent_hub_wp_time(
 	$xnetvn_agent_hub_wp_timings,
 	'AUTH-06-unban',
-	static function () use ( $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_action, $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, $xnetvn_agent_hub_wp_users ): bool {
+	static function () use ( $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_action, $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, $xnetvn_agent_hub_wp_users, $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_client, &$xnetvn_agent_hub_wp_envelope, $xnetvn_agent_hub_wp_temp_tokens, $xnetvn_agent_hub_wp_protected_denied ): bool {
 		$session = $xnetvn_agent_hub_wp_harness->call( 'author', 'get-session-info', array() );
 		if ( 200 !== ( $session['status'] ?? 0 ) || ( $session['body']['result']['structuredContent']['user']['id'] ?? null ) !== $xnetvn_agent_hub_wp_users['author'] ) {
+			return false;
+		}
+		$unban = $xnetvn_agent_hub_wp_send(
+			$xnetvn_agent_hub_wp_client,
+			$xnetvn_agent_hub_wp_envelope,
+			$xnetvn_agent_hub_wp_temp_tokens['temp_admin'],
+			'tools/call',
+			array(
+				'name'      => 'xnetvn-set-user-status',
+				'arguments' => (object) array(
+					'id'     => $xnetvn_agent_hub_wp_users['author'],
+					'status' => 'active',
+				),
+			)
+		);
+		if ( ! $xnetvn_agent_hub_wp_protected_denied( $unban ) ) {
 			return false;
 		}
 		$verify = $xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'ban-verify' );
 		return array( 'author' ) === ( $verify['roles'] ?? null ) && true !== ( $verify['caps_empty'] ?? null ) && true === ( $verify['use'] ?? null );
 	}
 );
-xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'AUTH-06-unban', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
+xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'AUTH-06-unban', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? $xnetvn_agent_hub_wp_protected_reason : 'internal_error' );
 $xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 $xnetvn_agent_hub_wp_ok     = $xnetvn_agent_hub_wp_time(
 	$xnetvn_agent_hub_wp_timings,
@@ -1014,12 +1040,11 @@ $xnetvn_agent_hub_wp_ok     = $xnetvn_agent_hub_wp_time(
 xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'AUTH-06', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
 $xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 
-// Harness hygiene after the ban defect: the MCP unban path currently
-// answers invalid_state (RoleGuard::assignable is false without
-// get_editable_roles in REST context), so the owned author is restored
-// directly to keep later cases on a known state. The AUTH-06-unban
-// failure above stays as the defect evidence for a separate product
-// issue; this step never masks it.
+// Harness hygiene after the protected-account checks: temp_admin keys are
+// denied at authentication before the ban or unban path, so the owned author
+// stays active and the defensive ban-reset normally reports no change. A
+// leftover partial mutation would still be restored here without masking any
+// case: AUTH-06-ban and AUTH-06-unban assert the exact 403 and active state.
 try {
 	$xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'ban-reset' );
 } catch ( \Throwable ) {
