@@ -410,6 +410,8 @@ checkout này. Chúng được ghi `UNVERIFIABLE` cho đến khi chủ dự án 
 nguồn hoặc miễn trừ rõ ràng. Không nghiệm thu hay trả lời thư mục nào được
 tuyên bố đã xác minh chúng.
 
+Chủ dự án miễn trừ rõ ràng (2026-12-19): chủ dự án đã ghi "B. Miễn trừ rõ ràng" (B. Explicit waiver) cho các luật gốc L-01..L-20; không có định nghĩa gốc, không suy diễn hay bổ khuyết nội dung; miễn trừ này không xác minh nội dung luật và không báo cáo nào được tuyên bố L-01..L-20 đã xác minh.
+
 | Luật | Trạng thái |
 |---|---|
 | L-01 | UNVERIFIABLE |
