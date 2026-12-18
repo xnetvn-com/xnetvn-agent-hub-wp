@@ -113,6 +113,7 @@ def main():
     env["NODE_EXTRA_CA_CERTS"] = str(certificate)
     env["SSL_CERT_FILE"] = str(certificate)
     reports = {}
+    prefixes = {}
     for client in ["inspector", "fastmcp"]:
         for suffix, principal in [("", "user"), ("-site", "site")]:
             config = RUN / (client + suffix + ".json")
@@ -123,6 +124,7 @@ def main():
             tools = body.get("result", body).get("tools", [])
             names = [item["name"] for item in tools]
             prefix = "agent_" if names and all(name.startswith("agent_") for name in names) else ""
+            prefixes[client + suffix] = prefix
             canonical = [name.removeprefix(prefix) for name in names]
             required = ["xnetvn-get-site-info", "xnetvn-list-posts", "xnetvn-get-session-info"]
             forbidden = ["xnetvn-fixture-read", "xnetvn-fixture-write", "xnetvn-fixture-bulk", "xnetvn-delete-user", "xnetvn-create-user"]
@@ -174,7 +176,7 @@ def main():
         token = hashlib.sha256((phase + state["control"]).encode("utf-8")).hexdigest()[:32]
         config_file = RUN / (client + "-site.json")
         add_headers(config_file, {"X-Xnetvn-Test-Control": state["control"], "X-Xnetvn-Test-Client": client, "X-Xnetvn-Test-Phase": token})
-        code, _, _ = invoke(client, "tools/call", "xnetvn-get-site-info", config=config_file)
+        code, _, _ = invoke(client, "tools/call", prefixes[client + "-site"] + "xnetvn-get-site-info", config=config_file)
         evidence = fixture_json("client-denials")[client]
         if code == 0 or evidence.get("status") != 401 or evidence.get("site_unbound") is not True or evidence.get("anonymous") is not True or evidence.get("phase") != token:
             raise RuntimeError("Verified site revocation is unconfirmed")
