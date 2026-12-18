@@ -1560,12 +1560,14 @@ $xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub
 $xnetvn_agent_hub_wp_ok     = $xnetvn_agent_hub_wp_time(
 	$xnetvn_agent_hub_wp_timings,
 	'LIFE-07-swap-denied',
-	static function () use ( $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_tool, $xnetvn_agent_hub_wp_client, &$xnetvn_agent_hub_wp_envelope, $xnetvn_agent_hub_wp_tokens, $xnetvn_agent_hub_wp_success, $xnetvn_agent_hub_wp_denied, $xnetvn_agent_hub_wp_protected_denied, &$xnetvn_agent_hub_wp_owned_posts ): bool {
+	static function () use ( $xnetvn_agent_hub_wp_tool, $xnetvn_agent_hub_wp_client, &$xnetvn_agent_hub_wp_envelope, $xnetvn_agent_hub_wp_tokens, $xnetvn_agent_hub_wp_success, $xnetvn_agent_hub_wp_denied, $xnetvn_agent_hub_wp_protected_denied, &$xnetvn_agent_hub_wp_owned_posts ): bool {
 		if ( ! isset( $xnetvn_agent_hub_wp_owned_posts['first'], $xnetvn_agent_hub_wp_owned_posts['second'], $xnetvn_agent_hub_wp_owned_posts['second_rev'] ) ) {
 			return false;
 		}
-		$admin_denied = $xnetvn_agent_hub_wp_harness->call(
-			'admin',
+		$admin_denied = $xnetvn_agent_hub_wp_tool(
+			$xnetvn_agent_hub_wp_client,
+			$xnetvn_agent_hub_wp_envelope,
+			$xnetvn_agent_hub_wp_tokens['admin'],
 			'get-revision',
 			array(
 				'id'          => $xnetvn_agent_hub_wp_owned_posts['first'],

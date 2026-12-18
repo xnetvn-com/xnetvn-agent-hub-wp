@@ -1306,9 +1306,15 @@ foreach ( array(
 	$xnetvn_agent_hub_wp_ok = $xnetvn_agent_hub_wp_time(
 		$xnetvn_agent_hub_wp_timings,
 		$xnetvn_agent_hub_wp_case,
-		static function () use ( $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_tool, $xnetvn_agent_hub_wp_client, &$xnetvn_agent_hub_wp_envelope, $xnetvn_agent_hub_wp_tokens, $xnetvn_agent_hub_wp_denied, $xnetvn_agent_hub_wp_protected_denied, $xnetvn_agent_hub_wp_reason, $xnetvn_agent_hub_wp_tool_name, $xnetvn_agent_hub_wp_case, $xnetvn_agent_hub_wp_ids ): bool {
+		static function () use ( $xnetvn_agent_hub_wp_tool, $xnetvn_agent_hub_wp_client, &$xnetvn_agent_hub_wp_envelope, $xnetvn_agent_hub_wp_tokens, $xnetvn_agent_hub_wp_denied, $xnetvn_agent_hub_wp_protected_denied, $xnetvn_agent_hub_wp_reason, $xnetvn_agent_hub_wp_tool_name, $xnetvn_agent_hub_wp_case, $xnetvn_agent_hub_wp_ids ): bool {
 			$target_id   = 'IMG-07-unknown-attachment' === $xnetvn_agent_hub_wp_case ? 999999999 : (int) $xnetvn_agent_hub_wp_ids[101];
-			$admin_probe = $xnetvn_agent_hub_wp_harness->call( 'admin', $xnetvn_agent_hub_wp_tool_name, array( 'id' => $target_id ) );
+			$admin_probe = $xnetvn_agent_hub_wp_tool(
+				$xnetvn_agent_hub_wp_client,
+				$xnetvn_agent_hub_wp_envelope,
+				$xnetvn_agent_hub_wp_tokens['admin'],
+				$xnetvn_agent_hub_wp_tool_name,
+				array( 'id' => $target_id )
+			);
 			if ( ! $xnetvn_agent_hub_wp_protected_denied( $admin_probe ) ) {
 				return false;
 			}
