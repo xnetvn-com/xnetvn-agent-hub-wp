@@ -178,4 +178,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as error:
+        # Neither traces, credential-bearing config nor raw client output is printed.
+        print(json.dumps({"failed_phase": phase, "failure_type": type(error).__name__}))
+        raise SystemExit(1)
