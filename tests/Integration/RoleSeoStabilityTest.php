@@ -89,7 +89,7 @@ final class RoleSeoStabilityTest extends WP_UnitTestCase {
 		$this->website_version = $expected_version;
 		self::assertSame( $this->website_target, getenv( 'XNETVN_MATRIX_SITE' ), 'Integration core and E2E target must agree.' );
 		$run = getenv( 'XNETVN_ROLE_SEO_RUN_ID' );
-		self::assertTrue( is_string( $run ) && 1 === preg_match( '/\A[a-z0-9-]{1,25}\z/', $run ), 'A fresh bounded run id is required.' );
+		self::assertTrue( is_string( $run ) && 1 === preg_match( '/\A[a-z0-9-]{1,32}\z/', $run ), 'A fresh bounded run id is required.' );
 		$this->run_id = $run;
 		$version      = array();
 		$status       = 0;
@@ -167,6 +167,8 @@ final class RoleSeoStabilityTest extends WP_UnitTestCase {
 		self::assertTrue( (bool) ( $checks['per-actor-samples-are-separate'] ?? false ), 'Every actor must keep its own sample.' );
 		self::assertTrue( (bool) ( $checks['the-report-separates-actors-and-operations'] ?? false ), 'The report must separate actors and operations.' );
 		self::assertTrue( (bool) ( $checks['a-missing-metric-stays-unavailable'] ?? false ), 'A missing metric must stay unavailable.' );
+		self::assertTrue( (bool) ( $checks['run-id-32-accepted'] ?? false ), 'A 32-character run id must be accepted.' );
+		self::assertTrue( (bool) ( $checks['run-id-33-rejected'] ?? false ), 'A 33-character run id must be rejected.' );
 		self::assertTrue( $checks['website-drift-blocks-before-fixture'] ?? false );
 		self::assertTrue( $checks['invalid-target-or-run-never-falls-back'] ?? false );
 		self::assertTrue( $checks['existing-state-blocks-before-seed'] ?? false );
