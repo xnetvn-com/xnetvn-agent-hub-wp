@@ -145,7 +145,12 @@ def main():
                 raise RuntimeError("Verified site principal is unavailable")
             for probe in ["xnetvn-delete-user", "xnetvn-create-user"]:
                 phase = client + suffix + "_denied_" + probe
+                token = hashlib.sha256((phase + state["control"]).encode("utf-8")).hexdigest()[:32]
+                add_headers(config, {"X-Xnetvn-Test-Control": state["control"], "X-Xnetvn-Test-Client": client, "X-Xnetvn-Test-Phase": token})
                 code, body, _ = invoke(client, "tools/call", prefix + probe, config=config)
+                denial = fixture_json("client-denials")[client]
+                if denial.get("phase") != token or denial.get("status") != 200 or denial.get("tool_denied") is not True:
+                    raise RuntimeError("Higher-tier client call denial evidence is missing")
                 if code == 0 and not denied(client, body):
                     raise RuntimeError("Higher-tier client call was not refused")
             reports[client + suffix] = {"scoped_list": True, "site_info": True, "principal": principal, "higher_tiers_hidden": True}

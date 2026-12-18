@@ -129,6 +129,7 @@ add_action(
 					$phase = is_string( $phase ) && 1 === preg_match( '/\A[a-f0-9]{32}\z/', $phase ) ? $phase : '';
 					$human = $request->current();
 					$site  = $request->site_current();
+					$data  = $response->get_data();
 					// Recorded evidence states both safe identities: the delegated user principal and
 					// the website principal, never a token, hash or cookie.
 					$evidence          = get_option( 'xnetvn_agent_hub_wp_http_client_denials', array() );
@@ -140,6 +141,7 @@ add_action(
 						'site_blog'    => null === $site ? 0 : $site->blog_id(),
 						'site_unbound' => null === $site && 0 === get_current_user_id(),
 						'phase'        => $phase,
+						'tool_denied'  => is_array( $data ) && ( true === ( $data['result']['isError'] ?? false ) || is_array( $data['error'] ?? null ) ),
 					);
 					update_option( 'xnetvn_agent_hub_wp_http_client_denials', $evidence, false );
 				}
