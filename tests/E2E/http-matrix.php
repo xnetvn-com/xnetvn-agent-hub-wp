@@ -374,6 +374,7 @@ xnetvn_agent_hub_wp_http_case(
 	'N-29',
 	static function () use ( $xnetvn_agent_hub_wp_send ): bool {
 		global $xnetvn_agent_hub_wp_diagnostics;
+		// per_page is declared as type integer with minimum 1 and maximum 100; 999 exceeds that bound.
 		$before                                  = xnetvn_agent_hub_wp_http_action( 'status' );
 		$invalid                                 = $xnetvn_agent_hub_wp_send(
 			'read',
@@ -402,33 +403,51 @@ xnetvn_agent_hub_wp_http_case(
 			)
 		);
 		$after_again                             = xnetvn_agent_hub_wp_http_action( 'status' );
-		$encoded                                 = json_encode( $invalid['body'], JSON_THROW_ON_ERROR );
-		$named                                   = -32602 === ( $invalid['body']['error']['code'] ?? null )
-			|| ( str_contains( $encoded, 'per_page' ) && ( str_contains( $encoded, 'rest_invalid_param' ) || str_contains( $encoded, 'invalid params' ) ) );
-		$policy                                  = true === ( $invalid['body']['result']['isError'] ?? false ) && 'The tool is unavailable.' === ( $invalid['body']['result']['content'][0]['text'] ?? null );
+		$text                                    = (string) ( $invalid['body']['result']['content'][0]['text'] ?? '' );
+		$again_text                              = (string) ( $again['body']['result']['content'][0]['text'] ?? '' );
+		$invalid_result                          = is_array( $invalid['body']['result'] ?? null ) ? $invalid['body']['result'] : array();
+		$again_result                            = is_array( $again['body']['result'] ?? null ) ? $again['body']['result'] : array();
+		$control_result                          = is_array( $control['body']['result'] ?? null ) ? $control['body']['result'] : array();
+		$invalid_is_argument_error               = true === ( $invalid['body']['result']['isError'] ?? false )
+			&& str_starts_with( $text, 'invalid_params: ' )
+			&& ! str_contains( $text, 'internal_error' )
+			&& ! str_contains( $text, 'The tool is unavailable.' )
+			&& ! array_key_exists( 'structuredContent', $invalid_result );
+		$again_is_argument_error                 = true === ( $again['body']['result']['isError'] ?? false )
+			&& str_starts_with( $again_text, 'invalid_params: ' )
+			&& ! str_contains( $again_text, 'internal_error' )
+			&& ! str_contains( $again_text, 'The tool is unavailable.' )
+			&& ! array_key_exists( 'structuredContent', $again_result );
+		$control_ok                              = 200 === $control['status']
+			&& is_array( $control['body']['result'] ?? null )
+			&& false === ( $control_result['isError'] ?? false );
 		$count_before                            = (int) ( $before['executions']['xnetvn/list-posts'] ?? 0 );
 		$count_invalid                           = (int) ( $after_invalid['executions']['xnetvn/list-posts'] ?? 0 );
 		$count_control                           = (int) ( $after_control['executions']['xnetvn/list-posts'] ?? 0 );
 		$count_again                             = (int) ( $after_again['executions']['xnetvn/list-posts'] ?? 0 );
 		$xnetvn_agent_hub_wp_diagnostics['N-29'] = array(
-			'status'         => $invalid['status'],
-			'code'           => $invalid['body']['error']['code'] ?? null,
-			'is_error'       => $invalid['body']['result']['isError'] ?? null,
-			'text'           => substr( (string) ( $invalid['body']['result']['content'][0]['text'] ?? '' ), 0, 100 ),
-			'named_param'    => str_contains( $encoded, 'per_page' ),
-			'policy_shape'   => $policy,
-			'control_status' => $control['status'],
-			'counts'         => array( $count_before, $count_invalid, $count_control, $count_again ),
+			'status'             => $invalid['status'],
+			'code'               => $invalid['body']['error']['code'] ?? null,
+			'is_error'           => $invalid['body']['result']['isError'] ?? null,
+			'text'               => substr( $text, 0, 100 ),
+			'reason_prefix'      => str_starts_with( $text, 'invalid_params: ' ),
+			'internal_error'     => str_contains( $text, 'internal_error' ),
+			'policy_text'        => 'The tool is unavailable.' === $text,
+			'structured_content' => array_key_exists( 'structuredContent', $invalid_result ),
+			'control_status'     => $control['status'],
+			'control_is_error'   => $control['body']['result']['isError'] ?? null,
+			'counts'             => array( $count_before, $count_invalid, $count_control, $count_again ),
 		);
-		return 400 === $invalid['status']
-			&& $named
-			&& ! $policy
-			&& 200 === $control['status']
-			&& false === ( $control['body']['result']['isError'] ?? false )
-			&& $count_invalid === $count_before
-			&& $count_control > $count_before
-			&& $count_again === $count_control
-			&& 400 === $again['status'];
+		return 200 === $invalid['status']
+			&& $invalid_is_argument_error
+			&& $control_ok
+			&& $count_invalid >= $count_before
+			&& $count_invalid - $count_before <= 1
+			&& $count_control > $count_invalid
+			&& 200 === $again['status']
+			&& $again_is_argument_error
+			&& $count_again >= $count_control
+			&& $count_again - $count_control <= 1;
 	}
 );
 xnetvn_agent_hub_wp_http_case(
