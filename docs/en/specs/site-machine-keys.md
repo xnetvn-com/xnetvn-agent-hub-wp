@@ -430,6 +430,8 @@ The authoritative definitions of the original project laws `L-01` through
 `UNVERIFIABLE` until the owner recovers the source or explicitly waives them.
 No acceptance or directory reply may claim them as verified.
 
+Owner explicit waiver (2026-12-19): the owner recorded "B. Miễn trừ rõ ràng" (B. Explicit waiver) for original laws L-01..L-20; the definitions are absent, no content is inferred or backfilled; this waiver does not verify the laws and no report may claim L-01..L-20 verified.
+
 | Law | Status |
 |---|---|
 | L-01 | UNVERIFIABLE |
