@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-const { loginAs, loginFresh, hubFor, installSecretCleanup, assertSafeArtifacts } = require('./ui-helpers');
+const { loginAs, loginFresh, LOGINS, hubFor, installSecretCleanup, assertSafeArtifacts } = require('./ui-helpers');
 const {
 	classifyTarget,
 	blogRestPath,
@@ -196,6 +196,17 @@ async function currentUserId(page) {
 		throw new Error('The current fixture user id is unavailable.');
 	}
 	return id;
+}
+
+/**
+ * Assert the open profile screen belongs to the requested fixture actor and
+ * shows its login name. The URL guard keeps a failed login on wp-login.php,
+ * which carries the same #user_login id, from matching as the actor.
+ */
+async function expectActiveLogin(page, role) {
+	await page.goto(PROFILE);
+	await expect(page).toHaveURL(/\/wp-admin\/profile\.php$/);
+	await expect(page.locator('#user_login')).toHaveValue(LOGINS[role]);
 }
 
 /**
@@ -454,8 +465,8 @@ if (TARGET.group === GROUP_SITE) {
 		const sentinelName = `${name} foreign`;
 		const ledger = { run_id: runId, site: SITE_LABEL, user_id: 0, name, id: 0 };
 		const sentinel = { id: 0, name: sentinelName, state: '' };
-		await loginAs(page, 'editor');
-		await page.goto(PROFILE);
+		await loginFresh(page, 'editor');
+		await expectActiveLogin(page, 'editor');
 		const hub = page.locator('.xnetvn-agent-hub[data-view="keys"]');
 		await expect(hub).toBeVisible();
 		ledger.user_id = await currentUserId(page);
@@ -471,8 +482,8 @@ if (TARGET.group === GROUP_SITE) {
 			await expect(dialog).not.toBeVisible();
 			await reconcileOwnedKey(page, ledger);
 
-			await loginAs(page, 'editor_b');
-			await page.goto(PROFILE);
+			await loginFresh(page, 'editor_b');
+			await expectActiveLogin(page, 'editor_b');
 			const other = page.locator('.xnetvn-agent-hub[data-view="keys"]');
 			await expect(other).toBeVisible();
 			await expect(other.locator('[data-keys]')).not.toContainText(name);
@@ -500,7 +511,8 @@ if (TARGET.group === GROUP_SITE) {
 			sentinel.id = await findKeyIdByName(page, sentinelName);
 			expect(sentinel.id, 'the foreign sentinel row must exist').toBeGreaterThan(0);
 
-			await loginAs(page, 'administrator');
+			await loginFresh(page, 'administrator');
+			await expectActiveLogin(page, 'administrator');
 			await page.goto(VIEW_URL.keys);
 			await expect(page.locator(VIEW_ROOT.keys)).toBeVisible();
 			const revoked = await page.evaluate(async ({ path, keyId }) => {

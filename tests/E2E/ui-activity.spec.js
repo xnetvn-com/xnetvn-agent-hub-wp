@@ -188,8 +188,9 @@ test('UI-AC-02 local datetimes become UTC and a reversed range never sends', asy
 
 	await after.fill('2026-10-01T00:00');
 	await before.fill('2026-10-02T00:00');
+	const validResponse = page.waitForResponse(response => response.url().includes('after') && response.request().method() === 'GET', { timeout: 15000 });
 	await root.locator('[data-apply]').click();
-	await page.waitForResponse(response => response.url().includes('after') && response.request().method() === 'GET', { timeout: 15000 });
+	await validResponse;
 	const valid = seen[seen.length - 1];
 	expect(valid.page).toBe('1');
 	expect(typeof valid.after === 'string' && valid.after.length > 0, 'after is sent').toBe(true);
@@ -201,8 +202,9 @@ test('UI-AC-02 local datetimes become UTC and a reversed range never sends', asy
 	await expect(root.locator('[data-page]')).toContainText('Page 2', { timeout: 15000 });
 	await after.fill('2026-10-03T00:00');
 	await before.fill('2026-10-04T00:00');
+	const pagedResponse = page.waitForResponse(response => response.url().includes('2026-10-03') && response.request().method() === 'GET', { timeout: 15000 }).catch(() => {});
 	await root.locator('[data-apply]').click();
-	await page.waitForResponse(response => response.url().includes('2026-10-03') && response.request().method() === 'GET', { timeout: 15000 }).catch(() => {});
+	await pagedResponse;
 	await page.waitForTimeout(500);
 	expect(seen[seen.length - 1].page).toBe('1');
 
