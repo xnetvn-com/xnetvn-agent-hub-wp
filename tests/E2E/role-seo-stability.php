@@ -764,6 +764,14 @@ function xnetvn_agent_hub_wp_role_seo_stability_selftest(): array {
 	$approved71                                = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp71', 'fake-guard-run', $reader_for( $approved_wp71 ), $accepted_exists );
 	$checks['manifest-version-accepted-wp71']  = true === $approved71['accepted'] && $approved_wp71 === $approved71['expected_version'] && $approved_wp71 === $approved71['actual_version'];
 	$reports['manifest-version-accepted-wp71'] = $guard_entry( $approved71 );
+	$run_32                                    = 'guard-run-' . str_repeat( 'a', 22 );
+	$run_33                                    = 'guard-run-' . str_repeat( 'a', 23 );
+	$guard_32                                  = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp71', $run_32, $reader_for( $approved_wp71 ), $accepted_exists );
+	$checks['run-id-32-accepted']              = true === ( $guard_32['accepted'] ?? false ) && $run_32 === $guard_32['run_id'];
+	$reports['run-id-32-accepted']             = $guard_entry( $guard_32 );
+	$guard_33                                  = xnetvn_agent_hub_wp_role_seo_stability_phase_guard( 'wp71', $run_33, $reader_for( $approved_wp71 ), $accepted_exists );
+	$checks['run-id-33-rejected']              = false === ( $guard_33['accepted'] ?? false ) && null === $guard_33['run_id'];
+	$reports['run-id-33-rejected']             = $guard_entry( $guard_33 );
 	$two_component_path                        = tempnam( sys_get_temp_dir(), 'xnetvn-lab-core-' );
 	$two_component                             = array(
 		'accepted'         => false,
@@ -928,10 +936,29 @@ $xnetvn_agent_hub_wp_host     = getenv( $xnetvn_agent_hub_wp_host_key );
 if ( ! is_string( $xnetvn_agent_hub_wp_host ) || '' === $xnetvn_agent_hub_wp_host ) {
 	exit( 2 );
 }
-$xnetvn_agent_hub_wp_cases  = array();
-$xnetvn_agent_hub_wp_failed = false;
+$xnetvn_agent_hub_wp_cases            = array();
+$xnetvn_agent_hub_wp_failed           = false;
+$xnetvn_agent_hub_wp_protected_reason = 'protected_account';
 // Owned tool-call log; proves reconcile paths never issue a second mutation.
 $xnetvn_agent_hub_wp_call_log = array();
+
+/**
+ * Require the exact REST 403 body of a protected-account denial.
+ *
+ * @param array<string,mixed> $response Decoded MCP response.
+ * @return bool
+ */
+$xnetvn_agent_hub_wp_protected_denied = static function ( array $response ): bool {
+	if ( 403 !== ( $response['status'] ?? 0 ) ) {
+		return false;
+	}
+	$body = $response['body'] ?? null;
+	$data = is_array( $body ) ? ( $body['data'] ?? null ) : null;
+	return is_array( $body ) && 3 === count( $body )
+		&& 'xnetvn_agent_hub_wp_forbidden' === ( $body['code'] ?? null )
+		&& 'Access is unavailable.' === ( $body['message'] ?? null )
+		&& is_array( $data ) && 1 === count( $data ) && 403 === ( $data['status'] ?? null );
+};
 
 /**
  * Record a stability-owned case without raw values.
@@ -1089,7 +1116,7 @@ $xnetvn_agent_hub_wp_tool = static function ( McpClient $client, int &$id, strin
  * @throws \RuntimeException For a failed fixture control.
  */
 $xnetvn_agent_hub_wp_action = static function ( string $site, string $run_id, string ...$argv ): array {
-	$allowed_actions = array( 'seed', 'verify', 'snapshot', 'restore', 'reconcile', 'counts', 'cleanup', 'site-variant', 'key-temp', 'key-drop', 'content-digest', 'cron-drift', 'lifecycle-fault', 'stability-barrier', 'stability-probe' );
+	$allowed_actions = array( 'seed', 'verify', 'snapshot', 'restore', 'reconcile', 'counts', 'cleanup', 'site-variant', 'key-temp', 'key-drop', 'content-digest', 'cron-drift', 'lifecycle-fault', 'stability-barrier', 'stability-probe', 'protected-account' );
 	$allowed_subs    = array( 'rate-high', 'rate-low', 'reset', 'prepare-fail-once', 'none', 'hold', 'hold-short', 'release', 'status' );
 	$allowed_actors  = array( 'admin', 'editor', 'author', 'author_b', 'contributor', 'subscriber', 'banned' );
 	foreach ( $argv as $index => $part ) {
@@ -1391,6 +1418,10 @@ $xnetvn_agent_hub_wp_begin_phase = static function ( string $round_run, string $
 	// The seed and the verify belong to the phase: a failure between them
 	// cleans the half seeded state before the error leaves.
 	xnetvn_agent_hub_wp_role_seo_stability_seed( $action, $site, $run );
+	$protected_probe = $action( $site, $run, 'protected-account' );
+	if ( 3 !== count( $protected_probe ) || ! isset( $protected_probe['allowed'], $protected_probe['reason'], $protected_probe['matrix_reason'] ) || false !== $protected_probe['allowed'] || 'delegation_protected_account' !== $protected_probe['reason'] || 'protected_account' !== $protected_probe['matrix_reason'] ) {
+		throw new \RuntimeException( 'Role SEO protected-account probe unavailable.' );
+	}
 	$state_file = '/work/.local/role-seo/private/' . $site . '/' . $run . '/state.json';
 	$state      = $reader( $state_file );
 	$tokens     = ( isset( $state['tokens'] ) && is_array( $state['tokens'] ) ) ? $state['tokens'] : array();
@@ -1612,7 +1643,7 @@ function xnetvn_agent_hub_wp_role_seo_stability_phase_guard( mixed $site, mixed 
 		'expected_version' => null,
 		'actual_version'   => null,
 	);
-	if ( ! is_string( $site ) || null === $versions || ! isset( $versions[ $site ] ) || ! is_string( $run ) || 1 !== preg_match( '/\A[a-z0-9-]{1,25}\z/', $run ) ) {
+	if ( ! is_string( $site ) || null === $versions || ! isset( $versions[ $site ] ) || ! is_string( $run ) || 1 !== preg_match( '/\A[a-z0-9-]{1,32}\z/', $run ) ) {
 		return $report;
 	}
 	$report['target']           = $site;
@@ -1998,7 +2029,7 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 				$xnetvn_agent_hub_wp_client  = $xnetvn_agent_hub_wp_ctx['client'];
 				// Cool the shared rate windows before measuring: neighboring
 				// suites reset limits while buckets are still hot. The editor
-				// key probes so the admin key stays virgin for STAB-04.
+				// key probes so the author key stays virgin for STAB-04.
 				if ( ! $xnetvn_agent_hub_wp_quiet( $xnetvn_agent_hub_wp_client, $xnetvn_agent_hub_wp_tokens, array( 'editor' ), $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_listed ) ) {
 					throw new \RuntimeException( 'Role SEO rate windows stayed hot.' );
 				}
@@ -2006,13 +2037,17 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 				$xnetvn_agent_hub_wp_ok = $xnetvn_agent_hub_wp_time(
 					$xnetvn_agent_hub_wp_timings,
 					'STAB-04',
-					static function () use ( $xnetvn_agent_hub_wp_action, $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, $xnetvn_agent_hub_wp_client, $xnetvn_agent_hub_wp_host, $xnetvn_agent_hub_wp_tokens, $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_listed ): bool {
+					static function () use ( $xnetvn_agent_hub_wp_action, $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, $xnetvn_agent_hub_wp_client, $xnetvn_agent_hub_wp_host, $xnetvn_agent_hub_wp_tokens, $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_listed, $xnetvn_agent_hub_wp_protected_denied ): bool {
 						$xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'site-variant', 'rate-low' );
 						try {
-							$envelope = 1;
-							$allowed  = 0;
+							$envelope    = 1;
+							$admin_probe = $xnetvn_agent_hub_wp_send( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['admin'], 'tools/list', array() );
+							if ( ! $xnetvn_agent_hub_wp_protected_denied( $admin_probe ) ) {
+								return false;
+							}
+							$allowed = 0;
 							for ( $request = 0; $request < 5; ++$request ) {
-								$response = $xnetvn_agent_hub_wp_send( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['admin'], 'tools/list', array() );
+								$response = $xnetvn_agent_hub_wp_send( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['author'], 'tools/list', array() );
 								if ( ! $xnetvn_agent_hub_wp_listed( $response ) ) {
 									return false;
 								}
@@ -2021,7 +2056,7 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 							if ( 5 !== $allowed ) {
 								return false;
 							}
-							$limited = $xnetvn_agent_hub_wp_send( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['admin'], 'tools/list', array() );
+							$limited = $xnetvn_agent_hub_wp_send( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['author'], 'tools/list', array() );
 							if ( 429 !== ( $limited['status'] ?? 0 ) ) {
 								return false;
 							}
@@ -2036,7 +2071,7 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 							$probe = array( 'status' => 429 );
 							for ( $wait = 0; $wait < 3 && 429 === ( $probe['status'] ?? 0 ); ++$wait ) {
 								sleep( (int) $retry_after + 5 );
-								$probe = $xnetvn_agent_hub_wp_send( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['admin'], 'tools/list', array() );
+								$probe = $xnetvn_agent_hub_wp_send( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['author'], 'tools/list', array() );
 								if ( 429 === ( $probe['status'] ?? 0 ) ) {
 									$retry_after = $probe['headers']['retry-after'] ?? '';
 									if ( ! is_string( $retry_after ) || 1 !== preg_match( '/\A[1-9][0-9]*\z/', $retry_after ) ) {
@@ -2050,7 +2085,7 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 						}
 					}
 				);
-				$xnetvn_agent_hub_wp_record( 'STAB-04', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'rate_limited' );
+				$xnetvn_agent_hub_wp_record( 'STAB-04', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? $xnetvn_agent_hub_wp_protected_reason : 'rate_limited' );
 				$xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 			} finally {
 				$xnetvn_agent_hub_wp_end_phase( $xnetvn_agent_hub_wp_round_run, $xnetvn_agent_hub_wp_phase_run, $xnetvn_agent_hub_wp_action );
@@ -2170,6 +2205,12 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 						fwrite( STDERR, "Role SEO probe ids unavailable.\n" );
 						return false;
 					}
+					foreach ( array( 'session', 'post-read', 'post-write' ) as $xnetvn_agent_hub_wp_operation ) {
+						$xnetvn_agent_hub_wp_admin_sample = $probe['samples'][ 'admin|' . $xnetvn_agent_hub_wp_operation ] ?? null;
+						if ( ! is_array( $xnetvn_agent_hub_wp_admin_sample ) || 'denied' !== ( $xnetvn_agent_hub_wp_admin_sample['class'] ?? '' ) || 'http_403' !== ( $xnetvn_agent_hub_wp_admin_sample['reason'] ?? '' ) ) {
+							return false;
+						}
+					}
 					$ok = true;
 					foreach ( $probe['samples'] as $xnetvn_agent_hub_wp_key => $xnetvn_agent_hub_wp_sample ) {
 						$xnetvn_agent_hub_wp_parts     = explode( '|', (string) $xnetvn_agent_hub_wp_key );
@@ -2262,7 +2303,7 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 			if ( 'wp69' === $xnetvn_agent_hub_wp_site && 1 === $xnetvn_agent_hub_wp_round ) {
 				try {
 					$xnetvn_agent_hub_wp_bench_envelope        = 800;
-					$xnetvn_agent_hub_wp_bench_probe           = $xnetvn_agent_hub_wp_send( $xnetvn_agent_hub_wp_client, $xnetvn_agent_hub_wp_bench_envelope, $xnetvn_agent_hub_wp_tokens['admin'], 'tools/list', array() );
+					$xnetvn_agent_hub_wp_bench_probe           = $xnetvn_agent_hub_wp_send( $xnetvn_agent_hub_wp_client, $xnetvn_agent_hub_wp_bench_envelope, $xnetvn_agent_hub_wp_tokens['editor'], 'tools/list', array() );
 					$xnetvn_agent_hub_wp_bench_headers         = $xnetvn_agent_hub_wp_bench_probe['headers'] ?? array();
 					$xnetvn_agent_hub_wp_bench['prerequisite'] = 200 === ( $xnetvn_agent_hub_wp_bench_probe['status'] ?? 0 )
 						&& '1' === ( $xnetvn_agent_hub_wp_bench_headers['x-xnetvn-benchmark-persistent-cache'] ?? '' )
@@ -2295,7 +2336,7 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 				$xnetvn_agent_hub_wp_ok = $xnetvn_agent_hub_wp_time(
 					$xnetvn_agent_hub_wp_timings,
 					'STAB-05',
-					static function () use ( $xnetvn_agent_hub_wp_action, $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, $xnetvn_agent_hub_wp_client, $xnetvn_agent_hub_wp_host, $xnetvn_agent_hub_wp_tokens, $xnetvn_agent_hub_wp_tool, $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_success, $xnetvn_agent_hub_wp_denied, $xnetvn_agent_hub_wp_counts_equal ): bool {
+					static function () use ( $xnetvn_agent_hub_wp_action, $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, $xnetvn_agent_hub_wp_client, $xnetvn_agent_hub_wp_host, $xnetvn_agent_hub_wp_tokens, $xnetvn_agent_hub_wp_tool, $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_success, $xnetvn_agent_hub_wp_denied, $xnetvn_agent_hub_wp_protected_denied, $xnetvn_agent_hub_wp_counts_equal ): bool {
 						$pixel         = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF9sAAAAASUVORK5CYII=';
 						$open_holder   = static fn( string $token, string $filename, string $pixel, int $envelope ): CurlHandle => xnetvn_agent_hub_wp_role_seo_stability_holder( $xnetvn_agent_hub_wp_host, $token, $filename, $pixel, $envelope );
 						$read_response = static function ( $handle ): ?array {
@@ -2311,11 +2352,25 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 						try {
 							$counts_before = $xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'counts' );
 							$envelope      = 903;
-							$refuse        = static function () use ( $xnetvn_agent_hub_wp_tool, $xnetvn_agent_hub_wp_client, &$envelope, $xnetvn_agent_hub_wp_tokens, $xnetvn_agent_hub_wp_run_id, $pixel, $xnetvn_agent_hub_wp_denied ): bool {
+							$admin_probe   = $xnetvn_agent_hub_wp_tool(
+								$xnetvn_agent_hub_wp_client,
+								$envelope,
+								$xnetvn_agent_hub_wp_tokens['admin'],
+								'upload-media-from-data',
+								array(
+									'filename'    => 'stab-admin-denied-' . $xnetvn_agent_hub_wp_run_id . '.png',
+									'mime_type'   => 'image/png',
+									'data_base64' => $pixel,
+								)
+							);
+							if ( ! $xnetvn_agent_hub_wp_protected_denied( $admin_probe ) ) {
+								return false;
+							}
+							$refuse   = static function () use ( $xnetvn_agent_hub_wp_tool, $xnetvn_agent_hub_wp_client, &$envelope, $xnetvn_agent_hub_wp_tokens, $xnetvn_agent_hub_wp_run_id, $pixel, $xnetvn_agent_hub_wp_denied ): bool {
 								$refused = $xnetvn_agent_hub_wp_tool(
 									$xnetvn_agent_hub_wp_client,
 									$envelope,
-									$xnetvn_agent_hub_wp_tokens['admin'],
+									$xnetvn_agent_hub_wp_tokens['editor'],
 									'upload-media-from-data',
 									array(
 										'filename'    => 'stab-refused-' . $xnetvn_agent_hub_wp_run_id . '.png',
@@ -2325,7 +2380,7 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 								);
 								return $xnetvn_agent_hub_wp_denied( $refused, 'rate_limited' );
 							};
-							$held_ids      = xnetvn_agent_hub_wp_role_seo_stability_held_uploads( $xnetvn_agent_hub_wp_action, $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, $open_holder, $read_response, $xnetvn_agent_hub_wp_tokens['admin'], $pixel, $refuse, $xnetvn_agent_hub_wp_counts_equal );
+							$held_ids = xnetvn_agent_hub_wp_role_seo_stability_held_uploads( $xnetvn_agent_hub_wp_action, $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, $open_holder, $read_response, $xnetvn_agent_hub_wp_tokens['editor'], $pixel, $refuse, $xnetvn_agent_hub_wp_counts_equal );
 							if ( null === $held_ids ) {
 								return false;
 							}
@@ -2334,7 +2389,7 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 							$freed      = $xnetvn_agent_hub_wp_tool(
 								$xnetvn_agent_hub_wp_client,
 								$envelope,
-								$xnetvn_agent_hub_wp_tokens['admin'],
+								$xnetvn_agent_hub_wp_tokens['editor'],
 								'upload-media-from-data',
 								array(
 									'filename'    => 'stab-freed-' . $xnetvn_agent_hub_wp_run_id . '.png',
@@ -2348,7 +2403,7 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 							}
 							$held_ids[] = (int) $freed_data['id'];
 							foreach ( $held_ids as $owned_id ) {
-								$deleted = $xnetvn_agent_hub_wp_tool( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['admin'], 'delete-media', array( 'id' => $owned_id ) );
+								$deleted = $xnetvn_agent_hub_wp_tool( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['editor'], 'delete-media', array( 'id' => $owned_id ) );
 								$gone    = $xnetvn_agent_hub_wp_success( $deleted );
 								if ( ! is_array( $gone ) || true !== ( $gone['deleted'] ?? false ) ) {
 									return false;
@@ -2356,7 +2411,7 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 							}
 							// Timeout path: a short barrier unblocks its holder without guessing the lock.
 							$xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'stability-barrier', 'hold-short' );
-							$slow   = $open_holder( $xnetvn_agent_hub_wp_tokens['admin'], 'stab-timeout-' . $xnetvn_agent_hub_wp_run_id . '.png', $pixel, 904 );
+							$slow   = $open_holder( $xnetvn_agent_hub_wp_tokens['editor'], 'stab-timeout-' . $xnetvn_agent_hub_wp_run_id . '.png', $pixel, 904 );
 							$multi2 = curl_multi_init();
 							if ( false === $multi2 ) {
 								return false;
@@ -2379,7 +2434,7 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 							if ( ! is_array( $slow_data ) || 1 > (int) ( $slow_data['id'] ?? 0 ) ) {
 								return false;
 							}
-							$slow_deleted = $xnetvn_agent_hub_wp_tool( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['admin'], 'delete-media', array( 'id' => (int) $slow_data['id'] ) );
+							$slow_deleted = $xnetvn_agent_hub_wp_tool( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['editor'], 'delete-media', array( 'id' => (int) $slow_data['id'] ) );
 							$slow_gone    = $xnetvn_agent_hub_wp_success( $slow_deleted );
 							if ( ! is_array( $slow_gone ) || true !== ( $slow_gone['deleted'] ?? false ) ) {
 								return false;
@@ -2389,8 +2444,8 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 							// back with the connection, and the cap must still
 							// hold while the surviving job keeps running.
 							$xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'stability-barrier', 'hold' );
-							$survivor = $open_holder( $xnetvn_agent_hub_wp_tokens['admin'], 'stab-survivor-a-' . $xnetvn_agent_hub_wp_run_id . '.png', $pixel, 907 );
-							$doomed   = $open_holder( $xnetvn_agent_hub_wp_tokens['admin'], 'stab-crash-holder-b-' . $xnetvn_agent_hub_wp_run_id . '.png', $pixel, 908 );
+							$survivor = $open_holder( $xnetvn_agent_hub_wp_tokens['editor'], 'stab-survivor-a-' . $xnetvn_agent_hub_wp_run_id . '.png', $pixel, 907 );
+							$doomed   = $open_holder( $xnetvn_agent_hub_wp_tokens['editor'], 'stab-crash-holder-b-' . $xnetvn_agent_hub_wp_run_id . '.png', $pixel, 908 );
 							$multi3   = curl_multi_init();
 							if ( false === $multi3 ) {
 								return false;
@@ -2435,7 +2490,7 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 							curl_close( $doomed );
 							// The recovered slot accepts one more costly request while
 							// the survivor still runs: the probe waits at the barrier.
-							$recovered = $open_holder( $xnetvn_agent_hub_wp_tokens['admin'], 'stab-recovered-c-' . $xnetvn_agent_hub_wp_run_id . '.png', $pixel, 909 );
+							$recovered = $open_holder( $xnetvn_agent_hub_wp_tokens['editor'], 'stab-recovered-c-' . $xnetvn_agent_hub_wp_run_id . '.png', $pixel, 909 );
 							$multi4    = curl_multi_init();
 							if ( false === $multi4 ) {
 								curl_multi_remove_handle( $multi3, $survivor );
@@ -2474,7 +2529,7 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 							$exceeded = $xnetvn_agent_hub_wp_tool(
 								$xnetvn_agent_hub_wp_client,
 								$envelope,
-								$xnetvn_agent_hub_wp_tokens['admin'],
+								$xnetvn_agent_hub_wp_tokens['editor'],
 								'upload-media-from-data',
 								array(
 									'filename'    => 'stab-cap-d-' . $xnetvn_agent_hub_wp_run_id . '.png',
@@ -2526,7 +2581,7 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 							curl_close( $survivor );
 							curl_multi_close( $multi3 );
 							foreach ( $crash_ids as $owned_id ) {
-								$deleted = $xnetvn_agent_hub_wp_tool( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['admin'], 'delete-media', array( 'id' => $owned_id ) );
+								$deleted = $xnetvn_agent_hub_wp_tool( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['editor'], 'delete-media', array( 'id' => $owned_id ) );
 								$gone    = $xnetvn_agent_hub_wp_success( $deleted );
 								if ( ! is_array( $gone ) || true !== ( $gone['deleted'] ?? false ) ) {
 									return false;
@@ -2536,7 +2591,7 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 							$after_crash = $xnetvn_agent_hub_wp_tool(
 								$xnetvn_agent_hub_wp_client,
 								$envelope,
-								$xnetvn_agent_hub_wp_tokens['admin'],
+								$xnetvn_agent_hub_wp_tokens['editor'],
 								'upload-media-from-data',
 								array(
 									'filename'    => 'stab-after-crash-' . $xnetvn_agent_hub_wp_run_id . '.png',
@@ -2548,7 +2603,7 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 							if ( ! is_array( $after_data ) || 1 > (int) ( $after_data['id'] ?? 0 ) ) {
 								return false;
 							}
-							$after_deleted = $xnetvn_agent_hub_wp_tool( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['admin'], 'delete-media', array( 'id' => (int) $after_data['id'] ) );
+							$after_deleted = $xnetvn_agent_hub_wp_tool( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['editor'], 'delete-media', array( 'id' => (int) $after_data['id'] ) );
 							$after_gone    = $xnetvn_agent_hub_wp_success( $after_deleted );
 							if ( ! is_array( $after_gone ) || true !== ( $after_gone['deleted'] ?? false ) ) {
 								return false;
@@ -2559,7 +2614,7 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 						}
 					}
 				);
-				$xnetvn_agent_hub_wp_record( 'STAB-05', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'rate_limited' );
+				$xnetvn_agent_hub_wp_record( 'STAB-05', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? $xnetvn_agent_hub_wp_protected_reason : 'rate_limited' );
 				$xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 			} finally {
 				$xnetvn_agent_hub_wp_end_phase( $xnetvn_agent_hub_wp_round_run, $xnetvn_agent_hub_wp_phase_run, $xnetvn_agent_hub_wp_action );
@@ -2582,17 +2637,30 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 				$xnetvn_agent_hub_wp_ok = $xnetvn_agent_hub_wp_time(
 					$xnetvn_agent_hub_wp_timings,
 					'STAB-06',
-					static function () use ( $xnetvn_agent_hub_wp_action, $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, $xnetvn_agent_hub_wp_client, $xnetvn_agent_hub_wp_tokens, $xnetvn_agent_hub_wp_users, $xnetvn_agent_hub_wp_tool, $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_success, $xnetvn_agent_hub_wp_denied, $xnetvn_agent_hub_wp_counts_equal, &$xnetvn_agent_hub_wp_call_log ): bool {
+					static function () use ( $xnetvn_agent_hub_wp_action, $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, $xnetvn_agent_hub_wp_client, $xnetvn_agent_hub_wp_tokens, $xnetvn_agent_hub_wp_users, $xnetvn_agent_hub_wp_tool, $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_success, $xnetvn_agent_hub_wp_denied, $xnetvn_agent_hub_wp_protected_denied, $xnetvn_agent_hub_wp_counts_equal, &$xnetvn_agent_hub_wp_call_log ): bool {
 						$counts_before = $xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'counts' );
 						$log_before    = count( $xnetvn_agent_hub_wp_call_log );
 						$envelope      = 1;
+						$admin_probe   = $xnetvn_agent_hub_wp_send(
+							$xnetvn_agent_hub_wp_client,
+							$envelope,
+							$xnetvn_agent_hub_wp_tokens['admin'],
+							'tools/call',
+							array(
+								'name'      => 'xnetvn-create-post',
+								'arguments' => (object) array( 'title' => 'Stability protected lifecycle probe' ),
+							)
+						);
+						if ( ! $xnetvn_agent_hub_wp_protected_denied( $admin_probe ) ) {
+							return false;
+						}
 						try {
 							$armed = $xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'lifecycle-fault', 'prepare-fail-once' );
 							if ( true !== ( $armed['armed'] ?? false ) ) {
 								return false;
 							}
 							$marker = 'Stability fault marker ' . $xnetvn_agent_hub_wp_run_id;
-							$fault  = $xnetvn_agent_hub_wp_tool( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['admin'], 'create-post', array( 'title' => $marker ) );
+							$fault  = $xnetvn_agent_hub_wp_tool( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['editor'], 'create-post', array( 'title' => $marker ) );
 							if ( ! $xnetvn_agent_hub_wp_denied( $fault, 'partial_failure' ) ) {
 								return false;
 							}
@@ -2607,9 +2675,9 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 								return false;
 							}
 							$receipt_id = (int) $matches[1];
-							$found      = $xnetvn_agent_hub_wp_tool( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['admin'], 'get-post', array( 'id' => $receipt_id ) );
+							$found      = $xnetvn_agent_hub_wp_tool( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['editor'], 'get-post', array( 'id' => $receipt_id ) );
 							$found_data = $xnetvn_agent_hub_wp_success( $found );
-							if ( ! is_array( $found_data ) || (int) ( $found_data['id'] ?? 0 ) !== $receipt_id || (int) ( $xnetvn_agent_hub_wp_users['admin'] ?? 0 ) !== (int) ( $found_data['author'] ?? 0 ) ) {
+							if ( ! is_array( $found_data ) || (int) ( $found_data['id'] ?? 0 ) !== $receipt_id || (int) ( $xnetvn_agent_hub_wp_users['editor'] ?? 0 ) !== (int) ( $found_data['author'] ?? 0 ) ) {
 								return false;
 							}
 							$deleted = $xnetvn_agent_hub_wp_tool( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['editor'], 'delete-post', array( 'id' => $receipt_id ) );
@@ -2619,7 +2687,7 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 							}
 							// Lost response: the client discards the reply and reconciles by marker.
 							$lost_marker = 'Stability lost marker ' . $xnetvn_agent_hub_wp_run_id;
-							$xnetvn_agent_hub_wp_tool( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['admin'], 'create-post', array( 'title' => $lost_marker ) );
+							$xnetvn_agent_hub_wp_tool( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['editor'], 'create-post', array( 'title' => $lost_marker ) );
 							$listed = $xnetvn_agent_hub_wp_tool(
 								$xnetvn_agent_hub_wp_client,
 								$envelope,
@@ -2642,9 +2710,9 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 							if ( 1 !== count( $hits ) ) {
 								return false;
 							}
-							$confirm      = $xnetvn_agent_hub_wp_tool( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['admin'], 'get-post', array( 'id' => $hits[0] ) );
+							$confirm      = $xnetvn_agent_hub_wp_tool( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['editor'], 'get-post', array( 'id' => $hits[0] ) );
 							$confirm_data = $xnetvn_agent_hub_wp_success( $confirm );
-							if ( ! is_array( $confirm_data ) || ( $confirm_data['title'] ?? null ) !== $lost_marker || (int) ( $xnetvn_agent_hub_wp_users['admin'] ?? 0 ) !== (int) ( $confirm_data['author'] ?? 0 ) ) {
+							if ( ! is_array( $confirm_data ) || ( $confirm_data['title'] ?? null ) !== $lost_marker || (int) ( $xnetvn_agent_hub_wp_users['editor'] ?? 0 ) !== (int) ( $confirm_data['author'] ?? 0 ) ) {
 								return false;
 							}
 							$removed = $xnetvn_agent_hub_wp_tool( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['editor'], 'delete-post', array( 'id' => $hits[0] ) );
@@ -2662,7 +2730,7 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 						}
 					}
 				);
-				$xnetvn_agent_hub_wp_record( 'STAB-06', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'partial_failure' );
+				$xnetvn_agent_hub_wp_record( 'STAB-06', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? $xnetvn_agent_hub_wp_protected_reason : 'partial_failure' );
 				$xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 			} finally {
 				$xnetvn_agent_hub_wp_end_phase( $xnetvn_agent_hub_wp_round_run, $xnetvn_agent_hub_wp_phase_run, $xnetvn_agent_hub_wp_action );
@@ -2685,11 +2753,27 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 				$xnetvn_agent_hub_wp_ok = $xnetvn_agent_hub_wp_time(
 					$xnetvn_agent_hub_wp_timings,
 					'STAB-07',
-					static function () use ( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, $xnetvn_agent_hub_wp_blog, $xnetvn_agent_hub_wp_client, $xnetvn_agent_hub_wp_tokens, $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_listed, $xnetvn_agent_hub_wp_action ): bool {
+					static function () use ( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, $xnetvn_agent_hub_wp_blog, $xnetvn_agent_hub_wp_client, $xnetvn_agent_hub_wp_tokens, $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_listed, $xnetvn_agent_hub_wp_action, $xnetvn_agent_hub_wp_protected_denied ): bool {
+						$probe_envelope = 701;
+						$admin_denied   = $xnetvn_agent_hub_wp_send(
+							$xnetvn_agent_hub_wp_client,
+							$probe_envelope,
+							$xnetvn_agent_hub_wp_tokens['admin'],
+							'tools/call',
+							array(
+								'name'      => 'xnetvn-get-session-info',
+								'arguments' => (object) array(),
+							)
+						);
+						if ( ! $xnetvn_agent_hub_wp_protected_denied( $admin_denied ) ) {
+							return false;
+						}
 						// Only keys that can actually read take part: the limited
 						// and subscriber keys deny the read by product design and
-						// could never prove response isolation.
-						$actors = array( 'admin', 'editor', 'author', 'contributor', 'admin', 'editor', 'author', 'contributor', 'admin', 'editor' );
+						// could never prove response isolation. The admin key is
+						// explicitly denied above; the ten workers use the fresh
+						// non-protected keys only.
+						$actors = array( 'editor', 'author', 'contributor', 'editor', 'author', 'contributor', 'editor', 'author', 'contributor', 'editor' );
 						foreach ( $actors as $actor ) {
 							if ( ! isset( $xnetvn_agent_hub_wp_tokens[ $actor ] ) ) {
 								return false;
@@ -2732,14 +2816,14 @@ for ( $xnetvn_agent_hub_wp_round = 1; $xnetvn_agent_hub_wp_round <= 5; ++$xnetvn
 							return false;
 						}
 						$envelope = 700;
-						$health   = $xnetvn_agent_hub_wp_send( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['admin'], 'tools/list', array() );
+						$health   = $xnetvn_agent_hub_wp_send( $xnetvn_agent_hub_wp_client, $envelope, $xnetvn_agent_hub_wp_tokens['editor'], 'tools/list', array() );
 						if ( ! $xnetvn_agent_hub_wp_listed( $health ) ) {
 							return false;
 						}
 						return true;
 					}
 				);
-				$xnetvn_agent_hub_wp_record( 'STAB-07', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
+				$xnetvn_agent_hub_wp_record( 'STAB-07', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? $xnetvn_agent_hub_wp_protected_reason : 'internal_error' );
 				$xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 			} finally {
 				$xnetvn_agent_hub_wp_end_phase( $xnetvn_agent_hub_wp_round_run, $xnetvn_agent_hub_wp_phase_run, $xnetvn_agent_hub_wp_action );

@@ -141,8 +141,8 @@ if ( $xnetvn_agent_hub_wp_meta['target'] !== $xnetvn_agent_hub_wp_site || $xnetv
 	echo "Role SEO fixture marker mismatch; reconcile before running the matrix.\n";
 	exit( 2 );
 }
-$xnetvn_agent_hub_wp_client  = new McpClient( 'https://' . $xnetvn_agent_hub_wp_host, array( $xnetvn_agent_hub_wp_host ), true );
-$xnetvn_agent_hub_wp_harness = new RoleSeoHarness(
+$xnetvn_agent_hub_wp_client           = new McpClient( 'https://' . $xnetvn_agent_hub_wp_host, array( $xnetvn_agent_hub_wp_host ), true );
+$xnetvn_agent_hub_wp_harness          = new RoleSeoHarness(
 	array(
 		'target'        => $xnetvn_agent_hub_wp_site,
 		'blog'          => (int) $xnetvn_agent_hub_wp_blog,
@@ -154,7 +154,8 @@ $xnetvn_agent_hub_wp_harness = new RoleSeoHarness(
 	$xnetvn_agent_hub_wp_client,
 	$xnetvn_agent_hub_wp_ledger
 );
-$xnetvn_agent_hub_wp_failed  = false;
+$xnetvn_agent_hub_wp_failed           = false;
+$xnetvn_agent_hub_wp_protected_reason = 'protected_account';
 
 /**
  * Time one matrix-owned check.
@@ -257,7 +258,7 @@ $xnetvn_agent_hub_wp_tool = static function ( McpClient $client, int &$id, strin
  * @throws \RuntimeException For a failed fixture control.
  */
 $xnetvn_agent_hub_wp_action = static function ( string $site, string $run_id, string ...$argv ) use ( $xnetvn_agent_hub_wp_host ): array {
-	$allowed_actions = array( 'site-variant', 'key-temp', 'key-drop', 'content-digest', 'counts' );
+	$allowed_actions = array( 'site-variant', 'key-temp', 'key-drop', 'content-digest', 'counts', 'protected-account' );
 	$allowed_subs    = array( 'rate-high', 'reset' );
 	foreach ( $argv as $index => $part ) {
 		if ( 0 === $index && ! in_array( $part, $allowed_actions, true ) ) {
@@ -386,9 +387,31 @@ $xnetvn_agent_hub_wp_success = static function ( array $response ): ?array {
 	return is_array( $data ) ? $data : null;
 };
 
+/**
+ * Require the exact REST 403 body of a protected-account denial.
+ *
+ * @param array<string,mixed> $response Decoded MCP response.
+ * @return bool
+ */
+$xnetvn_agent_hub_wp_protected_denied = static function ( array $response ): bool {
+	if ( 403 !== ( $response['status'] ?? 0 ) ) {
+		return false;
+	}
+	$body = $response['body'] ?? null;
+	$data = is_array( $body ) ? ( $body['data'] ?? null ) : null;
+	return is_array( $body ) && 3 === count( $body )
+		&& 'xnetvn_agent_hub_wp_forbidden' === ( $body['code'] ?? null )
+		&& 'Access is unavailable.' === ( $body['message'] ?? null )
+		&& is_array( $data ) && 1 === count( $data ) && 403 === ( $data['status'] ?? null );
+};
+
 // Setup: temp keys for the contributor-open path; budgets raised so
 // neighboring denials never mask one another with rate limits.
 try {
+	$xnetvn_agent_hub_wp_protected_probe = $xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'protected-account' );
+	if ( 3 !== count( $xnetvn_agent_hub_wp_protected_probe ) || ! isset( $xnetvn_agent_hub_wp_protected_probe['allowed'], $xnetvn_agent_hub_wp_protected_probe['reason'], $xnetvn_agent_hub_wp_protected_probe['matrix_reason'] ) || false !== $xnetvn_agent_hub_wp_protected_probe['allowed'] || 'delegation_protected_account' !== $xnetvn_agent_hub_wp_protected_probe['reason'] || $xnetvn_agent_hub_wp_protected_reason !== $xnetvn_agent_hub_wp_protected_probe['matrix_reason'] ) {
+		throw new \RuntimeException( 'Role SEO protected-account probe unavailable.' );
+	}
 	$xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'site-variant', 'rate-high' );
 	$xnetvn_agent_hub_wp_made = $xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'key-temp' );
 	if ( 5 !== ( $xnetvn_agent_hub_wp_made['temp_keys'] ?? 0 ) ) {
@@ -419,8 +442,9 @@ $xnetvn_agent_hub_wp_sample_title   = 'How to choose a desk lamp';
 $xnetvn_agent_hub_wp_sample_excerpt = 'A practical guide.';
 $xnetvn_agent_hub_wp_sample_body    = '<h2>Choose the light</h2><p>Compare desk lamps.</p><h3>Placement</h3><ul><li>Avoid glare</li></ul>';
 
-// SEO-01: one structured sample per writable role; draft and owner must hold,
-// raw and rendered must keep headings, list, excerpt and term ids.
+// SEO-01: admin expects the protected-account denial; the other writable roles
+// each create one structured sample whose draft, owner, headings, list, excerpt
+// and term ids must hold.
 $xnetvn_agent_hub_wp_link = null;
 try {
 	$xnetvn_agent_hub_wp_published = $xnetvn_agent_hub_wp_harness->call(
@@ -450,18 +474,23 @@ foreach ( array( 'admin', 'editor', 'author' ) as $xnetvn_agent_hub_wp_role ) {
 	$xnetvn_agent_hub_wp_ok = $xnetvn_agent_hub_wp_time(
 		$xnetvn_agent_hub_wp_timings,
 		'SEO-01-create-' . $xnetvn_agent_hub_wp_role,
-		static function () use ( $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_tool, $xnetvn_agent_hub_wp_client, &$xnetvn_agent_hub_wp_envelope, $xnetvn_agent_hub_wp_tokens, $xnetvn_agent_hub_wp_sample_title, $xnetvn_agent_hub_wp_sample_excerpt, $xnetvn_agent_hub_wp_sample_body, $xnetvn_agent_hub_wp_run_id, $xnetvn_agent_hub_wp_role, $xnetvn_agent_hub_wp_ids, $xnetvn_agent_hub_wp_users, $xnetvn_agent_hub_wp_link, $xnetvn_agent_hub_wp_success, &$xnetvn_agent_hub_wp_owned_posts ): bool {
+		static function () use ( $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_tool, $xnetvn_agent_hub_wp_client, &$xnetvn_agent_hub_wp_envelope, $xnetvn_agent_hub_wp_tokens, $xnetvn_agent_hub_wp_sample_title, $xnetvn_agent_hub_wp_sample_excerpt, $xnetvn_agent_hub_wp_sample_body, $xnetvn_agent_hub_wp_run_id, $xnetvn_agent_hub_wp_role, $xnetvn_agent_hub_wp_ids, $xnetvn_agent_hub_wp_users, $xnetvn_agent_hub_wp_link, $xnetvn_agent_hub_wp_success, $xnetvn_agent_hub_wp_protected_denied, &$xnetvn_agent_hub_wp_owned_posts ): bool {
+			$args = array(
+				'title'      => $xnetvn_agent_hub_wp_sample_title,
+				'slug'       => 'choose-desk-lamp-' . $xnetvn_agent_hub_wp_run_id . '-' . $xnetvn_agent_hub_wp_role,
+				'excerpt'    => $xnetvn_agent_hub_wp_sample_excerpt,
+				'content'    => $xnetvn_agent_hub_wp_sample_body,
+				'categories' => array( 301 ),
+				'tags'       => array( 302 ),
+			);
+			if ( 'admin' === $xnetvn_agent_hub_wp_role ) {
+				$denied = $xnetvn_agent_hub_wp_harness->call( 'admin', 'create-post', $args );
+				return $xnetvn_agent_hub_wp_protected_denied( $denied );
+			}
 			$created = $xnetvn_agent_hub_wp_harness->call(
 				$xnetvn_agent_hub_wp_role,
 				'create-post',
-				array(
-					'title'      => $xnetvn_agent_hub_wp_sample_title,
-					'slug'       => 'choose-desk-lamp-' . $xnetvn_agent_hub_wp_run_id . '-' . $xnetvn_agent_hub_wp_role,
-					'excerpt'    => $xnetvn_agent_hub_wp_sample_excerpt,
-					'content'    => $xnetvn_agent_hub_wp_sample_body,
-					'categories' => array( 301 ),
-					'tags'       => array( 302 ),
-				)
+				$args
 			);
 			if ( 200 !== ( $created['status'] ?? 0 ) || true === ( $created['body']['result']['isError'] ?? false ) ) {
 				return false;
@@ -506,7 +535,7 @@ foreach ( array( 'admin', 'editor', 'author' ) as $xnetvn_agent_hub_wp_role ) {
 			return true;
 		}
 	);
-	xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'SEO-01-create-' . $xnetvn_agent_hub_wp_role, $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
+	xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'SEO-01-create-' . $xnetvn_agent_hub_wp_role, $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? ( 'admin' === $xnetvn_agent_hub_wp_role ? $xnetvn_agent_hub_wp_protected_reason : 'unavailable' ) : 'internal_error' );
 	$xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 }
 $xnetvn_agent_hub_wp_ok = $xnetvn_agent_hub_wp_time(
@@ -652,13 +681,25 @@ $xnetvn_agent_hub_wp_ok     = $xnetvn_agent_hub_wp_time(
 xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'SEO-02', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
 $xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 
-// SEO-03: status transitions follow publish capability; contributor may only
-// pend, never publish or schedule; keyless roles stay at HTTP 403.
+// SEO-03: admin expects the protected-account denial; status transitions follow
+// publish capability, contributor may only pend and never publish or schedule,
+// and keyless roles stay at HTTP 403.
 foreach ( array( 'admin', 'editor' ) as $xnetvn_agent_hub_wp_role ) {
 	$xnetvn_agent_hub_wp_ok = $xnetvn_agent_hub_wp_time(
 		$xnetvn_agent_hub_wp_timings,
 		'SEO-03-publish-' . $xnetvn_agent_hub_wp_role,
-		static function () use ( $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_success, $xnetvn_agent_hub_wp_role ): bool {
+		static function () use ( $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_success, $xnetvn_agent_hub_wp_role, $xnetvn_agent_hub_wp_protected_denied ): bool {
+			if ( 'admin' === $xnetvn_agent_hub_wp_role ) {
+				$denied = $xnetvn_agent_hub_wp_harness->call(
+					'admin',
+					'update-post',
+					array(
+						'id'     => 101,
+						'status' => 'publish',
+					)
+				);
+				return $xnetvn_agent_hub_wp_protected_denied( $denied );
+			}
 			$xnetvn_agent_hub_wp_published = $xnetvn_agent_hub_wp_harness->call(
 				$xnetvn_agent_hub_wp_role,
 				'update-post',
@@ -683,7 +724,7 @@ foreach ( array( 'admin', 'editor' ) as $xnetvn_agent_hub_wp_role ) {
 			return is_array( $back ) && 'draft' === ( $back['status'] ?? null );
 		}
 	);
-	xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'SEO-03-publish-' . $xnetvn_agent_hub_wp_role, $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
+	xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'SEO-03-publish-' . $xnetvn_agent_hub_wp_role, $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? ( 'admin' === $xnetvn_agent_hub_wp_role ? $xnetvn_agent_hub_wp_protected_reason : 'unavailable' ) : 'internal_error' );
 	$xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 }
 unset( $xnetvn_agent_hub_wp_role );
@@ -815,15 +856,34 @@ $xnetvn_agent_hub_wp_ok     = $xnetvn_agent_hub_wp_time(
 xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'SEO-03', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
 $xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 
-// SEO-04: term creation splits by manage capability; existing ids still
-// follow assign permission. Created terms leave with this section so the
-// aggregate proves a clean term ledger.
+// SEO-04: admin expects the protected-account denial; term creation splits by
+// manage capability, existing ids still follow assign permission, and created
+// terms leave with this section so the aggregate proves a clean term ledger.
 $xnetvn_agent_hub_wp_counts_04_before = $xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'counts' );
 foreach ( array( 'admin', 'editor' ) as $xnetvn_agent_hub_wp_role ) {
 	$xnetvn_agent_hub_wp_ok = $xnetvn_agent_hub_wp_time(
 		$xnetvn_agent_hub_wp_timings,
 		'SEO-04-create-' . $xnetvn_agent_hub_wp_role,
-		static function () use ( $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_run_id, $xnetvn_agent_hub_wp_role, $xnetvn_agent_hub_wp_success, &$xnetvn_agent_hub_wp_owned_terms ): bool {
+		static function () use ( $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_run_id, $xnetvn_agent_hub_wp_role, $xnetvn_agent_hub_wp_success, $xnetvn_agent_hub_wp_protected_denied, &$xnetvn_agent_hub_wp_owned_terms ): bool {
+			if ( 'admin' === $xnetvn_agent_hub_wp_role ) {
+				$category_denied = $xnetvn_agent_hub_wp_harness->call(
+					'admin',
+					'create-term',
+					array(
+						'taxonomy' => 'category',
+						'name'     => 'Lighting ' . $xnetvn_agent_hub_wp_run_id . ' admin',
+					)
+				);
+				$tag_denied      = $xnetvn_agent_hub_wp_harness->call(
+					'admin',
+					'create-term',
+					array(
+						'taxonomy' => 'post_tag',
+						'name'     => 'DeskLamp ' . $xnetvn_agent_hub_wp_run_id . ' admin',
+					)
+				);
+				return $xnetvn_agent_hub_wp_protected_denied( $category_denied ) && $xnetvn_agent_hub_wp_protected_denied( $tag_denied );
+			}
 			$category = $xnetvn_agent_hub_wp_harness->call(
 				$xnetvn_agent_hub_wp_role,
 				'create-term',
@@ -853,7 +913,7 @@ foreach ( array( 'admin', 'editor' ) as $xnetvn_agent_hub_wp_role ) {
 			return true;
 		}
 	);
-	xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'SEO-04-create-' . $xnetvn_agent_hub_wp_role, $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
+	xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'SEO-04-create-' . $xnetvn_agent_hub_wp_role, $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? ( 'admin' === $xnetvn_agent_hub_wp_role ? $xnetvn_agent_hub_wp_protected_reason : 'unavailable' ) : 'internal_error' );
 	$xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 }
 unset( $xnetvn_agent_hub_wp_role );
