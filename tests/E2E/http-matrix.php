@@ -21,6 +21,7 @@ $xnetvn_agent_hub_wp_plain       = new McpClient( 'http://wp69', array( 'wp69' )
 $xnetvn_agent_hub_wp_route       = '/wp-json/xnetvn-agent-hub-wp/mcp';
 $xnetvn_agent_hub_wp_rows        = array();
 $xnetvn_agent_hub_wp_diagnostics = array();
+$xnetvn_agent_hub_wp_marker      = (string) ( $xnetvn_agent_hub_wp_state['marker'] ?? '' );
 
 /**
  * Build a modern request through the installed adapter's verified metadata contract.
@@ -71,13 +72,15 @@ function xnetvn_agent_hub_wp_http_case( string $id, callable $check ): void {
 	}
 }
 
-$xnetvn_agent_hub_wp_send   = static function ( ?string $kind, string $method = 'tools/list', array $params = array(), array $headers = array(), ?string $route = null ) use ( $xnetvn_agent_hub_wp_http, $xnetvn_agent_hub_wp_state, $xnetvn_agent_hub_wp_route ): array {
+$xnetvn_agent_hub_wp_send   = static function ( ?string $kind, string $method = 'tools/list', array $params = array(), array $headers = array(), ?string $route = null ) use ( $xnetvn_agent_hub_wp_http, $xnetvn_agent_hub_wp_state, $xnetvn_agent_hub_wp_route, $xnetvn_agent_hub_wp_marker ): array {
+	$headers['User-Agent']           = $xnetvn_agent_hub_wp_marker;
 	$headers['MCP-Protocol-Version'] = '2026-07-28';
 	$headers['Mcp-Method']           = $method;
 	if ( isset( $params['name'] ) && is_string( $params['name'] ) ) {
 		$headers['Mcp-Name'] = $params['name'];
 	}
-	return $xnetvn_agent_hub_wp_http->request( $route ?? $xnetvn_agent_hub_wp_route, xnetvn_agent_hub_wp_http_message( $method, $params ), null === $kind ? null : $xnetvn_agent_hub_wp_state['keys'][ $kind ]['token'], $headers );
+	$token = null === $kind ? null : ( str_starts_with( $kind, 'site:' ) ? $xnetvn_agent_hub_wp_state['site_keys'][ substr( $kind, 5 ) ]['token'] : $xnetvn_agent_hub_wp_state['keys'][ $kind ]['token'] );
+	return $xnetvn_agent_hub_wp_http->request( $route ?? $xnetvn_agent_hub_wp_route, xnetvn_agent_hub_wp_http_message( $method, $params ), $token, $headers );
 };
 $xnetvn_agent_hub_wp_denied = static fn( array $response ): bool => true === ( $response['body']['result']['isError'] ?? false ) || isset( $response['body']['error'] );
 
@@ -92,11 +95,11 @@ $xnetvn_agent_hub_wp_denied = static fn( array $response ): bool => true === ( $
  * @return array{status:int,headers:array<string,string>,body:mixed}
  * @throws RuntimeException For a transport or decode failure.
  */
-$xnetvn_agent_hub_wp_management_get = static function ( string $path, #[\SensitiveParameter] array $headers = array() ) use ( $xnetvn_agent_hub_wp_host ): array {
+$xnetvn_agent_hub_wp_management_get = static function ( string $path, #[\SensitiveParameter] array $headers = array() ) use ( $xnetvn_agent_hub_wp_host, $xnetvn_agent_hub_wp_marker ): array {
 	if ( ! str_starts_with( $path, '/' ) || str_starts_with( $path, '//' ) ) {
 		throw new RuntimeException( 'Invalid management test route.' );
 	}
-	$request_headers = array( 'Accept: application/json' );
+	$request_headers = array( 'Accept: application/json', 'User-Agent: ' . $xnetvn_agent_hub_wp_marker );
 	foreach ( $headers as $name => $value ) {
 		if ( 1 !== preg_match( '/\A[A-Za-z0-9-]+\z/', $name ) || strpbrk( $value, "\r\n" ) !== false ) {
 			throw new RuntimeException( 'Invalid management test header.' );
@@ -168,13 +171,21 @@ xnetvn_agent_hub_wp_http_case(
 );
 xnetvn_agent_hub_wp_http_case(
 	'N-02',
-	static function () use ( $xnetvn_agent_hub_wp_http, $xnetvn_agent_hub_wp_route, $xnetvn_agent_hub_wp_state ): bool {
-		$r = $xnetvn_agent_hub_wp_http->request( $xnetvn_agent_hub_wp_route, xnetvn_agent_hub_wp_http_message( 'tools/list' ), 'malformed', array( 'X-Xnetvn-Test-Control' => $xnetvn_agent_hub_wp_state['control'] ) );
+	static function () use ( $xnetvn_agent_hub_wp_http, $xnetvn_agent_hub_wp_route, $xnetvn_agent_hub_wp_state, $xnetvn_agent_hub_wp_marker ): bool {
+		$r = $xnetvn_agent_hub_wp_http->request(
+			$xnetvn_agent_hub_wp_route,
+			xnetvn_agent_hub_wp_http_message( 'tools/list' ),
+			'malformed',
+			array(
+				'X-Xnetvn-Test-Control' => $xnetvn_agent_hub_wp_state['control'],
+				'User-Agent'            => $xnetvn_agent_hub_wp_marker,
+			)
+		);
 		return 401 === $r['status'] && '0' === ( $r['headers']['x-xnetvn-test-key-lookups'] ?? null );
 	}
 );
-$xnetvn_agent_hub_wp_unknown = $xnetvn_agent_hub_wp_http->request( $xnetvn_agent_hub_wp_route, xnetvn_agent_hub_wp_http_message( 'tools/list' ), 'xnv_aaaaaaaaaaaa_' . str_repeat( 'A', 43 ) );
-$xnetvn_agent_hub_wp_wrong   = $xnetvn_agent_hub_wp_http->request( $xnetvn_agent_hub_wp_route, xnetvn_agent_hub_wp_http_message( 'tools/list' ), substr( $xnetvn_agent_hub_wp_state['keys']['read']['token'], 0, 17 ) . str_repeat( 'A', 43 ) );
+$xnetvn_agent_hub_wp_unknown = $xnetvn_agent_hub_wp_http->request( $xnetvn_agent_hub_wp_route, xnetvn_agent_hub_wp_http_message( 'tools/list' ), 'xnv_aaaaaaaaaaaa_' . str_repeat( 'A', 43 ), array( 'User-Agent' => $xnetvn_agent_hub_wp_marker ) );
+$xnetvn_agent_hub_wp_wrong   = $xnetvn_agent_hub_wp_http->request( $xnetvn_agent_hub_wp_route, xnetvn_agent_hub_wp_http_message( 'tools/list' ), substr( $xnetvn_agent_hub_wp_state['keys']['read']['token'], 0, 17 ) . str_repeat( 'A', 43 ), array( 'User-Agent' => $xnetvn_agent_hub_wp_marker ) );
 xnetvn_agent_hub_wp_http_case( 'N-03', static fn(): bool => 401 === $xnetvn_agent_hub_wp_unknown['status'] && $xnetvn_agent_hub_wp_unknown['body'] === $xnetvn_agent_hub_wp_wrong['body'] );
 xnetvn_agent_hub_wp_http_case( 'N-04', static fn(): bool => 401 === $xnetvn_agent_hub_wp_wrong['status'] );
 foreach ( array(
@@ -184,7 +195,7 @@ foreach ( array(
 ) as $xnetvn_agent_hub_wp_id => $xnetvn_agent_hub_wp_kind ) {
 	xnetvn_agent_hub_wp_http_case( $xnetvn_agent_hub_wp_id, static fn(): bool => ( 'ip' === $xnetvn_agent_hub_wp_kind ? 403 : 401 ) === $xnetvn_agent_hub_wp_send( $xnetvn_agent_hub_wp_kind )['status'] );
 }
-xnetvn_agent_hub_wp_http_case( 'N-10', static fn(): bool => 403 === $xnetvn_agent_hub_wp_plain->request( $xnetvn_agent_hub_wp_route, xnetvn_agent_hub_wp_http_message( 'tools/list' ) )['status'] );
+xnetvn_agent_hub_wp_http_case( 'N-10', static fn(): bool => 403 === $xnetvn_agent_hub_wp_plain->request( $xnetvn_agent_hub_wp_route, xnetvn_agent_hub_wp_http_message( 'tools/list' ), null, array( 'User-Agent' => $xnetvn_agent_hub_wp_marker ) )['status'] );
 xnetvn_agent_hub_wp_http_case( 'N-11', static fn(): bool => 403 === $xnetvn_agent_hub_wp_send( null, 'tools/list', array(), array( 'Origin' => 'https://unapproved.example.test' ) )['status'] );
 xnetvn_agent_hub_wp_http_case( 'N-12', static fn(): bool => 403 === $xnetvn_agent_hub_wp_send( null, 'tools/list', array(), array( 'Origin' => 'null' ) )['status'] );
 xnetvn_agent_hub_wp_http_case( 'N-13', static fn(): bool => 200 === $xnetvn_agent_hub_wp_send( 'read' )['status'] );
@@ -195,7 +206,7 @@ foreach ( array(
 ) as $xnetvn_agent_hub_wp_id => $xnetvn_agent_hub_wp_path ) {
 	xnetvn_agent_hub_wp_http_case(
 		$xnetvn_agent_hub_wp_id,
-		static function () use ( $xnetvn_agent_hub_wp_http, $xnetvn_agent_hub_wp_state, $xnetvn_agent_hub_wp_path ): bool {
+		static function () use ( $xnetvn_agent_hub_wp_http, $xnetvn_agent_hub_wp_state, $xnetvn_agent_hub_wp_path, $xnetvn_agent_hub_wp_marker ): bool {
 			$r = $xnetvn_agent_hub_wp_http->request(
 				$xnetvn_agent_hub_wp_path,
 				json_encode(
@@ -205,7 +216,8 @@ foreach ( array(
 					),
 					JSON_THROW_ON_ERROR
 				),
-				$xnetvn_agent_hub_wp_state['keys']['read']['token']
+				$xnetvn_agent_hub_wp_state['keys']['read']['token'],
+				array( 'User-Agent' => $xnetvn_agent_hub_wp_marker )
 			);
 			return in_array( $r['status'], array( 401, 403 ), true );
 		}
@@ -219,16 +231,30 @@ xnetvn_agent_hub_wp_http_case( 'N-18', static fn(): bool => 401 === $xnetvn_agen
 xnetvn_agent_hub_wp_http_case(
 	'N-19',
 	static function () use ( $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_cookie_headers, $xnetvn_agent_hub_wp_state ): bool {
-		$r = $xnetvn_agent_hub_wp_send(
-			'read',
+		global $xnetvn_agent_hub_wp_diagnostics;
+		$r                                       = $xnetvn_agent_hub_wp_send(
+			'site:client',
 			'tools/call',
 			array(
 				'name'      => 'xnetvn-get-session-info',
 				'arguments' => (object) array(),
 			),
-			$xnetvn_agent_hub_wp_cookie_headers
+			array_merge( $xnetvn_agent_hub_wp_cookie_headers, array( 'X-Xnetvn-Test-Control' => $xnetvn_agent_hub_wp_state['control'] ) )
 		);
-		return ( $r['body']['result']['structuredContent']['user']['id'] ?? null ) === $xnetvn_agent_hub_wp_state['users']['owner'];
+		$data                                    = $r['body']['result']['structuredContent'] ?? null;
+		$xnetvn_agent_hub_wp_diagnostics['N-19'] = array(
+			'status'       => $r['status'],
+			'site_user'    => is_array( $data ) ? ( array_key_exists( 'user', $data ) ? $data['user'] : 'missing' ) : 'missing',
+			'principal'    => is_array( $data ) ? ( $data['principal']['type'] ?? 'missing' ) : 'missing',
+			'key_lookups'  => $r['headers']['x-xnetvn-test-key-lookups'] ?? null,
+			'site_lookups' => $r['headers']['x-xnetvn-test-site-key-lookups'] ?? null,
+		);
+		return 200 === $r['status']
+			&& is_array( $data )
+			&& null === ( $data['user'] ?? null )
+			&& 'site' === ( is_array( $data['principal'] ?? null ) ? ( $data['principal']['type'] ?? null ) : null )
+			&& '0' === (string) ( $r['headers']['x-xnetvn-test-key-lookups'] ?? '' )
+			&& (int) ( $r['headers']['x-xnetvn-test-site-key-lookups'] ?? 0 ) > 0;
 	}
 );
 $xnetvn_agent_hub_wp_control = array( 'X-Xnetvn-Test-Control' => $xnetvn_agent_hub_wp_state['control'] );
@@ -238,7 +264,11 @@ xnetvn_agent_hub_wp_http_case(
 	static function () use ( $xnetvn_agent_hub_wp_send ): bool {
 		$r     = $xnetvn_agent_hub_wp_send( 'read' );
 		$names = array_column( $r['body']['result']['tools'] ?? array(), 'name' );
-		return 200 === $r['status'] && in_array( 'xnetvn-fixture-read', $names, true ) && ! array_intersect( array( 'xnetvn-fixture-write', 'xnetvn-fixture-bulk', 'xnetvn-delete-user' ), $names );
+		return 200 === $r['status']
+			&& in_array( 'xnetvn-get-site-info', $names, true )
+			&& in_array( 'xnetvn-list-posts', $names, true )
+			&& ! in_array( 'xnetvn-fixture-read', $names, true )
+			&& ! in_array( 'xnetvn-delete-user', $names, true );
 	}
 );
 xnetvn_agent_hub_wp_http_case(
@@ -249,8 +279,8 @@ xnetvn_agent_hub_wp_http_case(
 			'system',
 			'tools/call',
 			array(
-				'name'      => 'xnetvn-fixture-read',
-				'arguments' => (object) array(),
+				'name'      => 'xnetvn-list-posts',
+				'arguments' => array( 'per_page' => 1 ),
 			)
 		);
 		$unknown                                 = $xnetvn_agent_hub_wp_send(
@@ -261,27 +291,70 @@ xnetvn_agent_hub_wp_http_case(
 				'arguments' => (object) array(),
 			)
 		);
-		$xnetvn_agent_hub_wp_diagnostics['N-22'] = array(
-			'hidden_status'  => $hidden['status'],
-			'unknown_status' => $unknown['status'],
-			'hidden_code'    => $hidden['body']['error']['code'] ?? null,
-			'unknown_code'   => $unknown['body']['error']['code'] ?? null,
+		$synthetic                               = $xnetvn_agent_hub_wp_send(
+			'read',
+			'tools/call',
+			array(
+				'name'      => 'xnetvn-fixture-read',
+				'arguments' => (object) array(),
+			)
 		);
-		return $xnetvn_agent_hub_wp_denied( $hidden ) && $hidden['body'] === $unknown['body'];
+		$xnetvn_agent_hub_wp_diagnostics['N-22'] = array(
+			'hidden_status'    => $hidden['status'],
+			'unknown_status'   => $unknown['status'],
+			'hidden_code'      => $hidden['body']['error']['code'] ?? null,
+			'unknown_code'     => $unknown['body']['error']['code'] ?? null,
+			'synthetic_status' => $synthetic['status'],
+		);
+		return $xnetvn_agent_hub_wp_denied( $hidden ) && $hidden['body'] === $unknown['body'] && $xnetvn_agent_hub_wp_denied( $synthetic );
 	}
 );
 xnetvn_agent_hub_wp_http_case(
 	'N-23',
-	static fn(): bool => $xnetvn_agent_hub_wp_denied(
-		$xnetvn_agent_hub_wp_send(
+	static function () use ( $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_marker ): bool {
+		global $xnetvn_agent_hub_wp_diagnostics;
+		$r       = $xnetvn_agent_hub_wp_send(
 			'read',
 			'tools/call',
 			array(
-				'name'      => 'xnetvn-fixture-write',
-				'arguments' => (object) array(),
+				'name'      => 'xnetvn-create-post',
+				'arguments' => array(
+					'title'   => 'HTTP-MATRIX-N23-' . $xnetvn_agent_hub_wp_marker,
+					'content' => 'Disposable non-executed body ' . $xnetvn_agent_hub_wp_marker,
+					'status'  => 'draft',
+				),
 			)
-		)
-	)
+		);
+		$created = $r['body']['result']['structuredContent']['id'] ?? null;
+		$status  = xnetvn_agent_hub_wp_http_action( 'status' );
+		$control = $xnetvn_agent_hub_wp_send(
+			'read',
+			'tools/call',
+			array(
+				'name'      => 'xnetvn-list-posts',
+				'arguments' => array( 'per_page' => 1 ),
+			)
+		);
+		if ( is_int( $created ) && $created > 0 ) {
+			xnetvn_agent_hub_wp_http_action( 'journal-post', $created );
+		}
+		$executions                              = isset( $status['executions'] ) && is_array( $status['executions'] ) ? $status['executions'] : array();
+		$xnetvn_agent_hub_wp_diagnostics['N-23'] = array(
+			'status'         => $r['status'],
+			'is_error'       => $r['body']['result']['isError'] ?? null,
+			'policy_text'    => 'The tool is unavailable.' === ( $r['body']['result']['content'][0]['text'] ?? null ),
+			'created'        => null !== $created,
+			'create_count'   => (int) ( $executions['xnetvn/create-post'] ?? 0 ),
+			'control_status' => $control['status'],
+		);
+		return 200 === $r['status']
+			&& true === ( $r['body']['result']['isError'] ?? false )
+			&& 'The tool is unavailable.' === ( $r['body']['result']['content'][0]['text'] ?? null )
+			&& ! isset( $r['body']['error']['code'] )
+			&& 0 === (int) ( $executions['xnetvn/create-post'] ?? 0 )
+			&& 200 === $control['status']
+			&& false === ( $control['body']['result']['isError'] ?? false );
+	}
 );
 xnetvn_agent_hub_wp_http_case(
 	'N-27',
@@ -299,26 +372,101 @@ xnetvn_agent_hub_wp_http_case(
 );
 xnetvn_agent_hub_wp_http_case(
 	'N-29',
-	static fn(): bool => $xnetvn_agent_hub_wp_denied(
-		$xnetvn_agent_hub_wp_send(
-			'write',
+	static function () use ( $xnetvn_agent_hub_wp_send ): bool {
+		global $xnetvn_agent_hub_wp_diagnostics;
+		// per_page is declared as type integer with minimum 1 and maximum 100; 999 exceeds that bound.
+		$before                                  = xnetvn_agent_hub_wp_http_action( 'status' );
+		$invalid                                 = $xnetvn_agent_hub_wp_send(
+			'read',
 			'tools/call',
 			array(
-				'name'      => 'xnetvn-fixture-bulk',
-				'arguments' => array( 'items' => range( 1, 21 ) ),
+				'name'      => 'xnetvn-list-posts',
+				'arguments' => array( 'per_page' => 999 ),
 			)
-		)
-	)
+		);
+		$after_invalid                           = xnetvn_agent_hub_wp_http_action( 'status' );
+		$control                                 = $xnetvn_agent_hub_wp_send(
+			'read',
+			'tools/call',
+			array(
+				'name'      => 'xnetvn-list-posts',
+				'arguments' => array( 'per_page' => 100 ),
+			)
+		);
+		$after_control                           = xnetvn_agent_hub_wp_http_action( 'status' );
+		$again                                   = $xnetvn_agent_hub_wp_send(
+			'read',
+			'tools/call',
+			array(
+				'name'      => 'xnetvn-list-posts',
+				'arguments' => array( 'per_page' => 999 ),
+			)
+		);
+		$after_again                             = xnetvn_agent_hub_wp_http_action( 'status' );
+		$text                                    = (string) ( $invalid['body']['result']['content'][0]['text'] ?? '' );
+		$again_text                              = (string) ( $again['body']['result']['content'][0]['text'] ?? '' );
+		$invalid_result                          = is_array( $invalid['body']['result'] ?? null ) ? $invalid['body']['result'] : array();
+		$again_result                            = is_array( $again['body']['result'] ?? null ) ? $again['body']['result'] : array();
+		$control_result                          = is_array( $control['body']['result'] ?? null ) ? $control['body']['result'] : array();
+		$invalid_is_argument_error               = true === ( $invalid['body']['result']['isError'] ?? false )
+			&& str_starts_with( $text, 'invalid_params: ' )
+			&& ! str_contains( $text, 'internal_error' )
+			&& ! str_contains( $text, 'The tool is unavailable.' )
+			&& ! array_key_exists( 'structuredContent', $invalid_result );
+		$again_is_argument_error                 = true === ( $again['body']['result']['isError'] ?? false )
+			&& str_starts_with( $again_text, 'invalid_params: ' )
+			&& ! str_contains( $again_text, 'internal_error' )
+			&& ! str_contains( $again_text, 'The tool is unavailable.' )
+			&& ! array_key_exists( 'structuredContent', $again_result );
+		$control_ok                              = 200 === $control['status']
+			&& is_array( $control['body']['result'] ?? null )
+			&& false === ( $control_result['isError'] ?? false );
+		$count_before                            = (int) ( $before['executions']['xnetvn/list-posts'] ?? 0 );
+		$count_invalid                           = (int) ( $after_invalid['executions']['xnetvn/list-posts'] ?? 0 );
+		$count_control                           = (int) ( $after_control['executions']['xnetvn/list-posts'] ?? 0 );
+		$count_again                             = (int) ( $after_again['executions']['xnetvn/list-posts'] ?? 0 );
+		$xnetvn_agent_hub_wp_diagnostics['N-29'] = array(
+			'status'             => $invalid['status'],
+			'code'               => $invalid['body']['error']['code'] ?? null,
+			'is_error'           => $invalid['body']['result']['isError'] ?? null,
+			'text'               => substr( $text, 0, 100 ),
+			'reason_prefix'      => str_starts_with( $text, 'invalid_params: ' ),
+			'internal_error'     => str_contains( $text, 'internal_error' ),
+			'policy_text'        => 'The tool is unavailable.' === $text,
+			'structured_content' => array_key_exists( 'structuredContent', $invalid_result ),
+			'control_status'     => $control['status'],
+			'control_is_error'   => $control['body']['result']['isError'] ?? null,
+			'counts'             => array( $count_before, $count_invalid, $count_control, $count_again ),
+		);
+		return 200 === $invalid['status']
+			&& $invalid_is_argument_error
+			&& $control_ok
+			&& $count_invalid >= $count_before
+			&& $count_invalid - $count_before <= 1
+			&& $count_control > $count_invalid
+			&& 200 === $again['status']
+			&& $again_is_argument_error
+			&& $count_again >= $count_control
+			&& $count_again - $count_control <= 1;
+	}
 );
 xnetvn_agent_hub_wp_http_case(
 	'N-31',
-	static function () use ( $xnetvn_agent_hub_wp_http, $xnetvn_agent_hub_wp_route, $xnetvn_agent_hub_wp_state ): bool {
-		$r = $xnetvn_agent_hub_wp_http->request( $xnetvn_agent_hub_wp_route, xnetvn_agent_hub_wp_http_message( 'tools/list', array(), '1900-01-01' ), $xnetvn_agent_hub_wp_state['keys']['read']['token'], array( 'MCP-Protocol-Version' => '1900-01-01' ) );
+	static function () use ( $xnetvn_agent_hub_wp_http, $xnetvn_agent_hub_wp_route, $xnetvn_agent_hub_wp_state, $xnetvn_agent_hub_wp_marker ): bool {
+		$r = $xnetvn_agent_hub_wp_http->request(
+			$xnetvn_agent_hub_wp_route,
+			xnetvn_agent_hub_wp_http_message( 'tools/list', array(), '1900-01-01' ),
+			$xnetvn_agent_hub_wp_state['keys']['read']['token'],
+			array(
+				'MCP-Protocol-Version' => '1900-01-01',
+				'User-Agent'           => $xnetvn_agent_hub_wp_marker,
+			)
+		);
 		return -32022 === ( $r['body']['error']['code'] ?? null );
 	}
 );
 xnetvn_agent_hub_wp_http_case( 'N-33', static fn(): bool => 403 === $xnetvn_agent_hub_wp_send( 'read', 'tools/list', array(), array( 'Origin' => 'https://unapproved.example.test' ) )['status'] );
-xnetvn_agent_hub_wp_http_case( 'N-34', static fn(): bool => 403 === $xnetvn_agent_hub_wp_plain->request( $xnetvn_agent_hub_wp_route, xnetvn_agent_hub_wp_http_message( 'tools/list' ), $xnetvn_agent_hub_wp_state['keys']['read']['token'] )['status'] );
+xnetvn_agent_hub_wp_http_case( 'N-34', static fn(): bool => 403 === $xnetvn_agent_hub_wp_plain->request( $xnetvn_agent_hub_wp_route, xnetvn_agent_hub_wp_http_message( 'tools/list' ), $xnetvn_agent_hub_wp_state['keys']['read']['token'], array( 'User-Agent' => $xnetvn_agent_hub_wp_marker ) )['status'] );
 xnetvn_agent_hub_wp_http_case(
 	'N-35',
 	static function () use ( $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_state, $xnetvn_agent_hub_wp_cookie_headers, $xnetvn_agent_hub_wp_control ): bool {
@@ -340,14 +488,19 @@ xnetvn_agent_hub_wp_http_case(
  * Run only a fixed, owned fixture action without credential command arguments.
  *
  * @param string $action Allowlisted action.
+ * @param int    $post_id Exact denied post id for the journal action.
  * @return array<string,mixed>|null Safe diagnostic output.
  * @throws RuntimeException For failed fixture control.
  */
-function xnetvn_agent_hub_wp_http_action( string $action ): ?array {
-	if ( ! in_array( $action, array( 'delete-owner', 'demote', 'restore-role', 'admin-disabled', 'key-rate', 'restore-rate', 'status' ), true ) ) {
+function xnetvn_agent_hub_wp_http_action( string $action, int $post_id = 0 ): ?array {
+	if ( ! in_array( $action, array( 'delete-owner', 'demote', 'restore-role', 'admin-disabled', 'key-rate', 'restore-rate', 'status', 'journal-post' ), true ) || ( 'journal-post' === $action && $post_id < 1 ) ) {
 		throw new RuntimeException( 'Invalid fixture action.' );
 	}
-	exec( 'bash /work/infra/remote/run-wp.sh wp69 eval-file /work/tests/E2E/http-fixture.php ' . $action . ' --use-include', $output, $status ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- Fixed owned toolbox actions with no credential arguments.
+	$command = 'bash /work/infra/remote/run-wp.sh wp69 eval-file /work/tests/E2E/http-fixture.php ' . $action;
+	if ( 'journal-post' === $action ) {
+		$command .= ' ' . $post_id;
+	}
+	exec( $command . ' --use-include', $output, $status ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- Fixed owned toolbox actions with no credential arguments.
 	if ( 0 !== $status ) {
 		throw new RuntimeException( 'Fixture action failed.' );
 	}
@@ -383,18 +536,86 @@ xnetvn_agent_hub_wp_http_case(
 );
 xnetvn_agent_hub_wp_http_case(
 	'N-24',
-	static function () use ( $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_denied ): bool {
-		xnetvn_agent_hub_wp_http_action( 'admin-disabled' );
-		return $xnetvn_agent_hub_wp_denied(
-			$xnetvn_agent_hub_wp_send(
-				'admin',
-				'tools/call',
+	static function () use ( $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_state, $xnetvn_agent_hub_wp_http, $xnetvn_agent_hub_wp_cookie_headers, $xnetvn_agent_hub_wp_marker ): bool {
+		global $xnetvn_agent_hub_wp_diagnostics;
+		$before         = xnetvn_agent_hub_wp_http_action( 'status' );
+		$before_state   = $before['target_state'] ?? null;
+		$before_count   = (int) ( $before['executions']['xnetvn/set-user-status'] ?? 0 );
+		$admin_probe    = $xnetvn_agent_hub_wp_http->request(
+			'/wp-json/xnetvn-agent-hub-wp/v1/keys',
+			json_encode(
 				array(
-					'name'      => 'xnetvn-delete-user',
-					'arguments' => (object) array(),
-				)
+					'name'     => 'HTTP-MATRIX-N24-' . $xnetvn_agent_hub_wp_marker,
+					'tier_max' => 'admin',
+				),
+				JSON_THROW_ON_ERROR
+			),
+			null,
+			array_merge( $xnetvn_agent_hub_wp_cookie_headers, array( 'User-Agent' => $xnetvn_agent_hub_wp_marker ) )
+		);
+		$target         = (int) $xnetvn_agent_hub_wp_state['users']['target'];
+		$ban            = $xnetvn_agent_hub_wp_send(
+			'site:moderation',
+			'tools/call',
+			array(
+				'name'      => 'xnetvn-set-user-status',
+				'arguments' => array(
+					'id'     => $target,
+					'status' => 'banned',
+				),
 			)
 		);
+		$active         = $xnetvn_agent_hub_wp_send(
+			'site:moderation',
+			'tools/call',
+			array(
+				'name'      => 'xnetvn-set-user-status',
+				'arguments' => array(
+					'id'     => $target,
+					'status' => 'active',
+				),
+			)
+		);
+		$positive       = xnetvn_agent_hub_wp_http_action( 'status' );
+		$positive_count = (int) ( $positive['executions']['xnetvn/set-user-status'] ?? 0 );
+		xnetvn_agent_hub_wp_http_action( 'admin-disabled' );
+		$replay                                  = $xnetvn_agent_hub_wp_send(
+			'site:moderation',
+			'tools/call',
+			array(
+				'name'      => 'xnetvn-set-user-status',
+				'arguments' => array(
+					'id'     => $target,
+					'status' => 'active',
+				),
+			)
+		);
+		$after                                   = xnetvn_agent_hub_wp_http_action( 'status' );
+		$replay_text                             = 'The tool is unavailable.' === ( $replay['body']['result']['content'][0]['text'] ?? null );
+		$xnetvn_agent_hub_wp_diagnostics['N-24'] = array(
+			'admin_probe_status' => $admin_probe['status'],
+			'ban_status'         => $ban['status'],
+			'active_status'      => $active['status'],
+			'positive_count'     => $positive_count,
+			'replay_status'      => $replay['status'],
+			'replay_is_error'    => $replay['body']['result']['isError'] ?? null,
+			'replay_text'        => $replay_text,
+			'after_count'        => (int) ( $after['executions']['xnetvn/set-user-status'] ?? 0 ),
+			'state_unchanged'    => ( $after['target_state'] ?? null ) === $before_state,
+		);
+		return 403 === $admin_probe['status']
+			&& 200 === $ban['status']
+			&& false === ( $ban['body']['result']['isError'] ?? false )
+			&& 'banned' === ( $ban['body']['result']['structuredContent']['status'] ?? null )
+			&& 200 === $active['status']
+			&& false === ( $active['body']['result']['isError'] ?? false )
+			&& 'active' === ( $active['body']['result']['structuredContent']['status'] ?? null )
+			&& $positive_count > $before_count
+			&& 200 === $replay['status']
+			&& true === ( $replay['body']['result']['isError'] ?? false )
+			&& $replay_text
+			&& (int) ( $after['executions']['xnetvn/set-user-status'] ?? 0 ) === $positive_count
+			&& ( $after['target_state'] ?? null ) === $before_state;
 	}
 );
 xnetvn_agent_hub_wp_http_case(
@@ -411,7 +632,7 @@ xnetvn_agent_hub_wp_http_case(
 );
 xnetvn_agent_hub_wp_http_case(
 	'N-26',
-	static function () use ( $xnetvn_agent_hub_wp_http, $xnetvn_agent_hub_wp_route, $xnetvn_agent_hub_wp_state ): bool {
+	static function () use ( $xnetvn_agent_hub_wp_http, $xnetvn_agent_hub_wp_route, $xnetvn_agent_hub_wp_state, $xnetvn_agent_hub_wp_marker ): bool {
 		$deep = array();
 		for ( $depth = 0; $depth < 40; ++$depth ) {
 			$deep = array( 'nested' => $deep ); }
@@ -420,7 +641,7 @@ xnetvn_agent_hub_wp_http_case(
 			xnetvn_agent_hub_wp_http_message(
 				'tools/call',
 				array(
-					'name'      => 'xnetvn-fixture-read',
+					'name'      => 'xnetvn-get-site-info',
 					'arguments' => $deep,
 				)
 			),
@@ -428,7 +649,8 @@ xnetvn_agent_hub_wp_http_case(
 			array(
 				'MCP-Protocol-Version' => '2026-07-28',
 				'Mcp-Method'           => 'tools/call',
-				'Mcp-Name'             => 'xnetvn-fixture-read',
+				'Mcp-Name'             => 'xnetvn-get-site-info',
+				'User-Agent'           => $xnetvn_agent_hub_wp_marker,
 			)
 		);
 		$large = $xnetvn_agent_hub_wp_http->request(
@@ -438,7 +660,8 @@ xnetvn_agent_hub_wp_http_case(
 			array(
 				'MCP-Protocol-Version' => '2026-07-28',
 				'Mcp-Method'           => 'tools/call',
-				'Mcp-Name'             => 'xnetvn-fixture-read',
+				'Mcp-Name'             => 'xnetvn-list-posts',
+				'User-Agent'           => $xnetvn_agent_hub_wp_marker,
 			)
 		);
 		return 413 === $large['status'] && 400 === $r['status'] && 'xnetvn_agent_hub_wp_invalid_payload' === ( $r['body']['code'] ?? null );
@@ -447,25 +670,96 @@ xnetvn_agent_hub_wp_http_case(
 xnetvn_agent_hub_wp_http_case(
 	'N-28',
 	static function () use ( $xnetvn_agent_hub_wp_send ): bool {
-		$r      = $xnetvn_agent_hub_wp_send(
+		global $xnetvn_agent_hub_wp_diagnostics;
+		$r                                       = $xnetvn_agent_hub_wp_send(
 			'read',
 			'tools/call',
 			array(
-				'name'      => 'xnetvn-fixture-read',
-				'arguments' => array( 'message' => 'HTTP-MATRIX-CANARY' ),
+				'name'      => 'xnetvn-list-posts',
+				'arguments' => array(
+					'search'   => 'HTTP-MATRIX-CANARY',
+					'per_page' => 1,
+				),
 			)
 		);
-		$status = xnetvn_agent_hub_wp_http_action( 'status' );
-		return 200 === $r['status'] && true === ( $r['body']['result']['structuredContent']['ok'] ?? false ) && false === $status['canary_found'];
+		$status                                  = xnetvn_agent_hub_wp_http_action( 'status' );
+		$result                                  = $r['body']['result'] ?? null;
+		$content                                 = is_array( $result ) ? ( $result['structuredContent'] ?? null ) : null;
+		$shape                                   = is_array( $content )
+			&& isset( $content['items'], $content['total'], $content['total_pages'], $content['page'] )
+			&& is_array( $content['items'] )
+			&& array_is_list( $content['items'] )
+			&& is_int( $content['total'] ) && $content['total'] >= 0
+			&& is_int( $content['total_pages'] ) && $content['total_pages'] >= 0
+			&& is_int( $content['page'] ) && $content['page'] > 0;
+		$xnetvn_agent_hub_wp_diagnostics['N-28'] = array(
+			'status'       => $r['status'],
+			'is_error'     => is_array( $result ) ? ( $result['isError'] ?? false ) : null,
+			'shape'        => $shape,
+			'canary_found' => $status['canary_found'] ?? null,
+		);
+		return 200 === $r['status']
+			&& is_array( $result )
+			&& false === ( $result['isError'] ?? false )
+			&& $shape
+			&& false === ( $status['canary_found'] ?? true );
 	}
 );
 xnetvn_agent_hub_wp_http_case(
 	'N-30',
-	static function () use ( $xnetvn_agent_hub_wp_send ): bool {
-		$r      = $xnetvn_agent_hub_wp_send( 'write' );
-		$names  = array_column( $r['body']['result']['tools'] ?? array(), 'name' );
-		$status = xnetvn_agent_hub_wp_http_action( 'status' );
-		return 200 === $r['status'] && in_array( 'xnetvn-fixture-write', $names, true ) && ! array_intersect( array( 'xnetvn-execute-php', 'xnetvn-execute-sql', 'xnetvn-create-api-key', 'xnetvn-read-secret' ), $names ) && false === $status['forbidden_registered'];
+	static function () use ( $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_cookie_headers, $xnetvn_agent_hub_wp_state ): bool {
+		global $xnetvn_agent_hub_wp_diagnostics;
+		$r                                       = $xnetvn_agent_hub_wp_send( 'write' );
+		$names                                   = array_column( $r['body']['result']['tools'] ?? array(), 'name' );
+		$instrumented                            = xnetvn_agent_hub_wp_http_action( 'status' );
+		$delete                                  = $xnetvn_agent_hub_wp_send(
+			'write',
+			'tools/call',
+			array(
+				'name'      => 'xnetvn-delete-user',
+				'arguments' => (object) array(),
+			)
+		);
+		$status                                  = xnetvn_agent_hub_wp_http_action( 'status' );
+		$site                                    = $xnetvn_agent_hub_wp_send(
+			'site:client',
+			'tools/call',
+			array(
+				'name'      => 'xnetvn-get-session-info',
+				'arguments' => (object) array(),
+			),
+			array_merge( $xnetvn_agent_hub_wp_cookie_headers, array( 'X-Xnetvn-Test-Control' => $xnetvn_agent_hub_wp_state['control'] ) )
+		);
+		$site_data                               = $site['body']['result']['structuredContent'] ?? null;
+		$executions                              = isset( $status['executions'] ) && is_array( $status['executions'] ) ? $status['executions'] : array();
+		$delete_text                             = 'The tool is unavailable.' === ( $delete['body']['result']['content'][0]['text'] ?? null );
+		$site_isolated                           = 200 === $site['status']
+			&& is_array( $site_data )
+			&& null === ( $site_data['user'] ?? null )
+			&& 'site' === ( is_array( $site_data['principal'] ?? null ) ? ( $site_data['principal']['type'] ?? null ) : null )
+			&& '0' === (string) ( $site['headers']['x-xnetvn-test-key-lookups'] ?? '' )
+			&& (int) ( $site['headers']['x-xnetvn-test-site-key-lookups'] ?? 0 ) > 0;
+		$xnetvn_agent_hub_wp_diagnostics['N-30'] = array(
+			'synthetic_registered' => $instrumented['synthetic_registered'] ?? null,
+			'forbidden_registered' => $instrumented['forbidden_registered'] ?? null,
+			'delete_status'        => $delete['status'],
+			'delete_text'          => $delete_text,
+			'delete_handlers'      => (int) ( $executions['delete-user'] ?? 0 ),
+			'delete_started'       => (int) ( $executions['xnetvn/delete-user'] ?? 0 ),
+			'site_isolated'        => $site_isolated,
+		);
+		return 200 === $r['status']
+			&& in_array( 'xnetvn-create-post', $names, true )
+			&& ! array_intersect( array( 'xnetvn-fixture-read', 'xnetvn-fixture-write', 'xnetvn-fixture-bulk', 'xnetvn-delete-user' ), $names )
+			&& ! array_intersect( array( 'xnetvn-execute-php', 'xnetvn-execute-sql', 'xnetvn-create-api-key', 'xnetvn-read-secret' ), $names )
+			&& true === ( $instrumented['synthetic_registered'] ?? false )
+			&& false === ( $instrumented['forbidden_registered'] ?? true )
+			&& 200 === $delete['status']
+			&& true === ( $delete['body']['result']['isError'] ?? false )
+			&& $delete_text
+			&& 0 === (int) ( $executions['delete-user'] ?? 0 )
+			&& 0 === (int) ( $executions['xnetvn/delete-user'] ?? 0 )
+			&& $site_isolated;
 	}
 );
 
@@ -487,7 +781,7 @@ xnetvn_agent_hub_wp_http_case(
 	}
 );
 
-$xnetvn_agent_hub_wp_management_path    = '/wp-json/xnetvn-agent-hub-wp/v1/keys?per_page=100';
+$xnetvn_agent_hub_wp_management_path    = '/wp-json/xnetvn-agent-hub-wp/v1/keys?per_page=100&user_id=' . (int) $xnetvn_agent_hub_wp_state['users']['owner'];
 $xnetvn_agent_hub_wp_management_headers = array(
 	'Cookie'     => $xnetvn_agent_hub_wp_state['cookie'],
 	'X-WP-Nonce' => $xnetvn_agent_hub_wp_state['nonce'],
@@ -508,7 +802,7 @@ xnetvn_agent_hub_wp_http_case(
 	'NNC-H01',
 	static function () use ( $xnetvn_agent_hub_wp_management_get, $xnetvn_agent_hub_wp_management_path, $xnetvn_agent_hub_wp_management_headers, $xnetvn_agent_hub_wp_state, $xnetvn_agent_hub_wp_management_row, &$xnetvn_agent_hub_wp_management_before ): bool {
 		$r                                     = $xnetvn_agent_hub_wp_management_get( $xnetvn_agent_hub_wp_management_path, $xnetvn_agent_hub_wp_management_headers );
-		$row                                   = $xnetvn_agent_hub_wp_management_row( $r, (string) $xnetvn_agent_hub_wp_state['keys']['admin']['id'] );
+		$row                                   = $xnetvn_agent_hub_wp_management_row( $r, (string) $xnetvn_agent_hub_wp_state['keys']['read']['id'] );
 		$xnetvn_agent_hub_wp_management_before = $row;
 		return 200 === $r['status'] && is_array( $row ) && ! array_key_exists( 'secret', $row );
 	}
@@ -559,7 +853,7 @@ xnetvn_agent_hub_wp_http_case(
 	'NNC-H08',
 	static function () use ( $xnetvn_agent_hub_wp_management_get, $xnetvn_agent_hub_wp_management_path, $xnetvn_agent_hub_wp_management_headers, $xnetvn_agent_hub_wp_state, $xnetvn_agent_hub_wp_management_row, &$xnetvn_agent_hub_wp_management_before ): bool {
 		$r   = $xnetvn_agent_hub_wp_management_get( $xnetvn_agent_hub_wp_management_path, $xnetvn_agent_hub_wp_management_headers );
-		$row = $xnetvn_agent_hub_wp_management_row( $r, (string) $xnetvn_agent_hub_wp_state['keys']['admin']['id'] );
+		$row = $xnetvn_agent_hub_wp_management_row( $r, (string) $xnetvn_agent_hub_wp_state['keys']['read']['id'] );
 		return 200 === $r['status'] && is_array( $row ) && $row === $xnetvn_agent_hub_wp_management_before;
 	}
 );

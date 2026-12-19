@@ -31,11 +31,23 @@ if ( xnetvn_agent_hub_wp_http_fixture_control() && 'unsupported' === ( $_SERVER[
 	add_filter( 'option_active_plugins', static fn( array $plugins ): array => array_values( array_diff( $plugins, array( 'mcp-adapter/mcp-adapter.php' ) ) ) );
 }
 
-$GLOBALS['xnetvn_agent_hub_wp_http_key_lookups'] = 0;
+$GLOBALS['xnetvn_agent_hub_wp_http_key_lookups']      = 0;
+$GLOBALS['xnetvn_agent_hub_wp_http_site_key_lookups'] = 0;
 add_filter(
 	'query',
 	static function ( string $sql ): string {
-		if ( 0 === stripos( ltrim( $sql ), 'SELECT ' ) && str_contains( $sql, 'xnetvn_agent_hub_wp_keys' ) && str_contains( $sql, 'key_id' ) ) {
+		if ( 0 !== stripos( ltrim( $sql ), 'SELECT ' ) ) {
+			return $sql;
+		}
+		// Personal and site credential tables are distinct names; record them separately so one
+		// lookup counter can never be satisfied by the other principal path.
+		if ( str_contains( $sql, 'xnetvn_agent_hub_wp_site_keys' ) ) {
+			if ( str_contains( $sql, 'key_id' ) ) {
+				++$GLOBALS['xnetvn_agent_hub_wp_http_site_key_lookups'];
+			}
+			return $sql;
+		}
+		if ( str_contains( $sql, 'xnetvn_agent_hub_wp_keys' ) && str_contains( $sql, 'key_id' ) ) {
 			++$GLOBALS['xnetvn_agent_hub_wp_http_key_lookups'];
 		}
 		return $sql;
@@ -97,16 +109,39 @@ add_action(
 				);
 			}
 		);
+		add_action(
+			'xnetvn_agent_hub_wp_tool_started',
+			static function ( string $name ): void {
+				$counts          = get_option( 'xnetvn_agent_hub_wp_http_execution_counts', array() );
+				$counts          = is_array( $counts ) ? $counts : array();
+				$counts[ $name ] = (int) ( $counts[ $name ] ?? 0 ) + 1;
+				update_option( 'xnetvn_agent_hub_wp_http_execution_counts', $counts, false );
+			},
+			10,
+			1
+		);
 		add_filter(
 			'rest_post_dispatch',
 			static function ( WP_REST_Response $response, WP_REST_Server $server, WP_REST_Request $http ) use ( $request ): WP_REST_Response {
 				$case = $_SERVER['HTTP_X_XNETVN_TEST_CLIENT'] ?? ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Fixed allowlist and ephemeral control below.
 				if ( '/xnetvn-agent-hub-wp/mcp' === $http->get_route() && xnetvn_agent_hub_wp_http_fixture_control() && in_array( $case, array( 'inspector', 'fastmcp' ), true ) ) {
+					$phase = $_SERVER['HTTP_X_XNETVN_TEST_PHASE'] ?? ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Exact hex-only bound below.
+					$phase = is_string( $phase ) && 1 === preg_match( '/\A[a-f0-9]{32}\z/', $phase ) ? $phase : '';
+					$human = $request->current();
+					$site  = $request->site_current();
+					$data  = $response->get_data();
+					// Recorded evidence states both safe identities: the delegated user principal and
+					// the website principal, never a token, hash or cookie.
 					$evidence          = get_option( 'xnetvn_agent_hub_wp_http_client_denials', array() );
 					$evidence[ $case ] = array(
-						'status'    => $response->get_status(),
-						'revoked'   => \XNetVN\AgentHubWP\Auth\FailureReason::Revoked === $request->failure,
-						'anonymous' => null === $request->context && 0 === get_current_user_id(),
+						'status'       => $response->get_status(),
+						'revoked'      => \XNetVN\AgentHubWP\Auth\FailureReason::Revoked === $request->failure,
+						'anonymous'    => null === $human && 0 === get_current_user_id(),
+						'human_user'   => null === $human ? 0 : $human->user_id,
+						'site_blog'    => null === $site ? 0 : $site->blog_id(),
+						'site_unbound' => null === $site && 0 === get_current_user_id(),
+						'phase'        => $phase,
+						'tool_denied'  => is_array( $data ) && ( true === ( $data['result']['isError'] ?? false ) || is_array( $data['error'] ?? null ) ),
 					);
 					update_option( 'xnetvn_agent_hub_wp_http_client_denials', $evidence, false );
 				}
@@ -117,11 +152,13 @@ add_action(
 		);
 		$factory = new DefinitionFactory();
 		// delete-user squats a reviewed ADMIN name with no real pack yet (D4 deferred) so the fixture passes AbilityDefinition checks without colliding.
+		// Its tier stays at or below the probing key's tier so a risk-tier check can never be the
+		// reason the synthetic probe is denied; only SafeMcpEnvelope may explain it.
 		foreach ( array(
 			'fixture-read'  => RiskTier::Read,
 			'fixture-write' => RiskTier::Write,
 			'fixture-bulk'  => RiskTier::Write,
-			'delete-user'   => RiskTier::Admin,
+			'delete-user'   => RiskTier::Write,
 		) as $name => $tier ) {
 			$properties = 'fixture-bulk' === $name ? array(
 				'items' => array(
@@ -167,7 +204,8 @@ add_action(
 			'rest_pre_dispatch',
 			static function ( mixed $result ) use ( $request ): mixed {
 				if ( xnetvn_agent_hub_wp_http_fixture_control() && '1' === ( $_SERVER['HTTP_X_XNETVN_TEST_NO_CONTEXT'] ?? '' ) ) {
-					$request->context = null;
+					$request->context      = null;
+					$request->site_context = null;
 				}
 				return $result;
 			},
@@ -195,6 +233,7 @@ add_filter(
 			$response->header( 'X-Xnetvn-Test-Fallback-Present', isset( $_SERVER['HTTP_X_XNETVN_API_KEY'] ) ? '1' : '0' );
 			$response->header( 'X-Xnetvn-Test-Cached-Cookie-User', (string) ( $GLOBALS['xnetvn_agent_hub_wp_http_cached_user'] ?? 0 ) );
 			$response->header( 'X-Xnetvn-Test-Key-Lookups', (string) $GLOBALS['xnetvn_agent_hub_wp_http_key_lookups'] );
+			$response->header( 'X-Xnetvn-Test-Site-Key-Lookups', (string) $GLOBALS['xnetvn_agent_hub_wp_http_site_key_lookups'] );
 		}
 		return $response;
 	}
