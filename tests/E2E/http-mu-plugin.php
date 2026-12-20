@@ -26,6 +26,152 @@ function xnetvn_agent_hub_wp_http_fixture_control(): bool {
 	return is_array( $state ) && isset( $state['control'] ) && is_string( $state['control'] ) && is_string( $input ) && hash_equals( $state['control'], $input );
 }
 
+/**
+ * Compare two response structures without depending on associative key order.
+ *
+ * @param mixed $actual Actual value.
+ * @param mixed $expected Expected value.
+ * @return bool
+ */
+function xnetvn_agent_hub_wp_http_fixture_same_shape( mixed $actual, mixed $expected ): bool {
+	if ( is_array( $expected ) ) {
+		if ( ! is_array( $actual ) || count( $actual ) !== count( $expected ) ) {
+			return false;
+		}
+		if ( array_is_list( $expected ) ) {
+			if ( ! array_is_list( $actual ) ) {
+				return false;
+			}
+			foreach ( $expected as $index => $value ) {
+				if ( ! array_key_exists( $index, $actual ) || ! xnetvn_agent_hub_wp_http_fixture_same_shape( $actual[ $index ], $value ) ) {
+					return false;
+				}
+			}
+			return true;
+		}
+		if ( array_is_list( $actual ) ) {
+			return false;
+		}
+		$actual_keys   = array_map( 'strval', array_keys( $actual ) );
+		$expected_keys = array_map( 'strval', array_keys( $expected ) );
+		sort( $actual_keys, SORT_STRING );
+		sort( $expected_keys, SORT_STRING );
+		if ( $actual_keys !== $expected_keys ) {
+			return false;
+		}
+		foreach ( $expected as $key => $value ) {
+			if ( ! array_key_exists( $key, $actual ) || ! xnetvn_agent_hub_wp_http_fixture_same_shape( $actual[ $key ], $value ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+	return $actual === $expected;
+}
+
+/**
+ * Match only the reviewed uniform unavailable result envelope.
+ *
+ * @param mixed $result Candidate JSON-RPC result payload.
+ * @return bool
+ */
+function xnetvn_agent_hub_wp_http_fixture_uniform( mixed $result ): bool {
+	return xnetvn_agent_hub_wp_http_fixture_same_shape( $result, \XNetVN\AgentHubWP\Mcp\ErrorMapper::unavailable() );
+}
+
+/**
+ * Validate one exact bounded denial record shape and value type.
+ *
+ * @param mixed $record Candidate record.
+ * @return bool
+ */
+function xnetvn_agent_hub_wp_http_fixture_valid_record( mixed $record ): bool {
+	if ( ! is_array( $record ) || array_is_list( $record ) ) {
+		return false;
+	}
+	$expected_keys = array(
+		'anonymous',
+		'human_user',
+		'method',
+		'response',
+		'revoked',
+		'site_blog',
+		'site_unbound',
+		'status',
+		'tool',
+	);
+	$actual_keys   = array_map( 'strval', array_keys( $record ) );
+	sort( $actual_keys, SORT_STRING );
+	if ( $actual_keys !== $expected_keys ) {
+		return false;
+	}
+	if ( ! in_array( $record['method'], array( 'tools/call', 'tools/list', 'other' ), true ) || ! is_string( $record['tool'] ) ) {
+		return false;
+	}
+	if ( '' !== $record['tool'] && 1 !== preg_match( '/\A(?:agent_)?xnetvn-(?:delete-user|create-user|get-site-info)\z/', $record['tool'] ) ) {
+		return false;
+	}
+	if ( ! is_int( $record['status'] ) || ! in_array( $record['response'], array( 'uniform_unavailable', 'jsonrpc_error', 'result', 'other' ), true ) ) {
+		return false;
+	}
+	foreach ( array( 'revoked', 'anonymous', 'site_unbound' ) as $key ) {
+		if ( ! is_bool( $record[ $key ] ) ) {
+			return false;
+		}
+	}
+	return is_int( $record['human_user'] ) && is_int( $record['site_blog'] );
+}
+
+/**
+ * Validate the complete append-only denial option before any mutation.
+ *
+ * @param mixed $evidence Existing option value.
+ * @return bool
+ */
+function xnetvn_agent_hub_wp_http_fixture_valid_denials( mixed $evidence ): bool {
+	if ( ! is_array( $evidence ) || array_is_list( $evidence ) ) {
+		return false;
+	}
+	foreach ( $evidence as $client => $bucket ) {
+		if ( ! is_string( $client ) || ! in_array( $client, array( 'inspector', 'fastmcp' ), true ) || ! is_array( $bucket ) || array_is_list( $bucket ) ) {
+			return false;
+		}
+		if ( array( 'overflow', 'phases' ) !== xnetvn_agent_hub_wp_http_fixture_sorted_keys( $bucket ) || ! is_bool( $bucket['overflow'] ) || ! is_array( $bucket['phases'] ) ) {
+			return false;
+		}
+		$phases = $bucket['phases'];
+		if ( ( array_is_list( $phases ) && array() !== $phases ) || count( $phases ) > 64 ) {
+			return false;
+		}
+		foreach ( $phases as $phase => $phase_bucket ) {
+			if ( ! is_string( $phase ) || 1 !== preg_match( '/\A[a-f0-9]{32}\z/', $phase ) || ! is_array( $phase_bucket ) || array_is_list( $phase_bucket ) ) {
+				return false;
+			}
+			if ( array( 'overflow', 'records' ) !== xnetvn_agent_hub_wp_http_fixture_sorted_keys( $phase_bucket ) || ! is_bool( $phase_bucket['overflow'] ) || ! is_array( $phase_bucket['records'] ) || ! array_is_list( $phase_bucket['records'] ) || count( $phase_bucket['records'] ) > 8 ) {
+				return false;
+			}
+			foreach ( $phase_bucket['records'] as $record ) {
+				if ( ! xnetvn_agent_hub_wp_http_fixture_valid_record( $record ) ) {
+					return false;
+				}
+			}
+		}
+	}
+	return true;
+}
+
+/**
+ * Return sorted string keys for exact-shape validation.
+ *
+ * @param array<mixed> $value Associative bucket.
+ * @return array<int,string>
+ */
+function xnetvn_agent_hub_wp_http_fixture_sorted_keys( array $value ): array {
+	$keys = array_map( 'strval', array_keys( $value ) );
+	sort( $keys, SORT_STRING );
+	return $keys;
+}
+
 if ( xnetvn_agent_hub_wp_http_fixture_control() && 'unsupported' === ( $_SERVER['HTTP_X_XNETVN_TEST_ADAPTER'] ?? '' ) ) {
 	define( 'WP_MCP_VERSION', '0.8.0' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Test-only dependency version before ordinary plugins load.
 	add_filter( 'option_active_plugins', static fn( array $plugins ): array => array_values( array_diff( $plugins, array( 'mcp-adapter/mcp-adapter.php' ) ) ) );
@@ -124,27 +270,84 @@ add_action(
 			'rest_post_dispatch',
 			static function ( WP_REST_Response $response, WP_REST_Server $server, WP_REST_Request $http ) use ( $request ): WP_REST_Response {
 				$case = $_SERVER['HTTP_X_XNETVN_TEST_CLIENT'] ?? ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Fixed allowlist and ephemeral control below.
-				if ( '/xnetvn-agent-hub-wp/mcp' === $http->get_route() && xnetvn_agent_hub_wp_http_fixture_control() && in_array( $case, array( 'inspector', 'fastmcp' ), true ) ) {
-					$phase = $_SERVER['HTTP_X_XNETVN_TEST_PHASE'] ?? ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Exact hex-only bound below.
-					$phase = is_string( $phase ) && 1 === preg_match( '/\A[a-f0-9]{32}\z/', $phase ) ? $phase : '';
-					$human = $request->current();
-					$site  = $request->site_current();
-					$data  = $response->get_data();
-					// Recorded evidence states both safe identities: the delegated user principal and
-					// the website principal, never a token, hash or cookie.
-					$evidence          = get_option( 'xnetvn_agent_hub_wp_http_client_denials', array() );
-					$evidence[ $case ] = array(
-						'status'       => $response->get_status(),
-						'revoked'      => \XNetVN\AgentHubWP\Auth\FailureReason::Revoked === $request->failure,
-						'anonymous'    => null === $human && 0 === get_current_user_id(),
-						'human_user'   => null === $human ? 0 : $human->user_id,
-						'site_blog'    => null === $site ? 0 : $site->blog_id(),
-						'site_unbound' => null === $site && 0 === get_current_user_id(),
-						'phase'        => $phase,
-						'tool_denied'  => is_array( $data ) && ( true === ( $data['result']['isError'] ?? false ) || is_array( $data['error'] ?? null ) ),
-					);
-					update_option( 'xnetvn_agent_hub_wp_http_client_denials', $evidence, false );
+				if ( '/xnetvn-agent-hub-wp/mcp' !== $http->get_route() || ! xnetvn_agent_hub_wp_http_fixture_control() || ! is_string( $case ) || ! in_array( $case, array( 'inspector', 'fastmcp' ), true ) ) {
+					return $response;
 				}
+				$phase = $_SERVER['HTTP_X_XNETVN_TEST_PHASE'] ?? ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Exact lowercase hex-only bound below.
+				if ( ! is_string( $phase ) || 1 !== preg_match( '/\A[a-f0-9]{32}\z/', $phase ) ) {
+					return $response;
+				}
+				$body   = json_decode( (string) $http->get_body(), true, 32 );
+				$method = 'other';
+				$tool   = '';
+				if ( is_array( $body ) && is_string( $body['method'] ?? null ) ) {
+					if ( in_array( $body['method'], array( 'tools/call', 'tools/list' ), true ) ) {
+						$method = $body['method'];
+					}
+					$params    = is_array( $body['params'] ?? null ) ? $body['params'] : array();
+					$requested = $params['name'] ?? null;
+					if ( 'tools/call' === $method && is_string( $requested ) && 1 === preg_match( '/\A(?:agent_)?xnetvn-(?:delete-user|create-user|get-site-info)\z/', $requested ) ) {
+						$tool = $requested;
+					}
+				}
+				$data = $response->get_data();
+				$kind = 'other';
+				if ( is_array( $data ) ) {
+					if ( array_key_exists( 'error', $data ) && is_array( $data['error'] ) ) {
+						$kind = 'jsonrpc_error';
+					} elseif ( array_key_exists( 'result', $data ) ) {
+						$kind = xnetvn_agent_hub_wp_http_fixture_uniform( $data['result'] ) ? 'uniform_unavailable' : 'result';
+					}
+				}
+				$human = $request->current();
+				$site  = $request->site_current();
+				// Recorded evidence states both safe identities: the delegated user principal and
+				// the website principal, never a token, hash or cookie.
+				$record   = array(
+					'method'       => $method,
+					'tool'         => $tool,
+					'status'       => (int) $response->get_status(),
+					'response'     => $kind,
+					'revoked'      => \XNetVN\AgentHubWP\Auth\FailureReason::Revoked === $request->failure,
+					'anonymous'    => null === $human && null === $site && 0 === get_current_user_id(),
+					'site_unbound' => null === $site && 0 === get_current_user_id(),
+					'human_user'   => null === $human ? 0 : (int) $human->user_id,
+					'site_blog'    => null === $site ? 0 : (int) $site->blog_id(),
+				);
+				$evidence = get_option( 'xnetvn_agent_hub_wp_http_client_denials', array() );
+				if ( ! is_array( $evidence ) || ( array() !== $evidence && ! xnetvn_agent_hub_wp_http_fixture_valid_denials( $evidence ) ) ) {
+					return $response;
+				}
+				if ( ! isset( $evidence[ $case ] ) ) {
+					$evidence[ $case ] = array(
+						'phases'   => array(),
+						'overflow' => false,
+					);
+				}
+				if ( true === $evidence[ $case ]['overflow'] ) {
+					return $response;
+				}
+				if ( ! array_key_exists( $phase, $evidence[ $case ]['phases'] ) ) {
+					if ( count( $evidence[ $case ]['phases'] ) >= 64 ) {
+						$evidence[ $case ]['overflow'] = true;
+						update_option( 'xnetvn_agent_hub_wp_http_client_denials', $evidence, false );
+						return $response;
+					}
+					$evidence[ $case ]['phases'][ $phase ] = array(
+						'records'  => array(),
+						'overflow' => false,
+					);
+				}
+				if ( true === $evidence[ $case ]['phases'][ $phase ]['overflow'] ) {
+					return $response;
+				}
+				if ( count( $evidence[ $case ]['phases'][ $phase ]['records'] ) >= 8 ) {
+					$evidence[ $case ]['phases'][ $phase ]['overflow'] = true;
+					update_option( 'xnetvn_agent_hub_wp_http_client_denials', $evidence, false );
+					return $response;
+				}
+				$evidence[ $case ]['phases'][ $phase ]['records'][] = $record;
+				update_option( 'xnetvn_agent_hub_wp_http_client_denials', $evidence, false );
 				return $response;
 			},
 			100,
