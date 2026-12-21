@@ -402,50 +402,36 @@ def _select_bucket(raw, client, token, tool=None):
 
 def select_higher_tier(raw, client, token, tool, *, expected_user=None, expected_site_blog=None):
     records, flags = _select_bucket(raw, client, token, tool)
-    tool_records = [
-        record
-        for record in records
-        if record["method"] == "tools/call" and record["tool"] == tool
-    ]
-    if not tool_records:
+    call_records = [record for record in records if record["method"] == "tools/call"]
+    if not call_records:
         raise EvidenceError("wrong_tool", flags=flags, exit_class="not_run")
-    matches = []
-    for record in tool_records:
-        if record["response"] != "uniform_unavailable":
-            continue
-        if record["status"] != 200:
-            continue
-        if record["revoked"] is not False or record["anonymous"] is not False or record["site_unbound"] is not False:
-            continue
-        if expected_user is not None:
-            if not _is_int(expected_user) or expected_user <= 0:
-                raise EvidenceError("principal_evidence_missing", flags=flags, exit_class="not_run")
-            if record["human_user"] != expected_user:
-                continue
-        if expected_site_blog is not None:
-            if not _is_int(expected_site_blog) or expected_site_blog <= 0:
-                raise EvidenceError("principal_evidence_missing", flags=flags, exit_class="not_run")
-            if record["human_user"] != 0 or record["site_blog"] != expected_site_blog:
-                continue
-        matches.append(record)
-    if len(matches) > 1:
+    if len(call_records) > 1:
         raise EvidenceError("duplicate_records", flags=flags, exit_class="not_run")
-    if len(matches) == 1:
-        return matches[0]
-    if any(record["response"] == "jsonrpc_error" for record in tool_records):
+    record = call_records[0]
+    if record["tool"] != tool:
+        raise EvidenceError("wrong_tool", flags=flags, exit_class="not_run")
+    if record["response"] == "jsonrpc_error":
         raise EvidenceError("generic_jsonrpc_error", flags=flags, exit_class="not_run")
-    if any(record["response"] in ("result", "other") for record in tool_records):
+    if record["response"] != "uniform_unavailable":
         raise EvidenceError("server_unavailable_mismatch", flags=flags, exit_class="not_run")
-    if any(
-        record["response"] == "uniform_unavailable"
-        and record["status"] == 200
-        and record["revoked"] is False
-        and record["anonymous"] is False
-        and record["site_unbound"] is False
-        for record in tool_records
+    if (
+        record["status"] != 200
+        or record["revoked"] is not False
+        or record["anonymous"] is not False
+        or record["site_unbound"] is not False
     ):
-        raise EvidenceError("server_identity_mismatch", flags=flags, exit_class="not_run")
-    raise EvidenceError("server_unavailable_mismatch", flags=flags, exit_class="not_run")
+        raise EvidenceError("server_unavailable_mismatch", flags=flags, exit_class="not_run")
+    if expected_user is not None:
+        if not _is_int(expected_user) or expected_user <= 0:
+            raise EvidenceError("principal_evidence_missing", flags=flags, exit_class="not_run")
+        if record["human_user"] != expected_user:
+            raise EvidenceError("server_identity_mismatch", flags=flags, exit_class="not_run")
+    if expected_site_blog is not None:
+        if not _is_int(expected_site_blog) or expected_site_blog <= 0:
+            raise EvidenceError("principal_evidence_missing", flags=flags, exit_class="not_run")
+        if record["human_user"] != 0 or record["site_blog"] != expected_site_blog:
+            raise EvidenceError("server_identity_mismatch", flags=flags, exit_class="not_run")
+    return record
 
 
 def select_revocation(raw, client, token, *, site=False, expected_tool=None):
@@ -1122,6 +1108,7 @@ def _selftest_groups(plugin, root, control):
     tok_limit_records = token(0x18)
     tok_tool_filter = token(0x19)
     tok_wrong_tool_site_revoke = token(0x1A)
+    tok_mixed_conflict = token(0x1B)
     tok_human_probe = fresh_phase_token("inspector_denied_xnetvn-delete-user", control)
     tok_human_revoke = fresh_phase_token("inspector_revoked", control)
     tok_site_revoke = fresh_phase_token("fastmcp_site_revoked", control)
@@ -1193,6 +1180,27 @@ def _selftest_groups(plugin, root, control):
                     tok_dup,
                     call_body("xnetvn-delete-user"),
                     uniform,
+                    human_user=7,
+                    current_user=7,
+                ),
+            ],
+        },
+        {
+            "name": "mixed_conflict_records",
+            "dispatches": [
+                dispatch(
+                    "inspector",
+                    tok_mixed_conflict,
+                    call_body("xnetvn-delete-user"),
+                    uniform,
+                    human_user=7,
+                    current_user=7,
+                ),
+                dispatch(
+                    "inspector",
+                    tok_mixed_conflict,
+                    call_body("xnetvn-delete-user"),
+                    mismatch,
                     human_user=7,
                     current_user=7,
                 ),
@@ -1394,6 +1402,7 @@ def _selftest_groups(plugin, root, control):
         "human_revoke": tok_human_revoke,
         "site_revoke": tok_site_revoke,
         "wrong_tool_site_revoke": tok_wrong_tool_site_revoke,
+        "mixed_conflict": tok_mixed_conflict,
     }
     return payload, tokens
 
@@ -1799,6 +1808,26 @@ def self_test():
                 raw_duplicate,
                 "inspector",
                 tokens["dup"],
+                "xnetvn-delete-user",
+                expected_user=7,
+            ),
+            {"duplicate_records", "server_evidence_ambiguous"},
+        )
+        mixed_raw = groups.get("mixed_conflict_records")
+        mixed_parsed = parse_option(mixed_raw)
+        mixed_records = mixed_parsed["inspector"]["phases"][tokens["mixed_conflict"]]["records"]
+        if (
+            len(mixed_records) != 2
+            or [record["method"] for record in mixed_records] != ["tools/call", "tools/call"]
+            or [record["tool"] for record in mixed_records] != ["xnetvn-delete-user", "xnetvn-delete-user"]
+            or [record["response"] for record in mixed_records] != ["uniform_unavailable", "result"]
+        ):
+            raise AssertionError("mixed conflict fixture")
+        expect_server_error(
+            lambda: select_higher_tier(
+                mixed_raw,
+                "inspector",
+                tokens["mixed_conflict"],
                 "xnetvn-delete-user",
                 expected_user=7,
             ),
