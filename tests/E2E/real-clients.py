@@ -451,10 +451,13 @@ def select_higher_tier(raw, client, token, tool, *, expected_user=None, expected
 def select_revocation(raw, client, token, *, site=False, expected_tool=None):
     records, flags = _select_bucket(raw, client, token, expected_tool)
     if site:
+        if not isinstance(expected_tool, str) or not expected_tool:
+            raise EvidenceError("revocation_unconfirmed", flags=flags, exit_class="not_run")
         matches = [
             record
             for record in records
             if record["method"] == "tools/call"
+            and record["tool"] == expected_tool
             and record["status"] == 401
             and record["site_unbound"] is True
             and record["anonymous"] is True
@@ -1118,6 +1121,7 @@ def _selftest_groups(plugin, root, control):
     tok_other = token(0x17)
     tok_limit_records = token(0x18)
     tok_tool_filter = token(0x19)
+    tok_wrong_tool_site_revoke = token(0x1A)
     tok_human_probe = fresh_phase_token("inspector_denied_xnetvn-delete-user", control)
     tok_human_revoke = fresh_phase_token("inspector_revoked", control)
     tok_site_revoke = fresh_phase_token("fastmcp_site_revoked", control)
@@ -1261,6 +1265,22 @@ def _selftest_groups(plugin, root, control):
             ],
         },
         {
+            "name": "wrong_tool_site_revocation",
+            "dispatches": [
+                dispatch(
+                    "fastmcp",
+                    tok_wrong_tool_site_revoke,
+                    call_body("agent_xnetvn-get-site-info"),
+                    error_data,
+                    status=401,
+                    human_user=None,
+                    site_blog=None,
+                    current_user=0,
+                    revoked=True,
+                )
+            ],
+        },
+        {
             "name": "invalid_phase",
             "dispatches": [
                 dispatch("inspector", None, call_body("xnetvn-delete-user"), uniform, human_user=7, current_user=7),
@@ -1373,6 +1393,7 @@ def _selftest_groups(plugin, root, control):
         "human_probe": tok_human_probe,
         "human_revoke": tok_human_revoke,
         "site_revoke": tok_site_revoke,
+        "wrong_tool_site_revoke": tok_wrong_tool_site_revoke,
     }
     return payload, tokens
 
@@ -1722,6 +1743,27 @@ def self_test():
                 expected_user=7,
             ),
             {"wrong_tool"},
+        )
+        wrong_site = parse_option(groups.get("wrong_tool_site_revocation"))
+        wrong_site_records = wrong_site["fastmcp"]["phases"][tokens["wrong_tool_site_revoke"]]["records"]
+        if (
+            len(wrong_site_records) != 1
+            or wrong_site_records[0]["method"] != "tools/call"
+            or wrong_site_records[0]["tool"] != "agent_xnetvn-get-site-info"
+            or wrong_site_records[0]["status"] != 401
+            or wrong_site_records[0]["site_unbound"] is not True
+            or wrong_site_records[0]["anonymous"] is not True
+        ):
+            raise AssertionError("wrong tool site revocation fixture")
+        expect_server_error(
+            lambda: select_revocation(
+                groups.get("wrong_tool_site_revocation"),
+                "fastmcp",
+                tokens["wrong_tool_site_revoke"],
+                site=True,
+                expected_tool="agent_xnetvn-delete-user",
+            ),
+            {"revocation_unconfirmed"},
         )
         return "wrong_tool"
 
