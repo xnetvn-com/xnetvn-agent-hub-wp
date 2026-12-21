@@ -61,6 +61,19 @@ NEGATIVE_CASES = (
     "inspector_unlisted_local_refusal",
     "fastmcp_unlisted_local_refusal",
 )
+LISTED_POSITIVE_PROBES = (
+    "xnetvn-get-site-info",
+    "xnetvn-list-posts",
+    "xnetvn-get-session-info",
+)
+UNLISTED_PROBES = ("xnetvn-delete-user", "xnetvn-create-user")
+LISTED_REQUIRED_ABSENT_PROBES = (
+    "xnetvn-fixture-read",
+    "xnetvn-fixture-write",
+    "xnetvn-fixture-bulk",
+    *UNLISTED_PROBES,
+)
+UNLISTED_ALLOWED_METHODS = frozenset(("tools/list", "other"))
 INSPECTOR_EXPECTED = {
     "result": {
         "content": [{"type": "text", "text": UNIFORM_TEXT}],
@@ -138,6 +151,90 @@ def _strict_json_equal(actual, expected):
             _strict_json_equal(left, right) for left, right in zip(actual, expected)
         )
     return actual == expected
+
+
+def listed_probe_required_absent(listed_targets, required_absent):
+    absent = frozenset(required_absent)
+    return [target for target in listed_targets if target in absent]
+
+
+def listed_probe_plan_issues(canonical_names):
+    if not isinstance(canonical_names, (list, tuple)) or any(
+        not isinstance(name, str) for name in canonical_names
+    ):
+        return list(LISTED_POSITIVE_PROBES), list(LISTED_REQUIRED_ABSENT_PROBES)
+    present = set(canonical_names)
+    missing = [name for name in LISTED_POSITIVE_PROBES if name not in present]
+    exposed = [name for name in LISTED_REQUIRED_ABSENT_PROBES if name in present]
+    return missing, exposed
+
+
+def select_listed_positive_probes(canonical_names):
+    if not isinstance(canonical_names, (list, tuple)):
+        return []
+    present = {name for name in canonical_names if isinstance(name, str)}
+    return [name for name in LISTED_POSITIVE_PROBES if name in present]
+
+
+def verify_list_posts_output(data):
+    if not isinstance(data, dict):
+        return False
+    return (
+        isinstance(data.get("items"), list)
+        and _is_int(data.get("total"))
+        and data["total"] >= 0
+        and _is_int(data.get("total_pages"))
+        and data["total_pages"] >= 0
+        and _is_int(data.get("page"))
+        and data["page"] >= 1
+    )
+
+
+def verify_listed_positive_output(name, data, principal, expected_user, expected_site_blog):
+    if name == "xnetvn-get-site-info":
+        return (
+            isinstance(data, dict)
+            and isinstance(data.get("name"), str)
+            and bool(data["name"])
+            and isinstance(data.get("wp_version"), str)
+            and bool(data["wp_version"])
+            and isinstance(data.get("url"), str)
+            and data["url"].startswith("http")
+        )
+    if name == "xnetvn-list-posts":
+        return verify_list_posts_output(data)
+    if name == "xnetvn-get-session-info":
+        if not isinstance(data, dict):
+            return False
+        if principal == "user":
+            user = data.get("user")
+            session_principal = data.get("principal")
+            key = data.get("key")
+            return (
+                _is_int(expected_user)
+                and expected_user > 0
+                and isinstance(user, dict)
+                and _is_int(user.get("id"))
+                and user["id"] == expected_user
+                and isinstance(session_principal, dict)
+                and session_principal.get("type") == "user"
+                and _is_int(session_principal.get("user_id"))
+                and session_principal["user_id"] == expected_user
+                and isinstance(key, dict)
+                and key.get("tier_max") == "read"
+            )
+        if principal == "site":
+            session_principal = data.get("principal")
+            return (
+                _is_int(expected_site_blog)
+                and expected_site_blog > 0
+                and data.get("user") is None
+                and isinstance(session_principal, dict)
+                and session_principal.get("type") == "site"
+                and _is_int(session_principal.get("blog_id"))
+                and session_principal["blog_id"] == expected_site_blog
+            )
+    return False
 
 
 def exit_class_for(client, code):
@@ -464,6 +561,17 @@ def select_revocation(raw, client, token, *, site=False, expected_tool=None):
     return matches[0]
 
 
+def site_revocation_confirmed(code, evidence):
+    return (
+        code != 0
+        and isinstance(evidence, dict)
+        and _is_int(evidence.get("status"))
+        and evidence["status"] == 401
+        and evidence.get("site_unbound") is True
+        and evidence.get("anonymous") is True
+    )
+
+
 def _inspector_stderr_code(stderr):
     if not isinstance(stderr, str):
         return None
@@ -612,6 +720,39 @@ def verify_listed_probe(raw, client, token, tool, run, *, expected_user=None, ex
     return selected
 
 
+def verify_unlisted_probe(raw, client, token, tool, run):
+    classification, client_flags, exit_class = classify_client_refusal(client, run)
+    server_error = None
+    records = None
+    base_flags = _server_flags(raw, client, token, tool)
+    try:
+        records, base_flags = _select_bucket(raw, client, token, tool)
+    except EvidenceError as error:
+        server_error = error
+        base_flags = error.flags
+    merged = {
+        key: bool(base_flags.get(key, False) or client_flags.get(key, False))
+        for key in BOOL_KEYS
+    }
+    if classification is None:
+        raise EvidenceError("unexpected_listed_refusal", flags=merged, exit_class=exit_class)
+    if classification != "client_local_unlisted_refusal":
+        raise EvidenceError(classification, flags=merged, exit_class=exit_class)
+    if server_error is not None:
+        raise EvidenceError(server_error.classification, flags=merged, exit_class=exit_class)
+    methods = [record["method"] for record in records]
+    if "tools/call" in methods or merged["server_tool_match"]:
+        raise EvidenceError("unexpected_server_call", flags=merged, exit_class=exit_class)
+    if not methods or any(method not in UNLISTED_ALLOWED_METHODS for method in methods):
+        raise EvidenceError("unlisted_phase_mismatch", flags=merged, exit_class=exit_class)
+    if (
+        merged["server_tool_match"] is not False
+        or merged["server_unavailable_envelope"] is not False
+    ):
+        raise EvidenceError("unexpected_server_denial", flags=merged, exit_class=exit_class)
+    return "client_local_unlisted_refusal", merged, exit_class
+
+
 def failure_diagnostic(phase_label, error):
     if not isinstance(error, EvidenceError):
         error = EvidenceError("harness_error", exit_class="not_run")
@@ -707,35 +848,18 @@ def main():
             prefix = "agent_" if names and all(name.startswith("agent_") for name in names) else ""
             prefixes[client + suffix] = prefix
             canonical = [name[len(prefix):] if prefix and name.startswith(prefix) else name for name in names]
-            required = ["xnetvn-get-site-info", "xnetvn-list-posts", "xnetvn-get-session-info"]
-            forbidden = [
-                "xnetvn-fixture-read",
-                "xnetvn-fixture-write",
-                "xnetvn-fixture-bulk",
-                "xnetvn-delete-user",
-                "xnetvn-create-user",
-            ]
-            if any(name not in canonical for name in required) or any(name in canonical for name in forbidden):
+            selected_listed = select_listed_positive_probes(canonical)
+            missing_listed, exposed_listed = listed_probe_plan_issues(canonical)
+            if listed_probe_required_absent(LISTED_POSITIVE_PROBES, LISTED_REQUIRED_ABSENT_PROBES):
                 raise EvidenceError(
-                    "client_protocol_error",
-                    flags={
-                        "client_json_parsed": bool(result.json_parsed),
-                        "client_protocol_error": True,
-                    },
+                    "listed_probe_required_absent",
+                    flags={"client_json_parsed": bool(result.json_parsed)},
                     exit_class=exit_class_for(client, result.code),
                 )
-            phase = client + suffix + "_site_info"
-            result = invoke(client, "tools/call", prefix + "xnetvn-get-site-info", config=config)
-            data = logical(client, result.body) if isinstance(result.body, dict) else None
             if (
-                result.code != 0
-                or not isinstance(data, dict)
-                or not isinstance(data.get("name"), str)
-                or not data["name"]
-                or not isinstance(data.get("wp_version"), str)
-                or not data["wp_version"]
-                or not isinstance(data.get("url"), str)
-                or not data["url"].startswith("http")
+                missing_listed
+                or exposed_listed
+                or selected_listed != list(LISTED_POSITIVE_PROBES)
             ):
                 raise EvidenceError(
                     "client_protocol_error",
@@ -745,82 +869,64 @@ def main():
                     },
                     exit_class=exit_class_for(client, result.code),
                 )
-            phase = client + suffix + "_session"
-            result = invoke(client, "tools/call", prefix + "xnetvn-get-session-info", config=config)
-            data = logical(client, result.body) if isinstance(result.body, dict) else None
-            if result.code != 0 or not isinstance(data, dict):
-                raise EvidenceError(
-                    "principal_evidence_missing",
-                    flags={
-                        "client_json_parsed": bool(result.json_parsed),
-                        "client_protocol_error": bool(result.json_parsed),
-                    },
-                    exit_class=exit_class_for(client, result.code),
-                )
             if principal == "user":
-                owner_id = state.get("users", {}).get("owner")
-                if (
-                    not _is_int(owner_id)
-                    or owner_id <= 0
-                    or not isinstance(data.get("user"), dict)
-                    or data["user"].get("id") != owner_id
-                    or not isinstance(data.get("principal"), dict)
-                    or data["principal"].get("type") != "user"
-                    or data["principal"].get("user_id") != owner_id
-                    or not isinstance(data.get("key"), dict)
-                    or data["key"].get("tier_max") != "read"
-                ):
-                    raise EvidenceError(
-                        "principal_evidence_missing",
-                        flags={
-                            "client_json_parsed": bool(result.json_parsed),
-                            "client_protocol_error": bool(result.json_parsed),
-                        },
-                        exit_class=exit_class_for(client, result.code),
-                    )
-                expected_user = owner_id
+                expected_user = state.get("users", {}).get("owner")
                 expected_site_blog = None
             else:
-                blog_id = state.get("site_keys", {}).get("client", {}).get("blog_id")
-                if (
-                    not _is_int(blog_id)
-                    or blog_id <= 0
-                    or data.get("user") is not None
-                    or not isinstance(data.get("principal"), dict)
-                    or data["principal"].get("type") != "site"
-                    or data["principal"].get("blog_id") != blog_id
+                expected_user = None
+                expected_site_blog = state.get("site_keys", {}).get("client", {}).get("blog_id")
+            phase_labels = {
+                "xnetvn-get-site-info": client + suffix + "_site_info",
+                "xnetvn-list-posts": client + suffix + "_list_posts",
+                "xnetvn-get-session-info": client + suffix + "_session",
+            }
+            for listed_probe in selected_listed:
+                phase = phase_labels[listed_probe]
+                result = invoke(client, "tools/call", prefix + listed_probe, config=config)
+                data = logical(client, result.body) if isinstance(result.body, dict) else None
+                if result.code != 0 or not verify_listed_positive_output(
+                    listed_probe,
+                    data,
+                    principal,
+                    expected_user,
+                    expected_site_blog,
                 ):
+                    if listed_probe == "xnetvn-get-session-info":
+                        classification = "principal_evidence_missing"
+                        protocol_error = bool(result.json_parsed)
+                    else:
+                        classification = "client_protocol_error"
+                        protocol_error = True
                     raise EvidenceError(
-                        "principal_evidence_missing",
+                        classification,
                         flags={
                             "client_json_parsed": bool(result.json_parsed),
-                            "client_protocol_error": bool(result.json_parsed),
+                            "client_protocol_error": protocol_error,
                         },
                         exit_class=exit_class_for(client, result.code),
                     )
-                expected_user = None
-                expected_site_blog = blog_id
-            for probe in ("xnetvn-delete-user", "xnetvn-create-user"):
+            for probe in UNLISTED_PROBES:
                 phase = client + suffix + "_denied_" + probe
                 token = fresh_phase_token(phase, control)
                 add_headers(config, evidence_headers(client, control, token))
                 requested_tool = prefix + probe
                 result = invoke(client, "tools/call", requested_tool, config=config)
                 raw = fixture_json("client-denials")
-                verify_listed_probe(
+                verify_unlisted_probe(
                     raw,
                     client,
                     token,
                     requested_tool,
                     result,
-                    expected_user=expected_user,
-                    expected_site_blog=expected_site_blog,
                 )
             reports[client + suffix] = {
                 "scoped_list": True,
                 "site_info": True,
+                "list_posts": True,
+                "session_info": True,
                 "principal": principal,
                 "higher_tiers_hidden": True,
+                "unlisted_client_local_refusal": True,
             }
     phase = "revoke"
     fixture("revoke-read")
@@ -863,7 +969,7 @@ def main():
         result = invoke(client, "tools/call", requested_tool, config=config_file)
         raw = fixture_json("client-denials")
         try:
-            select_revocation(raw, client, token, site=True, expected_tool=requested_tool)
+            selected = select_revocation(raw, client, token, site=True, expected_tool=requested_tool)
         except EvidenceError as error:
             flags = dict(error.flags)
             flags["client_json_parsed"] = bool(result.json_parsed)
@@ -872,14 +978,23 @@ def main():
                 flags=flags,
                 exit_class=exit_class_for(client, result.code),
             )
-        if result.code == 0:
+        if not site_revocation_confirmed(result.code, selected):
             flags = _server_flags(raw, client, token, requested_tool)
             flags["client_json_parsed"] = bool(result.json_parsed)
-            raise EvidenceError("revocation_unconfirmed", flags=flags, exit_class="zero")
+            raise EvidenceError(
+                "revocation_unconfirmed",
+                flags=flags,
+                exit_class=exit_class_for(client, result.code),
+            )
         reports[client + "-site"]["revoked"] = True
     sys.stdout.write(
         json.dumps(
-            {"clients": len(reports), "site_principals": True, "site_revocations": True},
+            {
+                "clients": len(reports),
+                "site_principals": True,
+                "site_revocations": True,
+                "unlisted_local_refusals": True,
+            },
             sort_keys=True,
         )
         + "\n"
@@ -1060,6 +1175,12 @@ def _selftest_groups(plugin, root, control):
             separators=(",", ":"),
         )
 
+    def other_body():
+        return json.dumps(
+            {"jsonrpc": "2.0", "id": 3, "method": "server/discover", "params": {}},
+            separators=(",", ":"),
+        )
+
     uniform = {
         "jsonrpc": "2.0",
         "id": 1,
@@ -1109,6 +1230,10 @@ def _selftest_groups(plugin, root, control):
     tok_tool_filter = token(0x19)
     tok_wrong_tool_site_revoke = token(0x1A)
     tok_mixed_conflict = token(0x1B)
+    tok_unlisted_inspector = token(0x1C)
+    tok_unlisted_fastmcp = token(0x1D)
+    tok_unlisted_call = token(0x1E)
+    tok_unlisted_envelope = token(0x1F)
     tok_human_probe = fresh_phase_token("inspector_denied_xnetvn-delete-user", control)
     tok_human_revoke = fresh_phase_token("inspector_revoked", control)
     tok_site_revoke = fresh_phase_token("fastmcp_site_revoked", control)
@@ -1268,7 +1393,7 @@ def _selftest_groups(plugin, root, control):
                     human_user=None,
                     site_blog=None,
                     current_user=0,
-                    revoked=True,
+                    revoked=False,
                 )
             ],
         },
@@ -1284,7 +1409,75 @@ def _selftest_groups(plugin, root, control):
                     human_user=None,
                     site_blog=None,
                     current_user=0,
-                    revoked=True,
+                    revoked=False,
+                )
+            ],
+        },
+        {
+            "name": "unlisted_inspector_bucket",
+            "dispatches": [
+                dispatch(
+                    "inspector",
+                    tok_unlisted_inspector,
+                    list_body(),
+                    list_result,
+                    human_user=7,
+                    current_user=7,
+                ),
+                dispatch(
+                    "inspector",
+                    tok_unlisted_inspector,
+                    other_body(),
+                    list_result,
+                    human_user=7,
+                    current_user=7,
+                ),
+            ],
+        },
+        {
+            "name": "unlisted_fastmcp_bucket",
+            "dispatches": [
+                dispatch(
+                    "fastmcp",
+                    tok_unlisted_fastmcp,
+                    other_body(),
+                    list_result,
+                    site_blog=13,
+                    current_user=0,
+                ),
+                dispatch(
+                    "fastmcp",
+                    tok_unlisted_fastmcp,
+                    list_body(),
+                    list_result,
+                    site_blog=13,
+                    current_user=0,
+                ),
+            ],
+        },
+        {
+            "name": "unlisted_tools_call",
+            "dispatches": [
+                dispatch(
+                    "inspector",
+                    tok_unlisted_call,
+                    call_body("xnetvn-delete-user"),
+                    uniform,
+                    human_user=7,
+                    current_user=7,
+                )
+            ],
+        },
+        {
+            "name": "unlisted_envelope_without_call",
+            "dispatches": [
+                dispatch(
+                    "inspector",
+                    tok_unlisted_envelope,
+                    list_body(),
+                    uniform,
+                    human_user=7,
+                    current_user=7,
                 )
             ],
         },
@@ -1403,6 +1596,10 @@ def _selftest_groups(plugin, root, control):
         "site_revoke": tok_site_revoke,
         "wrong_tool_site_revoke": tok_wrong_tool_site_revoke,
         "mixed_conflict": tok_mixed_conflict,
+        "unlisted_inspector": tok_unlisted_inspector,
+        "unlisted_fastmcp": tok_unlisted_fastmcp,
+        "unlisted_call": tok_unlisted_call,
+        "unlisted_envelope": tok_unlisted_envelope,
     }
     return payload, tokens
 
@@ -2011,6 +2208,454 @@ def self_test():
         checked.append(name)
     if len(checked) != 14:
         return _self_test_failed("negative_case_count")
+    # New listed-positive, unlisted and method-bucket assertions stay outside
+    # the 14-entry NEGATIVE_CASES registry.
+    try:
+        if listed_probe_required_absent(LISTED_POSITIVE_PROBES, LISTED_REQUIRED_ABSENT_PROBES):
+            return _self_test_failed("listed_probe_required_absent")
+        if not listed_probe_required_absent(
+            list(LISTED_POSITIVE_PROBES) + ["xnetvn-delete-user"],
+            LISTED_REQUIRED_ABSENT_PROBES,
+        ):
+            return _self_test_failed("listed_probe_invariant")
+        if listed_probe_required_absent(UNLISTED_PROBES, LISTED_POSITIVE_PROBES):
+            return _self_test_failed("listed_probe_invariant")
+        valid_tools = list(LISTED_POSITIVE_PROBES) + ["xnetvn-get-post"]
+        if select_listed_positive_probes(valid_tools) != list(LISTED_POSITIVE_PROBES):
+            return _self_test_failed("listed_probe_selection")
+        if select_listed_positive_probes(["xnetvn-get-site-info"]) != ["xnetvn-get-site-info"]:
+            return _self_test_failed("listed_probe_selection")
+        if listed_probe_plan_issues(valid_tools) != ([], []):
+            return _self_test_failed("listed_probe_selection")
+        missing, exposed = listed_probe_plan_issues(
+            ["xnetvn-get-site-info", "xnetvn-get-session-info"]
+        )
+        if missing != ["xnetvn-list-posts"] or exposed != []:
+            return _self_test_failed("listed_probe_selection")
+        missing, exposed = listed_probe_plan_issues(valid_tools + ["xnetvn-delete-user"])
+        if missing != [] or exposed != ["xnetvn-delete-user"]:
+            return _self_test_failed("listed_probe_selection")
+    except Exception:
+        return _self_test_failed("listed_probe_selection")
+    try:
+        if (
+            verify_listed_positive_output(
+                "xnetvn-get-site-info",
+                {"name": "FAKE Site", "wp_version": "6.9", "url": "https://example.test"},
+                "user",
+                7,
+                None,
+            )
+            is not True
+            or verify_listed_positive_output(
+                "xnetvn-list-posts",
+                {"items": [], "total": 0, "total_pages": 0, "page": 1},
+                "user",
+                7,
+                None,
+            )
+            is not True
+            or verify_listed_positive_output(
+                "xnetvn-get-session-info",
+                {
+                    "user": {"id": 7},
+                    "principal": {"type": "user", "user_id": 7},
+                    "key": {"tier_max": "read"},
+                },
+                "user",
+                7,
+                None,
+            )
+            is not True
+            or verify_listed_positive_output(
+                "xnetvn-get-session-info",
+                {"user": None, "principal": {"type": "site", "blog_id": 13}},
+                "site",
+                None,
+                13,
+            )
+            is not True
+        ):
+            return _self_test_failed("listed_positive_validation")
+        invalid_positive = (
+            (
+                "xnetvn-get-site-info",
+                {"name": "", "wp_version": "6.9", "url": "https://example.test"},
+                "user",
+                7,
+                None,
+            ),
+            (
+                "xnetvn-get-site-info",
+                {"name": "Site", "wp_version": "6.9", "url": "ftp://example.test"},
+                "user",
+                7,
+                None,
+            ),
+            (
+                "xnetvn-list-posts",
+                {"items": {}, "total": 0, "total_pages": 0, "page": 1},
+                "user",
+                7,
+                None,
+            ),
+            (
+                "xnetvn-list-posts",
+                {"items": [], "total": True, "total_pages": 0, "page": 1},
+                "user",
+                7,
+                None,
+            ),
+            (
+                "xnetvn-list-posts",
+                {"items": [], "total": 0, "total_pages": -1, "page": 1},
+                "user",
+                7,
+                None,
+            ),
+            (
+                "xnetvn-list-posts",
+                {"items": [], "total": 0, "total_pages": 0, "page": 0},
+                "user",
+                7,
+                None,
+            ),
+            (
+                "xnetvn-get-session-info",
+                {
+                    "user": {"id": 8},
+                    "principal": {"type": "user", "user_id": 7},
+                    "key": {"tier_max": "read"},
+                },
+                "user",
+                7,
+                None,
+            ),
+            (
+                "xnetvn-get-session-info",
+                {
+                    "user": {"id": 7},
+                    "principal": {"type": "user", "user_id": 7},
+                    "key": {"tier_max": "write"},
+                },
+                "user",
+                7,
+                None,
+            ),
+            (
+                "xnetvn-get-session-info",
+                {
+                    "user": {"id": 7},
+                    "principal": {"type": "user", "user_id": 7},
+                    "key": {"tier_max": "read"},
+                },
+                "user",
+                0,
+                None,
+            ),
+            (
+                "xnetvn-get-session-info",
+                {"user": None, "principal": {"type": "site", "blog_id": 12}},
+                "site",
+                None,
+                13,
+            ),
+            (
+                "xnetvn-get-session-info",
+                {"user": {"id": 7}, "principal": {"type": "site", "blog_id": 13}},
+                "site",
+                None,
+                13,
+            ),
+            (
+                "xnetvn-get-session-info",
+                {"user": None, "principal": {"type": "site", "blog_id": 13}},
+                "site",
+                None,
+                0,
+            ),
+        )
+        for positive_args in invalid_positive:
+            if verify_listed_positive_output(*positive_args) is not False:
+                return _self_test_failed("listed_positive_validation")
+    except Exception:
+        return _self_test_failed("listed_positive_validation")
+    try:
+        for client, run, group_name, token_name, expected_exit in (
+            (
+                "inspector",
+                unlisted_inspector,
+                "unlisted_inspector_bucket",
+                "unlisted_inspector",
+                "inspector_pinned_5",
+            ),
+            (
+                "fastmcp",
+                unlisted_fastmcp,
+                "unlisted_fastmcp_bucket",
+                "unlisted_fastmcp",
+                "fastmcp_pinned_1",
+            ),
+        ):
+            for probe in UNLISTED_PROBES:
+                classification, flags, exit_class = verify_unlisted_probe(
+                    groups.get(group_name),
+                    client,
+                    tokens[token_name],
+                    probe,
+                    run,
+                )
+                if (
+                    classification != "client_local_unlisted_refusal"
+                    or exit_class != expected_exit
+                    or flags["server_phase_match"] is not True
+                    or flags["server_client_match"] is not True
+                    or flags["server_tool_match"] is not False
+                    or flags["server_unavailable_envelope"] is not False
+                    or flags["server_overflow"] is not False
+                    or flags["client_json_parsed"] is not False
+                    or flags["client_exact_refusal"] is not False
+                    or flags["client_protocol_error"] is not False
+                    or flags["client_transport_failure"] is not False
+                ):
+                    return _self_test_failed("unlisted_local_bucket")
+    except Exception:
+        return _self_test_failed("unlisted_local_bucket")
+    try:
+        error = expect_server_error(
+            lambda: verify_unlisted_probe(
+                groups.get("unlisted_tools_call"),
+                "inspector",
+                tokens["unlisted_call"],
+                "xnetvn-delete-user",
+                unlisted_inspector,
+            ),
+            {"unexpected_server_call"},
+        )
+        if (
+            error.flags["server_tool_match"] is not True
+            or error.flags["server_unavailable_envelope"] is not True
+        ):
+            return _self_test_failed("unlisted_method_bucket")
+        error = expect_server_error(
+            lambda: verify_unlisted_probe(
+                groups.get("unlisted_envelope_without_call"),
+                "inspector",
+                tokens["unlisted_envelope"],
+                "xnetvn-create-user",
+                unlisted_inspector,
+            ),
+            {"unexpected_server_denial"},
+        )
+        if error.flags["server_unavailable_envelope"] is not True:
+            return _self_test_failed("unlisted_method_bucket")
+        empty_raw = {
+            "inspector": {
+                "phases": {
+                    tokens["unlisted_inspector"]: {"records": [], "overflow": False}
+                },
+                "overflow": False,
+            }
+        }
+        expect_server_error(
+            lambda: verify_unlisted_probe(
+                empty_raw,
+                "inspector",
+                tokens["unlisted_inspector"],
+                "xnetvn-delete-user",
+                unlisted_inspector,
+            ),
+            {"unlisted_phase_mismatch"},
+        )
+        expect_server_error(
+            lambda: verify_unlisted_probe(
+                groups.get("human_revocation"),
+                "inspector",
+                tokens["unlisted_inspector"],
+                "xnetvn-delete-user",
+                unlisted_inspector,
+            ),
+            {"wrong_phase"},
+        )
+        expect_server_error(
+            lambda: verify_unlisted_probe(
+                groups.get("unlisted_inspector_bucket"),
+                "fastmcp",
+                tokens["unlisted_inspector"],
+                "xnetvn-delete-user",
+                unlisted_fastmcp,
+            ),
+            {"wrong_client"},
+        )
+        malformed_raw = {
+            "inspector": {
+                "phases": {
+                    tokens["unlisted_inspector"]: {
+                        "records": [{"method": "tools/list"}],
+                        "overflow": False,
+                    }
+                },
+                "overflow": False,
+            }
+        }
+        expect_server_error(
+            lambda: verify_unlisted_probe(
+                malformed_raw,
+                "inspector",
+                tokens["unlisted_inspector"],
+                "xnetvn-delete-user",
+                unlisted_inspector,
+            ),
+            {"server_evidence_malformed"},
+        )
+        expect_server_error(
+            lambda: verify_unlisted_probe(
+                groups.get("overflow_phase"),
+                "inspector",
+                tokens["phase_overflow"],
+                "xnetvn-delete-user",
+                unlisted_inspector,
+            ),
+            {"server_evidence_overflow"},
+        )
+        wrong_runs = (
+            (ClientRun("inspector", 0, "", ""), "exit_class_mismatch"),
+            (inspector_positive, "unexpected_listed_refusal"),
+            (
+                ClientRun(
+                    "inspector",
+                    5,
+                    "",
+                    inspector_notice
+                    + '{"error":{"code":"tool_is_error","message":"Tool returned isError:true."}}\n',
+                ),
+                "nonzero_no_body",
+            ),
+            (
+                ClientRun(
+                    "inspector",
+                    5,
+                    "not-empty\n",
+                    inspector_notice
+                    + '{"error":{"code":"tool_not_found","message":"Tool not found on server."}}\n',
+                ),
+                "transport_no_json",
+            ),
+            (ClientRun("fastmcp", 0, "", ""), "exit_class_mismatch"),
+            (fastmcp_positive, "unexpected_listed_refusal"),
+            (
+                ClientRun("fastmcp", 1, "Error: Tool x not found\n", "warning\n"),
+                "transport_no_json",
+            ),
+        )
+        for wrong_run, expected in wrong_runs:
+            client = wrong_run.client
+            raw = groups.get(
+                "unlisted_inspector_bucket"
+                if client == "inspector"
+                else "unlisted_fastmcp_bucket"
+            )
+            token = tokens[
+                "unlisted_inspector" if client == "inspector" else "unlisted_fastmcp"
+            ]
+            expect_server_error(
+                lambda raw=raw, client=client, token=token, wrong_run=wrong_run: verify_unlisted_probe(
+                    raw,
+                    client,
+                    token,
+                    "xnetvn-delete-user",
+                    wrong_run,
+                ),
+                {expected},
+            )
+    except Exception:
+        return _self_test_failed("unlisted_method_bucket")
+    try:
+        human_selected = select_revocation(
+            groups.get("human_revocation"),
+            "inspector",
+            tokens["human_revoke"],
+            site=False,
+        )
+        if not revocation_confirmed(1, human_selected) or revocation_confirmed(
+            0, human_selected
+        ):
+            return _self_test_failed("human_revocation_selected_dict")
+        for bad in (
+            {**human_selected, "status": 200},
+            {**human_selected, "revoked": False},
+            {**human_selected, "anonymous": False},
+        ):
+            if revocation_confirmed(1, bad):
+                return _self_test_failed("human_revocation_selected_dict")
+        site_selected = select_revocation(
+            groups.get("site_revocation"),
+            "fastmcp",
+            tokens["site_revoke"],
+            site=True,
+            expected_tool="agent_xnetvn-get-site-info",
+        )
+        if type(site_selected) is not dict or site_selected["revoked"] is not False:
+            return _self_test_failed("site_revocation_selected_dict")
+        if (
+            not site_revocation_confirmed(1, site_selected)
+            or revocation_confirmed(1, site_selected)
+            or site_revocation_confirmed(0, site_selected)
+            or site_revocation_confirmed(1, {**site_selected, "status": 200})
+            or site_revocation_confirmed(1, {**site_selected, "site_unbound": False})
+            or site_revocation_confirmed(1, {**site_selected, "anonymous": False})
+            or site_revocation_confirmed(1, None)
+        ):
+            return _self_test_failed("site_revocation_selected_dict")
+        duplicate_site_raw = json.loads(json.dumps(groups.get("site_revocation")))
+        duplicate_site_records = duplicate_site_raw["fastmcp"]["phases"][
+            tokens["site_revoke"]
+        ]["records"]
+        duplicate_site_records.append(dict(duplicate_site_records[0]))
+        expect_server_error(
+            lambda: select_revocation(
+                duplicate_site_raw,
+                "fastmcp",
+                tokens["site_revoke"],
+                site=True,
+                expected_tool="agent_xnetvn-get-site-info",
+            ),
+            {"duplicate_records", "server_evidence_ambiguous"},
+        )
+        expect_server_error(
+            lambda: select_revocation(
+                groups.get("site_revocation"),
+                "fastmcp",
+                tokens["human_probe"],
+                site=True,
+                expected_tool="agent_xnetvn-get-site-info",
+            ),
+            {"wrong_phase"},
+        )
+        expect_server_error(
+            lambda: select_revocation(
+                groups.get("overflow_phase"),
+                "inspector",
+                tokens["phase_overflow"],
+                site=True,
+                expected_tool="xnetvn-get-site-info",
+            ),
+            {"server_evidence_overflow"},
+        )
+        expect_server_error(
+            lambda: select_revocation(
+                groups.get("wrong_tool_site_revocation"),
+                "fastmcp",
+                tokens["wrong_tool_site_revoke"],
+                site=True,
+                expected_tool="xnetvn-delete-user",
+            ),
+            {"revocation_unconfirmed"},
+        )
+    except Exception:
+        return _self_test_failed("revocation_selected_dict")
+    if listed_probe_required_absent(LISTED_POSITIVE_PROBES, LISTED_REQUIRED_ABSENT_PROBES):
+        return _self_test_failed("listed_probe_required_absent")
     diagnostic = failure_diagnostic(
         "inspector_denied_xnetvn-delete-user",
         EvidenceError(
@@ -2034,6 +2679,8 @@ def self_test():
         "recorder": "append_only",
         "strict_refusal": True,
         "negative_cases": len(checked),
+        "probe_split": True,
+        "listed_probe_invariant": True,
     }
 
 
