@@ -10,7 +10,7 @@ const wpEnvRequire = createRequire(require.resolve('@wordpress/env/package.json'
 const yaml = wpEnvRequire('js-yaml');
 const { simpleGit } = wpEnvRequire('simple-git');
 const wpEnvManifest = require('@wordpress/env/package.json');
-if (wpEnvManifest.version !== '12.3.0') {
+if (wpEnvManifest.version !== '12.4.1') {
   throw new Error('Review wp-env compatibility for the newly installed version.');
 }
 
