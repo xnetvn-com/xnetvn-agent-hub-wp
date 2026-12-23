@@ -38,7 +38,7 @@ jobs:
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
           bash bin/check-version-consistency.sh "$version"
-      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.2'
           tools: composer:v2
@@ -63,7 +63,7 @@ jobs:
               exit 1
             fi
           done
-      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           draft: true
           fail_on_unmatched_files: true

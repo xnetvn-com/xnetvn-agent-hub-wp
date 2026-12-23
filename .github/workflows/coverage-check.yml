@@ -87,7 +87,7 @@ jobs:
       - name: Keep the local evidence directory private
         run: chmod -R go-w .local 2>/dev/null || true
       - name: Set up PHP with coverage
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.2'
           tools: composer:v2
@@ -141,7 +141,7 @@ jobs:
       - name: Keep the local evidence directory private
         run: chmod -R go-w .local 2>/dev/null || true
       - name: Set up PHP with coverage
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.2'
           tools: composer:v2
@@ -206,7 +206,7 @@ jobs:
       - name: Keep the local evidence directory private
         run: chmod -R go-w .local 2>/dev/null || true
       - name: Set up PHP and Composer
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.2'
           tools: composer:v2
@@ -329,7 +329,7 @@ jobs:
           persist-credentials: false
       - name: Set up the JSON gate runtime
         if: needs.plan.outputs.docs_only != 'true'
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
         with:
           php-version: '8.2'
           coverage: none
