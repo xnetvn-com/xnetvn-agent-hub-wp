@@ -10,4 +10,4 @@ EC-01 through EC-11 are accepted. Comment state changes, edits, deletions and pu
 
 ## Verification
 
-Implementation is present; complete runtime acceptance and the independent security gate remain open. The CM-01 through CM-77 matrix, both WordPress 6.9/7.1 fixtures and multisite, all N-01 through N-35 regressions, real MCP application behavior and packaged Plugin Check are required before release.
+Implementation is present; complete runtime acceptance and the independent security gate remain open. The CM-01 through CM-77 matrix, both WordPress 6.9/7.1.2 fixtures and multisite, all N-01 through N-35 regressions, real MCP application behavior and packaged Plugin Check are required before release.

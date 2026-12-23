@@ -152,4 +152,4 @@ docs/vi/
 - **[templates/meeting_minutes_template.md](templates/meeting_minutes_template.md):** Mẫu biên bản họp kỹ thuật.
 - **[templates/report_template.md](templates/report_template.md):** Mẫu báo cáo kỹ thuật định kỳ.
 - **[templates/issue_template.md](templates/issue_template.md):** Mẫu phiếu chuẩn.
-- **Phiếu:** phiếu của dự án không nằm trong cây này. Chúng ở kho cục bộ `.local/docs/en/issues/`, bị Git bỏ qua và không vào gói phát hành; liệt kê bằng `issue_tool.py board` và đọc quy tắc lưu trữ tại [standards/issue-storage.md](standards/issue-storage.md).
+- **Phiếu:** phiếu của dự án không nằm trong cây này. Chúng ở kho cục bộ `.local/docs/en/issues/`, bị Git bỏ qua và không vào gói phát hành; liệt kê bằng `issue_tool.py board` của skill `lc-udev-writing-project-issues` (skill agent bên ngoài, không đi kèm kho này) và đọc quy tắc lưu trữ tại [standards/issue-storage.md](standards/issue-storage.md).

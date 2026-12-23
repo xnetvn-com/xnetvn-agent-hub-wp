@@ -108,7 +108,7 @@ curl -sS "$XNETVN_MCP_URL" \
   --data-binary @tools-call.json
 ```
 
-The no-token health check is the same `tools/list` request with the `Authorization` header removed: a 401 proves that the route exists and that the plugin answered; it does not prove that a valid key would be accepted. The same request with the key returning 200 proves that the web server forwards the header. Read the full contract, all five request bodies and the SSE rule in [the connection guide](references/connect.md).
+The no-token health check is the same `tools/list` request with the `Authorization` header removed: a 401 proves that the route exists and that the plugin answered; it does not prove that a valid key would be accepted. The same request with the key returning 200 proves that the web server forwards the header. Read the full contract, the request and notification bodies and the SSE rule in [the connection guide](references/connect.md).
 
 ## Ability model
 
@@ -200,7 +200,7 @@ The full symptom table, the reason vocabulary and the reconciliation procedure a
 
 ## References
 
-- [Connection guide](references/connect.md): endpoint, headers, metadata, the five request bodies, the `curl` commands and the SSE rule.
+- [Connection guide](references/connect.md): endpoint, headers, metadata, the request and notification bodies, the `curl` commands and the SSE rule.
 - [Workflow guide](references/workflows.md): the universal loop and one minimal sequence per group.
 - [Safety contract](references/safety.md): identity, confirmation matrix, bulk caps and reconciliation.
 - [Troubleshooting guide](references/troubleshooting.md): the symptom table and the standalone reconciliation procedure.

@@ -307,7 +307,7 @@ F. Leave the environment clean: `git status` shows no temporary files; no servic
 
 ### Previous project guidance block — kept for the IR06 conflict cross-check
 
-The canonical block above comes from the `docs-vi-build.md` template (the refactor version; the section numbers already match this file: plan Section 10, DoR/DoD Section 14, questions Section 13, report Section 15); it keeps the project's `##` heading level. The base worktree must already contain the approved ticket; never fetch or switch remotes on your own. Do not commit, push or open a PR without explicit authorisation under `AGENTS.md`. The old block below is history only: it does not apply in parallel and is not used for new tickets.
+The canonical block above follows the earlier local ticket template (the refactor version; the section numbers already match this file: plan Section 10, DoR/DoD Section 14, questions Section 13, report Section 15); it keeps the project's `##` heading level. The base worktree must already contain the approved ticket; never fetch or switch remotes on your own. Do not commit, push or open a PR without explicit authorisation under `AGENTS.md`. The old block below is history only: it does not apply in parallel and is not used for new tickets.
 
 **Before step 1 — Accept gate (complete A, B and C in order; if any fails, STOP and do not guess):**
 

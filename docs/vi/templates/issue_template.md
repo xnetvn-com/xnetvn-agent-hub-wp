@@ -107,7 +107,7 @@ _DoR (Definition of Ready) = đủ thông tin để giao việc. DoD (Definition
 
 ### Khối cổng cũ của dự án — lưu để đối chiếu xung đột IR06
 
-Khối chuẩn phía trên lấy từ mẫu chuẩn `docs-vi-build.md`. Khi dùng cho việc chung: "tính năng" nghĩa là kết quả công việc; "AC-NNN" là "Tiêu chí hoàn thành" ở mục 4; báo cáo nằm ở mục 8 thay vì 14; cập nhật tài liệu theo phạm vi mục 4 thay vì mục 9.3. Giới hạn `AGENTS.md` thắng hướng dẫn PR mặc định. Khối cũ dưới đây chỉ lưu lịch sử, không áp song song khi tạo phiếu mới.
+Khối chuẩn phía trên theo mẫu phiếu cục bộ trước đây. Khi dùng cho việc chung: "tính năng" nghĩa là kết quả công việc; "AC-NNN" là "Tiêu chí hoàn thành" ở mục 4; báo cáo nằm ở mục 8 thay vì 14; cập nhật tài liệu theo phạm vi mục 4 thay vì mục 9.3. Giới hạn `AGENTS.md` thắng hướng dẫn PR mặc định. Khối cũ dưới đây chỉ lưu lịch sử, không áp song song khi tạo phiếu mới.
 
 _DoR (Definition of Ready) = đủ thông tin để giao việc. DoD (Definition of Done) = đủ bằng chứng để coi là xong._
 
@@ -214,7 +214,7 @@ F. Để môi trường sạch: `git status` không còn tệp tạm; không đ�
 
 ### Khối hướng dẫn cũ của dự án — lưu để đối chiếu xung đột IR06
 
-Khối chuẩn phía trên lấy từ mẫu chuẩn `docs-vi-build.md`. Ánh xạ cho việc chung: kế hoạch mục 9.1 thành mục 4; DoR/DoD mục 12 thành mục 6; câu hỏi mục 13 thành mục 7; báo cáo thành mục 8. Chỉ test khi phạm vi cho phép, không phát sinh test sản phẩm cho việc tài liệu. Base worktree phải chứa phiếu đã duyệt, không tự fetch/đổi remote. Không commit/push/PR khi thiếu uỷ quyền rõ theo `AGENTS.md`. Khối cũ dưới đây chỉ lưu lịch sử, không dùng cho phiếu mới.
+Khối chuẩn phía trên theo mẫu phiếu cục bộ trước đây. Ánh xạ cho việc chung: kế hoạch mục 9.1 thành mục 4; DoR/DoD mục 12 thành mục 6; câu hỏi mục 13 thành mục 7; báo cáo thành mục 8. Chỉ test khi phạm vi cho phép, không phát sinh test sản phẩm cho việc tài liệu. Base worktree phải chứa phiếu đã duyệt, không tự fetch/đổi remote. Không commit/push/PR khi thiếu uỷ quyền rõ theo `AGENTS.md`. Khối cũ dưới đây chỉ lưu lịch sử, không dùng cho phiếu mới.
 
 **Trước bước 1 — Cổng nhận việc (làm đủ A, B, C theo thứ tự; chưa đạt thì DỪNG, không đoán):**
 

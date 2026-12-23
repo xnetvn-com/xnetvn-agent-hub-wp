@@ -33,7 +33,7 @@
 
 ## 2. Tiêu Chuẩn Unit Testing (PHPUnit + Brain Monkey)
 
-- **Vị trí tệp:** Đặt trong thư mục `tests/Unit/` phản ánh đúng cấu trúc thư mục của `src/` (ví dụ: `src/Auth/KeyGenerator.php` tương ứng với `tests/Unit/Auth/KeyGeneratorTest.php`).
+- **Vị trí tệp:** Đặt trong thư mục `tests/Unit/` phản ánh đúng cấu trúc thư mục của `src/` (ví dụ: `src/Auth/GeneratedKey.php` tương ứng với `tests/Unit/Auth/GeneratedKeyTest.php`).
 - **Đặt tên phương thức test:** Bắt đầu bằng tiền tố `test_should_<ExpectedBehavior>_when_<StateUnderTest>`.
 - **Sử dụng Mocks có trách nhiệm:**
   - Mock các Interface hợp đồng (`src/Contracts/`) bằng Mockery.
