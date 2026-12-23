@@ -539,17 +539,20 @@ def select_revocation(raw, client, token, *, site=False, expected_tool=None):
         matches = [
             record
             for record in records
-            if record["method"] == "tools/call"
-            and record["tool"] == expected_tool
-            and record["status"] == 401
+            if record["status"] == 401
             and record["site_unbound"] is True
             and record["anonymous"] is True
+            and (
+                (record["method"] == "tools/call" and record["tool"] == expected_tool)
+                or (record["method"] == "other" and record["tool"] == "")
+            )
         ]
     else:
         matches = [
             record
             for record in records
-            if record["method"] == "tools/list"
+            if record["method"] in ("tools/list", "other")
+            and record["tool"] == ""
             and record["status"] == 401
             and record["revoked"] is True
             and record["anonymous"] is True
@@ -1237,6 +1240,10 @@ def _selftest_groups(plugin, root, control):
     tok_human_probe = fresh_phase_token("inspector_denied_xnetvn-delete-user", control)
     tok_human_revoke = fresh_phase_token("inspector_revoked", control)
     tok_site_revoke = fresh_phase_token("fastmcp_site_revoked", control)
+    tok_human_handshake_inspector = token(0x20)
+    tok_human_handshake_fastmcp = token(0x21)
+    tok_site_handshake_inspector = token(0x22)
+    tok_site_handshake_fastmcp = token(0x23)
     groups = [
         {
             "name": "no_server_record",
@@ -1388,6 +1395,70 @@ def _selftest_groups(plugin, root, control):
                     "fastmcp",
                     tok_site_revoke,
                     call_body("agent_xnetvn-get-site-info"),
+                    error_data,
+                    status=401,
+                    human_user=None,
+                    site_blog=None,
+                    current_user=0,
+                    revoked=False,
+                )
+            ],
+        },
+        {
+            "name": "human_handshake_inspector_revocation",
+            "dispatches": [
+                dispatch(
+                    "inspector",
+                    tok_human_handshake_inspector,
+                    other_body(),
+                    error_data,
+                    status=401,
+                    human_user=None,
+                    site_blog=None,
+                    current_user=0,
+                    revoked=True,
+                )
+            ],
+        },
+        {
+            "name": "human_handshake_fastmcp_revocation",
+            "dispatches": [
+                dispatch(
+                    "fastmcp",
+                    tok_human_handshake_fastmcp,
+                    other_body(),
+                    error_data,
+                    status=401,
+                    human_user=None,
+                    site_blog=None,
+                    current_user=0,
+                    revoked=True,
+                )
+            ],
+        },
+        {
+            "name": "site_handshake_inspector_revocation",
+            "dispatches": [
+                dispatch(
+                    "inspector",
+                    tok_site_handshake_inspector,
+                    other_body(),
+                    error_data,
+                    status=401,
+                    human_user=None,
+                    site_blog=None,
+                    current_user=0,
+                    revoked=False,
+                )
+            ],
+        },
+        {
+            "name": "site_handshake_fastmcp_revocation",
+            "dispatches": [
+                dispatch(
+                    "fastmcp",
+                    tok_site_handshake_fastmcp,
+                    other_body(),
                     error_data,
                     status=401,
                     human_user=None,
@@ -1594,6 +1665,10 @@ def _selftest_groups(plugin, root, control):
         "human_probe": tok_human_probe,
         "human_revoke": tok_human_revoke,
         "site_revoke": tok_site_revoke,
+        "human_handshake_inspector": tok_human_handshake_inspector,
+        "human_handshake_fastmcp": tok_human_handshake_fastmcp,
+        "site_handshake_inspector": tok_site_handshake_inspector,
+        "site_handshake_fastmcp": tok_site_handshake_fastmcp,
         "wrong_tool_site_revoke": tok_wrong_tool_site_revoke,
         "mixed_conflict": tok_mixed_conflict,
         "unlisted_inspector": tok_unlisted_inspector,
@@ -2654,6 +2729,229 @@ def self_test():
         )
     except Exception:
         return _self_test_failed("revocation_selected_dict")
+    # First-handshake 401 auth-denial transcripts stay outside the 14-entry NEGATIVE_CASES registry.
+    try:
+        handshake_positive = (
+            (
+                "human_handshake_inspector_revocation",
+                "inspector",
+                "human_handshake_inspector",
+                False,
+                True,
+            ),
+            (
+                "human_handshake_fastmcp_revocation",
+                "fastmcp",
+                "human_handshake_fastmcp",
+                False,
+                True,
+            ),
+            (
+                "site_handshake_inspector_revocation",
+                "inspector",
+                "site_handshake_inspector",
+                True,
+                False,
+            ),
+            (
+                "site_handshake_fastmcp_revocation",
+                "fastmcp",
+                "site_handshake_fastmcp",
+                True,
+                False,
+            ),
+        )
+        for group_name, client, token_name, site, revoked in handshake_positive:
+            parsed = parse_option(groups.get(group_name))
+            records = parsed[client]["phases"][tokens[token_name]]["records"]
+            if (
+                len(records) != 1
+                or records[0]["method"] != "other"
+                or records[0]["tool"] != ""
+                or records[0]["status"] != 401
+                or records[0]["anonymous"] is not True
+                or records[0]["revoked"] is not revoked
+            ):
+                return _self_test_failed(group_name)
+            if site:
+                selected = select_revocation(
+                    groups.get(group_name),
+                    client,
+                    tokens[token_name],
+                    site=True,
+                    expected_tool="agent_xnetvn-get-site-info",
+                )
+                if (
+                    type(selected) is not dict
+                    or selected["site_unbound"] is not True
+                    or not site_revocation_confirmed(1, selected)
+                    or site_revocation_confirmed(0, selected)
+                    or revocation_confirmed(1, selected)
+                ):
+                    return _self_test_failed(group_name)
+            else:
+                selected = select_revocation(
+                    groups.get(group_name),
+                    client,
+                    tokens[token_name],
+                    site=False,
+                )
+                if (
+                    type(selected) is not dict
+                    or not revocation_confirmed(1, selected)
+                    or revocation_confirmed(0, selected)
+                ):
+                    return _self_test_failed(group_name)
+
+        def mutated_handshake(group_name, client_name, token_name, **changes):
+            raw = json.loads(json.dumps(groups.get(group_name)))
+            record = raw[client_name]["phases"][tokens[token_name]]["records"][0]
+            record.update(changes)
+            return raw
+
+        for group_name, client_name, token_name in (
+            (
+                "human_handshake_inspector_revocation",
+                "inspector",
+                "human_handshake_inspector",
+            ),
+            (
+                "human_handshake_fastmcp_revocation",
+                "fastmcp",
+                "human_handshake_fastmcp",
+            ),
+        ):
+            for changes in (
+                {"status": 200},
+                {"anonymous": False},
+                {"revoked": False},
+                {"method": "tools/call", "tool": "xnetvn-delete-user"},
+                {"method": "other", "tool": "xnetvn-delete-user"},
+            ):
+                raw = mutated_handshake(group_name, client_name, token_name, **changes)
+                expect_server_error(
+                    lambda raw=raw, client_name=client_name, token_name=token_name: select_revocation(
+                        raw,
+                        client_name,
+                        tokens[token_name],
+                        site=False,
+                    ),
+                    {"revocation_unconfirmed"},
+                )
+            duplicate_raw = json.loads(json.dumps(groups.get(group_name)))
+            duplicate_records = duplicate_raw[client_name]["phases"][tokens[token_name]][
+                "records"
+            ]
+            duplicate_records.append(dict(duplicate_records[0]))
+            expect_server_error(
+                lambda duplicate_raw=duplicate_raw, client_name=client_name, token_name=token_name: select_revocation(
+                    duplicate_raw,
+                    client_name,
+                    tokens[token_name],
+                    site=False,
+                ),
+                {"duplicate_records"},
+            )
+        for group_name, client_name, token_name in (
+            (
+                "site_handshake_inspector_revocation",
+                "inspector",
+                "site_handshake_inspector",
+            ),
+            (
+                "site_handshake_fastmcp_revocation",
+                "fastmcp",
+                "site_handshake_fastmcp",
+            ),
+        ):
+            for changes in (
+                {"status": 200},
+                {"anonymous": False},
+                {"site_unbound": False},
+                {"method": "other", "tool": "agent_xnetvn-get-site-info"},
+                {"method": "tools/call", "tool": "xnetvn-delete-user"},
+            ):
+                raw = mutated_handshake(group_name, client_name, token_name, **changes)
+                expect_server_error(
+                    lambda raw=raw, client_name=client_name, token_name=token_name: select_revocation(
+                        raw,
+                        client_name,
+                        tokens[token_name],
+                        site=True,
+                        expected_tool="agent_xnetvn-get-site-info",
+                    ),
+                    {"revocation_unconfirmed"},
+                )
+            duplicate_raw = json.loads(json.dumps(groups.get(group_name)))
+            duplicate_records = duplicate_raw[client_name]["phases"][tokens[token_name]][
+                "records"
+            ]
+            duplicate_records.append(dict(duplicate_records[0]))
+            expect_server_error(
+                lambda duplicate_raw=duplicate_raw, client_name=client_name, token_name=token_name: select_revocation(
+                    duplicate_raw,
+                    client_name,
+                    tokens[token_name],
+                    site=True,
+                    expected_tool="agent_xnetvn-get-site-info",
+                ),
+                {"duplicate_records"},
+            )
+        expect_server_error(
+            lambda: select_revocation(
+                groups.get("human_handshake_inspector_revocation"),
+                "fastmcp",
+                tokens["human_handshake_inspector"],
+                site=False,
+            ),
+            {"wrong_client"},
+        )
+        expect_server_error(
+            lambda: select_revocation(
+                groups.get("site_handshake_fastmcp_revocation"),
+                "fastmcp",
+                tokens["human_handshake_fastmcp"],
+                site=True,
+                expected_tool="agent_xnetvn-get-site-info",
+            ),
+            {"wrong_phase"},
+        )
+        expect_server_error(
+            lambda: select_revocation(
+                {
+                    "inspector": {
+                        "phases": {
+                            tokens["human_handshake_inspector"]: {
+                                "records": [{"method": "other"}],
+                                "overflow": False,
+                            }
+                        },
+                        "overflow": False,
+                    }
+                },
+                "inspector",
+                tokens["human_handshake_inspector"],
+                site=False,
+            ),
+            {"server_evidence_malformed"},
+        )
+        overflow_raw = json.loads(
+            json.dumps(groups.get("human_handshake_inspector_revocation"))
+        )
+        overflow_raw["inspector"]["phases"][tokens["human_handshake_inspector"]][
+            "overflow"
+        ] = True
+        expect_server_error(
+            lambda: select_revocation(
+                overflow_raw,
+                "inspector",
+                tokens["human_handshake_inspector"],
+                site=False,
+            ),
+            {"server_evidence_overflow"},
+        )
+    except Exception:
+        return _self_test_failed("revocation_handshake")
     if listed_probe_required_absent(LISTED_POSITIVE_PROBES, LISTED_REQUIRED_ABSENT_PROBES):
         return _self_test_failed("listed_probe_required_absent")
     diagnostic = failure_diagnostic(
