@@ -84,34 +84,71 @@ const XNETVN_AGENT_HUB_WP_ROLE_SEO_FORBIDDEN_KEYS = array(
  * Read the command line of the standalone tool.
  *
  * @param array<int,string> $argv Raw arguments.
- * @return array{mode:string,options:array<string,string>}
+ * @return array{mode:string,options:array<string,string>,duplicates:array<int,string>,malformed:string|null}
  */
 function xnetvn_agent_hub_wp_role_seo_acceptance_parse( array $argv ): array {
-	$mode    = isset( $argv[1] ) && is_string( $argv[1] ) ? $argv[1] : '';
-	$options = array();
-	$count   = count( $argv );
+	$mode       = isset( $argv[1] ) && is_string( $argv[1] ) ? $argv[1] : '';
+	$options    = array();
+	$duplicates = array();
+	$count      = count( $argv );
 	for ( $index = 2; $index < $count; $index++ ) {
 		$name = $argv[ $index ];
 		if ( ! is_string( $name ) || ! str_starts_with( $name, '--' ) ) {
 			return array(
-				'mode'    => $mode,
-				'options' => array(),
+				'mode'       => $mode,
+				'options'    => array(),
+				'duplicates' => array(),
+				'malformed'  => null,
 			);
 		}
+		$key   = substr( $name, 2 );
 		$value = $argv[ $index + 1 ] ?? '';
 		if ( ! is_string( $value ) || str_starts_with( $value, '--' ) ) {
 			return array(
-				'mode'    => $mode,
-				'options' => array(),
+				'mode'       => $mode,
+				'options'    => array(),
+				'duplicates' => array(),
+				'malformed'  => $key,
 			);
 		}
-		$options[ substr( $name, 2 ) ] = $value;
+		if ( array_key_exists( $key, $options ) && ! in_array( $key, $duplicates, true ) ) {
+			$duplicates[] = $key;
+		}
+		$options[ $key ] = $value;
 		++$index;
 	}
 	return array(
-		'mode'    => $mode,
-		'options' => $options,
+		'mode'       => $mode,
+		'options'    => $options,
+		'duplicates' => $duplicates,
+		'malformed'  => null,
 	);
+}
+
+/**
+ * Return the canonical declared-phase list for a validated declaration.
+ *
+ * @param mixed $value Candidate manifest declaration or split CLI value.
+ * @return array<int,string>|null Canonical list, or null when invalid.
+ */
+function xnetvn_agent_hub_wp_role_seo_acceptance_canonical_phases( mixed $value ): ?array {
+	if ( array( 'single' ) === $value ) {
+		return array( 'single' );
+	}
+	if ( array( 'single', 'network' ) === $value ) {
+		return array( 'single', 'network' );
+	}
+	return null;
+}
+
+/**
+ * Parse the --phases CSV declaration into its canonical list.
+ *
+ * @param string $value Raw command-line value.
+ * @return array<int,string>|null Canonical list, or null when invalid.
+ */
+function xnetvn_agent_hub_wp_role_seo_acceptance_parse_phases( string $value ): ?array {
+	return xnetvn_agent_hub_wp_role_seo_acceptance_canonical_phases( explode( ',', $value ) );
 }
 
 /**
@@ -2191,12 +2228,24 @@ function xnetvn_agent_hub_wp_role_seo_acceptance_block( string $raw ): array {
 /**
  * Create the owned report root of one campaign and its expected manifest.
  *
- * @param string $campaign Campaign id.
- * @param string $dir      Report directory.
- * @param string $root     Project root of the fingerprint.
+ * @param string      $campaign Campaign id.
+ * @param string      $dir      Report directory.
+ * @param string      $root     Project root of the fingerprint.
+ * @param string|null $phases   Declared phases CSV, or null for both phases.
  * @return array<string,mixed>
  */
-function xnetvn_agent_hub_wp_role_seo_acceptance_prepare( string $campaign, string $dir, string $root ): array {
+function xnetvn_agent_hub_wp_role_seo_acceptance_prepare( string $campaign, string $dir, string $root, ?string $phases = null ): array {
+	$declared_phases = array( 'single', 'network' );
+	if ( null !== $phases ) {
+		$parsed_phases = xnetvn_agent_hub_wp_role_seo_acceptance_parse_phases( $phases );
+		if ( null === $parsed_phases ) {
+			return array(
+				'ok'     => false,
+				'reason' => 'invalid_phases',
+			);
+		}
+		$declared_phases = $parsed_phases;
+	}
 	if ( 1 !== preg_match( XNETVN_AGENT_HUB_WP_ROLE_SEO_CAMPAIGN_PATTERN, $campaign ) ) {
 		return array(
 			'ok'     => false,
@@ -2243,6 +2292,7 @@ function xnetvn_agent_hub_wp_role_seo_acceptance_prepare( string $campaign, stri
 		'coverage'           => xnetvn_agent_hub_wp_role_seo_acceptance_coverage(),
 		'open_gates'         => xnetvn_agent_hub_wp_role_seo_acceptance_open_gates(),
 		'campaign'           => $campaign,
+		'declared_phases'    => $declared_phases,
 		'plan'               => xnetvn_agent_hub_wp_role_seo_acceptance_plan(),
 		'fingerprint'        => $fingerprint['fingerprint'],
 		'fingerprint_files'  => $fingerprint['count'],
@@ -2263,6 +2313,7 @@ function xnetvn_agent_hub_wp_role_seo_acceptance_prepare( string $campaign, stri
 		'ok'                => true,
 		'reason'            => 'unavailable',
 		'campaign'          => $campaign,
+		'declared_phases'   => $declared_phases,
 		'report_dir'        => $absolute,
 		'fingerprint'       => $fingerprint['fingerprint'],
 		'fingerprint_files' => $fingerprint['count'],
@@ -2278,9 +2329,20 @@ function xnetvn_agent_hub_wp_role_seo_acceptance_prepare( string $campaign, stri
  * @param string                              $dir             Report directory.
  * @param array<int,array<string,mixed>>|null $gates_override Gate list of the verifier, null for the list of the code.
  * @param string|null                         $issues_root     Ticket root of the owner lookup, null for the repository root.
+ * @param string|null                         $phases          Declared phases CSV, or null to use the manifest declaration.
  * @return array<string,mixed>
  */
-function xnetvn_agent_hub_wp_role_seo_acceptance_verify( string $campaign, string $dir, ?array $gates_override = null, ?string $issues_root = null ): array {
+function xnetvn_agent_hub_wp_role_seo_acceptance_verify( string $campaign, string $dir, ?array $gates_override = null, ?string $issues_root = null, ?string $phases = null ): array {
+	$cli_phases = null;
+	if ( null !== $phases ) {
+		$cli_phases = xnetvn_agent_hub_wp_role_seo_acceptance_parse_phases( $phases );
+		if ( null === $cli_phases ) {
+			return array(
+				'ok'     => false,
+				'reason' => 'invalid_phases',
+			);
+		}
+	}
 	if ( 1 !== preg_match( XNETVN_AGENT_HUB_WP_ROLE_SEO_CAMPAIGN_PATTERN, $campaign ) ) {
 		return array(
 			'ok'     => false,
@@ -2324,6 +2386,23 @@ function xnetvn_agent_hub_wp_role_seo_acceptance_verify( string $campaign, strin
 			'reason' => 'campaign_mismatch',
 		);
 	}
+	$declared_phases = array( 'single', 'network' );
+	if ( array_key_exists( 'declared_phases', $manifest ) ) {
+		$manifest_phases = xnetvn_agent_hub_wp_role_seo_acceptance_canonical_phases( $manifest['declared_phases'] );
+		if ( null === $manifest_phases ) {
+			return array(
+				'ok'     => false,
+				'reason' => 'invalid_declared_phases',
+			);
+		}
+		$declared_phases = $manifest_phases;
+	}
+	if ( null !== $cli_phases && $cli_phases !== $declared_phases ) {
+		return array(
+			'ok'     => false,
+			'reason' => 'declared_phase_mismatch',
+		);
+	}
 	$problems  = array();
 	$gates     = null !== $gates_override ? $gates_override : xnetvn_agent_hub_wp_role_seo_acceptance_gates();
 	$gate_hits = array();
@@ -2338,9 +2417,9 @@ function xnetvn_agent_hub_wp_role_seo_acceptance_verify( string $campaign, strin
 	$observed_keys = array();
 	$observed_rows = array();
 	$phases        = array();
-	foreach ( array( 'single', 'network' ) as $phase ) {
+	foreach ( $declared_phases as $phase ) {
 		$path = $absolute . '/' . $phase . '.log';
-		$log  = file_get_contents( $path );
+		$log  = is_file( $path ) && is_readable( $path ) ? file_get_contents( $path ) : false;
 		if ( ! is_string( $log ) ) {
 			$problems[] = 'missing_phase_report:' . $phase;
 			continue;
@@ -2447,20 +2526,21 @@ function xnetvn_agent_hub_wp_role_seo_acceptance_verify( string $campaign, strin
 	}
 	$matrix = xnetvn_agent_hub_wp_role_seo_acceptance_matrix( $expected );
 	return array(
-		'ok'          => array() === $problems,
-		'reason'      => array() === $problems ? 'unavailable' : 'verification_failed',
-		'campaign'    => $campaign,
-		'fingerprint' => (string) $manifest['fingerprint'],
-		'expected'    => count( $expected ),
-		'tuples'      => $matrix['total'],
-		'matrix'      => $matrix,
-		'phases'      => $phases,
-		'open_gates'  => array(
+		'ok'              => array() === $problems,
+		'reason'          => array() === $problems ? 'unavailable' : 'verification_failed',
+		'campaign'        => $campaign,
+		'declared_phases' => $declared_phases,
+		'fingerprint'     => (string) $manifest['fingerprint'],
+		'expected'        => count( $expected ),
+		'tuples'          => $matrix['total'],
+		'matrix'          => $matrix,
+		'phases'          => $phases,
+		'open_gates'      => array(
 			'declared' => $gates,
 			'hit'      => $gate_hits,
 		),
-		'scanned'     => $scan['scanned'],
-		'problems'    => $problems,
+		'scanned'         => $scan['scanned'],
+		'problems'        => $problems,
 	);
 }
 
@@ -2560,6 +2640,37 @@ function xnetvn_agent_hub_wp_role_seo_acceptance_selftest_gates( string $owner )
 			'reason'  => 'Synthetic gate of the offline selftest; it never covers a real campaign.',
 		),
 	);
+}
+
+/**
+ * Build one synthetic phase report block for the offline selftest.
+ *
+ * @param array<string,mixed> $report Report payload.
+ * @return string Log content carrying the report block markers.
+ */
+function xnetvn_agent_hub_wp_role_seo_acceptance_selftest_block( array $report ): string {
+	return XNETVN_AGENT_HUB_WP_ROLE_SEO_REPORT_BEGIN . "\n" . json_encode( $report, JSON_UNESCAPED_SLASHES ) . "\n" . XNETVN_AGENT_HUB_WP_ROLE_SEO_REPORT_END . "\n";
+}
+
+/**
+ * Build one synthetic campaign report directory for the offline selftest.
+ *
+ * @param string               $base     Owned scratch base.
+ * @param string               $name     Variant directory name.
+ * @param array<string,mixed>  $manifest Manifest payload.
+ * @param array<string,string> $logs     Phase log blocks keyed by phase.
+ * @return string Absolute report directory.
+ */
+function xnetvn_agent_hub_wp_role_seo_acceptance_selftest_report( string $base, string $name, array $manifest, array $logs ): string {
+	$dir = rtrim( $base, '/' ) . '/' . $name;
+	if ( ! is_dir( $dir ) ) {
+		mkdir( $dir, 0700, true );
+	}
+	file_put_contents( $dir . '/manifest.expected.json', json_encode( $manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+	foreach ( $logs as $phase => $block ) {
+		file_put_contents( $dir . '/' . $phase . '.log', $block );
+	}
+	return $dir;
 }
 
 /**
@@ -2868,6 +2979,175 @@ function xnetvn_agent_hub_wp_role_seo_acceptance_selftest(): array {
 	$bad                                      = xnetvn_agent_hub_wp_role_seo_acceptance_prepare( 'not-a-campaign', $base . '/other', $root );
 	$checks['an-invalid-campaign-is-refused'] = false === ( $bad['ok'] ?? true ) && 'invalid_campaign' === ( $bad['reason'] ?? '' );
 
+	$single_payload = array();
+	$single_read    = xnetvn_agent_hub_wp_role_seo_acceptance_block( $single );
+	if ( $single_read['ok'] ) {
+		$single_payload = $single_read['report'];
+	}
+	$network_raw     = file_get_contents( $report . '/network.log' );
+	$network_block   = is_string( $network_raw ) ? xnetvn_agent_hub_wp_role_seo_acceptance_block( $network_raw ) : array(
+		'ok'     => false,
+		'report' => array(),
+	);
+	$network_payload = $network_block['ok'] ? $network_block['report'] : array();
+	$manifest_raw    = file_get_contents( $report . '/manifest.expected.json' );
+	$manifest_base   = is_string( $manifest_raw ) ? json_decode( $manifest_raw, true ) : null;
+	if ( ! is_array( $manifest_base ) ) {
+		$manifest_base = array();
+	}
+	$existing_keys = array( 'suite', 'coverage', 'open_gates', 'campaign', 'plan', 'fingerprint', 'fingerprint_files', 'fingerprint_source', 'instances', 'matrix', 'registry' );
+
+	$single_dir          = $base . '/report-single';
+	$single_prepared     = xnetvn_agent_hub_wp_role_seo_acceptance_prepare( $campaign, $single_dir, $root, 'single' );
+	$single_manifest_raw = file_get_contents( $single_dir . '/manifest.expected.json' );
+	$single_manifest     = is_string( $single_manifest_raw ) ? json_decode( $single_manifest_raw, true ) : null;
+	if ( ! is_array( $single_manifest ) ) {
+		$single_manifest = array();
+	}
+	file_put_contents( $single_dir . '/single.log', $single );
+	$single_verified                                   = xnetvn_agent_hub_wp_role_seo_acceptance_verify( $campaign, $single_dir );
+	$single_cli                                        = xnetvn_agent_hub_wp_role_seo_acceptance_verify( $campaign, $single_dir, null, null, 'single' );
+	$checks['a-declared-single-phase-campaign-passes'] =
+		true === ( $single_prepared['ok'] ?? false )
+		&& array( 'single' ) === ( $single_prepared['declared_phases'] ?? null )
+		&& array( 'single' ) === ( $single_manifest['declared_phases'] ?? null )
+		&& array() === array_diff( $existing_keys, array_keys( $single_manifest ) )
+		&& true === ( $single_verified['ok'] ?? false )
+		&& array() === ( $single_verified['problems'] ?? array() )
+		&& array( 'single' ) === ( $single_verified['declared_phases'] ?? null )
+		&& isset( $single_verified['phases']['single'] )
+		&& ! isset( $single_verified['phases']['network'] )
+		&& true === ( $single_cli['ok'] ?? false );
+
+	$default_missing_dir                          = xnetvn_agent_hub_wp_role_seo_acceptance_selftest_report( $base, 'report-default-missing-network', $manifest_base, array( 'single' => $single ) );
+	$default_missing                              = xnetvn_agent_hub_wp_role_seo_acceptance_verify( $campaign, $default_missing_dir );
+	$checks['a-default-both-phases-are-required'] =
+		array( 'single', 'network' ) === ( $manifest_base['declared_phases'] ?? null )
+		&& array() === array_diff( $existing_keys, array_keys( $manifest_base ) )
+		&& true === ( $verified['ok'] ?? false )
+		&& false === ( $default_missing['ok'] ?? true )
+		&& in_array( 'missing_phase_report:network', (array) ( $default_missing['problems'] ?? array() ), true )
+		&& array( 'single', 'network' ) === ( $default_missing['declared_phases'] ?? null );
+
+	$invalid_values    = array( '', 'single,single', 'network', 'network,single', 'single,network,extra', 'single, network', 'Single', 'single,', ',single', 'bogus' );
+	$invalid_verify_ok = true;
+	foreach ( $invalid_values as $invalid_value ) {
+		$invalid_result = xnetvn_agent_hub_wp_role_seo_acceptance_verify( $campaign, $report, null, null, $invalid_value );
+		if ( true === ( $invalid_result['ok'] ?? false ) || 'invalid_phases' !== ( $invalid_result['reason'] ?? '' ) ) {
+			$invalid_verify_ok = false;
+		}
+	}
+	$invalid_dir                                      = $base . '/report-invalid-phases';
+	$invalid_prepare                                  = xnetvn_agent_hub_wp_role_seo_acceptance_prepare( $campaign, $invalid_dir, $root, 'single,single' );
+	$parsed_bad                                       = xnetvn_agent_hub_wp_role_seo_acceptance_parse( array( 'role-seo-acceptance.php', 'verify', '--campaign', $campaign, '--phases', '--report-dir', $single_dir ) );
+	$parsed_dup                                       = xnetvn_agent_hub_wp_role_seo_acceptance_parse( array( 'role-seo-acceptance.php', 'prepare', '--campaign', $campaign, '--phases', 'single', '--phases', 'single' ) );
+	$checks['a-invalid-phase-declaration-is-refused'] =
+		$invalid_verify_ok
+		&& false === ( $invalid_prepare['ok'] ?? true )
+		&& 'invalid_phases' === ( $invalid_prepare['reason'] ?? '' )
+		&& ! file_exists( $invalid_dir )
+		&& 'phases' === ( $parsed_bad['malformed'] ?? null )
+		&& in_array( 'phases', (array) ( $parsed_dup['duplicates'] ?? array() ), true );
+
+	$declared_missing_dir                          = xnetvn_agent_hub_wp_role_seo_acceptance_selftest_report( $base, 'report-declared-missing-single', $single_manifest, array( 'network' => (string) $network_raw ) );
+	$declared_missing                              = xnetvn_agent_hub_wp_role_seo_acceptance_verify( $campaign, $declared_missing_dir );
+	$declared_problems                             = (array) ( $declared_missing['problems'] ?? array() );
+	$checks['a-declared-missing-phase-is-refused'] =
+		false === ( $declared_missing['ok'] ?? true )
+		&& in_array( 'missing_phase_report:single', $declared_problems, true )
+		&& ! in_array( 'missing_phase_report:network', $declared_problems, true )
+		&& array( 'single' ) === ( $declared_missing['declared_phases'] ?? null );
+
+	$legacy_manifest = $manifest_base;
+	unset( $legacy_manifest['declared_phases'] );
+	$legacy_dir         = xnetvn_agent_hub_wp_role_seo_acceptance_selftest_report(
+		$base,
+		'report-legacy-both',
+		$legacy_manifest,
+		array(
+			'single'  => $single,
+			'network' => (string) $network_raw,
+		)
+	);
+	$legacy_missing_dir = xnetvn_agent_hub_wp_role_seo_acceptance_selftest_report( $base, 'report-legacy-missing-network', $legacy_manifest, array( 'single' => $single ) );
+	$legacy_verified    = xnetvn_agent_hub_wp_role_seo_acceptance_verify( $campaign, $legacy_dir );
+	$legacy_cli         = xnetvn_agent_hub_wp_role_seo_acceptance_verify( $campaign, $legacy_dir, null, null, 'single,network' );
+	$legacy_missing     = xnetvn_agent_hub_wp_role_seo_acceptance_verify( $campaign, $legacy_missing_dir );
+	$checks['a-legacy-manifest-still-requires-network'] =
+		! array_key_exists( 'declared_phases', $legacy_manifest )
+		&& true === ( $legacy_verified['ok'] ?? false )
+		&& array( 'single', 'network' ) === ( $legacy_verified['declared_phases'] ?? null )
+		&& true === ( $legacy_cli['ok'] ?? false )
+		&& false === ( $legacy_missing['ok'] ?? true )
+		&& in_array( 'missing_phase_report:network', (array) ( $legacy_missing['problems'] ?? array() ), true )
+		&& array( 'single', 'network' ) === ( $legacy_missing['declared_phases'] ?? null );
+
+	$legacy_cli_mismatch                                    = xnetvn_agent_hub_wp_role_seo_acceptance_verify( $campaign, $legacy_dir, null, null, 'single' );
+	$checks['a-legacy-cli-declaration-mismatch-is-refused'] =
+		false === ( $legacy_cli_mismatch['ok'] ?? true )
+		&& 'declared_phase_mismatch' === ( $legacy_cli_mismatch['reason'] ?? '' );
+
+	$single_cli_up                                   = xnetvn_agent_hub_wp_role_seo_acceptance_verify( $campaign, $single_dir, null, null, 'single,network' );
+	$both_cli_down                                   = xnetvn_agent_hub_wp_role_seo_acceptance_verify( $campaign, $report, null, null, 'single' );
+	$checks['a-cli-declaration-mismatch-is-refused'] =
+		false === ( $single_cli_up['ok'] ?? true )
+		&& 'declared_phase_mismatch' === ( $single_cli_up['reason'] ?? '' )
+		&& false === ( $both_cli_down['ok'] ?? true )
+		&& 'declared_phase_mismatch' === ( $both_cli_down['reason'] ?? '' );
+
+	$wrong_campaign_payload                            = $single_payload;
+	$wrong_campaign_payload['campaign']                = 'role-seo-20200101T000000Z';
+	$wrong_campaign_dir                                = xnetvn_agent_hub_wp_role_seo_acceptance_selftest_report( $base, 'report-declared-campaign-mismatch', $single_manifest, array( 'single' => xnetvn_agent_hub_wp_role_seo_acceptance_selftest_block( $wrong_campaign_payload ) ) );
+	$wrong_campaign                                    = xnetvn_agent_hub_wp_role_seo_acceptance_verify( $campaign, $wrong_campaign_dir );
+	$wrong_campaign_problems                           = (array) ( $wrong_campaign['problems'] ?? array() );
+	$checks['a-declared-campaign-mismatch-is-refused'] =
+		false === ( $wrong_campaign['ok'] ?? true )
+		&& in_array( 'campaign_mismatch:single', $wrong_campaign_problems, true )
+		&& ! in_array( 'missing_phase_report:network', $wrong_campaign_problems, true )
+		&& array( 'single' ) === ( $wrong_campaign['declared_phases'] ?? null );
+
+	$wrong_fingerprint_payload                            = $single_payload;
+	$wrong_fingerprint_payload['fingerprint']             = str_repeat( '0', 64 );
+	$wrong_fingerprint_dir                                = xnetvn_agent_hub_wp_role_seo_acceptance_selftest_report( $base, 'report-declared-fingerprint-mismatch', $single_manifest, array( 'single' => xnetvn_agent_hub_wp_role_seo_acceptance_selftest_block( $wrong_fingerprint_payload ) ) );
+	$wrong_fingerprint                                    = xnetvn_agent_hub_wp_role_seo_acceptance_verify( $campaign, $wrong_fingerprint_dir );
+	$wrong_fingerprint_problems                           = (array) ( $wrong_fingerprint['problems'] ?? array() );
+	$checks['a-declared-fingerprint-mismatch-is-refused'] =
+		false === ( $wrong_fingerprint['ok'] ?? true )
+		&& in_array( 'fingerprint_mismatch:single', $wrong_fingerprint_problems, true )
+		&& ! in_array( 'missing_phase_report:network', $wrong_fingerprint_problems, true )
+		&& array( 'single' ) === ( $wrong_fingerprint['declared_phases'] ?? null );
+
+	$corrupt_declarations = array(
+		null,
+		'single',
+		array(),
+		array( 'network' ),
+		array( 'network', 'single' ),
+		array( 'single', 'single' ),
+		array( 'single', 'network', 'extra' ),
+		array( 'single', 1 ),
+		1,
+		false,
+	);
+	$corrupt_ok           = true;
+	foreach ( $corrupt_declarations as $index => $corrupt_value ) {
+		$corrupt_manifest                    = $manifest_base;
+		$corrupt_manifest['declared_phases'] = $corrupt_value;
+		$corrupt_dir                         = xnetvn_agent_hub_wp_role_seo_acceptance_selftest_report( $base, 'report-corrupt-' . $index, $corrupt_manifest, array( 'single' => $single ) );
+		$corrupt_result                      = xnetvn_agent_hub_wp_role_seo_acceptance_verify( $campaign, $corrupt_dir );
+		if ( true === ( $corrupt_result['ok'] ?? false ) || 'invalid_declared_phases' !== ( $corrupt_result['reason'] ?? '' ) ) {
+			$corrupt_ok = false;
+		}
+	}
+	$malformed_dir = $base . '/report-malformed-manifest';
+	mkdir( $malformed_dir, 0700, true );
+	file_put_contents( $malformed_dir . '/manifest.expected.json', '{not json' );
+	$malformed_manifest                         = xnetvn_agent_hub_wp_role_seo_acceptance_verify( $campaign, $malformed_dir );
+	$checks['a-corrupt-declaration-is-refused'] =
+		$corrupt_ok
+		&& false === ( $malformed_manifest['ok'] ?? true )
+		&& 'malformed_manifest' === ( $malformed_manifest['reason'] ?? '' );
+
 	foreach ( array( $base ) as $cleanup ) {
 		if ( is_dir( $cleanup ) ) {
 			xnetvn_agent_hub_wp_role_seo_acceptance_remove( $cleanup );
@@ -2925,6 +3205,12 @@ function xnetvn_agent_hub_wp_role_seo_acceptance_main( array $argv ): void {
 	$mode    = $parsed['mode'];
 	$options = $parsed['options'];
 	$root    = dirname( __DIR__, 2 );
+
+	$phases_argument = $options['phases'] ?? null;
+	$phases_invalid  = 'phases' === $parsed['malformed'] || in_array( 'phases', $parsed['duplicates'], true );
+	if ( ! $phases_invalid && null !== $phases_argument && null === xnetvn_agent_hub_wp_role_seo_acceptance_parse_phases( (string) $phases_argument ) ) {
+		$phases_invalid = true;
+	}
 	switch ( $mode ) {
 		case 'selftest':
 			$selftest = xnetvn_agent_hub_wp_role_seo_acceptance_selftest();
@@ -2953,7 +3239,23 @@ function xnetvn_agent_hub_wp_role_seo_acceptance_main( array $argv ): void {
 		case 'prepare':
 			$campaign = $options['campaign'] ?? '';
 			$dir      = $options['report-dir'] ?? '';
-			$prepared = xnetvn_agent_hub_wp_role_seo_acceptance_prepare( $campaign, $dir, $root );
+			if ( $phases_invalid ) {
+				xnetvn_agent_hub_wp_role_seo_acceptance_emit(
+					array(
+						'suite'    => 'role-seo-acceptance-prepare',
+						'ok'       => false,
+						'reason'   => 'invalid_phases',
+						'campaign' => $campaign,
+						'details'  => array(
+							'ok'     => false,
+							'reason' => 'invalid_phases',
+						),
+					),
+					2
+				);
+				return;
+			}
+			$prepared = xnetvn_agent_hub_wp_role_seo_acceptance_prepare( $campaign, $dir, $root, $phases_argument );
 			xnetvn_agent_hub_wp_role_seo_acceptance_emit(
 				array(
 					'suite'    => 'role-seo-acceptance-prepare',
@@ -2968,7 +3270,24 @@ function xnetvn_agent_hub_wp_role_seo_acceptance_main( array $argv ): void {
 		case 'verify':
 			$campaign = $options['campaign'] ?? '';
 			$dir      = $options['report-dir'] ?? '';
-			$verified = xnetvn_agent_hub_wp_role_seo_acceptance_verify( $campaign, $dir );
+			if ( $phases_invalid ) {
+				xnetvn_agent_hub_wp_role_seo_acceptance_emit(
+					array(
+						'suite'    => 'role-seo-acceptance-verify',
+						'ok'       => false,
+						'reason'   => 'invalid_phases',
+						'campaign' => $campaign,
+						'details'  => array(
+							'ok'     => false,
+							'reason' => 'invalid_phases',
+						),
+					),
+					2
+				);
+				return;
+			}
+			$verified = xnetvn_agent_hub_wp_role_seo_acceptance_verify( $campaign, $dir, null, null, $phases_argument );
+			$status   = ( $verified['ok'] ?? false ) ? 0 : ( 'invalid_phases' === (string) ( $verified['reason'] ?? '' ) ? 2 : 1 );
 			xnetvn_agent_hub_wp_role_seo_acceptance_emit(
 				array(
 					'suite'    => 'role-seo-acceptance-verify',
@@ -2977,7 +3296,7 @@ function xnetvn_agent_hub_wp_role_seo_acceptance_main( array $argv ): void {
 					'campaign' => $campaign,
 					'details'  => $verified,
 				),
-				( $verified['ok'] ?? false ) ? 0 : 1
+				$status
 			);
 			return;
 		case 'phase':

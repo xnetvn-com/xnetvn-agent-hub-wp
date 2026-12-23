@@ -10,7 +10,7 @@
 - **PHP:** Phiên bản tối thiểu **PHP 8.2** (Khuyến nghị PHP 8.3 trở lên).
   - Yêu cầu các extension PHP bắt buộc: `mysqli`, `json`, `hash`, `pcre`, `openssl`, `mbstring`.
   - Bộ kiểm tra môi trường chạy ban đầu (`Bootstrap`) hỗ trợ từ cú pháp PHP 7.2 trở lên để đưa ra thông báo lỗi rõ ràng nếu môi trường hosting chưa đạt PHP 8.2.
-- **WordPress:** Phiên bản tối thiểu **WordPress 6.9** (Tương thích và đã kiểm thử trên WordPress 7.1.2).
+- **WordPress:** Phiên bản tối thiểu **WordPress 6.9** (Tương thích và đã kiểm thử trên WordPress 7.2).
 - **Cơ Sở Dữ Liệu:**
   - MySQL 8.0 trở lên hoặc MariaDB 10.6 trở lên.
   - Bộ máy lưu trữ **InnoDB** là bắt buộc để hỗ trợ giao dịch khóa mức hàng nguyên tử (Atomic row-level locking cho tác vụ xoay vòng khóa API).

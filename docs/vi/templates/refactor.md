@@ -307,7 +307,7 @@ F. Để môi trường sạch: `git status` không còn tệp tạm; không đ�
 
 ### Khối hướng dẫn cũ của dự án — lưu để đối chiếu xung đột IR06
 
-Khối chuẩn phía trên lấy từ mẫu chuẩn `docs-vi-build.md` (bản refactor; số mục đã khớp mẫu này: kế hoạch mục 10, DoR/DoD mục 14, câu hỏi mục 13, báo cáo mục 15); giữ cấp tiêu đề `##` của dự án. Base worktree phải chứa phiếu đã duyệt, không tự fetch/đổi remote. Không commit/push/PR khi thiếu uỷ quyền rõ theo `AGENTS.md`. Khối cũ dưới đây chỉ lưu lịch sử, không áp song song và không dùng cho phiếu mới.
+Khối chuẩn phía trên theo mẫu phiếu cục bộ trước đây (bản refactor; số mục đã khớp mẫu này: kế hoạch mục 10, DoR/DoD mục 14, câu hỏi mục 13, báo cáo mục 15); giữ cấp tiêu đề `##` của dự án. Base worktree phải chứa phiếu đã duyệt, không tự fetch/đổi remote. Không commit/push/PR khi thiếu uỷ quyền rõ theo `AGENTS.md`. Khối cũ dưới đây chỉ lưu lịch sử, không áp song song và không dùng cho phiếu mới.
 
 **Trước bước 1 — Cổng nhận việc (làm đủ A, B, C theo thứ tự; chưa đạt thì DỪNG, không đoán):**
 

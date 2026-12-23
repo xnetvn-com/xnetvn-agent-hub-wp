@@ -194,8 +194,8 @@ if ( $xnetvn_agent_hub_wp_meta['target'] !== $xnetvn_agent_hub_wp_site || $xnetv
 	echo "Role SEO fixture marker mismatch; reconcile before running the matrix.\n";
 	exit( 2 );
 }
-$xnetvn_agent_hub_wp_client  = new McpClient( 'https://' . $xnetvn_agent_hub_wp_host, array( $xnetvn_agent_hub_wp_host ), true );
-$xnetvn_agent_hub_wp_harness = new RoleSeoHarness(
+$xnetvn_agent_hub_wp_client           = new McpClient( 'https://' . $xnetvn_agent_hub_wp_host, array( $xnetvn_agent_hub_wp_host ), true );
+$xnetvn_agent_hub_wp_harness          = new RoleSeoHarness(
 	array(
 		'target'        => $xnetvn_agent_hub_wp_site,
 		'blog'          => (int) $xnetvn_agent_hub_wp_blog,
@@ -206,8 +206,65 @@ $xnetvn_agent_hub_wp_harness = new RoleSeoHarness(
 	$xnetvn_agent_hub_wp_client,
 	$xnetvn_agent_hub_wp_ledger
 );
-$xnetvn_agent_hub_wp_plan    = xnetvn_agent_hub_wp_role_seo_actor_plan();
-$xnetvn_agent_hub_wp_failed  = false;
+$xnetvn_agent_hub_wp_plan             = xnetvn_agent_hub_wp_role_seo_actor_plan();
+$xnetvn_agent_hub_wp_failed           = false;
+$xnetvn_agent_hub_wp_protected_reason = 'protected_account';
+
+/**
+ * Require the exact REST 403 body of a protected-account denial.
+ *
+ * @param array<string,mixed> $response Decoded MCP response.
+ * @return bool
+ */
+$xnetvn_agent_hub_wp_protected_denied = static function ( array $response ): bool {
+	if ( 403 !== ( $response['status'] ?? 0 ) ) {
+		return false;
+	}
+	$body = $response['body'] ?? null;
+	$data = is_array( $body ) ? ( $body['data'] ?? null ) : null;
+	return is_array( $body ) && 3 === count( $body )
+		&& 'xnetvn_agent_hub_wp_forbidden' === ( $body['code'] ?? null )
+		&& 'Access is unavailable.' === ( $body['message'] ?? null )
+		&& is_array( $data ) && 1 === count( $data ) && 403 === ( $data['status'] ?? null );
+};
+
+/**
+ * Run one fixed owned fixture action and decode its safe report.
+ *
+ * @param string $site Target site.
+ * @param string $run_id Run id.
+ * @param string ...$argv Fixed action arguments.
+ * @return array<string,mixed>
+ * @throws \RuntimeException For a failed fixture control.
+ */
+$xnetvn_agent_hub_wp_fixture_action = static function ( string $site, string $run_id, string ...$argv ): array {
+	$allowed_actions = array( 'protected-account' );
+	if ( 1 !== count( $argv ) || ! in_array( $argv[0], $allowed_actions, true ) ) {
+		throw new \RuntimeException( 'Invalid fixture action.' );
+	}
+	$command = 'bash /work/infra/remote/run-wp.sh ' . escapeshellarg( $site ) . ' --url=' . escapeshellarg( 'https://' . getenv( 'wp71' === $site ? 'RTL_ALIAS_WP71' : 'RTL_ALIAS_WP69' ) ) . ' eval-file /work/tests/E2E/role-seo-fixture.php ' . escapeshellarg( $argv[0] ) . ' --use-include';
+	// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- Fixed owned fixture read-only action with no credential arguments.
+	exec( $command, $output, $status );
+	if ( 0 !== $status ) {
+		throw new \RuntimeException( 'Fixture action failed.' );
+	}
+	$decoded = json_decode( implode( "\n", $output ), true, 32 );
+	if ( ! is_array( $decoded ) ) {
+		throw new \RuntimeException( 'Fixture action unreadable.' );
+	}
+	return $decoded;
+};
+
+try {
+	$xnetvn_agent_hub_wp_protected_probe = $xnetvn_agent_hub_wp_fixture_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'protected-account' );
+	if ( 3 !== count( $xnetvn_agent_hub_wp_protected_probe ) || ! isset( $xnetvn_agent_hub_wp_protected_probe['allowed'], $xnetvn_agent_hub_wp_protected_probe['reason'], $xnetvn_agent_hub_wp_protected_probe['matrix_reason'] ) || false !== $xnetvn_agent_hub_wp_protected_probe['allowed'] || 'delegation_protected_account' !== $xnetvn_agent_hub_wp_protected_probe['reason'] || $xnetvn_agent_hub_wp_protected_reason !== $xnetvn_agent_hub_wp_protected_probe['matrix_reason'] ) {
+		throw new \RuntimeException( 'Protected-account probe mismatch.' );
+	}
+} catch ( \Throwable ) {
+	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed CLI-only diagnostic without request values.
+	echo "Role SEO protected-account probe unavailable.\n";
+	exit( 1 );
+}
 
 /**
  * Time one matrix-owned check.
@@ -259,14 +316,18 @@ $xnetvn_agent_hub_wp_ok = $xnetvn_agent_hub_wp_time(
 xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'FX-02', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
 $xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 
-// FX-03: per-actor session identity; subscribers and banned stay at HTTP 403.
+// FX-03: per-actor session identity; admin expects the protected-account
+// denial, while subscribers and banned stay at HTTP 403.
 foreach ( $xnetvn_agent_hub_wp_plan as $xnetvn_agent_hub_wp_alias => $xnetvn_agent_hub_wp_expect ) {
 	$xnetvn_agent_hub_wp_case = 'FX-03-' . str_replace( '_', '-', $xnetvn_agent_hub_wp_alias );
 	$xnetvn_agent_hub_wp_ok   = $xnetvn_agent_hub_wp_time(
 		$xnetvn_agent_hub_wp_timings,
 		$xnetvn_agent_hub_wp_case,
-		static function () use ( $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_ledger, $xnetvn_agent_hub_wp_alias, $xnetvn_agent_hub_wp_expect ): bool {
+		static function () use ( $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_ledger, $xnetvn_agent_hub_wp_alias, $xnetvn_agent_hub_wp_expect, $xnetvn_agent_hub_wp_protected_denied ): bool {
 			$response = $xnetvn_agent_hub_wp_harness->call( $xnetvn_agent_hub_wp_alias, 'get-session-info', array() );
+			if ( 'admin' === $xnetvn_agent_hub_wp_alias ) {
+				return $xnetvn_agent_hub_wp_protected_denied( $response );
+			}
 			if ( in_array( $xnetvn_agent_hub_wp_alias, array( 'subscriber', 'banned' ), true ) ) {
 				return 403 === ( $response['status'] ?? 0 );
 			}
@@ -291,7 +352,7 @@ foreach ( $xnetvn_agent_hub_wp_plan as $xnetvn_agent_hub_wp_alias => $xnetvn_age
 			return ( $key['tier_max'] ?? '' ) === $xnetvn_agent_hub_wp_expect['tier'];
 		}
 	);
-	xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_case, $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
+	xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_case, $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? ( 'admin' === $xnetvn_agent_hub_wp_alias ? $xnetvn_agent_hub_wp_protected_reason : 'unavailable' ) : 'internal_error' );
 	$xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 }
 $xnetvn_agent_hub_wp_ok = $xnetvn_agent_hub_wp_time(

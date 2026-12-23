@@ -33,7 +33,7 @@
 
 ## 2. Unit Testing Standards (PHPUnit + Brain Monkey)
 
-- **File location:** Place files in `tests/Unit/`, mirroring the `src/` directory structure (e.g. `src/Auth/KeyGenerator.php` corresponds to `tests/Unit/Auth/KeyGeneratorTest.php`).
+- **File location:** Place files in `tests/Unit/`, mirroring the `src/` directory structure (e.g. `src/Auth/GeneratedKey.php` corresponds to `tests/Unit/Auth/GeneratedKeyTest.php`).
 - **Test method naming:** Start with `test_should_<ExpectedBehavior>_when_<StateUnderTest>`.
 - **Use Mocks Responsibly:**
   - Mock contract Interfaces (`src/Contracts/`) using Mockery.

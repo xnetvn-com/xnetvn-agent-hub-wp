@@ -68,7 +68,7 @@ composer check
 
 ### 2.3 Disposable WordPress for Integration Tests
 
-Services, databases, websites, browsers and E2E work run through **remote-test-lab** (shared owned lab at `192.168.2.215`). Local linters and service-free unit tests stay local. The approved remote toolbox uses WordPress 6.9 by default; `composer test:integration -- 7.1.2` selects the current-stable fixture.
+Services, databases, websites, browsers and E2E work run through **remote-test-lab** (shared owned lab at `192.168.2.215`). Local linters and service-free unit tests stay local. The approved remote toolbox uses WordPress 6.9 by default; `composer test:integration -- 7.1.2` selects the WordPress 7.1.2 compatibility fixture (the label names the fixture, not the lab site's current patch).
 
 ```bash
 npm run env:start              # Start disposable WordPress 6.9
@@ -162,9 +162,9 @@ Coverage expectations:
 
 ## 6. Security Invariants
 
-The following invariants are enforced in code review and CI. They come from the project [`AGENTS.md`](AGENTS.md) and are non-negotiable.
+The following invariants are enforced in code review and CI. They come from the project `AGENTS.md` and are non-negotiable.
 
-The authoritative invariants are in [`AGENTS.md`](AGENTS.md). Use the complete current list there together with [architecture/overview.md](docs/en/architecture/overview.md); abbreviated descriptions elsewhere do not replace those requirements.
+The authoritative invariants are in `AGENTS.md`. Use the complete current list there together with [architecture/overview.md](docs/en/architecture/overview.md); abbreviated descriptions elsewhere do not replace those requirements.
 
 Security-sensitive changes require:
 

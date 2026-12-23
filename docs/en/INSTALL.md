@@ -10,7 +10,7 @@
 - **PHP:** Minimum **PHP 8.2** (PHP 8.3 or later recommended).
   - Required PHP extensions: `mysqli`, `json`, `hash`, `pcre`, `openssl`, `mbstring`.
   - The initial runtime environment checker (`Bootstrap`) supports PHP 7.2 syntax and later to provide clear error messages when hosting does not meet PHP 8.2 requirements.
-- **WordPress:** Minimum **WordPress 6.9** (compatible with and tested on WordPress 7.1.2).
+- **WordPress:** Minimum **WordPress 6.9** (compatible with and tested on WordPress 7.2).
 - **Database:**
   - MySQL 8.0 or later, or MariaDB 10.6 or later.
   - The **InnoDB** storage engine is required for atomic row-level locking transactions (for API key rotation).

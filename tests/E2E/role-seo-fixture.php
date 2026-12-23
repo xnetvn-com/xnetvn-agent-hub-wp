@@ -19,6 +19,7 @@ if ( ! defined( 'WP_CLI' ) || ! WP_CLI || '1' !== getenv( 'XNETVN_RTL' ) || ! in
 use XNetVN\AgentHubWP\Abilities\Packs\Users\BanSnapshot;
 use XNetVN\AgentHubWP\Abilities\Packs\Users\RoleGuard;
 use XNetVN\AgentHubWP\Auth\Capabilities;
+use XNetVN\AgentHubWP\Auth\DelegationEligibility;
 use XNetVN\AgentHubWP\Auth\KeyGenerator;
 use XNetVN\AgentHubWP\Auth\PepperStore;
 use XNetVN\AgentHubWP\Domain\RiskTier;
@@ -31,7 +32,7 @@ use XNetVN\AgentHubWP\Support\Json;
 // phpcs:disable WordPress.WP.AlternativeFunctions -- Root-only test fixture files require definite POSIX permissions, not an interactive filesystem transport.
 
 $xnetvn_agent_hub_wp_role_seo_action = $args[0] ?? 'seed';
-if ( ! in_array( $xnetvn_agent_hub_wp_role_seo_action, array( 'seed', 'verify', 'snapshot', 'restore', 'reconcile', 'counts', 'cleanup', 'role-swap', 'site-variant', 'key-temp', 'key-drop', 'cookie', 'content-digest', 'ban-verify', 'ban-reset', 'timezone', 'cron-due', 'cron-drift', 'lifecycle-fault', 'stability-barrier', 'stability-probe' ), true ) ) {
+if ( ! in_array( $xnetvn_agent_hub_wp_role_seo_action, array( 'seed', 'verify', 'snapshot', 'restore', 'reconcile', 'counts', 'cleanup', 'role-swap', 'site-variant', 'key-temp', 'key-drop', 'cookie', 'content-digest', 'ban-verify', 'ban-reset', 'timezone', 'cron-due', 'cron-drift', 'lifecycle-fault', 'stability-barrier', 'stability-probe', 'protected-account' ), true ) ) {
 	exit( 2 );
 }
 $xnetvn_agent_hub_wp_role_seo_target = getenv( 'XNETVN_MATRIX_SITE' );
@@ -202,6 +203,29 @@ try {
 					'settings_digest' => xnetvn_agent_hub_wp_role_seo_digest( $xnetvn_agent_hub_wp_role_seo_current_settings->all() ),
 					'cron_digest'     => xnetvn_agent_hub_wp_role_seo_digest( get_option( 'cron', array() ) ),
 				)
+			)
+		);
+		return;
+	}
+
+	if ( 'protected-account' === $xnetvn_agent_hub_wp_role_seo_action ) {
+		$xnetvn_agent_hub_wp_role_seo_admin = (int) ( $xnetvn_agent_hub_wp_role_seo_state['users']['admin'] ?? 0 );
+		if ( 1 > $xnetvn_agent_hub_wp_role_seo_admin ) {
+			throw new RuntimeException( 'Role SEO fixture actor unavailable.' );
+		}
+		$xnetvn_agent_hub_wp_role_seo_marker = get_option( $xnetvn_agent_hub_wp_role_seo_marker_option, false );
+		if ( ! is_array( $xnetvn_agent_hub_wp_role_seo_marker ) || ( $xnetvn_agent_hub_wp_role_seo_marker['control'] ?? '' ) !== $xnetvn_agent_hub_wp_role_seo_state['control'] || ( $xnetvn_agent_hub_wp_role_seo_marker['run_id'] ?? '' ) !== $xnetvn_agent_hub_wp_role_seo_run ) {
+			exit( 2 );
+		}
+		$xnetvn_agent_hub_wp_role_seo_decision = ( new DelegationEligibility() )->check( $xnetvn_agent_hub_wp_role_seo_admin );
+		if ( false !== $xnetvn_agent_hub_wp_role_seo_decision->allowed || 'delegation_protected_account' !== $xnetvn_agent_hub_wp_role_seo_decision->reason ) {
+			exit( 2 );
+		}
+		xnetvn_agent_hub_wp_role_seo_report(
+			array(
+				'allowed'       => false,
+				'reason'        => 'delegation_protected_account',
+				'matrix_reason' => 'protected_account',
 			)
 		);
 		return;

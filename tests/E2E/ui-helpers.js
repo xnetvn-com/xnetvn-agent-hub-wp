@@ -47,14 +47,13 @@ async function loginAs(page, role) {
 /**
  * Log in after forcing a logged-out session. loginAs() assumes the login form
  * is served, but /wp-login.php redirects an already-authenticated session back
- * to wp-admin (no #user_login field), which times out the fill. Clearing
- * cookies first keeps the second login in one test deterministic without
- * changing what the test asserts.
+ * to wp-admin (no #user_login field), which times out the fill. Clearing the
+ * context cookies first makes every actor switch start from a logged-out
+ * session, whatever page the previous actor left open, without changing what
+ * the test asserts.
  */
 async function loginFresh(page, role) {
-	if (/wp-admin/.test(page.url())) {
-		await page.context().clearCookies();
-	}
+	await page.context().clearCookies();
 	await loginAs(page, role);
 }
 

@@ -107,7 +107,7 @@ _DoR (Definition of Ready) = enough information to hand the work over. DoD (Defi
 
 ### Previous project gate block — kept for the IR06 conflict cross-check
 
-The canonical block above comes from the `docs-vi-build.md` template. For general work: "feature" means the outcome of the work; "AC-NNN" means the "Completion criteria" in Section 4; the report lives in Section 8 rather than Section 14; documentation is updated according to the scope in Section 4 rather than Section 9.3. The `AGENTS.md` limits win over the default PR guidance. The old block below is history only and does not apply in parallel when a new ticket is written.
+The canonical block above follows the earlier local ticket template. For general work: "feature" means the outcome of the work; "AC-NNN" means the "Completion criteria" in Section 4; the report lives in Section 8 rather than Section 14; documentation is updated according to the scope in Section 4 rather than Section 9.3. The `AGENTS.md` limits win over the default PR guidance. The old block below is history only and does not apply in parallel when a new ticket is written.
 
 _DoR (Definition of Ready) = enough information to hand the work over. DoD (Definition of Done) = enough evidence to call it finished._
 
@@ -214,7 +214,7 @@ F. Leave the environment clean: `git status` shows no temporary files; no servic
 
 ### Previous project guidance block — kept for the IR06 conflict cross-check
 
-The canonical block above comes from the `docs-vi-build.md` template. Mapping for general work: the plan section 9.1 became Section 4; DoR/DoD section 12 became Section 6; questions section 13 became Section 7; the report became Section 8. Only test when the scope allows it, and do not add product tests for documentation work. The base worktree must already contain the approved ticket; never fetch or switch remotes on your own. Do not commit, push or open a PR without explicit authorisation under `AGENTS.md`. The old block below is history only and is not used for new tickets.
+The canonical block above follows the earlier local ticket template. Mapping for general work: the plan section 9.1 became Section 4; DoR/DoD section 12 became Section 6; questions section 13 became Section 7; the report became Section 8. Only test when the scope allows it, and do not add product tests for documentation work. The base worktree must already contain the approved ticket; never fetch or switch remotes on your own. Do not commit, push or open a PR without explicit authorisation under `AGENTS.md`. The old block below is history only and is not used for new tickets.
 
 **Before step 1 — Accept gate (complete A, B and C in order; if any fails, STOP and do not guess):**
 
