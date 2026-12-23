@@ -276,19 +276,40 @@ final class SiteTaxonomyOperations {
 		if ( $page > max( 1, $total_pages ) ) {
 			return R::error( 'invalid_params' );
 		}
-		$offset = ( $page - 1 ) * $per_page;
-		// Core skips LIMIT when a parent filter is present, so it is sliced here instead.
-		$sliced = array_key_exists( 'parent', $args );
-		$terms  = get_terms(
-			array_merge(
-				$query,
-				array(
-					'fields' => 'all',
-					'number' => $sliced ? 0 : $per_page,
-					'offset' => $sliced ? 0 : $offset,
-				)
+		$offset        = ( $page - 1 ) * $per_page;
+		$parent_filter = array_key_exists( 'parent', $args );
+		// Core skips LIMIT when a parent filter is present; with hide_empty off the
+		// hierarchy does not alter results, so a bounded LIMIT gives the same page.
+		$bounded_parent = $parent_filter && false === $query['hide_empty'];
+		$sliced         = $parent_filter && ! $bounded_parent;
+		$terms_args     = array_merge(
+			$query,
+			array(
+				'fields' => 'all',
+				'number' => $bounded_parent ? $per_page : ( $sliced ? 0 : $per_page ),
+				'offset' => $bounded_parent ? $offset : ( $sliced ? 0 : $offset ),
 			)
 		);
+		if ( $bounded_parent ) {
+			$terms_args['hierarchical'] = false;
+		}
+		$limit = null;
+		if ( $bounded_parent ) {
+			$limit = static function ( array $clauses ) use ( $offset, $per_page ): array {
+				$clauses['limits'] = $offset > 0
+					? sprintf( 'LIMIT %d, %d', $offset, $per_page )
+					: sprintf( 'LIMIT %d', $per_page );
+				return $clauses;
+			};
+			add_filter( 'terms_clauses', $limit, 10, 1 );
+		}
+		try {
+			$terms = get_terms( $terms_args );
+		} finally {
+			if ( null !== $limit ) {
+				remove_filter( 'terms_clauses', $limit, 10 );
+			}
+		}
 		if ( is_wp_error( $terms ) ) {
 			return R::sanitize( $terms );
 		}

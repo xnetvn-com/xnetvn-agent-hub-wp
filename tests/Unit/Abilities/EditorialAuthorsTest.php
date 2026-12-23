@@ -339,6 +339,7 @@ final class EditorialAuthorsTest extends TestCase {
 		Functions\when( 'get_current_blog_id' )->justReturn( self::BLOG );
 		Functions\when( 'sanitize_text_field' )->returnArg( 1 );
 		Functions\when( 'rest_validate_value_from_schema' )->justReturn( true );
+		Functions\when( 'cache_users' )->justReturn( null );
 		$this->roles();
 	}
 
@@ -384,6 +385,50 @@ final class EditorialAuthorsTest extends TestCase {
 		self::assertSame( 2, $result['total'] );
 		self::assertSame( 1, $result['total_pages'] );
 		self::assertSame( $this->bounded_query(), $captured );
+	}
+
+	/** Candidate users and meta are batch-loaded once before per-candidate checks. */
+	public function test_candidates_are_batch_loaded_once_before_checks(): void {
+		$this->users(
+			array(
+				3 => new \WP_User( 3, array( 'author' ), 'Three' ),
+				7 => new \WP_User( 7, array( 'editor' ), 'Seven' ),
+			)
+		);
+		$this->edit_capable( array( 3, 7 ) );
+		$this->members( array( 3, 7 ) );
+		Functions\when( 'get_users' )->justReturn( array( '7', 3, '3', 0, 'not-an-identifier' ) );
+		$batched = array();
+		Functions\when( 'cache_users' )->alias(
+			static function ( array $ids ) use ( &$batched ): void {
+				$batched = $ids;
+			}
+		);
+
+		$result = ( new EditorialAuthors( $this->seam() ) )->list_eligible();
+
+		self::assertIsArray( $result );
+		self::assertSame( array( 3, 7 ), $batched );
+		self::assertSame( array( 3, 7 ), array_column( $result['items'], 'id' ) );
+		self::assertSame( 2, $result['total'] );
+	}
+
+	/** An empty candidate list never runs the batch loader. */
+	public function test_empty_candidate_list_skips_batch_loading(): void {
+		$calls = 0;
+		Functions\when( 'get_users' )->justReturn( array() );
+		Functions\when( 'cache_users' )->alias(
+			static function ( array $ids ) use ( &$calls ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- The batch loader signature fixes the ID list.
+				++$calls;
+			}
+		);
+
+		$result = ( new EditorialAuthors( $this->seam() ) )->list_eligible();
+
+		self::assertIsArray( $result );
+		self::assertSame( array(), $result['items'] );
+		self::assertSame( 0, $result['total'] );
+		self::assertSame( 0, $calls );
 	}
 
 	/** Candidate identifiers are normalized, deduplicated and sorted. */

@@ -417,11 +417,15 @@ final class SiteContentQuery {
 		if ( null === $world ) {
 			return;
 		}
-		$types    = (array) ( $query['post_type'] ?? 'post' );
-		$statuses = (array) ( $query['post_status'] ?? 'publish' );
-		$matched  = array();
+		$types            = (array) ( $query['post_type'] ?? 'post' );
+		$statuses         = (array) ( $query['post_status'] ?? 'publish' );
+		$matched          = array();
+		$world->queries[] = $query;
 		foreach ( $world->posts as $post ) {
 			if ( ! in_array( $post->post_type, $types, true ) || ! in_array( $post->post_status, $statuses, true ) ) {
+				continue;
+			}
+			if ( isset( $query['post_parent'] ) && (int) $query['post_parent'] !== (int) $post->post_parent ) {
 				continue;
 			}
 			if ( ! empty( $query['has_password'] ) && '' !== $post->post_password ) {
@@ -458,6 +462,13 @@ final class SiteContentQuery {
 		usort(
 			$matched,
 			static function ( SiteContentPost $left, SiteContentPost $right ) use ( $orderby, $order ): int {
+				if ( 'date ID' === $orderby ) {
+					$result = $left->post_date <=> $right->post_date;
+					if ( 0 === $result ) {
+						$result = $left->ID <=> $right->ID;
+					}
+					return 'ASC' === $order ? $result : -$result;
+				}
 				$field = match ( $orderby ) {
 					'title' => 'post_title',
 					'ID', 'id' => 'ID',
@@ -471,10 +482,13 @@ final class SiteContentQuery {
 		);
 		$this->found_posts = count( $matched );
 		$per_page          = (int) ( $query['posts_per_page'] ?? 10 );
-		$paged             = max( 1, (int) ( $query['paged'] ?? 1 ) );
+		$offset            = isset( $query['offset'] ) ? (int) $query['offset'] : ( max( 1, (int) ( $query['paged'] ?? 1 ) ) - 1 ) * $per_page;
 		if ( $per_page > 0 ) {
-			$matched             = array_slice( $matched, ( $paged - 1 ) * $per_page, $per_page );
+			$matched             = array_slice( $matched, $offset, $per_page );
 			$this->max_num_pages = (int) ceil( $this->found_posts / $per_page );
+		}
+		if ( array() === $matched && $offset > 0 ) {
+			$this->found_posts = 0;
 		}
 		if ( 'ids' === (string) ( $query['fields'] ?? '' ) ) {
 			$this->posts = array_map( static fn( SiteContentPost $post ): int => $post->ID, $matched );
@@ -566,6 +580,11 @@ final class SiteContentWorld {
 	 * @var array<int,SiteContentPost>
 	 */
 	public array $posts = array();
+	/** Captured WP_Query arguments.
+	 *
+	 * @var array<int,array<string,mixed>>
+	 */
+	public array $queries = array();
 	/** Post types by slug.
 	 *
 	 * @var array<string,SiteContentPostType>
@@ -1588,6 +1607,84 @@ final class SiteContentOperationsTest extends TestCase {
 		}
 	}
 
+	/** Revision listing bounds the query while keeping exact pages and totals. */
+	public function test_list_revisions_bounds_query_with_exact_pages_and_totals(): void {
+		foreach ( array(
+			11 => '2026-01-03 00:00:00',
+			12 => '2026-01-04 00:00:00',
+			13 => '2026-01-05 00:00:00',
+		) as $id => $date ) {
+			$revision                  = SiteContentPost::revision( 1, $id, 'Revision ' . $id, 'Body ' . $id );
+			$revision->post_date       = $date;
+			$this->world->posts[ $id ] = $revision;
+		}
+		$operations           = new SiteContentOperations( null, null, $this->authors(), $this->assign_terms() );
+		$this->world->queries = array();
+
+		$first = $operations->execute(
+			'xnetvn/list-revisions',
+			array(
+				'id'       => 1,
+				'page'     => 1,
+				'per_page' => 2,
+			),
+			$this->context()
+		);
+
+		self::assertIsArray( $first );
+		self::assertSame( 4, $first['total'] );
+		self::assertSame( 2, $first['total_pages'] );
+		self::assertSame( array( 13, 12 ), array_column( $first['items'], 'id' ) );
+		self::assertSame( 2, $this->world->queries[0]['posts_per_page'] );
+		self::assertSame( 0, $this->world->queries[0]['offset'] );
+		self::assertFalse( $this->world->queries[0]['no_found_rows'] );
+
+		$second = $operations->execute(
+			'xnetvn/list-revisions',
+			array(
+				'id'       => 1,
+				'page'     => 2,
+				'per_page' => 2,
+			),
+			$this->context()
+		);
+
+		self::assertIsArray( $second );
+		self::assertSame( 4, $second['total'] );
+		self::assertSame( array( 11, 10 ), array_column( $second['items'], 'id' ) );
+
+		$beyond = $operations->execute(
+			'xnetvn/list-revisions',
+			array(
+				'id'       => 1,
+				'page'     => 3,
+				'per_page' => 2,
+			),
+			$this->context()
+		);
+
+		self::assertIsArray( $beyond );
+		self::assertSame( array(), $beyond['items'] );
+		self::assertSame( 4, $beyond['total'] );
+		self::assertSame( 2, $beyond['total_pages'] );
+
+		$empty = $operations->execute( 'xnetvn/list-revisions', array( 'id' => 7 ), $this->context() );
+
+		self::assertIsArray( $empty );
+		self::assertSame( array(), $empty['items'] );
+		self::assertSame( 0, $empty['total'] );
+		self::assertSame( 0, $empty['total_pages'] );
+
+		Functions\when( 'wp_revisions_enabled' )->justReturn( false );
+		$this->world->queries = array();
+		$disabled             = $operations->execute( 'xnetvn/list-revisions', array( 'id' => 1 ), $this->context() );
+
+		self::assertIsArray( $disabled );
+		self::assertSame( array(), $disabled['items'] );
+		self::assertSame( 0, $disabled['total'] );
+		self::assertSame( array(), $this->world->queries );
+	}
+
 	/** Registry execution agrees with the dispatcher for one allowed and one denied row. */
 	public function test_registry_parity_for_allowed_and_denied_rows(): void {
 		$this->world->options['wp_page_for_privacy_policy'] = 0;
@@ -1746,6 +1843,7 @@ final class SiteContentOperationsTest extends TestCase {
 			}
 		);
 		Functions\when( 'wp_get_post_revisions' )->alias( fn( int $id, array $args = array() ): array => $this->world->revisions( $id ) );
+		Functions\when( 'wp_revisions_enabled' )->justReturn( true );
 		Functions\when( 'wp_restore_post_revision' )->alias( fn( int $id ): int => $this->world->restore_revision( $id ) );
 		Functions\when( 'wp_insert_post' )->alias( fn( array $data, bool $wp_error = false ): int => $this->world->insert( $data ) );
 		Functions\when( 'wp_update_post' )->alias( fn( array $data, bool $wp_error = false ): int => $this->world->update( $data ) );

@@ -900,21 +900,51 @@ final class SiteContentOperations {
 		if ( is_wp_error( $pagination ) ) {
 			return $pagination;
 		}
-		$revisions = wp_get_post_revisions(
-			$parent['id'],
-			array(
-				'order'   => 'DESC',
-				'orderby' => 'date ID',
-			)
-		);
-		$items     = array();
-		foreach ( $revisions as $revision ) {
-			if ( $revision instanceof WP_Post ) {
-				$items[] = $this->revision_record( $revision, $format );
+		$offset      = ( $pagination['page'] - 1 ) * $pagination['per_page'];
+		$items       = array();
+		$total       = 0;
+		$parent_post = get_post( $parent['id'] );
+		if ( $parent_post instanceof WP_Post && wp_revisions_enabled( $parent_post ) ) {
+			$query = new \WP_Query(
+				array(
+					'post_parent'         => $parent_post->ID,
+					'post_type'           => 'revision',
+					'post_status'         => 'inherit',
+					'order'               => 'DESC',
+					'orderby'             => 'date ID',
+					'posts_per_page'      => $pagination['per_page'],
+					'offset'              => $offset,
+					'ignore_sticky_posts' => true,
+					'suppress_filters'    => true,
+					'no_found_rows'       => false,
+				)
+			);
+			$total = (int) $query->found_posts;
+			if ( array() === $query->posts && $offset > 0 ) {
+				// A page beyond the last page skips the found-rows query, so count once more.
+				$count = new \WP_Query(
+					array(
+						'post_parent'         => $parent_post->ID,
+						'post_type'           => 'revision',
+						'post_status'         => 'inherit',
+						'order'               => 'DESC',
+						'orderby'             => 'date ID',
+						'posts_per_page'      => 1,
+						'offset'              => 0,
+						'fields'              => 'ids',
+						'ignore_sticky_posts' => true,
+						'suppress_filters'    => true,
+						'no_found_rows'       => false,
+					)
+				);
+				$total = (int) $count->found_posts;
+			}
+			foreach ( (array) $query->posts as $revision ) {
+				if ( $revision instanceof WP_Post ) {
+					$items[] = $this->revision_record( $revision, $format );
+				}
 			}
 		}
-		$total = count( $items );
-		$items = array_slice( $items, ( $pagination['page'] - 1 ) * $pagination['per_page'], $pagination['per_page'] );
 		return array(
 			'items'       => $items,
 			'total'       => $total,

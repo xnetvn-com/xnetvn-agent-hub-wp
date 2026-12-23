@@ -497,6 +497,16 @@ final class SiteTaxonomyWorld {
 	 * @var array<string>
 	 */
 	public array $hooks_removed = array();
+	/** Registered filter callbacks by hook.
+	 *
+	 * @var array<string,array<int,callable>>
+	 */
+	public array $filters = array();
+	/** Captured term query arguments.
+	 *
+	 * @var array<int,array<string,mixed>>
+	 */
+	public array $term_queries = array();
 	/** Next term ID.
 	 *
 	 * @var int
@@ -646,8 +656,9 @@ final class SiteTaxonomyWorld {
 	 * @return array<int,SiteTaxonomyTerm>|int
 	 */
 	public function query_terms( array $args ) {
-		$taxonomy = (string) ( $args['taxonomy'] ?? '' );
-		$terms    = array();
+		$this->term_queries[] = $args;
+		$taxonomy             = (string) ( $args['taxonomy'] ?? '' );
+		$terms                = array();
 		foreach ( $this->terms as $term ) {
 			if ( $term->taxonomy !== $taxonomy ) {
 				continue;
@@ -675,9 +686,39 @@ final class SiteTaxonomyWorld {
 		if ( 'count' === ( $args['fields'] ?? 'all' ) ) {
 			return count( $terms );
 		}
-		$offset = (int) ( $args['offset'] ?? 0 );
-		$number = (int) ( $args['number'] ?? 0 );
-		if ( $number > 0 ) {
+		$offset       = (int) ( $args['offset'] ?? 0 );
+		$number       = (int) ( $args['number'] ?? 0 );
+		$tax          = $this->taxonomies[ $taxonomy ] ?? null;
+		$hierarchical = null !== $tax && $tax->hierarchical;
+		if ( isset( $args['hierarchical'] ) && false === $args['hierarchical'] ) {
+			$hierarchical = false;
+		}
+		$child_of = (int) ( $args['child_of'] ?? 0 );
+		$parent   = $args['parent'] ?? '';
+		$limits   = '';
+		if ( $number > 0 && ! $hierarchical && 0 === $child_of && '' === $parent ) {
+			$limits = $offset > 0 ? sprintf( 'LIMIT %d, %d', $offset, $number ) : sprintf( 'LIMIT %d', $number );
+		}
+		$clauses = array(
+			'fields'   => 't.term_id',
+			'join'     => '',
+			'where'    => '',
+			'distinct' => '',
+			'orderby'  => '',
+			'order'    => '',
+			'limits'   => $limits,
+		);
+		foreach ( $this->filters['terms_clauses'] ?? array() as $callback ) {
+			$clauses = $callback( $clauses, array( $taxonomy ), $args );
+		}
+		if ( is_string( $clauses['limits'] ) && 1 === preg_match( '/LIMIT\s+(\d+)(?:\s*,\s*(\d+))?/i', $clauses['limits'], $matches ) ) {
+			if ( isset( $matches[2] ) && '' !== $matches[2] ) {
+				$terms = array_slice( $terms, (int) $matches[1], (int) $matches[2] );
+			} else {
+				$terms = array_slice( $terms, 0, (int) $matches[1] );
+			}
+		}
+		if ( $hierarchical && $number > 0 ) {
 			$terms = array_slice( $terms, $offset, $number );
 		}
 		return $terms;
@@ -1405,6 +1446,87 @@ final class SiteTaxonomyOperationsTest extends TestCase {
 		);
 		self::assertInstanceOf( \WP_Error::class, $unbounded );
 		self::assertSame( 'xnetvn_agent_hub_wp_invalid_params', $unbounded->get_error_code() );
+	}
+
+	/** Parent-filtered term pages stay bounded and keep exact totals. */
+	public function test_list_terms_with_parent_filter_is_bounded_and_exact(): void {
+		$this->world->add_term( 20, 'category', 'Child A', 'child-a', 5 );
+		$this->world->add_term( 21, 'category', 'Child B', 'child-b', 5 );
+		$this->world->add_term( 22, 'category', 'Child C', 'child-c', 5 );
+		$operations                 = new SiteTaxonomyOperations();
+		$this->world->term_queries  = array();
+		$this->world->hooks_added   = array();
+		$this->world->hooks_removed = array();
+
+		$first = $operations->execute(
+			'xnetvn/list-terms',
+			array(
+				'taxonomy' => 'category',
+				'parent'   => 5,
+				'page'     => 1,
+				'per_page' => 2,
+			),
+			$this->context()
+		);
+
+		self::assertIsArray( $first );
+		self::assertSame( 3, $first['total'] );
+		self::assertSame( 2, $first['total_pages'] );
+		self::assertSame( array( 'Child A', 'Child B' ), array_column( $first['items'], 'name' ) );
+		$data_query = $this->world->term_queries[1];
+		self::assertSame( 2, $data_query['number'] );
+		self::assertSame( 0, $data_query['offset'] );
+		self::assertFalse( $data_query['hierarchical'] );
+		self::assertSame( array(), $this->world->filters['terms_clauses'] ?? array() );
+		self::assertSame( array( 'terms_clauses' ), array_values( array_unique( $this->world->hooks_added ) ) );
+		self::assertSame( array( 'terms_clauses' ), array_values( array_unique( $this->world->hooks_removed ) ) );
+
+		$second = $operations->execute(
+			'xnetvn/list-terms',
+			array(
+				'taxonomy' => 'category',
+				'parent'   => 5,
+				'page'     => 2,
+				'per_page' => 2,
+			),
+			$this->context()
+		);
+
+		self::assertIsArray( $second );
+		self::assertSame( 3, $second['total'] );
+		self::assertSame( array( 'Child C' ), array_column( $second['items'], 'name' ) );
+
+		$overflow = $operations->execute(
+			'xnetvn/list-terms',
+			array(
+				'taxonomy' => 'category',
+				'parent'   => 5,
+				'page'     => 3,
+				'per_page' => 2,
+			),
+			$this->context()
+		);
+		self::assertInstanceOf( \WP_Error::class, $overflow );
+		self::assertSame( 'xnetvn_agent_hub_wp_invalid_params', $overflow->get_error_code() );
+
+		$this->world->hooks_added  = array();
+		$this->world->term_queries = array();
+		$hidden                    = $operations->execute(
+			'xnetvn/list-terms',
+			array(
+				'taxonomy'   => 'category',
+				'parent'     => 5,
+				'hide_empty' => true,
+				'per_page'   => 2,
+			),
+			$this->context()
+		);
+
+		self::assertIsArray( $hidden );
+		self::assertSame( 3, $hidden['total'] );
+		self::assertSame( 0, $this->world->term_queries[1]['number'] );
+		self::assertSame( 0, $this->world->term_queries[1]['offset'] );
+		self::assertSame( array(), $this->world->hooks_added );
 	}
 
 	/** Terms refuse a parent filter on a flat taxonomy and an empty include order. */
@@ -2945,12 +3067,24 @@ final class SiteTaxonomyOperationsTest extends TestCase {
 		Functions\when( 'add_filter' )->alias(
 			function ( string $hook, mixed $callback = null, int $priority = 10, int $accepted_args = 1 ): bool {
 				$this->world->hooks_added[] = $hook;
+				if ( is_callable( $callback ) ) {
+					$this->world->filters[ $hook ][] = $callback;
+				}
 				return true;
 			}
 		);
 		Functions\when( 'remove_filter' )->alias(
 			function ( string $hook, mixed $callback = null, int $priority = 10 ): bool {
 				$this->world->hooks_removed[] = $hook;
+				if ( is_callable( $callback ) ) {
+					$kept = array();
+					foreach ( $this->world->filters[ $hook ] ?? array() as $registered ) {
+						if ( $registered !== $callback ) {
+							$kept[] = $registered;
+						}
+					}
+					$this->world->filters[ $hook ] = $kept;
+				}
 				return true;
 			}
 		);
