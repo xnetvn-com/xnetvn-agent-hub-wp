@@ -905,43 +905,23 @@ final class SiteContentOperations {
 		$total       = 0;
 		$parent_post = get_post( $parent['id'] );
 		if ( $parent_post instanceof WP_Post && wp_revisions_enabled( $parent_post ) ) {
-			$query = new \WP_Query(
-				array(
-					'post_parent'         => $parent_post->ID,
-					'post_type'           => 'revision',
-					'post_status'         => 'inherit',
-					'order'               => 'DESC',
-					'orderby'             => 'date ID',
-					'posts_per_page'      => $pagination['per_page'],
-					'offset'              => $offset,
-					'ignore_sticky_posts' => true,
-					'suppress_filters'    => true,
-					'no_found_rows'       => false,
-				)
-			);
-			$total = (int) $query->found_posts;
-			if ( array() === $query->posts && $offset > 0 ) {
-				// A page beyond the last page skips the found-rows query, so count once more.
-				$count = new \WP_Query(
+			$summary = wp_get_latest_revision_id_and_total_count( $parent_post );
+			$total   = is_wp_error( $summary ) ? 0 : (int) ( is_array( $summary ) ? ( $summary['count'] ?? 0 ) : 0 );
+			if ( $total > 0 ) {
+				// Core's get_posts path keeps the baseline filter handling and adds the page limit.
+				$revisions = wp_get_post_revisions(
+					$parent_post,
 					array(
-						'post_parent'         => $parent_post->ID,
-						'post_type'           => 'revision',
-						'post_status'         => 'inherit',
-						'order'               => 'DESC',
-						'orderby'             => 'date ID',
-						'posts_per_page'      => 1,
-						'offset'              => 0,
-						'fields'              => 'ids',
-						'ignore_sticky_posts' => true,
-						'suppress_filters'    => true,
-						'no_found_rows'       => false,
+						'order'       => 'DESC',
+						'orderby'     => 'date ID',
+						'numberposts' => $pagination['per_page'],
+						'offset'      => $offset,
 					)
 				);
-				$total = (int) $count->found_posts;
-			}
-			foreach ( (array) $query->posts as $revision ) {
-				if ( $revision instanceof WP_Post ) {
-					$items[] = $this->revision_record( $revision, $format );
+				foreach ( $revisions as $revision ) {
+					if ( $revision instanceof WP_Post ) {
+						$items[] = $this->revision_record( $revision, $format );
+					}
 				}
 			}
 		}

@@ -585,6 +585,11 @@ final class SiteContentWorld {
 	 * @var array<int,array<string,mixed>>
 	 */
 	public array $queries = array();
+	/** Captured revision query arguments.
+	 *
+	 * @var array<int,array<string,mixed>>
+	 */
+	public array $revision_queries = array();
 	/** Post types by slug.
 	 *
 	 * @var array<string,SiteContentPostType>
@@ -1014,17 +1019,50 @@ final class SiteContentWorld {
 	/**
 	 * Resolve a revision list for one parent.
 	 *
-	 * @param int $parent_id Parent post ID.
+	 * @param int                 $parent_id Parent post ID.
+	 * @param array<string,mixed> $args Query arguments.
 	 * @return array<int,SiteContentPost>
 	 */
-	public function revisions( int $parent_id ): array {
-		$found = array();
+	public function revisions( int $parent_id, array $args = array() ): array {
+		$this->revision_queries[] = $args;
+		$found                    = array();
 		foreach ( $this->posts as $post ) {
 			if ( 'revision' === $post->post_type && $parent_id === (int) $post->post_parent ) {
 				$found[ $post->ID ] = $post;
 			}
 		}
+		uasort(
+			$found,
+			static function ( SiteContentPost $left, SiteContentPost $right ): int {
+				$result = $left->post_date <=> $right->post_date;
+				if ( 0 === $result ) {
+					$result = $left->ID <=> $right->ID;
+				}
+				return -$result;
+			}
+		);
+		$number = (int) ( $args['numberposts'] ?? 0 );
+		$offset = (int) ( $args['offset'] ?? 0 );
+		if ( $number > 0 ) {
+			$found = array_slice( $found, $offset, $number, true );
+		}
 		return $found;
+	}
+
+	/**
+	 * Count revisions for one parent without pagination args.
+	 *
+	 * @param int $parent_id Parent post ID.
+	 * @return int
+	 */
+	public function revision_count( int $parent_id ): int {
+		$count = 0;
+		foreach ( $this->posts as $post ) {
+			if ( 'revision' === $post->post_type && $parent_id === (int) $post->post_parent ) {
+				++$count;
+			}
+		}
+		return $count;
 	}
 
 	/**
@@ -1618,8 +1656,8 @@ final class SiteContentOperationsTest extends TestCase {
 			$revision->post_date       = $date;
 			$this->world->posts[ $id ] = $revision;
 		}
-		$operations           = new SiteContentOperations( null, null, $this->authors(), $this->assign_terms() );
-		$this->world->queries = array();
+		$operations                    = new SiteContentOperations( null, null, $this->authors(), $this->assign_terms() );
+		$this->world->revision_queries = array();
 
 		$first = $operations->execute(
 			'xnetvn/list-revisions',
@@ -1635,9 +1673,9 @@ final class SiteContentOperationsTest extends TestCase {
 		self::assertSame( 4, $first['total'] );
 		self::assertSame( 2, $first['total_pages'] );
 		self::assertSame( array( 13, 12 ), array_column( $first['items'], 'id' ) );
-		self::assertSame( 2, $this->world->queries[0]['posts_per_page'] );
-		self::assertSame( 0, $this->world->queries[0]['offset'] );
-		self::assertFalse( $this->world->queries[0]['no_found_rows'] );
+		self::assertSame( 2, $this->world->revision_queries[0]['numberposts'] );
+		self::assertSame( 0, $this->world->revision_queries[0]['offset'] );
+		self::assertArrayNotHasKey( 'suppress_filters', $this->world->revision_queries[0] );
 
 		$second = $operations->execute(
 			'xnetvn/list-revisions',
@@ -1676,13 +1714,13 @@ final class SiteContentOperationsTest extends TestCase {
 		self::assertSame( 0, $empty['total_pages'] );
 
 		Functions\when( 'wp_revisions_enabled' )->justReturn( false );
-		$this->world->queries = array();
-		$disabled             = $operations->execute( 'xnetvn/list-revisions', array( 'id' => 1 ), $this->context() );
+		$this->world->revision_queries = array();
+		$disabled                      = $operations->execute( 'xnetvn/list-revisions', array( 'id' => 1 ), $this->context() );
 
 		self::assertIsArray( $disabled );
 		self::assertSame( array(), $disabled['items'] );
 		self::assertSame( 0, $disabled['total'] );
-		self::assertSame( array(), $this->world->queries );
+		self::assertSame( array(), $this->world->revision_queries );
 	}
 
 	/** Registry execution agrees with the dispatcher for one allowed and one denied row. */
@@ -1842,7 +1880,21 @@ final class SiteContentOperationsTest extends TestCase {
 				return $this->world->existing_terms( $taxonomy, array_map( 'intval', $ids ) );
 			}
 		);
-		Functions\when( 'wp_get_post_revisions' )->alias( fn( int $id, array $args = array() ): array => $this->world->revisions( $id ) );
+		Functions\when( 'wp_get_post_revisions' )->alias(
+			function ( mixed $post, array $args = array() ): array {
+				$id = $post instanceof SiteContentPost ? $post->ID : (int) $post;
+				return $this->world->revisions( $id, $args );
+			}
+		);
+		Functions\when( 'wp_get_latest_revision_id_and_total_count' )->alias(
+			function ( mixed $post ): array {
+				$id = $post instanceof SiteContentPost ? $post->ID : (int) $post;
+				return array(
+					'latest_id' => 0,
+					'count'     => $this->world->revision_count( $id ),
+				);
+			}
+		);
 		Functions\when( 'wp_revisions_enabled' )->justReturn( true );
 		Functions\when( 'wp_restore_post_revision' )->alias( fn( int $id ): int => $this->world->restore_revision( $id ) );
 		Functions\when( 'wp_insert_post' )->alias( fn( array $data, bool $wp_error = false ): int => $this->world->insert( $data ) );
