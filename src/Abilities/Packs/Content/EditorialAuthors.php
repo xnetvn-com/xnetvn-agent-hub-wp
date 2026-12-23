@@ -78,8 +78,13 @@ final class EditorialAuthors {
 		if ( ! $this->role_registry_ready( $roles ) ) {
 			return ReasonMapper::error( 'internal_error' );
 		}
+		$ids = $this->normalize( $candidates );
+		if ( array() !== $ids ) {
+			// Batch-load user rows and user meta once instead of one query per candidate.
+			cache_users( $ids );
+		}
 		$eligible = array();
-		foreach ( $this->normalize( $candidates ) as $id ) {
+		foreach ( $ids as $id ) {
 			$db->last_error = '';
 			$user           = get_userdata( $id );
 			$error          = $this->database_error();

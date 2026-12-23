@@ -900,21 +900,31 @@ final class SiteContentOperations {
 		if ( is_wp_error( $pagination ) ) {
 			return $pagination;
 		}
-		$revisions = wp_get_post_revisions(
-			$parent['id'],
-			array(
-				'order'   => 'DESC',
-				'orderby' => 'date ID',
-			)
-		);
-		$items     = array();
-		foreach ( $revisions as $revision ) {
-			if ( $revision instanceof WP_Post ) {
-				$items[] = $this->revision_record( $revision, $format );
+		$offset      = ( $pagination['page'] - 1 ) * $pagination['per_page'];
+		$items       = array();
+		$total       = 0;
+		$parent_post = get_post( $parent['id'] );
+		if ( $parent_post instanceof WP_Post && wp_revisions_enabled( $parent_post ) ) {
+			$summary = wp_get_latest_revision_id_and_total_count( $parent_post );
+			$total   = is_wp_error( $summary ) ? 0 : (int) ( is_array( $summary ) ? ( $summary['count'] ?? 0 ) : 0 );
+			if ( $total > 0 ) {
+				// Core's get_posts path keeps the baseline filter handling and adds the page limit.
+				$revisions = wp_get_post_revisions(
+					$parent_post,
+					array(
+						'order'       => 'DESC',
+						'orderby'     => 'date ID',
+						'numberposts' => $pagination['per_page'],
+						'offset'      => $offset,
+					)
+				);
+				foreach ( $revisions as $revision ) {
+					if ( $revision instanceof WP_Post ) {
+						$items[] = $this->revision_record( $revision, $format );
+					}
+				}
 			}
 		}
-		$total = count( $items );
-		$items = array_slice( $items, ( $pagination['page'] - 1 ) * $pagination['per_page'], $pagination['per_page'] );
 		return array(
 			'items'       => $items,
 			'total'       => $total,
