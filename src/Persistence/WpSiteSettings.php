@@ -116,13 +116,13 @@ final class WpSiteSettings implements SiteSettings {
 			throw new StorageException( 'Site settings are unavailable.' );
 		}
 	}
+	// phpcs:disable Squiz.Commenting.FunctionCommentThrowTag.WrongNumber -- The InvalidArgumentException propagated from prepare_update() is part of this method's contract.
 	/**
 	 * Apply validated changes and prove option readback.
 	 *
 	 * @param array<string,mixed> $changes Changes.
 	 * @return array<string,mixed>
-	 * Invalid changes raise InvalidArgumentException through prepare_update().
-	 *
+	 * @throws \InvalidArgumentException For unknown/invalid policy fields, raised by prepare_update().
 	 * @throws StorageException For unavailable persistence.
 	 * @see prepare_update()
 	 */
@@ -134,6 +134,7 @@ final class WpSiteSettings implements SiteSettings {
 		}
 		return $data;
 	}
+	// phpcs:enable Squiz.Commenting.FunctionCommentThrowTag.WrongNumber
 
 	/**
 	 * Validate and merge an explicit update without writing, for the Settings API.

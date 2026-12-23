@@ -55,6 +55,7 @@ final class RequestsDownloadTransport implements DownloadTransport {
 	 * @param int                                               $maximum Maximum bytes.
 	 * @param float                                             $timeout Remaining deadline.
 	 * @return DownloadReply|WP_Error
+	 * @throws \RuntimeException When the pinned cURL options cannot be applied.
 	 */
 	public function request( array $target, string $file, int $maximum, float $timeout ): DownloadReply|WP_Error {
 		$ca = $this->trust();

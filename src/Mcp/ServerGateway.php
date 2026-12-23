@@ -30,7 +30,7 @@ use XNetVN\AgentHubWP\Contracts\SiteRequestContext;
 use XNetVN\AgentHubWP\Http\RouteMatcher;
 use XNetVN\AgentHubWP\Policy\CapabilityMemo;
 
-/** Validates dynamic calls at the external plugin boundary using verified0.7 signatures. */
+/** Validates dynamic calls at the external plugin boundary using verified 0.7 signatures. */
 final class ServerGateway implements ServiceProvider {
 	/** Stable server identity. */
 	public const SERVER_ID = 'xnetvn-agent-hub-wp';

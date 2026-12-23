@@ -174,7 +174,7 @@ F. Leave the environment clean: `git status` shows no temporary files; no servic
 
 ### Previous project guidance block — kept for the IR06 conflict cross-check
 
-The canonical block above comes from the `docs-vi-build.md` template, with section numbers mapped onto this file: the plan section 9.1 became Section 4; DoR/DoD section 12 became Section 8; questions section 13 became Section 9; report section 14 became Section 10. The base worktree must already contain the approved ticket; never fetch or switch remotes on your own. Do not commit, push or open a PR without explicit authorisation under `AGENTS.md`. The old block below is history only: it does not apply in parallel and is not used for new tickets.
+The canonical block above follows the earlier local ticket template, with section numbers mapped onto this file: the plan section 9.1 became Section 4; DoR/DoD section 12 became Section 8; questions section 13 became Section 9; report section 14 became Section 10. The base worktree must already contain the approved ticket; never fetch or switch remotes on your own. Do not commit, push or open a PR without explicit authorisation under `AGENTS.md`. The old block below is history only: it does not apply in parallel and is not used for new tickets.
 
 **Before step 1 — Accept gate (complete A, B and C in order; if any fails, STOP and do not guess):**
 
@@ -238,7 +238,7 @@ _DoR (Definition of Ready) = enough information to hand the work over. DoD (Defi
 
 ### Previous project gate block — kept for the IR06 conflict cross-check
 
-The canonical block above comes from the `docs-vi-build.md` template, mapped onto this file: report section 14 became Section 10; the phrase "as in section 9.3" (this file has no section 9.3) became the documentation-update sentence of the old block. The `AGENTS.md` limits win over the default PR guidance. The old block below is history only: it does not apply in parallel and is not used for new tickets.
+The canonical block above follows the earlier local ticket template, mapped onto this file: report section 14 became Section 10; the phrase "as in section 9.3" (this file has no section 9.3) became the documentation-update sentence of the old block. The `AGENTS.md` limits win over the default PR guidance. The old block below is history only: it does not apply in parallel and is not used for new tickets.
 
 _DoR (Definition of Ready) = enough information to hand the work over. DoD (Definition of Done) = enough evidence to call it finished._
 

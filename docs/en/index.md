@@ -152,4 +152,4 @@ docs/en/
 - **[templates/meeting_minutes_template.md](templates/meeting_minutes_template.md):** Technical meeting minutes template.
 - **[templates/report_template.md](templates/report_template.md):** Periodic technical report template.
 - **[templates/issue_template.md](templates/issue_template.md):** Standard issue template.
-- **Tickets:** project tickets are not kept in this tree. They live in the local store `.local/docs/en/issues/`, which Git ignores and never ships; list them with `issue_tool.py board` and read the storage rules in [standards/issue-storage.md](standards/issue-storage.md).
+- **Tickets:** project tickets are not kept in this tree. They live in the local store `.local/docs/en/issues/`, which Git ignores and never ships; list them with `issue_tool.py board` from the `lc-udev-writing-project-issues` skill (an external agent skill, not shipped in this repository) and read the storage rules in [standards/issue-storage.md](standards/issue-storage.md).
