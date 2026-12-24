@@ -87,7 +87,7 @@ if ( 'setup' === $xnetvn_agent_hub_wp_action ) {
 	foreach ( array( 'read', 'system', 'write', 'admin', 'revoked', 'expired', 'ip', 'deleted' ) as $xnetvn_agent_hub_wp_kind ) {
 		$xnetvn_agent_hub_wp_owner                                      = $xnetvn_agent_hub_wp_state['users'][ 'admin' === $xnetvn_agent_hub_wp_kind ? 'cookie' : ( 'deleted' === $xnetvn_agent_hub_wp_kind ? 'deleted' : 'owner' ) ];
 		$xnetvn_agent_hub_wp_tier                                       = RiskTier::tryFrom( $xnetvn_agent_hub_wp_kind ) ?? RiskTier::Read;
-		$xnetvn_agent_hub_wp_scope                                      = new Scope( $xnetvn_agent_hub_wp_tier, 'system' === $xnetvn_agent_hub_wp_kind ? array() : array( 'fixture' ), array(), array(), 'ip' === $xnetvn_agent_hub_wp_kind ? array( '198.51.100.0/24' ) : array(), new DateTimeImmutable( 'expired' === $xnetvn_agent_hub_wp_kind ? '-1 hour' : '+1 day' ) );
+		$xnetvn_agent_hub_wp_scope                                      = new Scope( $xnetvn_agent_hub_wp_tier, 'system' === $xnetvn_agent_hub_wp_kind ? array() : array( 'fixture', 'content' ), array(), array(), 'ip' === $xnetvn_agent_hub_wp_kind ? array( '198.51.100.0/24' ) : array(), new DateTimeImmutable( 'expired' === $xnetvn_agent_hub_wp_kind ? '-1 hour' : '+1 day' ) );
 		$xnetvn_agent_hub_wp_key                                        = ( new KeyGenerator() )->generate();
 		$xnetvn_agent_hub_wp_row                                        = $xnetvn_agent_hub_wp_keys->insert( $xnetvn_agent_hub_wp_key->id, $xnetvn_agent_hub_wp_owner, 'HTTP matrix ' . $xnetvn_agent_hub_wp_kind, $xnetvn_agent_hub_wp_scope, $xnetvn_agent_hub_wp_key->hash_with( $xnetvn_agent_hub_wp_pepper ), $xnetvn_agent_hub_wp_pepper->id );
 		$xnetvn_agent_hub_wp_state['keys'][ $xnetvn_agent_hub_wp_kind ] = array(
@@ -150,6 +150,13 @@ if ( 'setup' === $xnetvn_agent_hub_wp_action ) {
 		if ( false === $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE user_id = %d', $wpdb->prefix . 'xnetvn_agent_hub_wp_audit', $xnetvn_agent_hub_wp_user ) ) ) {
 			throw new RuntimeException( 'HTTP fixture audit cleanup failed.' );
 		}
+		// wp_delete_user() only trashes ordinary posts, so remove everything this owned account wrote first.
+		foreach ( $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM %i WHERE post_author = %d AND post_type <> 'revision'", $wpdb->posts, $xnetvn_agent_hub_wp_user ) ) as $xnetvn_agent_hub_wp_owned_post ) {
+			wp_delete_post( (int) $xnetvn_agent_hub_wp_owned_post, true );
+		}
+		if ( 0 !== (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE post_author = %d', $wpdb->posts, $xnetvn_agent_hub_wp_user ) ) ) {
+			throw new RuntimeException( 'HTTP fixture post cleanup failed.' );
+		}
 		if ( false !== $xnetvn_agent_hub_wp_profile && ! wp_delete_user( $xnetvn_agent_hub_wp_user ) ) {
 			throw new RuntimeException( 'HTTP fixture user cleanup failed.' );
 		}
@@ -195,6 +202,28 @@ if ( 'setup' === $xnetvn_agent_hub_wp_action ) {
 	if ( ! $xnetvn_agent_hub_wp_keys->revoke( $xnetvn_agent_hub_wp_read_row->id, $xnetvn_agent_hub_wp_read_row->user_id, 'client_fixture' ) ) {
 		throw new RuntimeException( 'Client revocation failed.' );
 	}
+} elseif ( 'seed-bulk' === $xnetvn_agent_hub_wp_action && $xnetvn_agent_hub_wp_state ) {
+	if ( isset( $xnetvn_agent_hub_wp_state['bulk_posts'] ) ) {
+		throw new RuntimeException( 'HTTP fixture bulk targets already exist.' );
+	}
+	$xnetvn_agent_hub_wp_state['bulk_posts'] = array();
+	// One more target than the reviewed limit of fifty; cleanup removes them through their owned author.
+	for ( $xnetvn_agent_hub_wp_index = 0; $xnetvn_agent_hub_wp_index < 51; ++$xnetvn_agent_hub_wp_index ) {
+		$xnetvn_agent_hub_wp_post = wp_insert_post(
+			array(
+				'post_title'  => 'HTTP matrix bulk target ' . $xnetvn_agent_hub_wp_index,
+				'post_status' => 'draft',
+				'post_author' => $xnetvn_agent_hub_wp_state['users']['owner'],
+			),
+			true
+		);
+		if ( is_wp_error( $xnetvn_agent_hub_wp_post ) ) {
+			throw new RuntimeException( 'HTTP fixture bulk target creation failed.' );
+		}
+		$xnetvn_agent_hub_wp_state['bulk_posts'][] = $xnetvn_agent_hub_wp_post;
+	}
+	xnetvn_agent_hub_wp_http_save( $xnetvn_agent_hub_wp_file, $xnetvn_agent_hub_wp_state );
+	WP_CLI::line( Json::encode( array( 'ids' => $xnetvn_agent_hub_wp_state['bulk_posts'] ) ) );
 } elseif ( 'client-denials' === $xnetvn_agent_hub_wp_action && $xnetvn_agent_hub_wp_state ) {
 	WP_CLI::line( Json::encode( get_option( 'xnetvn_agent_hub_wp_http_client_denials', array() ) ) );
 } elseif ( 'refresh-cookie' === $xnetvn_agent_hub_wp_action && $xnetvn_agent_hub_wp_state ) {
@@ -210,10 +239,16 @@ if ( 'setup' === $xnetvn_agent_hub_wp_action ) {
 	foreach ( ( new ReflectionClass( \XNetVN\AgentHubWP\Policy\HardDeny::class ) )->getConstant( 'FORBIDDEN' ) as $xnetvn_agent_hub_wp_name ) {
 		$xnetvn_agent_hub_wp_forbidden = wp_has_ability( 'xnetvn/' . $xnetvn_agent_hub_wp_name ) || $xnetvn_agent_hub_wp_forbidden;
 	}
-	$xnetvn_agent_hub_wp_canary = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE arg_keys LIKE %s OR ua_short LIKE %s', $wpdb->prefix . 'xnetvn_agent_hub_wp_audit', '%HTTP-MATRIX-CANARY%', '%HTTP-MATRIX-CANARY%' ) );
+	$xnetvn_agent_hub_wp_canary        = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE arg_keys LIKE %s OR ua_short LIKE %s', $wpdb->prefix . 'xnetvn_agent_hub_wp_audit', '%HTTP-MATRIX-CANARY%', '%HTTP-MATRIX-CANARY%' ) );
+	$xnetvn_agent_hub_wp_bulk_statuses = array();
+	foreach ( ( $xnetvn_agent_hub_wp_state['bulk_posts'] ?? array() ) as $xnetvn_agent_hub_wp_bulk_post ) {
+		$xnetvn_agent_hub_wp_bulk_status                                       = (string) get_post_status( $xnetvn_agent_hub_wp_bulk_post );
+		$xnetvn_agent_hub_wp_bulk_statuses[ $xnetvn_agent_hub_wp_bulk_status ] = ( $xnetvn_agent_hub_wp_bulk_statuses[ $xnetvn_agent_hub_wp_bulk_status ] ?? 0 ) + 1;
+	}
 	WP_CLI::line(
 		Json::encode(
 			array(
+				'bulk_statuses'        => $xnetvn_agent_hub_wp_bulk_statuses,
 				'canary_found'         => (int) $xnetvn_agent_hub_wp_canary > 0,
 				'executions'           => get_option( 'xnetvn_agent_hub_wp_http_execution_counts', array() ),
 				'forbidden_registered' => $xnetvn_agent_hub_wp_forbidden,

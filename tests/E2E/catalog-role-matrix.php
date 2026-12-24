@@ -186,6 +186,38 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_context( array $case, array $st
 }
 
 /**
+ * Wait until one more request of a key fits the sliding rate window of the site.
+ *
+ * SlidingWindowLimiter counts per wall-clock minute and weights the previous
+ * minute by the part of it that is still inside the window. This mirrors that
+ * formula and sleeps exactly until the request fits. The budget stays below
+ * the default site limit of 120, which leaves room for clock skew.
+ *
+ * @param string $token Bearer token.
+ * @param int    $count Requests about to be sent at once.
+ * @return void
+ */
+function xnetvn_agent_hub_wp_catalog_role_matrix_key_pacing( #[\SensitiveParameter] string $token, int $count = 1 ): void {
+	static $sent = array();
+	$budget      = 110;
+	$key         = hash( 'sha256', $token );
+	$now         = time();
+	$at          = $now;
+	do {
+		$minute = intdiv( $at, 60 );
+		$used   = ( $sent[ $key ][ $minute ] ?? 0 ) + $count + ( $sent[ $key ][ $minute - 1 ] ?? 0 ) * ( 1 - ( $at % 60 ) / 60 );
+		if ( $used <= $budget ) {
+			break;
+		}
+		++$at;
+	} while ( $at < $now + 120 );
+	if ( $at > $now ) {
+		sleep( $at - $now );
+	}
+	$sent[ $key ][ $minute ] = ( $sent[ $key ][ $minute ] ?? 0 ) + $count;
+}
+
+/**
  * Build one JSON-RPC request with the reviewed protocol headers.
  *
  * @param McpClient           $client Transport.
@@ -224,6 +256,9 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_request( McpClient $client, ?st
 		);
 	} catch ( JsonException ) {
 		throw new RuntimeException( 'Catalog role matrix request encode failed.' );
+	}
+	if ( null !== $token && '' !== $token ) {
+		xnetvn_agent_hub_wp_catalog_role_matrix_key_pacing( $token );
 	}
 	try {
 		return $client->request( '/wp-json/xnetvn-agent-hub-wp/mcp', $body, $token, $headers );
@@ -457,27 +492,76 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_record( array $result, array &$
 }
 
 /**
- * Run one fixed fixture variant action through the owned WP-CLI wrapper.
+ * Run one fixed fixture action through the owned WP-CLI wrapper.
  *
- * @param string $variant Variant.
- * @return void
- * @throws RuntimeException For a refused variant.
+ * @param array<string> $arguments Action and its fixed arguments, never a credential.
+ * @return array<string> Output lines.
+ * @throws RuntimeException For a refused action.
  */
-function xnetvn_agent_hub_wp_catalog_role_matrix_variant( string $variant ): void {
+function xnetvn_agent_hub_wp_catalog_role_matrix_fixture( array $arguments ): array {
 	$target = $GLOBALS['xnetvn_catalog_role_matrix_target'];
 	$base   = $GLOBALS['xnetvn_catalog_role_matrix_base'];
 	$file   = '/work/tests/E2E/catalog-role-fixture.php';
+	$action = implode( ' ', array_map( 'escapeshellarg', $arguments ) );
 	if ( 'wp69' === $target || 'wp71' === $target ) {
-		$command = 'bash /work/infra/remote/run-wp.sh ' . escapeshellarg( $target ) . ' --url=' . escapeshellarg( $base ) . ' eval-file ' . escapeshellarg( $file ) . ' variant ' . escapeshellarg( $variant ) . ' --use-include';
+		$command = 'bash /work/infra/remote/run-wp.sh ' . escapeshellarg( $target ) . ' --url=' . escapeshellarg( $base ) . ' eval-file ' . escapeshellarg( $file ) . ' ' . $action . ' --use-include';
 	} else {
-		$command = 'WORDPRESS_TABLE_PREFIX=ui_network_ wp --allow-root --path=/sites/wpnetwork --url=' . escapeshellarg( $base ) . ' eval-file ' . escapeshellarg( $file ) . ' variant ' . escapeshellarg( $variant ) . ' --use-include';
+		$command = 'WORDPRESS_TABLE_PREFIX=ui_network_ wp --allow-root --path=/sites/wpnetwork --url=' . escapeshellarg( $base ) . ' eval-file ' . escapeshellarg( $file ) . ' ' . $action . ' --use-include';
 	}
 	$output = array();
 	$code   = 1;
 	exec( $command . ' 2>/dev/null', $output, $code ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- Fixed allowlisted fixture action.
 	if ( 0 !== $code ) {
-		throw new RuntimeException( 'Catalog role matrix variant refused.' );
+		throw new RuntimeException( 'Catalog role matrix fixture action refused.' );
 	}
+	return $output;
+}
+
+/**
+ * Apply one fixed fixture variant.
+ *
+ * @param string $variant Variant.
+ * @return void
+ */
+function xnetvn_agent_hub_wp_catalog_role_matrix_variant( string $variant ): void {
+	xnetvn_agent_hub_wp_catalog_role_matrix_fixture( array( 'variant', $variant ) );
+}
+
+/**
+ * Read user state through the owned fixture.
+ *
+ * SafeMcpEnvelope hides user administration from every personal key, so a tool cannot read it back.
+ *
+ * @param string $scope Either total, or target for one owned user.
+ * @param int    $id    Owned user id for the target scope.
+ * @return array<string,mixed>
+ */
+function xnetvn_agent_hub_wp_catalog_role_matrix_read_user_state( string $scope, int $id = 0 ): array {
+	$missing = array(
+		'ok'     => false,
+		'found'  => false,
+		'absent' => false,
+		'digest' => '',
+		'reason' => 'read_back_failed',
+	);
+	try {
+		$output = xnetvn_agent_hub_wp_catalog_role_matrix_fixture( array( 'user-state', $scope, (string) $id ) );
+		$report = json_decode( (string) end( $output ), true, 16, JSON_THROW_ON_ERROR );
+	} catch ( Throwable ) {
+		return $missing;
+	}
+	$found  = is_array( $report ) ? ( $report['found'] ?? null ) : null;
+	$digest = is_array( $report ) ? ( $report['digest'] ?? null ) : null;
+	if ( true !== $found || ! is_string( $digest ) || 1 !== preg_match( '/\A[a-f0-9]{64}\z/', $digest ) ) {
+		return $missing;
+	}
+	return array(
+		'ok'     => true,
+		'found'  => true,
+		'absent' => false,
+		'digest' => $digest,
+		'reason' => 'unavailable',
+	);
 }
 
 /**
@@ -520,16 +604,15 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_mutation( string $payload ): st
 /**
  * Read one owned object through the reviewed read tool.
  *
- * @param McpClient     $client   Transport.
- * @param string        $token    Probe token.
- * @param string        $kind     Object kind.
- * @param int           $id       Real id.
- * @param string        $taxonomy Term taxonomy.
- * @param int           $request_id Request counter, by reference.
- * @param array<string> $fields Optional user projection fields.
+ * @param McpClient $client   Transport.
+ * @param string    $token    Probe token.
+ * @param string    $kind     Object kind.
+ * @param int       $id       Real id.
+ * @param string    $taxonomy Term taxonomy.
+ * @param int       $request_id Request counter, by reference.
  * @return array<string,mixed>
  */
-function xnetvn_agent_hub_wp_catalog_role_matrix_read_target( McpClient $client, string $token, string $kind, int $id, string $taxonomy, int &$request_id, array $fields = array() ): array {
+function xnetvn_agent_hub_wp_catalog_role_matrix_read_target( McpClient $client, string $token, string $kind, int $id, string $taxonomy, int &$request_id ): array {
 	if ( 1 > $id ) {
 		return array(
 			'ok'     => false,
@@ -538,6 +621,9 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_read_target( McpClient $client,
 			'digest' => '',
 			'reason' => 'created_id_missing',
 		);
+	}
+	if ( 'user' === $kind ) {
+		return xnetvn_agent_hub_wp_catalog_role_matrix_read_user_state( 'target', $id );
 	}
 	$tool = '';
 	$args = array();
@@ -559,12 +645,6 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_read_target( McpClient $client,
 	} elseif ( 'comment' === $kind ) {
 		$tool = 'xnetvn-get-comment';
 		$args = array( 'id' => $id );
-	} elseif ( 'user' === $kind ) {
-		$tool = 'xnetvn-get-user';
-		$args = array( 'id' => $id );
-		if ( array() !== $fields ) {
-			$args['fields'] = $fields;
-		}
 	} else {
 		return array(
 			'ok'     => false,
@@ -617,6 +697,9 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_read_target( McpClient $client,
  * @return array<string,mixed>
  */
 function xnetvn_agent_hub_wp_catalog_role_matrix_read_total( McpClient $client, string $token, string $pack, int &$request_id ): array {
+	if ( 'users' === $pack ) {
+		return xnetvn_agent_hub_wp_catalog_role_matrix_read_user_state( 'total' );
+	}
 	$tools = array(
 		'content'  => array( 'xnetvn-list-posts', array( 'per_page' => 1 ) ),
 		'media'    => array( 'xnetvn-list-media', array( 'per_page' => 1 ) ),
@@ -628,7 +711,6 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_read_total( McpClient $client, 
 			),
 		),
 		'comments' => array( 'xnetvn-list-comments', array( 'per_page' => 1 ) ),
-		'users'    => array( 'xnetvn-list-users', array( 'per_page' => 1 ) ),
 	);
 	if ( ! isset( $tools[ $pack ] ) ) {
 		return array(
@@ -839,14 +921,9 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_read_plan( array $case, array $
 	if ( 'content.update_post_meta' === $case['payload'] ) {
 		$kind = 'post_meta';
 	}
-	$fields = array();
 	if ( 'users.update_profile' === $case['payload'] ) {
-		$kind   = 'user';
-		$id     = (int) ( $context['actor_user'] ?? 0 );
-		$fields = array( 'name' );
-	}
-	if ( 'users.update_user' === $case['payload'] ) {
-		$fields = array( 'name', 'description' );
+		$kind = 'user';
+		$id   = (int) ( $context['actor_user'] ?? 0 );
 	}
 	return array(
 		'needed'         => true,
@@ -890,7 +967,7 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_read_state( array $plan, McpCli
 	if ( 'purge' === $plan['mode'] ) {
 		return xnetvn_agent_hub_wp_catalog_role_matrix_read_counts( $client, $token, $request_id );
 	}
-	$first = xnetvn_agent_hub_wp_catalog_role_matrix_read_target( $client, $token, (string) $plan['kind'], (int) $plan['id'], (string) $plan['taxonomy'], $request_id, (array) ( $plan['fields'] ?? array() ) );
+	$first = xnetvn_agent_hub_wp_catalog_role_matrix_read_target( $client, $token, (string) $plan['kind'], (int) $plan['id'], (string) $plan['taxonomy'], $request_id );
 	if ( 'absent' === $plan['mode'] ) {
 		return $first;
 	}
@@ -1070,6 +1147,7 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_parallel( string $token, array 
 		curl_multi_add_handle( $multi, $handle );
 		$items[ $slot ] = $handle;
 	}
+	xnetvn_agent_hub_wp_catalog_role_matrix_key_pacing( $token, count( $items ) );
 	$running = 0;
 	do {
 		$status = curl_multi_exec( $multi, $running );

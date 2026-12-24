@@ -67,6 +67,10 @@ The project applies a strict Test Pyramid model with the principle: **Testing is
   XNETVN_TEST_MULTISITE=1 composer test:integration
   ```
   `composer test:integration` runs `bin/test-integration.sh`, which delegates to the lab `toolbox` outside CI. See §4 for lab setup.
+- **Permanent deletion is opt-in (`XNETVN_ALLOW_DESTRUCTIVE_INTEGRATION`):** `test_purge_cutoff_requires_opt_in` always runs. Without the variable it never executes `purge-comments` and asserts that no purge row is deleted; with the value `1` it runs the purge and asserts that both purge rows are deleted, each exactly once. The disposable CI library (`WP_TESTS_DIR` equal to `/wordpress-phpunit`) counts as opted in. Set the variable inside the container command: `bin/test-integration.sh` forwards only `WP_MULTISITE`, so a value set in front of `composer test:integration` never reaches the lab.
+  ```bash
+  RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" exec toolbox -- env XNETVN_ALLOW_DESTRUCTIVE_INTEGRATION=1 bash /work/infra/remote/run-integration.sh 6.9 --filter test_purge_cutoff_requires_opt_in --fail-on-empty-test-suite
+  ```
 
 ### 2.3 Contract Tests
 
@@ -247,6 +251,19 @@ RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/sc
 ```
 
 `tests/E2E/seo-review.spec.js` belongs to the retained S6 article flow, requires the S6 handoff, and is out of P13; never add it to the suite above.
+
+The catalog role matrix runs in phases, because one `rtl.py exec` call is limited to 600 s and one pass takes longer. `XNETVN_CATALOG_PHASE` selects the phase; every phase of one target uses the same campaign:
+
+```bash
+CATALOG_CAMPAIGN="cat-$(date -u +%Y%m%dT%H%M%SZ)"
+for phase in main auth-subscriber-1 auth-subscriber-2 auth-banned-1 auth-banned-2 auth-anonymous-1 auth-anonymous-2 finish; do
+  RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" exec toolbox -- env XNETVN_CATALOG_PHASE="$phase" bash /work/infra/remote/run-catalog-role.sh wp69 "$CATALOG_CAMPAIGN" || break
+done
+```
+
+Stop at the first phase that fails. `main` creates the fixture that the later phases need. Each phase before `finish` reports only its own matrix exit code; `finish` merges the phases, cleans up and gives the verdict in its report and exit code. Without the variable the runner does everything in one pass (`all`).
+
+The benchmark (`infra/remote/run-benchmark.sh`) lists the 14 real tools of its read key: five system and nine content tools. Never compare its numbers with the earlier 60-tool checkpoints, such as `docs/en/reports/M1-60-tools.json`.
 
 #### 4.4.1 Machine measurement of contrast and motion (`UI-MANUAL`)
 

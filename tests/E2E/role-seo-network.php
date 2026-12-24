@@ -441,7 +441,7 @@ if ( $xnetvn_agent_hub_wp_net_run_isolation ) {
 			$xnetvn_agent_hub_wp_net_timings,
 			$xnetvn_agent_hub_wp_net_case,
 			static function () use ( $xnetvn_agent_hub_wp_net_harness_single, $xnetvn_agent_hub_wp_net_check_ok, $xnetvn_agent_hub_wp_net_bases, $xnetvn_agent_hub_wp_net_blog_key ): bool {
-				$xnetvn_agent_hub_wp_net_response = $xnetvn_agent_hub_wp_net_harness_single->call( 'admin', 'get-site-info', array() );
+				$xnetvn_agent_hub_wp_net_response = $xnetvn_agent_hub_wp_net_harness_single->call( 'editor', 'get-site-info', array() );
 				$xnetvn_agent_hub_wp_net_info     = $xnetvn_agent_hub_wp_net_check_ok( $xnetvn_agent_hub_wp_net_response );
 				if ( null === $xnetvn_agent_hub_wp_net_info ) {
 					return false;
@@ -467,8 +467,14 @@ if ( $xnetvn_agent_hub_wp_net_run_isolation ) {
 			$xnetvn_agent_hub_wp_net_timings,
 			$xnetvn_agent_hub_wp_net_case,
 			static function () use ( $xnetvn_agent_hub_wp_net_harness_single, $xnetvn_agent_hub_wp_net_check_ok ): bool {
-				$xnetvn_agent_hub_wp_net_positive = $xnetvn_agent_hub_wp_net_harness_single->call( 'admin', 'get-session-info', array() );
+				$xnetvn_agent_hub_wp_net_positive = $xnetvn_agent_hub_wp_net_harness_single->call( 'editor', 'get-session-info', array() );
 				if ( null === $xnetvn_agent_hub_wp_net_check_ok( $xnetvn_agent_hub_wp_net_positive ) ) {
+					return false;
+				}
+				// DelegationEligibility refuses the key of an administrator for
+				// the same request, whatever its tier and toolsets are.
+				$xnetvn_agent_hub_wp_net_admin = $xnetvn_agent_hub_wp_net_harness_single->call( 'admin', 'get-session-info', array() );
+				if ( 403 !== ( $xnetvn_agent_hub_wp_net_admin['status'] ?? 0 ) ) {
 					return false;
 				}
 				// The subscriber lacks USE on this blog, so the authenticator
@@ -555,7 +561,7 @@ if ( $xnetvn_agent_hub_wp_net_run_isolation ) {
 			static function () use ( $xnetvn_agent_hub_wp_net_harness_single, $xnetvn_agent_hub_wp_net_check_ok, $xnetvn_agent_hub_wp_net_delete, $xnetvn_agent_hub_wp_net_alias, $xnetvn_agent_hub_wp_net_blog_key, &$xnetvn_agent_hub_wp_net_tracked ): bool {
 				$xnetvn_agent_hub_wp_net_pixel  = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF9sAAAAASUVORK5CYII=';
 				$xnetvn_agent_hub_wp_net_upload = $xnetvn_agent_hub_wp_net_harness_single->call(
-					'admin',
+					'editor',
 					'upload-media-from-data',
 					array(
 						'filename'    => 'net-probe.png',
@@ -584,7 +590,7 @@ if ( $xnetvn_agent_hub_wp_net_run_isolation ) {
 				if ( 403 !== ( $xnetvn_agent_hub_wp_net_refused['status'] ?? 0 ) ) {
 					return false;
 				}
-				if ( ! $xnetvn_agent_hub_wp_net_delete( $xnetvn_agent_hub_wp_net_harness_single, 'admin', 'media', $xnetvn_agent_hub_wp_net_id ) ) {
+				if ( ! $xnetvn_agent_hub_wp_net_delete( $xnetvn_agent_hub_wp_net_harness_single, 'editor', 'media', $xnetvn_agent_hub_wp_net_id ) ) {
 					return false;
 				}
 				array_pop( $xnetvn_agent_hub_wp_net_tracked[ $xnetvn_agent_hub_wp_net_blog_key ] );
@@ -911,7 +917,8 @@ if ( $xnetvn_agent_hub_wp_net_run_policy ) {
 	// probes: each split run then stays under the lab limit on its own window.
 	sleep( 120 );
 
-	// NET-05: super administrator obeys explicit deny and corrupt settings.
+	// NET-05: explicit deny and corrupt settings close access for a key that
+	// works before, and a super administrator never holds a working key.
 	foreach ( array( 'main', 'child' ) as $xnetvn_agent_hub_wp_net_blog_key ) {
 		$xnetvn_agent_hub_wp_net_harness_single = $xnetvn_agent_hub_wp_net_harness[ $xnetvn_agent_hub_wp_net_blog_key ];
 		foreach ( array( 'deny', 'corrupt' ) as $xnetvn_agent_hub_wp_net_variant ) {
@@ -924,14 +931,24 @@ if ( $xnetvn_agent_hub_wp_net_run_policy ) {
 					if ( true !== ( $xnetvn_agent_hub_wp_net_grant['super_admin'] ?? null ) ) {
 						return false;
 					}
+					// The editor key reads the post before the setting changes, so
+					// only the setting can explain the refusal below.
+					$xnetvn_agent_hub_wp_net_allowed = $xnetvn_agent_hub_wp_net_harness_single->call( 'editor', 'get-post', array( 'id' => 101 ) );
+					if ( null === $xnetvn_agent_hub_wp_net_check_ok( $xnetvn_agent_hub_wp_net_allowed ) ) {
+						return false;
+					}
 					try {
 						$xnetvn_agent_hub_wp_net_action( $xnetvn_agent_hub_wp_net_blog_key, 'settings-variant', $xnetvn_agent_hub_wp_net_variant );
-						// Explicit deny empties the allowed roles, so even the
-						// super-admin owner loses USE and the authenticator
-						// answers 403 before MCP dispatch. Corrupt settings fail
-						// closed one layer later: the owner keeps USE but settings
-						// reads throw, so the authenticator answers 503. Either
-						// way no tool-shaped denial applies here.
+						// Explicit deny empties the allowed roles, so the editor
+						// loses USE and the authenticator answers 403 before MCP
+						// dispatch. Corrupt settings fail closed because settings
+						// reads throw, so the authenticator answers 503. The super
+						// administrator is refused in both states. No tool-shaped
+						// denial applies here.
+						$xnetvn_agent_hub_wp_net_editor_denied = $xnetvn_agent_hub_wp_net_harness_single->call( 'editor', 'get-post', array( 'id' => 101 ) );
+						if ( 'corrupt' === $xnetvn_agent_hub_wp_net_variant ? 503 !== ( $xnetvn_agent_hub_wp_net_editor_denied['status'] ?? 0 ) : 403 !== ( $xnetvn_agent_hub_wp_net_editor_denied['status'] ?? 0 ) ) {
+							return false;
+						}
 						$xnetvn_agent_hub_wp_net_write_denied = $xnetvn_agent_hub_wp_net_harness_single->call( 'super_write', 'get-post', array( 'id' => 101 ) );
 						if ( 'corrupt' === $xnetvn_agent_hub_wp_net_variant ? 503 !== ( $xnetvn_agent_hub_wp_net_write_denied['status'] ?? 0 ) : 403 !== ( $xnetvn_agent_hub_wp_net_write_denied['status'] ?? 0 ) ) {
 							return false;
@@ -961,16 +978,20 @@ if ( $xnetvn_agent_hub_wp_net_run_policy ) {
 			);
 			$xnetvn_agent_hub_wp_net_record( $xnetvn_agent_hub_wp_net_harness_single, $xnetvn_agent_hub_wp_net_case, $xnetvn_agent_hub_wp_net_ok, $xnetvn_agent_hub_wp_net_ok ? 'unavailable' : 'internal_error' );
 			$xnetvn_agent_hub_wp_net_failed = $xnetvn_agent_hub_wp_net_failed || ! $xnetvn_agent_hub_wp_net_ok;
-			// The repair must restore reads for the scope-limited super key.
-			// get-session-info fits the read/system scope; get-post stays hidden
-			// for that key even at baseline, so it cannot prove the repair.
+			// The repair must restore the read that worked before the setting
+			// changed. The key of the super administrator stays refused, because
+			// DelegationEligibility never lets a protected account delegate.
 			$xnetvn_agent_hub_wp_net_case_repair = 'NET-05-repair-' . $xnetvn_agent_hub_wp_net_variant . '-' . $xnetvn_agent_hub_wp_net_blog_key;
 			$xnetvn_agent_hub_wp_net_ok_repair   = $xnetvn_agent_hub_wp_net_time(
 				$xnetvn_agent_hub_wp_net_timings,
 				$xnetvn_agent_hub_wp_net_case_repair,
 				static function () use ( $xnetvn_agent_hub_wp_net_harness_single, $xnetvn_agent_hub_wp_net_check_ok ): bool {
-					$xnetvn_agent_hub_wp_net_response = $xnetvn_agent_hub_wp_net_harness_single->call( 'super_read', 'get-session-info', array() );
-					return null !== $xnetvn_agent_hub_wp_net_check_ok( $xnetvn_agent_hub_wp_net_response );
+					$xnetvn_agent_hub_wp_net_response = $xnetvn_agent_hub_wp_net_harness_single->call( 'editor', 'get-post', array( 'id' => 101 ) );
+					if ( null === $xnetvn_agent_hub_wp_net_check_ok( $xnetvn_agent_hub_wp_net_response ) ) {
+						return false;
+					}
+					$xnetvn_agent_hub_wp_net_super = $xnetvn_agent_hub_wp_net_harness_single->call( 'super_read', 'get-session-info', array() );
+					return 403 === ( $xnetvn_agent_hub_wp_net_super['status'] ?? 0 );
 				}
 			);
 			$xnetvn_agent_hub_wp_net_record( $xnetvn_agent_hub_wp_net_harness_single, $xnetvn_agent_hub_wp_net_case_repair, $xnetvn_agent_hub_wp_net_ok_repair, $xnetvn_agent_hub_wp_net_ok_repair ? 'unavailable' : 'internal_error' );
@@ -1090,8 +1111,8 @@ if ( $xnetvn_agent_hub_wp_net_run_isolation ) {
 			$xnetvn_agent_hub_wp_net_child = $xnetvn_agent_hub_wp_net_harness['child'];
 			$xnetvn_agent_hub_wp_net_action( 'main', 'blogname-set', 'a-probe' );
 			try {
-				$xnetvn_agent_hub_wp_net_main_info  = $xnetvn_agent_hub_wp_net_check_ok( $xnetvn_agent_hub_wp_net_main->call( 'admin', 'get-site-info', array() ) );
-				$xnetvn_agent_hub_wp_net_child_info = $xnetvn_agent_hub_wp_net_check_ok( $xnetvn_agent_hub_wp_net_child->call( 'admin', 'get-site-info', array() ) );
+				$xnetvn_agent_hub_wp_net_main_info  = $xnetvn_agent_hub_wp_net_check_ok( $xnetvn_agent_hub_wp_net_main->call( 'editor', 'get-site-info', array() ) );
+				$xnetvn_agent_hub_wp_net_child_info = $xnetvn_agent_hub_wp_net_check_ok( $xnetvn_agent_hub_wp_net_child->call( 'editor', 'get-site-info', array() ) );
 				if ( null === $xnetvn_agent_hub_wp_net_main_info || null === $xnetvn_agent_hub_wp_net_child_info ) {
 					return false;
 				}
@@ -1144,11 +1165,19 @@ if ( $xnetvn_agent_hub_wp_net_run_isolation ) {
 					)
 				);
 				$xnetvn_agent_hub_wp_net_envelope['child'] = $xnetvn_agent_hub_wp_net_child_envelope_id;
-				if ( 200 !== ( $xnetvn_agent_hub_wp_net_ban['status'] ?? 0 ) || 'banned' !== ( $xnetvn_agent_hub_wp_net_ban['body']['result']['structuredContent']['status'] ?? null ) ) {
+				// Even with the admin tier enabled, the key of an administrator is
+				// refused before the tool runs, and the target keeps its role.
+				if ( 403 !== ( $xnetvn_agent_hub_wp_net_ban['status'] ?? 0 ) || isset( $xnetvn_agent_hub_wp_net_ban['body']['result'] ) ) {
 					return false;
 				}
+				$xnetvn_agent_hub_wp_net_untouched = $xnetvn_agent_hub_wp_net_action( 'child', 'ban-verify', 'contributor' );
+				if ( array( 'contributor' ) !== ( $xnetvn_agent_hub_wp_net_untouched['roles'] ?? null ) || true !== ( $xnetvn_agent_hub_wp_net_untouched['use'] ?? null ) ) {
+					return false;
+				}
+				// The owned fixture bans and restores the user instead.
+				$xnetvn_agent_hub_wp_net_action( 'child', 'role-blog', 'contributor', 'banned' );
 				$xnetvn_agent_hub_wp_net_verify = $xnetvn_agent_hub_wp_net_action( 'child', 'ban-verify', 'contributor' );
-				if ( array( 'banned' ) !== ( $xnetvn_agent_hub_wp_net_verify['roles'] ?? null ) || 0 !== ( $xnetvn_agent_hub_wp_net_verify['sessions'] ?? -1 ) ) {
+				if ( array( 'banned' ) !== ( $xnetvn_agent_hub_wp_net_verify['roles'] ?? null ) || 0 !== ( $xnetvn_agent_hub_wp_net_verify['sessions'] ?? -1 ) || false !== ( $xnetvn_agent_hub_wp_net_verify['use'] ?? null ) ) {
 					return false;
 				}
 				// The same user keeps access on the other blog.
@@ -1160,27 +1189,18 @@ if ( $xnetvn_agent_hub_wp_net_run_isolation ) {
 				if ( 403 !== ( $xnetvn_agent_hub_wp_net_child_denied['status'] ?? 0 ) ) {
 					return false;
 				}
-				$xnetvn_agent_hub_wp_net_unban_envelope_id = $xnetvn_agent_hub_wp_net_envelope['child'];
-				$xnetvn_agent_hub_wp_net_unban             = $xnetvn_agent_hub_wp_net_send(
-					$xnetvn_agent_hub_wp_net_clients['child'],
-					$xnetvn_agent_hub_wp_net_unban_envelope_id,
-					$xnetvn_agent_hub_wp_net_child_users_token,
-					'tools/call',
-					array(
-						'name'      => 'xnetvn-set-user-status',
-						'arguments' => (object) array(
-							'id'     => (int) $xnetvn_agent_hub_wp_net_users['contributor'],
-							'status' => 'active',
-						),
-					)
-				);
-				$xnetvn_agent_hub_wp_net_envelope['child'] = $xnetvn_agent_hub_wp_net_unban_envelope_id;
-				if ( 200 !== ( $xnetvn_agent_hub_wp_net_unban['status'] ?? 0 ) ) {
+				$xnetvn_agent_hub_wp_net_unban = $xnetvn_agent_hub_wp_net_action( 'child', 'ban-reset', 'contributor' );
+				if ( true !== ( $xnetvn_agent_hub_wp_net_unban['reset'] ?? null ) ) {
+					return false;
+				}
+				$xnetvn_agent_hub_wp_net_child_again = $xnetvn_agent_hub_wp_net_child->call( 'contributor', 'get-session-info', array() );
+				if ( 200 !== ( $xnetvn_agent_hub_wp_net_child_again['status'] ?? 0 ) ) {
 					return false;
 				}
 				$xnetvn_agent_hub_wp_net_restored = $xnetvn_agent_hub_wp_net_action( 'child', 'ban-verify', 'contributor' );
 				return array( 'contributor' ) === ( $xnetvn_agent_hub_wp_net_restored['roles'] ?? null );
 			} finally {
+				$xnetvn_agent_hub_wp_net_action( 'child', 'ban-reset', 'contributor' );
 				$xnetvn_agent_hub_wp_net_action( 'child', 'settings-variant', 'reset' );
 			}
 		}
@@ -1194,7 +1214,7 @@ $xnetvn_agent_hub_wp_net_teardown_ok = true;
 foreach ( array( 'main', 'child' ) as $xnetvn_agent_hub_wp_net_blog_key ) {
 	while ( array() !== $xnetvn_agent_hub_wp_net_tracked[ $xnetvn_agent_hub_wp_net_blog_key ] ) {
 		$xnetvn_agent_hub_wp_net_item = array_pop( $xnetvn_agent_hub_wp_net_tracked[ $xnetvn_agent_hub_wp_net_blog_key ] );
-		if ( ! $xnetvn_agent_hub_wp_net_delete( $xnetvn_agent_hub_wp_net_harness[ $xnetvn_agent_hub_wp_net_blog_key ], 'admin', $xnetvn_agent_hub_wp_net_item[0], $xnetvn_agent_hub_wp_net_item[1] ) ) {
+		if ( ! $xnetvn_agent_hub_wp_net_delete( $xnetvn_agent_hub_wp_net_harness[ $xnetvn_agent_hub_wp_net_blog_key ], 'editor', $xnetvn_agent_hub_wp_net_item[0], $xnetvn_agent_hub_wp_net_item[1] ) ) {
 			$xnetvn_agent_hub_wp_net_teardown_ok = false;
 		}
 	}

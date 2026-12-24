@@ -11,6 +11,12 @@ $xnetvn_agent_hub_wp_tests_dir = getenv( 'WP_TESTS_DIR' );
 if ( ! $xnetvn_agent_hub_wp_tests_dir ) {
 	$xnetvn_agent_hub_wp_tests_dir = dirname( __DIR__, 2 ) . '/vendor/wp-phpunit/wp-phpunit';
 }
+// Permanent deletions are opt-in, because a mistaken database prefix would make them irreversible.
+// The disposable library of the continuous integration container counts as opted in.
+define(
+	'XNETVN_AGENT_HUB_WP_TESTS_ALLOW_DESTRUCTIVE',
+	'1' === getenv( 'XNETVN_ALLOW_DESTRUCTIVE_INTEGRATION' ) || '/wordpress-phpunit' === rtrim( $xnetvn_agent_hub_wp_tests_dir, '/' )
+);
 if ( ! defined( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH' ) ) {
 	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- WordPress test-suite configuration constant.
 	define( 'WP_TESTS_PHPUNIT_POLYFILLS_PATH', dirname( __DIR__, 2 ) . '/vendor/yoast/phpunit-polyfills' );

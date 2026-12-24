@@ -81,17 +81,49 @@ function xnetvn_agent_hub_wp_users_call( string $kind, string $tool, array $args
 	return $res['body']['result']['structuredContent'];
 }
 
-$xnetvn_agent_hub_wp_list = xnetvn_agent_hub_wp_users_call( 'users_admin', 'xnetvn-list-users', array() );
-if ( ! isset( $xnetvn_agent_hub_wp_list['items'], $xnetvn_agent_hub_wp_list['total'] ) ) {
-	// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Fixed CLI-only message.
-	throw new RuntimeException( 'Users list contract failed.' ); }
+/**
+ * Require HTTP 403 without any tool result.
+ *
+ * @param string              $kind Key kind.
+ * @param string              $tool Tool name.
+ * @param array<string,mixed> $args Tool args.
+ * @throws \RuntimeException When the request is not refused at the key.
+ */
+function xnetvn_agent_hub_wp_users_forbidden( string $kind, string $tool, array $args = array() ): void {
+	$res = xnetvn_agent_hub_wp_users_send(
+		$kind,
+		'tools/call',
+		array(
+			'name'      => $tool,
+			'arguments' => (object) $args,
+		)
+	);
+	if ( 403 !== $res['status'] || isset( $res['body']['result'] ) ) {
+		// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Fixed CLI-only message.
+		throw new RuntimeException( 'Users matrix expected a refused administrator key for ' . $tool );
+	}
+}
+
+// DelegationEligibility refuses the key of an administrator before any tool is resolved. The same
+// self-profile request with the key of a contributor is the positive control of that refusal.
+xnetvn_agent_hub_wp_users_forbidden( 'users_admin', 'xnetvn-list-users' );
+xnetvn_agent_hub_wp_users_forbidden( 'users_admin', 'xnetvn-list-roles' );
+xnetvn_agent_hub_wp_users_forbidden( 'users_admin', 'xnetvn-get-my-profile' );
 $xnetvn_agent_hub_wp_me = xnetvn_agent_hub_wp_users_call( 'users_contributor', 'xnetvn-get-my-profile', array() );
-if ( ! isset( $xnetvn_agent_hub_wp_me['id'] ) ) {
+if ( ( $xnetvn_agent_hub_wp_me['id'] ?? null ) !== $xnetvn_agent_hub_wp_state['users']['users_contributor'] ) {
 	// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Fixed CLI-only message.
 	throw new RuntimeException( 'My profile contract failed.' ); }
-$xnetvn_agent_hub_wp_roles = xnetvn_agent_hub_wp_users_call( 'users_admin', 'xnetvn-list-roles', array() );
-if ( ! isset( $xnetvn_agent_hub_wp_roles['items'] ) ) {
+// SafeMcpEnvelope keeps user administration away from every personal key.
+$xnetvn_agent_hub_wp_hidden = xnetvn_agent_hub_wp_users_send(
+	'users_contributor',
+	'tools/call',
+	array(
+		'name'      => 'xnetvn-list-users',
+		'arguments' => (object) array(),
+	)
+);
+if ( 200 !== $xnetvn_agent_hub_wp_hidden['status'] || true !== ( $xnetvn_agent_hub_wp_hidden['body']['result']['isError'] ?? false ) || 'The tool is unavailable.' !== ( $xnetvn_agent_hub_wp_hidden['body']['result']['content'][0]['text'] ?? null ) ) {
 	// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Fixed CLI-only message.
-	throw new RuntimeException( 'Roles contract failed.' ); }
+	throw new RuntimeException( 'Users administration must stay unavailable.' ); }
 // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CLI-only success marker.
 echo "users-matrix ok\n";

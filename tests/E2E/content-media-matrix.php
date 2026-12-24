@@ -96,11 +96,46 @@ function xnetvn_agent_hub_wp_content_check( bool $ok, string $name ): void {
 	if ( ! $ok ) {
 		throw new RuntimeException( 'A content/media acceptance condition failed.' ); }
 }
-$xnetvn_agent_hub_wp_cases = array();
+// Every reviewed system, content and media tool of an editor key with the destructive tier, in wire order.
+$xnetvn_agent_hub_wp_expected_tools = array(
+	'xnetvn-bulk-update-posts',
+	'xnetvn-create-post',
+	'xnetvn-delete-media',
+	'xnetvn-delete-post',
+	'xnetvn-discover-abilities',
+	'xnetvn-duplicate-post',
+	'xnetvn-execute-ability',
+	'xnetvn-get-ability-info',
+	'xnetvn-get-media',
+	'xnetvn-get-media-upload-limits',
+	'xnetvn-get-post',
+	'xnetvn-get-post-meta',
+	'xnetvn-get-revision',
+	'xnetvn-get-session-info',
+	'xnetvn-get-site-info',
+	'xnetvn-list-content-authors',
+	'xnetvn-list-media',
+	'xnetvn-list-post-statuses',
+	'xnetvn-list-post-types',
+	'xnetvn-list-posts',
+	'xnetvn-list-revisions',
+	'xnetvn-restore-post',
+	'xnetvn-restore-revision',
+	'xnetvn-search-content',
+	'xnetvn-set-featured-media',
+	'xnetvn-stick-post',
+	'xnetvn-trash-post',
+	'xnetvn-update-media',
+	'xnetvn-update-post',
+	'xnetvn-update-post-meta',
+	'xnetvn-upload-media-from-data',
+	'xnetvn-upload-media-from-url',
+);
+$xnetvn_agent_hub_wp_cases          = array();
 try {
 	$xnetvn_agent_hub_wp_list  = xnetvn_agent_hub_wp_content_send( 'content_editor', 'tools/list' );
 	$xnetvn_agent_hub_wp_tools = $xnetvn_agent_hub_wp_list['body']['result']['tools'] ?? array();
-	xnetvn_agent_hub_wp_content_check( 31 === count( $xnetvn_agent_hub_wp_tools ), '31-real-tools' );
+	xnetvn_agent_hub_wp_content_check( array_column( $xnetvn_agent_hub_wp_tools, 'name' ) === $xnetvn_agent_hub_wp_expected_tools, 'expected-tool-names' );
 	foreach ( $xnetvn_agent_hub_wp_tools as $xnetvn_agent_hub_wp_tool ) {
 		if ( str_starts_with( $xnetvn_agent_hub_wp_tool['name'], 'xnetvn-get-session' ) || in_array( $xnetvn_agent_hub_wp_tool['name'], array( 'xnetvn-get-site-info', 'xnetvn-discover-abilities', 'xnetvn-get-ability-info', 'xnetvn-execute-ability' ), true ) ) {
 			continue; }
@@ -151,7 +186,15 @@ try {
 		)
 	);
 	xnetvn_agent_hub_wp_content_check( 'Updated round trip' === $xnetvn_agent_hub_wp_updated['title'], 'update-conflict-token' );
-	xnetvn_agent_hub_wp_content_call( 'write', 'fixture-bulk', array( 'items' => array( 1 ) ) );
+	$xnetvn_agent_hub_wp_bulk = xnetvn_agent_hub_wp_content_call(
+		'content_editor',
+		'bulk-update-posts',
+		array(
+			'ids'     => array( $xnetvn_agent_hub_wp_post['id'] ),
+			'changes' => array( 'status' => 'pending' ),
+		)
+	);
+	xnetvn_agent_hub_wp_content_check( array( $xnetvn_agent_hub_wp_post['id'] ) === $xnetvn_agent_hub_wp_bulk['updated'] && array() === $xnetvn_agent_hub_wp_bulk['failed'], 'costly-bulk-update' );
 	$xnetvn_agent_hub_wp_media = xnetvn_agent_hub_wp_content_call(
 		'content_editor',
 		'upload-media-from-data',
@@ -185,13 +228,13 @@ try {
 	for ( $xnetvn_agent_hub_wp_i = 0; $xnetvn_agent_hub_wp_i < 20; ++$xnetvn_agent_hub_wp_i ) {
 		$xnetvn_agent_hub_wp_start = hrtime( true );
 		$xnetvn_agent_hub_wp_r     = xnetvn_agent_hub_wp_content_send( 'content_editor', 'tools/list' );
-		xnetvn_agent_hub_wp_content_check( 31 === count( $xnetvn_agent_hub_wp_r['body']['result']['tools'] ?? array() ), 'list-sample-' . $xnetvn_agent_hub_wp_i );
+		xnetvn_agent_hub_wp_content_check( array_column( $xnetvn_agent_hub_wp_r['body']['result']['tools'] ?? array(), 'name' ) === $xnetvn_agent_hub_wp_expected_tools, 'list-sample-' . $xnetvn_agent_hub_wp_i );
 		$xnetvn_agent_hub_wp_samples[] = ( hrtime( true ) - $xnetvn_agent_hub_wp_start ) / 1000000; }
 	sort( $xnetvn_agent_hub_wp_samples );
 	$xnetvn_agent_hub_wp_report = array(
 		'passed'            => count( $xnetvn_agent_hub_wp_cases ),
 		'cases'             => $xnetvn_agent_hub_wp_cases,
-		'list_count'        => 31,
+		'list_count'        => count( $xnetvn_agent_hub_wp_tools ),
 		'fixture'           => 'wp71' === getenv( 'XNETVN_MATRIX_SITE' ) ? 'WordPress7.1.2' : 'WordPress6.9',
 		'list_bytes'        => strlen( json_encode( $xnetvn_agent_hub_wp_tools, JSON_THROW_ON_ERROR ) ),
 		'https_list_p50_ms' => $xnetvn_agent_hub_wp_samples[9],

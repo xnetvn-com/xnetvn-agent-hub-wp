@@ -19,6 +19,9 @@ $xnetvn_agent_hub_wp_benchmark_state = json_decode( file_get_contents( '/work/.l
 $xnetvn_agent_hub_wp_benchmark_host  = getenv( 'RTL_ALIAS_WP69' );
 $xnetvn_agent_hub_wp_benchmark_http  = new McpClient( 'https://' . $xnetvn_agent_hub_wp_benchmark_host, array( $xnetvn_agent_hub_wp_benchmark_host ), true );
 
+// The fixture key named read lists the five system tools and the nine content tools of the read tier.
+const XNETVN_AGENT_HUB_WP_BENCHMARK_TOOLS = 14;
+
 /**
  * Measure a single request, validate its expected result, retain numeric evidence only.
  *
@@ -77,7 +80,7 @@ function xnetvn_agent_hub_wp_benchmark_sample( string $kind ): array {
 		);
 	}
 	$expected = in_array( $kind, array( 'unknown', 'wrong' ), true ) ? 401 : 200;
-	if ( $expected !== $result['status'] || ( 200 === $expected && 60 !== count( $result['body']['result']['tools'] ?? array() ) ) || ( 401 === $expected && 'Authentication required.' !== ( $result['body']['message'] ?? null ) ) ) {
+	if ( $expected !== $result['status'] || ( 200 === $expected && XNETVN_AGENT_HUB_WP_BENCHMARK_TOOLS !== count( $result['body']['result']['tools'] ?? array() ) ) || ( 401 === $expected && 'Authentication required.' !== ( $result['body']['message'] ?? null ) ) ) {
 		fwrite( STDERR, sprintf( "Unexpected benchmark case=%s status=%d tool_count=%d.\n", $kind, $result['status'], count( $result['body']['result']['tools'] ?? array() ) ) );
 		throw new RuntimeException( 'Unexpected benchmark response.' );
 	}
@@ -255,11 +258,11 @@ function xnetvn_agent_hub_wp_benchmark_main( array $arguments ): void {
 			'client_php'              => PHP_VERSION,
 			'adapter'                 => '0.7.0',
 			'pinned_cache'            => 'Redis 8.10.2 / Redis Object Cache 3.0.0 / Predis',
-			'visible_tools'           => 60,
+			'visible_tools'           => XNETVN_AGENT_HUB_WP_BENCHMARK_TOOLS,
 			'warmup_per_case'         => 10,
 			'http_connection_policy'  => 'Reuse connection and DNS caches; reset credential/body/header options after every request.',
 			'request_errors'          => 0,
-			'memory_scope'            => 'Peak minus MU-plugin baseline; includes ordinary plugins, core dispatch, adapter and synthetic fixture.',
+			'memory_scope'            => 'Peak minus MU-plugin baseline; includes ordinary plugins, core dispatch, adapter and the HTTP fixture instrumentation.',
 			'analysis_scope'          => 'Analysis only, no gate reads it: bootstrap_ms is request start to plugins_loaded; init_ms is request start to the init mark; pre_dispatch_ms is request start to rest_pre_dispatch; memory_baseline_bytes is the MU-plugin baseline; memory_plugins_bytes is the plugins_loaded mark minus the MU-plugin baseline; peak_plugins_bytes is the absolute peak at plugins_loaded; memory_init_bytes is the init mark minus the plugins_loaded mark; peak_init_bytes is the absolute peak at init; memory_request_bytes is the request peak minus the init mark; peak_request_bytes is the request peak minus the init peak; phase_rest_api_init_ms is the rest_api_init action; phase_mcp_adapter_init_ms is the mcp_adapter_init action; phase_wp_abilities_api_init_ms is the wp_abilities_api_init action; phase_categories_init_ms is the wp_abilities_api_categories_init action; probe_abilities_total is the number of abilities known to core; probe_abilities_ours is the number of xnetvn abilities known to core; probe_user_during_rest_init is 1 when the current user was already resolved inside rest_api_init.',
 			'latencies'               => $results,
 			'wrong_unknown_p50_ratio' => $ratio,
