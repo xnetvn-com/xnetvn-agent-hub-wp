@@ -17,6 +17,7 @@ use XNetVN\AgentHubWP\Abilities\SchemaBuilder;
 use XNetVN\AgentHubWP\Abilities\OutputPipeline;
 use XNetVN\AgentHubWP\Abilities\Packs\System\SystemPack;
 use XNetVN\AgentHubWP\Http\RequestScope;
+use XNetVN\AgentHubWP\Persistence\StorageException;
 use XNetVN\AgentHubWP\Persistence\WpSiteSettings;
 use XNetVN\AgentHubWP\Policy\Policy;
 
@@ -713,5 +714,82 @@ final class AdminPagesTest extends WP_UnitTestCase {
 			self::assertTrue( wp_script_is( self::ASSET_HANDLE, 'enqueued' ), "{$view} keeps its script" );
 			self::assertStringNotContainsString( self::CORRUPT_NOTICE, $this->capture( static fn() => $pages->render( $view ) ), "no notice in {$view}" );
 		}
+	}
+
+	/**
+	 * Start from a request in which the option has no registered default and exactly this stored row.
+	 *
+	 * @param string|null $raw Raw stored value, or null for no row.
+	 */
+	private function store_raw_settings( ?string $raw ): void {
+		global $wpdb;
+		if ( isset( get_registered_settings()[ WpSiteSettings::OPTION ] ) ) {
+			unregister_setting( 'xnetvn_agent_hub_wp', WpSiteSettings::OPTION );
+		}
+		delete_option( WpSiteSettings::OPTION );
+		if ( null !== $raw ) {
+			self::assertSame(
+				1,
+				$wpdb->insert(
+					$wpdb->options,
+					array(
+						'option_name'  => WpSiteSettings::OPTION,
+						'option_value' => $raw,
+						'autoload'     => 'off',
+					)
+				)
+			);
+		}
+		foreach ( array( WpSiteSettings::OPTION, 'alloptions', 'notoptions' ) as $key ) {
+			wp_cache_delete( $key, 'options' );
+		}
+		self::assertFalse( has_filter( 'default_option_' . WpSiteSettings::OPTION, 'filter_default_option' ), 'no default is registered yet' );
+		self::assertSame( $raw, $this->stored_settings_column( 'option_value' ), 'the row is prepared' );
+	}
+
+	/**
+	 * Read one column of the stored settings row without the option functions.
+	 *
+	 * @param string $column Column name.
+	 * @return string|null
+	 */
+	private function stored_settings_column( string $column ): ?string {
+		global $wpdb;
+		return $wpdb->get_var( $wpdb->prepare( 'SELECT %i FROM %i WHERE option_name = %s', $column, $wpdb->options, WpSiteSettings::OPTION ) );
+	}
+
+	/**
+	 * Stored values that the settings service cannot read.
+	 *
+	 * @return array<string,array{string}>
+	 */
+	public function unreadable_settings_rows(): array {
+		return array(
+			'wrong string length' => array( str_replace( 's:11:"destructive"', 's:12:"destructive"', serialize( WpSiteSettings::DEFAULTS ) ) ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Builds a raw stored row.
+			'serialized false'    => array( 'b:0;' ),
+			'plain string'        => array( 'broken' ),
+		);
+	}
+
+	/**
+	 * A stored row that cannot be read stays as it is and the settings stay unavailable.
+	 *
+	 * @dataProvider unreadable_settings_rows
+	 * @param string $raw Raw stored value.
+	 */
+	public function test_unreadable_settings_row_is_kept( string $raw ): void {
+		$this->store_raw_settings( $raw );
+		$this->pages()->settings_api();
+		self::assertSame( $raw, $this->stored_settings_column( 'option_value' ), 'the stored row is unchanged' );
+		$this->expectException( StorageException::class );
+		( new WpSiteSettings() )->all();
+	}
+
+	/** A site without a settings row receives the documented defaults, not autoloaded. */
+	public function test_missing_settings_row_is_seeded(): void {
+		$this->store_raw_settings( null );
+		$this->pages()->settings_api();
+		self::assertSame( WpSiteSettings::DEFAULTS, maybe_unserialize( (string) $this->stored_settings_column( 'option_value' ) ) );
+		self::assertNotContains( $this->stored_settings_column( 'autoload' ), wp_autoload_values_to_autoload() );
 	}
 }

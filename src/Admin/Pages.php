@@ -152,7 +152,11 @@ final class Pages implements ServiceProvider {
 
 	/** Register non-autoloaded settings with a server-side sanitizer. */
 	public function settings_api(): void {
-		add_option( WpSiteSettings::OPTION, WpSiteSettings::DEFAULTS, '', false );
+		// Seed the defaults only when no row exists; a stored row that cannot be read is kept.
+		$missing = new \stdClass();
+		if ( get_option( WpSiteSettings::OPTION, $missing ) === $missing ) {
+			add_option( WpSiteSettings::OPTION, WpSiteSettings::DEFAULTS, '', false );
+		}
 		register_setting(
 			self::SETTINGS_GROUP,
 			WpSiteSettings::OPTION,

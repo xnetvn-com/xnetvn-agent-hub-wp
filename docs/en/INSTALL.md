@@ -94,3 +94,4 @@ On WordPress Multisite, the schema is automatically created separately for each 
 When deleting the plugin through the WordPress interface or `wp plugin delete`:
 - By default, `uninstall.php` removes all `*_xnetvn_agent_hub_wp_keys`, `*_xnetvn_agent_hub_wp_audit` and `*_xnetvn_agent_hub_wp_site_keys` database tables, Pepper and related options.
 - To retain data when uninstalling (for upgrading or later reinstallation), turn off **"Delete plugin data when uninstalled"** in Settings before deleting the plugin. That switch is on by default.
+- The plugin keeps a stored settings row that it cannot read. Uninstall keeps the data when the stored uninstall choice cannot be read; a choice that can be read is followed even when another stored setting is invalid. Repair the stored settings first if you want the data deleted.
