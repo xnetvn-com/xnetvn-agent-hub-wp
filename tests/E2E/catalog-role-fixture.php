@@ -54,7 +54,7 @@ use XNetVN\AgentHubWP\Support\SystemClock;
 // phpcs:disable WordPress.PHP.DiscouragedPHPFunctions -- Decode one fixed test pixel, never executable code.
 
 $xnetvn_agent_hub_wp_catalog_role_action = $args[0] ?? '';
-if ( ! in_array( $xnetvn_agent_hub_wp_catalog_role_action, array( 'prepare', 'verify', 'catalog', 'snapshot', 'state', 'counts', 'reconcile', 'cleanup', 'variant', 'audit' ), true ) ) {
+if ( ! in_array( $xnetvn_agent_hub_wp_catalog_role_action, array( 'prepare', 'verify', 'catalog', 'snapshot', 'state', 'counts', 'reconcile', 'cleanup', 'variant', 'audit', 'user-state' ), true ) ) {
 	exit( 2 );
 }
 $xnetvn_agent_hub_wp_catalog_role_declarations = require __DIR__ . '/catalog-role-cases.php';
@@ -375,6 +375,51 @@ function xnetvn_agent_hub_wp_catalog_role_state_report( array $state ): array {
 		'state_digest'    => xnetvn_agent_hub_wp_catalog_role_state_digest( $state ),
 		'journal_entries' => xnetvn_agent_hub_wp_catalog_role_journal_count(),
 		'catalog_digest'  => is_file( $GLOBALS['xnetvn_catalog_role_fixture_catalog_file'] ) ? hash_file( 'sha256', $GLOBALS['xnetvn_catalog_role_fixture_catalog_file'] ) : '',
+	);
+}
+
+/**
+ * Read user state without the user administration tools, which no personal key can reach.
+ *
+ * Only digests leave this function: no login, email, password hash or session.
+ *
+ * @param array<string,mixed> $state State.
+ * @param string              $scope Either total, or target for one owned user.
+ * @param int                 $id    Owned user id for the target scope.
+ * @return array<string,mixed>
+ */
+function xnetvn_agent_hub_wp_catalog_role_user_state( array $state, string $scope, int $id ): array {
+	global $wpdb;
+	if ( 'total' === $scope ) {
+		return array(
+			'found'  => true,
+			'digest' => xnetvn_agent_hub_wp_catalog_role_digest(
+				array(
+					'users'   => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $wpdb->users ) ),
+					'highest' => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT MAX(ID) FROM %i', $wpdb->users ) ),
+					'blog'    => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE meta_key = %s', $wpdb->usermeta, $wpdb->get_blog_prefix() . 'capabilities' ) ),
+				)
+			),
+		);
+	}
+	if ( 'target' !== $scope || ! in_array( $id, array_map( 'intval', (array) $state['users'] ), true ) ) {
+		throw new RuntimeException( 'Catalog role fixture user is not owned.' );
+	}
+	$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE ID = %d', $wpdb->users, $id ), ARRAY_A );
+	if ( ! is_array( $row ) ) {
+		return array(
+			'found'  => false,
+			'digest' => '',
+		);
+	}
+	$meta = $wpdb->get_results( $wpdb->prepare( 'SELECT meta_key, meta_value FROM %i WHERE user_id = %d ORDER BY meta_key, umeta_id', $wpdb->usermeta, $id ), ARRAY_A );
+	if ( ! is_array( $meta ) || array() === $meta ) {
+		throw new RuntimeException( 'Catalog role fixture user metadata unavailable.' );
+	}
+	// The profile row carries the password and reset digests; the metadata carries roles, sessions and the ban snapshot.
+	return array(
+		'found'  => true,
+		'digest' => xnetvn_agent_hub_wp_catalog_role_digest( array( $row, $meta ) ),
 	);
 }
 
@@ -1352,6 +1397,13 @@ try {
 				'settings_digest' => xnetvn_agent_hub_wp_catalog_role_digest( ( new WpSiteSettings() )->all() ),
 			)
 		);
+		return;
+	}
+
+	if ( 'user-state' === $xnetvn_agent_hub_wp_catalog_role_action ) {
+		$state = xnetvn_agent_hub_wp_catalog_role_require_state( $xnetvn_agent_hub_wp_catalog_role_state );
+		xnetvn_agent_hub_wp_catalog_role_marker_ok( $state );
+		xnetvn_agent_hub_wp_catalog_role_report( xnetvn_agent_hub_wp_catalog_role_user_state( $state, (string) ( $args[1] ?? '' ), (int) ( $args[2] ?? 0 ) ) );
 		return;
 	}
 
