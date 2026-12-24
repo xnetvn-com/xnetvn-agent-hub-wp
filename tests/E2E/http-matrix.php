@@ -71,7 +71,7 @@ function xnetvn_agent_hub_wp_http_case( string $id, callable $check ): void {
 	}
 }
 
-$xnetvn_agent_hub_wp_send   = static function ( ?string $kind, string $method = 'tools/list', array $params = array(), array $headers = array(), ?string $route = null ) use ( $xnetvn_agent_hub_wp_http, $xnetvn_agent_hub_wp_state, $xnetvn_agent_hub_wp_route ): array {
+$xnetvn_agent_hub_wp_send = static function ( ?string $kind, string $method = 'tools/list', array $params = array(), array $headers = array(), ?string $route = null ) use ( $xnetvn_agent_hub_wp_http, $xnetvn_agent_hub_wp_state, $xnetvn_agent_hub_wp_route ): array {
 	$headers['MCP-Protocol-Version'] = '2026-07-28';
 	$headers['Mcp-Method']           = $method;
 	if ( isset( $params['name'] ) && is_string( $params['name'] ) ) {
@@ -79,7 +79,28 @@ $xnetvn_agent_hub_wp_send   = static function ( ?string $kind, string $method = 
 	}
 	return $xnetvn_agent_hub_wp_http->request( $route ?? $xnetvn_agent_hub_wp_route, xnetvn_agent_hub_wp_http_message( $method, $params ), null === $kind ? null : $xnetvn_agent_hub_wp_state['keys'][ $kind ]['token'], $headers );
 };
-$xnetvn_agent_hub_wp_denied = static fn( array $response ): bool => true === ( $response['body']['result']['isError'] ?? false ) || isset( $response['body']['error'] );
+// One strict predicate for the uniform tool denial; any other error, for example an argument error, is not a denial.
+$xnetvn_agent_hub_wp_denied = static function ( array $response ): bool {
+	$result = $response['body']['result'] ?? null;
+	return 200 === $response['status']
+		&& is_array( $result )
+		&& true === ( $result['isError'] ?? false )
+		&& 'The tool is unavailable.' === ( $result['content'][0]['text'] ?? null )
+		&& ! array_key_exists( 'structuredContent', $result );
+};
+// One strict predicate for a refused argument, distinct from the uniform tool denial.
+$xnetvn_agent_hub_wp_refused = static function ( array $response ): bool {
+	$result = $response['body']['result'] ?? null;
+	return 200 === $response['status']
+		&& is_array( $result )
+		&& true === ( $result['isError'] ?? false )
+		&& str_starts_with( (string) ( $result['content'][0]['text'] ?? '' ), 'invalid_params: ' )
+		&& ! array_key_exists( 'structuredContent', $result );
+};
+// The positive control of a negative case: a structured success that both predicates above reject.
+$xnetvn_agent_hub_wp_succeeded = static fn( array $response ): bool => 200 === $response['status']
+	&& is_array( $response['body']['result']['structuredContent'] ?? null )
+	&& true !== ( $response['body']['result']['isError'] ?? false );
 
 /**
  * Bounded read-only GET for the management key collection on the owned HTTPS alias.
@@ -238,21 +259,22 @@ xnetvn_agent_hub_wp_http_case(
 	static function () use ( $xnetvn_agent_hub_wp_send ): bool {
 		$r     = $xnetvn_agent_hub_wp_send( 'read' );
 		$names = array_column( $r['body']['result']['tools'] ?? array(), 'name' );
-		return 200 === $r['status'] && in_array( 'xnetvn-fixture-read', $names, true ) && ! array_intersect( array( 'xnetvn-fixture-write', 'xnetvn-fixture-bulk', 'xnetvn-delete-user' ), $names );
+		return 200 === $r['status'] && ! array_diff( array( 'xnetvn-get-site-info', 'xnetvn-list-posts' ), $names )
+			// Synthetic tools stay registered but outside the reviewed envelope; the real write tools exceed the tier of the key.
+			&& ! array_intersect( array( 'xnetvn-fixture-read', 'xnetvn-fixture-write', 'xnetvn-fixture-bulk', 'xnetvn-delete-user', 'xnetvn-create-post', 'xnetvn-bulk-update-posts', 'xnetvn-delete-post' ), $names );
 	}
 );
 xnetvn_agent_hub_wp_http_case(
 	'N-22',
-	static function () use ( $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_denied ): bool {
+	static function () use ( $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_denied, $xnetvn_agent_hub_wp_succeeded ): bool {
 		global $xnetvn_agent_hub_wp_diagnostics;
-		$hidden                                  = $xnetvn_agent_hub_wp_send(
-			'system',
-			'tools/call',
-			array(
-				'name'      => 'xnetvn-fixture-read',
-				'arguments' => (object) array(),
-			)
+		// The key named system has no content toolset; the key named read has it.
+		$probe                                   = array(
+			'name'      => 'xnetvn-list-posts',
+			'arguments' => array( 'per_page' => 1 ),
 		);
+		$allowed                                 = $xnetvn_agent_hub_wp_send( 'read', 'tools/call', $probe );
+		$hidden                                  = $xnetvn_agent_hub_wp_send( 'system', 'tools/call', $probe );
 		$unknown                                 = $xnetvn_agent_hub_wp_send(
 			'system',
 			'tools/call',
@@ -262,26 +284,44 @@ xnetvn_agent_hub_wp_http_case(
 			)
 		);
 		$xnetvn_agent_hub_wp_diagnostics['N-22'] = array(
+			'allowed_status' => $allowed['status'],
 			'hidden_status'  => $hidden['status'],
 			'unknown_status' => $unknown['status'],
 			'hidden_code'    => $hidden['body']['error']['code'] ?? null,
 			'unknown_code'   => $unknown['body']['error']['code'] ?? null,
 		);
-		return $xnetvn_agent_hub_wp_denied( $hidden ) && $hidden['body'] === $unknown['body'];
+		return $xnetvn_agent_hub_wp_denied( $hidden ) && $hidden['body'] === $unknown['body'] && $xnetvn_agent_hub_wp_succeeded( $allowed ) && ! $xnetvn_agent_hub_wp_denied( $allowed );
 	}
 );
 xnetvn_agent_hub_wp_http_case(
 	'N-23',
-	static fn(): bool => $xnetvn_agent_hub_wp_denied(
-		$xnetvn_agent_hub_wp_send(
-			'read',
-			'tools/call',
-			array(
-				'name'      => 'xnetvn-fixture-write',
-				'arguments' => (object) array(),
-			)
-		)
-	)
+	static function () use ( $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_denied, $xnetvn_agent_hub_wp_succeeded ): bool {
+		global $xnetvn_agent_hub_wp_diagnostics;
+		// Valid arguments: only the tier of the key may explain the refusal, never an argument error.
+		$probe                                   = array(
+			'name'      => 'xnetvn-create-post',
+			'arguments' => array(
+				'title'   => 'HTTP matrix tier probe',
+				'content' => 'Disposable body',
+				'status'  => 'draft',
+			),
+		);
+		$refused                                 = $xnetvn_agent_hub_wp_send( 'read', 'tools/call', $probe );
+		$before                                  = xnetvn_agent_hub_wp_http_action( 'status' );
+		$allowed                                 = $xnetvn_agent_hub_wp_send( 'write', 'tools/call', $probe );
+		$after                                   = xnetvn_agent_hub_wp_http_action( 'status' );
+		$xnetvn_agent_hub_wp_diagnostics['N-23'] = array(
+			'refused_status'  => $refused['status'],
+			'refused_started' => (int) ( $before['executions']['xnetvn/create-post'] ?? 0 ),
+			'allowed_status'  => $allowed['status'],
+			'allowed_started' => (int) ( $after['executions']['xnetvn/create-post'] ?? 0 ),
+		);
+		return $xnetvn_agent_hub_wp_denied( $refused )
+			&& 0 === (int) ( $before['executions']['xnetvn/create-post'] ?? 0 )
+			&& $xnetvn_agent_hub_wp_succeeded( $allowed )
+			&& ! $xnetvn_agent_hub_wp_denied( $allowed )
+			&& 1 === (int) ( $after['executions']['xnetvn/create-post'] ?? 0 );
+	}
 );
 xnetvn_agent_hub_wp_http_case(
 	'N-27',
@@ -299,16 +339,46 @@ xnetvn_agent_hub_wp_http_case(
 );
 xnetvn_agent_hub_wp_http_case(
 	'N-29',
-	static fn(): bool => $xnetvn_agent_hub_wp_denied(
-		$xnetvn_agent_hub_wp_send(
+	static function () use ( $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_refused, $xnetvn_agent_hub_wp_succeeded ): bool {
+		global $xnetvn_agent_hub_wp_diagnostics;
+		// The reviewed limit of bulk-update-posts is fifty identifiers; every target is an owned draft.
+		$ids                                     = xnetvn_agent_hub_wp_http_action( 'seed-bulk' )['ids'];
+		$update                                  = static fn( array $targets ): array => $xnetvn_agent_hub_wp_send(
 			'write',
 			'tools/call',
 			array(
-				'name'      => 'xnetvn-fixture-bulk',
-				'arguments' => array( 'items' => range( 1, 21 ) ),
+				'name'      => 'xnetvn-bulk-update-posts',
+				'arguments' => array(
+					'ids'     => $targets,
+					'changes' => array( 'status' => 'pending' ),
+				),
 			)
-		)
-	)
+		);
+		$over                                    = $update( $ids );
+		$unchanged                               = xnetvn_agent_hub_wp_http_action( 'status' )['bulk_statuses'];
+		$limit                                   = $update( array_slice( $ids, 0, 50 ) );
+		$changed                                 = xnetvn_agent_hub_wp_http_action( 'status' )['bulk_statuses'];
+		$content                                 = $limit['body']['result']['structuredContent'] ?? array();
+		$xnetvn_agent_hub_wp_diagnostics['N-29'] = array(
+			'targets'       => count( $ids ),
+			'over_status'   => $over['status'],
+			'over_refused'  => $xnetvn_agent_hub_wp_refused( $over ),
+			'after_over'    => $unchanged,
+			'limit_status'  => $limit['status'],
+			'limit_updated' => count( $content['updated'] ?? array() ),
+			'limit_failed'  => count( $content['failed'] ?? array() ),
+			'after_limit'   => $changed,
+		);
+		return 51 === count( $ids )
+			&& $xnetvn_agent_hub_wp_refused( $over )
+			&& array( 'draft' => 51 ) === $unchanged
+			&& $xnetvn_agent_hub_wp_succeeded( $limit )
+			&& ! $xnetvn_agent_hub_wp_refused( $limit )
+			&& 50 === count( $content['updated'] ?? array() )
+			&& array() === ( $content['failed'] ?? null )
+			&& 50 === ( $changed['pending'] ?? 0 )
+			&& 1 === ( $changed['draft'] ?? 0 );
+	}
 );
 xnetvn_agent_hub_wp_http_case(
 	'N-31',
@@ -344,14 +414,14 @@ xnetvn_agent_hub_wp_http_case(
  * @throws RuntimeException For failed fixture control.
  */
 function xnetvn_agent_hub_wp_http_action( string $action ): ?array {
-	if ( ! in_array( $action, array( 'delete-owner', 'demote', 'restore-role', 'admin-disabled', 'key-rate', 'restore-rate', 'status' ), true ) ) {
+	if ( ! in_array( $action, array( 'delete-owner', 'demote', 'restore-role', 'admin-disabled', 'key-rate', 'restore-rate', 'seed-bulk', 'status' ), true ) ) {
 		throw new RuntimeException( 'Invalid fixture action.' );
 	}
 	exec( 'bash /work/infra/remote/run-wp.sh wp69 eval-file /work/tests/E2E/http-fixture.php ' . $action . ' --use-include', $output, $status ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- Fixed owned toolbox actions with no credential arguments.
 	if ( 0 !== $status ) {
 		throw new RuntimeException( 'Fixture action failed.' );
 	}
-	return 'status' === $action ? json_decode( implode( "\n", $output ), true, 32, JSON_THROW_ON_ERROR ) : null;
+	return in_array( $action, array( 'seed-bulk', 'status' ), true ) ? json_decode( implode( "\n", $output ), true, 32, JSON_THROW_ON_ERROR ) : null;
 }
 
 xnetvn_agent_hub_wp_http_case(
@@ -383,18 +453,38 @@ xnetvn_agent_hub_wp_http_case(
 );
 xnetvn_agent_hub_wp_http_case(
 	'N-24',
-	static function () use ( $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_denied ): bool {
+	static function () use ( $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_succeeded ): bool {
+		global $xnetvn_agent_hub_wp_diagnostics;
+		// DelegationEligibility refuses every key of an administrator before a tool is resolved, whatever the
+		// site settings say; the same request with the key of an editor is the positive control.
+		$session = array(
+			'name'      => 'xnetvn-get-session-info',
+			'arguments' => (object) array(),
+		);
+		$enabled = $xnetvn_agent_hub_wp_send( 'admin', 'tools/call', $session );
 		xnetvn_agent_hub_wp_http_action( 'admin-disabled' );
-		return $xnetvn_agent_hub_wp_denied(
-			$xnetvn_agent_hub_wp_send(
-				'admin',
-				'tools/call',
-				array(
-					'name'      => 'xnetvn-delete-user',
-					'arguments' => (object) array(),
-				)
+		$disabled                                = $xnetvn_agent_hub_wp_send( 'admin', 'tools/call', $session );
+		$listing                                 = $xnetvn_agent_hub_wp_send( 'admin' );
+		$delete                                  = $xnetvn_agent_hub_wp_send(
+			'admin',
+			'tools/call',
+			array(
+				'name'      => 'xnetvn-delete-user',
+				'arguments' => (object) array(),
 			)
 		);
+		$control                                 = $xnetvn_agent_hub_wp_send( 'read', 'tools/call', $session );
+		$executions                              = xnetvn_agent_hub_wp_http_action( 'status' )['executions'];
+		$xnetvn_agent_hub_wp_diagnostics['N-24'] = array(
+			'admin_statuses' => array( $enabled['status'], $disabled['status'], $listing['status'], $delete['status'] ),
+			'control_status' => $control['status'],
+		);
+		foreach ( array( $enabled, $disabled, $listing, $delete ) as $response ) {
+			if ( 403 !== $response['status'] || isset( $response['body']['result'] ) ) {
+				return false;
+			}
+		}
+		return $xnetvn_agent_hub_wp_succeeded( $control ) && 0 === (int) ( $executions['delete-user'] ?? 0 );
 	}
 );
 xnetvn_agent_hub_wp_http_case(
@@ -420,7 +510,7 @@ xnetvn_agent_hub_wp_http_case(
 			xnetvn_agent_hub_wp_http_message(
 				'tools/call',
 				array(
-					'name'      => 'xnetvn-fixture-read',
+					'name'      => 'xnetvn-get-site-info',
 					'arguments' => $deep,
 				)
 			),
@@ -428,7 +518,7 @@ xnetvn_agent_hub_wp_http_case(
 			array(
 				'MCP-Protocol-Version' => '2026-07-28',
 				'Mcp-Method'           => 'tools/call',
-				'Mcp-Name'             => 'xnetvn-fixture-read',
+				'Mcp-Name'             => 'xnetvn-get-site-info',
 			)
 		);
 		$large = $xnetvn_agent_hub_wp_http->request(
@@ -438,7 +528,7 @@ xnetvn_agent_hub_wp_http_case(
 			array(
 				'MCP-Protocol-Version' => '2026-07-28',
 				'Mcp-Method'           => 'tools/call',
-				'Mcp-Name'             => 'xnetvn-fixture-read',
+				'Mcp-Name'             => 'xnetvn-get-site-info',
 			)
 		);
 		return 413 === $large['status'] && 400 === $r['status'] && 'xnetvn_agent_hub_wp_invalid_payload' === ( $r['body']['code'] ?? null );
@@ -446,17 +536,26 @@ xnetvn_agent_hub_wp_http_case(
 );
 xnetvn_agent_hub_wp_http_case(
 	'N-28',
-	static function () use ( $xnetvn_agent_hub_wp_send ): bool {
-		$r      = $xnetvn_agent_hub_wp_send(
+	static function () use ( $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_succeeded ): bool {
+		$r       = $xnetvn_agent_hub_wp_send(
 			'read',
 			'tools/call',
 			array(
-				'name'      => 'xnetvn-fixture-read',
-				'arguments' => array( 'message' => 'HTTP-MATRIX-CANARY' ),
+				'name'      => 'xnetvn-list-posts',
+				'arguments' => array(
+					'search'   => 'HTTP-MATRIX-CANARY',
+					'per_page' => 1,
+				),
 			)
 		);
-		$status = xnetvn_agent_hub_wp_http_action( 'status' );
-		return 200 === $r['status'] && true === ( $r['body']['result']['structuredContent']['ok'] ?? false ) && false === $status['canary_found'];
+		$status  = xnetvn_agent_hub_wp_http_action( 'status' );
+		$content = $r['body']['result']['structuredContent'] ?? array();
+		return $xnetvn_agent_hub_wp_succeeded( $r )
+			&& is_array( $content['items'] ?? null )
+			&& is_int( $content['total'] ?? null )
+			&& is_int( $content['total_pages'] ?? null )
+			&& 1 === ( $content['page'] ?? null )
+			&& false === $status['canary_found'];
 	}
 );
 xnetvn_agent_hub_wp_http_case(
@@ -465,7 +564,7 @@ xnetvn_agent_hub_wp_http_case(
 		$r      = $xnetvn_agent_hub_wp_send( 'write' );
 		$names  = array_column( $r['body']['result']['tools'] ?? array(), 'name' );
 		$status = xnetvn_agent_hub_wp_http_action( 'status' );
-		return 200 === $r['status'] && in_array( 'xnetvn-fixture-write', $names, true ) && ! array_intersect( array( 'xnetvn-execute-php', 'xnetvn-execute-sql', 'xnetvn-create-api-key', 'xnetvn-read-secret' ), $names ) && false === $status['forbidden_registered'];
+		return 200 === $r['status'] && in_array( 'xnetvn-create-post', $names, true ) && ! array_intersect( array( 'xnetvn-execute-php', 'xnetvn-execute-sql', 'xnetvn-create-api-key', 'xnetvn-read-secret' ), $names ) && false === $status['forbidden_registered'];
 	}
 );
 
