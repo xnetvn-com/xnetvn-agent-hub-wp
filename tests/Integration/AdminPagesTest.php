@@ -22,6 +22,12 @@ use XNetVN\AgentHubWP\Policy\Policy;
 
 /** Checks output boundaries before browser flow tests are introduced. */
 final class AdminPagesTest extends WP_UnitTestCase {
+	/** Text that names the cause in the shared read-only notice. */
+	private const CORRUPT_NOTICE = 'Stored settings are unavailable, so this screen is read-only.';
+
+	/** Script and style handle of the administration pages. */
+	private const ASSET_HANDLE = 'xnetvn-agent-hub-wp-admin';
+
 	/**
 	 * Construct an independent page provider.
 	 *
@@ -551,5 +557,161 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		self::assertStringContainsString( 'xnetvn-help-endpoint', $js );
 		self::assertSame( 1, substr_count( $js, 'const copyReadonlyValue' ), 'one copy helper definition' );
 		self::assertStringContainsString( "view === 'help'", $js );
+	}
+
+	/**
+	 * Admin screen hooks of the six plugin pages, mapped to their view.
+	 *
+	 * @return array<string,string>
+	 */
+	private function plugin_hooks(): array {
+		return array(
+			'toplevel_page_xnetvn-agent-hub-wp'           => 'overview',
+			'agent-hub_page_xnetvn-agent-hub-wp-keys'     => 'keys',
+			'agent-hub_page_xnetvn-agent-hub-wp-activity' => 'activity',
+			'agent-hub_page_xnetvn-agent-hub-wp-tools'    => 'tools',
+			'agent-hub_page_xnetvn-agent-hub-wp-settings' => 'settings',
+			'agent-hub_page_xnetvn-agent-hub-wp-help'     => 'help',
+		);
+	}
+
+	/**
+	 * Store a value the settings service rejects, as a direct database edit would.
+	 *
+	 * @param mixed $value Invalid stored value.
+	 */
+	private function store_corrupt_settings( mixed $value ): void {
+		remove_all_filters( 'sanitize_option_' . WpSiteSettings::OPTION );
+		update_option( WpSiteSettings::OPTION, $value, false );
+		self::assertSame( $value, get_option( WpSiteSettings::OPTION ), 'the stored value is corrupt' );
+	}
+
+	/**
+	 * Run a renderer and return its markup, closing the buffer even when it throws.
+	 *
+	 * @param callable $render Renderer under test.
+	 * @return string
+	 */
+	private function capture( callable $render ): string {
+		ob_start();
+		try {
+			$render();
+		} finally {
+			$html = (string) ob_get_clean();
+		}
+		return $html;
+	}
+
+	/**
+	 * Enqueue the assets of one screen, then return what that screen prints as admin notices.
+	 *
+	 * @param Pages  $pages  Page provider.
+	 * @param string $hook   Admin screen hook.
+	 * @param string $action Notice hook that core fires on the screen.
+	 * @return string
+	 */
+	private function notices_for( Pages $pages, string $hook, string $action = 'admin_notices' ): string {
+		wp_dequeue_script( self::ASSET_HANDLE );
+		wp_deregister_script( self::ASSET_HANDLE );
+		wp_dequeue_style( self::ASSET_HANDLE );
+		wp_deregister_style( self::ASSET_HANDLE );
+		remove_all_actions( $action );
+		$pages->assets( $hook );
+		return $this->capture( static fn() => do_action( $action ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- Fires the core notice hook of the screen.
+	}
+
+	/** Corrupt settings replace the script with one notice on the profile and every plugin page. */
+	public function test_corrupt_settings_replace_page_assets_with_a_notice(): void {
+		$admin      = self::factory()->user->create_and_get( array( 'role' => 'administrator' ) );
+		$editor     = self::factory()->user->create_and_get( array( 'role' => 'editor' ) );
+		$subscriber = self::factory()->user->create_and_get( array( 'role' => 'subscriber' ) );
+		$pages      = $this->pages();
+		foreach ( array( 'broken', array( 'max_keys_per_user' => 'not-a-number' ) ) as $value ) {
+			$this->store_corrupt_settings( $value );
+			foreach ( array( $admin, $editor ) as $user ) {
+				wp_set_current_user( $user->ID );
+				foreach ( array( 'profile.php', 'user-edit.php' ) as $hook ) {
+					foreach ( array( 'admin_notices', 'network_admin_notices' ) as $action ) {
+						$notices = $this->notices_for( $pages, $hook, $action );
+						self::assertSame( 1, substr_count( $notices, self::CORRUPT_NOTICE ), "one notice on {$hook} through {$action}" );
+						self::assertStringContainsString( 'notice notice-error', $notices, 'core styles the notice' );
+						self::assertStringContainsString( 'role="alert"', $notices, 'the notice is announced' );
+						self::assertStringNotContainsString( 'broken', $notices, 'the stored value is never echoed' );
+						self::assertStringNotContainsString( 'not-a-number', $notices, 'the stored value is never echoed' );
+						self::assertStringNotContainsString( '<form', $notices, 'the notice is read-only' );
+						self::assertFalse( wp_script_is( self::ASSET_HANDLE, 'enqueued' ), "no script on {$hook}" );
+					}
+				}
+				self::assertSame( '', $this->capture( static fn() => $pages->profile( $user ) ), 'no key controls on the profile' );
+			}
+
+			wp_set_current_user( $admin->ID );
+			foreach ( $this->plugin_hooks() as $hook => $view ) {
+				$notices = $this->notices_for( $pages, $hook );
+				$body    = $this->capture( static fn() => $pages->render( $view ) );
+				self::assertFalse( wp_script_is( self::ASSET_HANDLE, 'enqueued' ), "no script on {$view}" );
+				self::assertSame( 'settings' === $view ? 0 : 1, substr_count( $notices, self::CORRUPT_NOTICE ), "admin notices of {$view}" );
+				self::assertStringEndsWith( '</div>', $body, "{$view} renders to its end" );
+				if ( 'settings' === $view ) {
+					self::assertSame( 1, substr_count( $body, self::CORRUPT_NOTICE ), 'the Settings page keeps its own single notice' );
+				}
+			}
+
+			self::assertSame( '', $this->notices_for( $pages, 'edit.php' ), 'unrelated screens stay unchanged' );
+			wp_set_current_user( $subscriber->ID );
+			self::assertSame( '', $this->notices_for( $pages, 'profile.php' ), 'a user without edit_posts sees no notice' );
+		}
+	}
+
+	/** Corrupt settings replace the site key panel with the notice and close the page. */
+	public function test_corrupt_settings_replace_site_keys_with_a_notice(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->store_corrupt_settings( 'broken' );
+		$pages = $this->pages();
+		$html  = $this->capture( static fn() => $pages->render( 'keys' ) );
+		self::assertSame( 1, preg_match( '/<div id="xnetvn-panel-site"[^>]*>(.*)<\/div><\/div>$/s', $html, $panel ), 'the panel and the page are closed' );
+		self::assertSame( 1, substr_count( $panel[1], self::CORRUPT_NOTICE ), 'one notice in the site key panel' );
+		self::assertSame( 1, substr_count( $html, self::CORRUPT_NOTICE ), 'no second notice in the page body' );
+		self::assertStringContainsString( 'role="alert"', $panel[1], 'the notice is announced' );
+		self::assertStringNotContainsString( 'class="notice', $panel[1], 'core never hoists the notice out of its panel' );
+		self::assertStringNotContainsString( 'data-site-create', $panel[1], 'no key can be created' );
+		self::assertStringNotContainsString( 'broken', $html, 'the stored value is never echoed' );
+	}
+
+	/** Corrupt settings replace the personal key fields with the notice. */
+	public function test_corrupt_settings_replace_create_fields_with_a_notice(): void {
+		$owner = self::factory()->user->create( array( 'role' => 'editor' ) );
+		wp_set_current_user( $owner );
+		$pages  = $this->pages();
+		$create = new \ReflectionMethod( $pages, 'create_fields' );
+		$this->store_corrupt_settings( 'broken' );
+		// The use capability is denied while the settings are corrupt, so no page reaches this method in that state.
+		$html = $this->capture( static fn() => $create->invoke( $pages, $owner ) );
+		self::assertSame( 1, substr_count( $html, self::CORRUPT_NOTICE ), 'one notice replaces the fields' );
+		self::assertStringContainsString( 'role="alert"', $html, 'the notice is announced' );
+		self::assertStringNotContainsString( 'data-create-group', $html, 'no partial field group is left open' );
+		self::assertStringNotContainsString( 'data-create', $html, 'no key can be created' );
+		self::assertStringNotContainsString( 'broken', $html, 'the stored value is never echoed' );
+	}
+
+	/** Valid settings keep the script and print no notice on the profile and every plugin page. */
+	public function test_healthy_settings_show_no_notice(): void {
+		$admin  = self::factory()->user->create_and_get( array( 'role' => 'administrator' ) );
+		$editor = self::factory()->user->create_and_get( array( 'role' => 'editor' ) );
+		$pages  = $this->pages();
+		foreach ( array( $admin, $editor ) as $user ) {
+			wp_set_current_user( $user->ID );
+			self::assertSame( '', $this->notices_for( $pages, 'profile.php' ), 'no notice on the profile' );
+			self::assertTrue( wp_script_is( self::ASSET_HANDLE, 'enqueued' ), 'the profile keeps its script' );
+			$profile = $this->capture( static fn() => $pages->profile( $user ) );
+			self::assertStringContainsString( 'Agent Hub API Keys', $profile );
+			self::assertStringNotContainsString( self::CORRUPT_NOTICE, $profile );
+		}
+		wp_set_current_user( $admin->ID );
+		foreach ( $this->plugin_hooks() as $hook => $view ) {
+			self::assertSame( '', $this->notices_for( $pages, $hook ), "no notice on {$view}" );
+			self::assertTrue( wp_script_is( self::ASSET_HANDLE, 'enqueued' ), "{$view} keeps its script" );
+			self::assertStringNotContainsString( self::CORRUPT_NOTICE, $this->capture( static fn() => $pages->render( $view ) ), "no notice in {$view}" );
+		}
 	}
 }
