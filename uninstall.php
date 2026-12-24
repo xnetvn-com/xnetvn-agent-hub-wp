@@ -11,7 +11,7 @@ defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
 if ( ! function_exists( 'xnetvn_agent_hub_wp_uninstall_site' ) ) {
 	/**
-	 * Remove only this site's owned data; explicit preservation retains it.
+	 * Remove only this site's owned data; explicit preservation or an unreadable choice retains it.
 	 *
 	 * @return bool Whether the site chose deletion.
 	 */
@@ -20,8 +20,10 @@ if ( ! function_exists( 'xnetvn_agent_hub_wp_uninstall_site' ) ) {
 		foreach ( array( 'xnetvn_agent_hub_wp_purge_audit', 'xnetvn_agent_hub_wp_purge_audit_backlog', 'xnetvn_agent_hub_wp_notify_expiring_keys', 'xnetvn_agent_hub_wp_notify_expiring_keys_batch' ) as $xnetvn_agent_hub_wp_hook ) {
 			wp_unschedule_hook( $xnetvn_agent_hub_wp_hook );
 		}
-		$xnetvn_agent_hub_wp_settings = get_option( 'xnetvn_agent_hub_wp_settings', array() );
-		if ( is_array( $xnetvn_agent_hub_wp_settings ) && isset( $xnetvn_agent_hub_wp_settings['delete_data_on_uninstall'] ) && false === $xnetvn_agent_hub_wp_settings['delete_data_on_uninstall'] ) {
+		// Delete only without a stored choice or with an explicit one; a choice that cannot be read keeps the data.
+		$xnetvn_agent_hub_wp_missing  = new stdClass();
+		$xnetvn_agent_hub_wp_settings = get_option( 'xnetvn_agent_hub_wp_settings', $xnetvn_agent_hub_wp_missing );
+		if ( $xnetvn_agent_hub_wp_settings !== $xnetvn_agent_hub_wp_missing && ( ! is_array( $xnetvn_agent_hub_wp_settings ) || ( array_key_exists( 'delete_data_on_uninstall', $xnetvn_agent_hub_wp_settings ) && true !== $xnetvn_agent_hub_wp_settings['delete_data_on_uninstall'] ) ) ) {
 			return false;
 		}
 		if ( 1 !== preg_match( '/\A[a-zA-Z0-9_]+\z/', $wpdb->prefix ) ) {

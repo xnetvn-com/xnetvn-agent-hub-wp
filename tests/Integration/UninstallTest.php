@@ -105,6 +105,55 @@ final class UninstallTest extends WP_UnitTestCase {
 		self::assertSame( '1', $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE credential_ref = %s', $wpdb->prefix . 'xnetvn_agent_hub_wp_audit', 'xns:abcdefghijkl' ) ) );
 	}
 
+	/**
+	 * Stored settings without a readable uninstall choice.
+	 *
+	 * @return array<string,array{string}>
+	 */
+	public function unreadable_choices(): array {
+		return array(
+			'serialized false' => array( 'b:0;' ),
+			'plain string'     => array( 'broken' ),
+			'null choice'      => array( 'a:1:{s:24:"delete_data_on_uninstall";N;}' ),
+		);
+	}
+
+	/**
+	 * A stored choice that cannot be read keeps the data, as an explicit choice to keep does.
+	 *
+	 * @dataProvider unreadable_choices
+	 * @param string $raw Raw stored settings row.
+	 */
+	public function test_unreadable_choice_keeps_data( string $raw ): void {
+		global $wpdb;
+		$user = self::factory()->user->create();
+		update_user_meta( $user, 'xnetvn_agent_hub_wp_notifications', '0' );
+		update_option( 'xnetvn_agent_hub_wp_rl_0000000001_fixture', '1', false );
+		self::assertSame(
+			1,
+			$wpdb->insert(
+				$wpdb->options,
+				array(
+					'option_name'  => WpSiteSettings::OPTION,
+					'option_value' => $raw,
+					'autoload'     => 'off',
+				)
+			)
+		);
+		foreach ( array( WpSiteSettings::OPTION, 'alloptions', 'notoptions' ) as $key ) {
+			wp_cache_delete( $key, 'options' );
+		}
+		self::assertSame( $raw, $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, WpSiteSettings::OPTION ) ), 'the row is prepared' );
+		$this->run_uninstall();
+		foreach ( array( 'keys', 'audit', 'site_keys' ) as $suffix ) {
+			self::assertNotNull( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'xnetvn_agent_hub_wp_' . $suffix ) ) ) );
+		}
+		self::assertSame( $raw, $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, WpSiteSettings::OPTION ) ) );
+		self::assertSame( '1', get_option( 'xnetvn_agent_hub_wp_rl_0000000001_fixture' ) );
+		self::assertSame( (string) Schema::VERSION, (string) get_option( Migrator::VERSION_OPTION ) );
+		self::assertSame( '0', get_user_meta( $user, 'xnetvn_agent_hub_wp_notifications', true ) );
+	}
+
 	/** Default deletion affects only exact plugin-owned names and tables. */
 	public function test_default_deletion_is_owned_and_complete(): void {
 		global $wpdb;
