@@ -349,28 +349,6 @@ $xnetvn_agent_hub_wp_hidden = static function ( array $response ): bool {
 };
 
 /**
- * Require a safe denial rendered by the installed adapter without data.
- *
- * Policy-hidden wrappers and strict-schema rejections surface as an
- * isError without structured content. Both shapes deny without leaking
- * descriptors, values or credentials.
- *
- * @param array<string,mixed> $response Decoded MCP response.
- * @return bool
- */
-$xnetvn_agent_hub_wp_rendered = static function ( array $response ): bool {
-	if ( 200 !== ( $response['status'] ?? 0 ) ) {
-		return false;
-	}
-	$result = $response['body']['result'] ?? null;
-	if ( ! is_array( $result ) || true !== ( $result['isError'] ?? false ) || isset( $result['structuredContent'] ) ) {
-		return false;
-	}
-	$text = $result['content'][0]['text'] ?? null;
-	return is_string( $text ) && str_starts_with( $text, 'internal_error: ' );
-};
-
-/**
  * Require a tool denial carrying the allowlisted reason prefix.
  *
  * @param array<string,mixed> $response Decoded MCP response.
@@ -895,7 +873,7 @@ foreach ( array( 'UTC', 'Asia/Ho_Chi_Minh' ) as $xnetvn_agent_hub_wp_zone ) {
 	$xnetvn_agent_hub_wp_ok     = $xnetvn_agent_hub_wp_time(
 		$xnetvn_agent_hub_wp_timings,
 		'LIFE-03-invalid-' . $xnetvn_agent_hub_wp_variant,
-		static function () use ( $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_tool, $xnetvn_agent_hub_wp_client, &$xnetvn_agent_hub_wp_envelope, $xnetvn_agent_hub_wp_tokens, $xnetvn_agent_hub_wp_denied, $xnetvn_agent_hub_wp_rendered, $xnetvn_agent_hub_wp_protected_denied, $xnetvn_agent_hub_wp_counts_equal, $xnetvn_agent_hub_wp_action, $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id ): bool {
+		static function () use ( $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_tool, $xnetvn_agent_hub_wp_client, &$xnetvn_agent_hub_wp_envelope, $xnetvn_agent_hub_wp_tokens, $xnetvn_agent_hub_wp_denied, $xnetvn_agent_hub_wp_protected_denied, $xnetvn_agent_hub_wp_counts_equal, $xnetvn_agent_hub_wp_action, $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id ): bool {
 			$counts_before = $xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'counts' );
 			foreach ( array(
 				array(
@@ -929,9 +907,8 @@ foreach ( array( 'UTC', 'Asia/Ho_Chi_Minh' ) as $xnetvn_agent_hub_wp_zone ) {
 					return false;
 				}
 			}
-			// An offsetless date never reaches the product: the adapter
-			// rejects the wire shape without data, like other strict-schema
-			// rejections on the installed adapter.
+			// The strict input schema requires a UTC offset, so an offsetless
+			// date is an argument error; it never creates a post.
 			$offsetless_args = array(
 				'title'  => 'Offsetless date future',
 				'status' => 'future',
@@ -954,7 +931,7 @@ foreach ( array( 'UTC', 'Asia/Ho_Chi_Minh' ) as $xnetvn_agent_hub_wp_zone ) {
 				'create-post',
 				$offsetless_args
 			);
-			if ( ! $xnetvn_agent_hub_wp_rendered( $offsetless ) ) {
+			if ( ! $xnetvn_agent_hub_wp_denied( $offsetless, 'invalid_params' ) ) {
 				return false;
 			}
 			return $xnetvn_agent_hub_wp_counts_equal( $counts_before, $xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'counts' ) );
