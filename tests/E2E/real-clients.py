@@ -66,12 +66,17 @@ LISTED_POSITIVE_PROBES = (
     "xnetvn-list-posts",
     "xnetvn-get-session-info",
 )
-# A listed tool that must refuse this argument: the target is registered, but hidden from the key.
+# A listed tool that must refuse this argument: the envelope permits the target,
+# but the tier of the read key hides it.
 LISTED_DENIED_PROBE = "xnetvn-get-ability-info"
-LISTED_DENIED_ARGUMENTS = {"name": "xnetvn/delete-user"}
+LISTED_DENIED_ARGUMENTS = {"name": "xnetvn/create-post"}
 LISTED_DENIED_CONTROL = {"name": "xnetvn/get-site-info"}
 UNLISTED_PROBES = ("xnetvn-delete-user", "xnetvn-create-user")
+# The tier of the read key hides the real write tools; the envelope hides the other names from every key.
 LISTED_REQUIRED_ABSENT_PROBES = (
+    "xnetvn-create-post",
+    "xnetvn-bulk-update-posts",
+    "xnetvn-delete-post",
     "xnetvn-fixture-read",
     "xnetvn-fixture-write",
     "xnetvn-fixture-bulk",
@@ -2401,6 +2406,9 @@ def self_test():
             return _self_test_failed("listed_probe_selection")
         missing, exposed = listed_probe_plan_issues(valid_tools + ["xnetvn-delete-user"])
         if missing != [] or exposed != ["xnetvn-delete-user"]:
+            return _self_test_failed("listed_probe_selection")
+        # A real write tool in the list of a read key is a tier leak.
+        if listed_probe_plan_issues(valid_tools + ["xnetvn-create-post"]) != ([], ["xnetvn-create-post"]):
             return _self_test_failed("listed_probe_selection")
     except Exception:
         return _self_test_failed("listed_probe_selection")
