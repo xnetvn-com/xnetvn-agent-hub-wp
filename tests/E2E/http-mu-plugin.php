@@ -80,6 +80,49 @@ function xnetvn_agent_hub_wp_http_fixture_uniform( mixed $result ): bool {
 }
 
 /**
+ * Match only the refusal of a listed tool whose target is hidden from the key.
+ *
+ * The ability layer prefixes its reason code, the envelope refusal does not.
+ *
+ * @param mixed $result Candidate JSON-RPC result payload.
+ * @return bool
+ */
+function xnetvn_agent_hub_wp_http_fixture_coded( mixed $result ): bool {
+	$expected                       = \XNetVN\AgentHubWP\Mcp\ErrorMapper::unavailable();
+	$expected['content'][0]['text'] = 'tool_unavailable: ' . $expected['content'][0]['text'];
+	return xnetvn_agent_hub_wp_http_fixture_same_shape( $result, $expected );
+}
+
+/**
+ * Drop the two fixed fields that the protocol adds to every tool result.
+ *
+ * A field with any other value stays, so the exact comparison refuses it.
+ *
+ * @param mixed $result Candidate JSON-RPC result payload.
+ * @return mixed
+ */
+function xnetvn_agent_hub_wp_http_fixture_tool_result( mixed $result ): mixed {
+	if ( ! is_array( $result ) ) {
+		return $result;
+	}
+	$fixed = array(
+		'resultType' => 'complete',
+		'_meta'      => array(
+			'io.modelcontextprotocol/serverInfo' => array(
+				'name'    => 'xNetVN Agent Hub WP',
+				'version' => XNETVN_AGENT_HUB_WP_VERSION,
+			),
+		),
+	);
+	foreach ( $fixed as $key => $value ) {
+		if ( array_key_exists( $key, $result ) && xnetvn_agent_hub_wp_http_fixture_same_shape( $result[ $key ], $value ) ) {
+			unset( $result[ $key ] );
+		}
+	}
+	return $result;
+}
+
+/**
  * Validate one exact bounded denial record shape and value type.
  *
  * @param mixed $record Candidate record.
@@ -111,7 +154,7 @@ function xnetvn_agent_hub_wp_http_fixture_valid_record( mixed $record ): bool {
 	if ( '' !== $record['tool'] && 1 !== preg_match( '/\A(?:agent_)?xnetvn-(?:delete-user|create-user|get-ability-info|get-site-info)\z/', $record['tool'] ) ) {
 		return false;
 	}
-	if ( ! is_int( $record['status'] ) || ! in_array( $record['response'], array( 'uniform_unavailable', 'jsonrpc_error', 'result', 'other' ), true ) ) {
+	if ( ! is_int( $record['status'] ) || ! in_array( $record['response'], array( 'uniform_unavailable', 'coded_unavailable', 'jsonrpc_error', 'result', 'other' ), true ) ) {
 		return false;
 	}
 	foreach ( array( 'revoked', 'anonymous', 'site_unbound' ) as $key ) {
@@ -278,13 +321,19 @@ add_action(
 						$tool = $requested;
 					}
 				}
-				$data = $response->get_data();
+				$data = json_decode( (string) wp_json_encode( $response->get_data() ), true );
 				$kind = 'other';
 				if ( is_array( $data ) ) {
 					if ( array_key_exists( 'error', $data ) && is_array( $data['error'] ) ) {
 						$kind = 'jsonrpc_error';
 					} elseif ( array_key_exists( 'result', $data ) ) {
-						$kind = xnetvn_agent_hub_wp_http_fixture_uniform( $data['result'] ) ? 'uniform_unavailable' : 'result';
+						$kind   = 'result';
+						$result = xnetvn_agent_hub_wp_http_fixture_tool_result( $data['result'] );
+						if ( xnetvn_agent_hub_wp_http_fixture_uniform( $result ) ) {
+							$kind = 'uniform_unavailable';
+						} elseif ( xnetvn_agent_hub_wp_http_fixture_coded( $result ) ) {
+							$kind = 'coded_unavailable';
+						}
 					}
 				}
 				$human = $request->current();

@@ -26,7 +26,7 @@ RECORD_KEYS = (
 )
 RECORD_KEY_SET = frozenset(RECORD_KEYS)
 METHODS = frozenset(("tools/call", "tools/list", "other"))
-RESPONSES = frozenset(("uniform_unavailable", "jsonrpc_error", "result", "other"))
+RESPONSES = frozenset(("uniform_unavailable", "coded_unavailable", "jsonrpc_error", "result", "other"))
 PHASE_RE = re.compile(r"[a-f0-9]{32}")
 TOOL_RE = re.compile(r"(?:agent_)?xnetvn-(?:delete-user|create-user|get-ability-info|get-site-info)")
 MAX_RECORDS = 8
@@ -78,16 +78,35 @@ LISTED_REQUIRED_ABSENT_PROBES = (
     *UNLISTED_PROBES,
 )
 UNLISTED_ALLOWED_METHODS = frozenset(("tools/list", "other"))
-INSPECTOR_EXPECTED = {
-    "result": {
-        "content": [{"type": "text", "text": UNIFORM_TEXT}],
-        "isError": True,
-    }
+# The envelope refusal is uniform; the ability layer prefixes its reason code.
+CODED_TEXT = "tool_unavailable: " + UNIFORM_TEXT
+REFUSAL_TEXTS = {"uniform_unavailable": UNIFORM_TEXT, "coded_unavailable": CODED_TEXT}
+
+
+# The inspector prints the server identity of the protocol, fastmcp does not.
+PLUGIN_VERSION = re.search(
+    r"^ \* Version:\s+(\S+)$",
+    (Path(__file__).resolve().parents[2] / "xnetvn-agent-hub-wp.php").read_text(),
+    re.MULTILINE,
+).group(1)
+SERVER_META = {
+    "io.modelcontextprotocol/serverInfo": {"name": "xNetVN Agent Hub WP", "version": PLUGIN_VERSION}
 }
-FASTMCP_EXPECTED = {
-    "content": [{"type": "text", "text": UNIFORM_TEXT}],
-    "is_error": True,
-}
+# Requests one pinned client sends with a revoked key: fastmcp falls back to a second handshake.
+HUMAN_REVOCATION_REQUESTS = {"inspector": 1, "fastmcp": 2}
+
+
+def inspector_refusal(text):
+    result = {"content": [{"type": "text", "text": text}], "isError": True}
+    return {"result": {"_meta": SERVER_META, **result} if text == CODED_TEXT else result}
+
+
+def fastmcp_refusal(text):
+    return {"content": [{"type": "text", "text": text}], "is_error": True}
+
+
+INSPECTOR_EXPECTED = inspector_refusal(UNIFORM_TEXT)
+FASTMCP_EXPECTED = fastmcp_refusal(UNIFORM_TEXT)
 
 RUN = None
 TOOLS = None
@@ -477,7 +496,7 @@ def _server_flags(raw, client, token, tool=None):
                             continue
                         if tool is not None and record.get("method") == "tools/call" and record.get("tool") == tool:
                             flags["server_tool_match"] = True
-                        if record.get("response") == "uniform_unavailable":
+                        if record.get("response") in REFUSAL_TEXTS:
                             flags["server_unavailable_envelope"] = True
     return flags
 
@@ -505,7 +524,9 @@ def _select_bucket(raw, client, token, tool=None):
     return phase_bucket["records"], flags
 
 
-def select_higher_tier(raw, client, token, tool, *, expected_user=None, expected_site_blog=None):
+def select_higher_tier(
+    raw, client, token, tool, *, expected_user=None, expected_site_blog=None, refusal="uniform_unavailable"
+):
     records, flags = _select_bucket(raw, client, token, tool)
     call_records = [record for record in records if record["method"] == "tools/call"]
     if not call_records:
@@ -517,7 +538,7 @@ def select_higher_tier(raw, client, token, tool, *, expected_user=None, expected
         raise EvidenceError("wrong_tool", flags=flags, exit_class="not_run")
     if record["response"] == "jsonrpc_error":
         raise EvidenceError("generic_jsonrpc_error", flags=flags, exit_class="not_run")
-    if record["response"] != "uniform_unavailable":
+    if record["response"] != refusal:
         raise EvidenceError("server_unavailable_mismatch", flags=flags, exit_class="not_run")
     if (
         record["status"] != 200
@@ -565,9 +586,11 @@ def select_revocation(raw, client, token, *, site=False, expected_tool=None):
             and record["revoked"] is True
             and record["anonymous"] is True
         ]
-    if len(matches) > 1:
+    expected = 1 if site else HUMAN_REVOCATION_REQUESTS[client]
+    if len(matches) > expected:
         raise EvidenceError("duplicate_records", flags=flags, exit_class="not_run")
-    if len(matches) != 1:
+    # Every request of a revoked human key must be refused, not only one of them.
+    if len(matches) != expected or (not site and len(records) != expected):
         raise EvidenceError("revocation_unconfirmed", flags=flags, exit_class="not_run")
     return matches[0]
 
@@ -624,7 +647,7 @@ def _fastmcp_unlisted_text(stdout):
     return stripped.startswith("Error: Tool ") and "not found" in stripped
 
 
-def classify_client_refusal(client, run):
+def classify_client_refusal(client, run, refusal="uniform_unavailable"):
     flags = {
         "client_json_parsed": bool(run.json_parsed),
         "client_exact_refusal": False,
@@ -656,7 +679,7 @@ def classify_client_refusal(client, run):
             flags["client_transport_failure"] = True
             return "transport_no_json", flags, exit_class
         body = run.body
-        if _strict_json_equal(body, INSPECTOR_EXPECTED) and stderr_code == "tool_is_error":
+        if _strict_json_equal(body, inspector_refusal(REFUSAL_TEXTS[refusal])) and stderr_code == "tool_is_error":
             flags["client_exact_refusal"] = True
             return None, flags, exit_class
         flags["client_protocol_error"] = True
@@ -693,7 +716,7 @@ def classify_client_refusal(client, run):
         flags["client_transport_failure"] = True
         return "transport_no_json", flags, exit_class
     body = run.body
-    if _strict_json_equal(body, FASTMCP_EXPECTED) and run.stderr == "":
+    if _strict_json_equal(body, fastmcp_refusal(REFUSAL_TEXTS[refusal])) and run.stderr == "":
         flags["client_exact_refusal"] = True
         return None, flags, exit_class
     flags["client_protocol_error"] = True
@@ -705,7 +728,9 @@ def classify_client_refusal(client, run):
     return "wrong_json_path", flags, exit_class
 
 
-def verify_listed_probe(raw, client, token, tool, run, *, expected_user=None, expected_site_blog=None):
+def verify_listed_probe(
+    raw, client, token, tool, run, *, expected_user=None, expected_site_blog=None, refusal="uniform_unavailable"
+):
     server_error = None
     selected = None
     try:
@@ -716,10 +741,11 @@ def verify_listed_probe(raw, client, token, tool, run, *, expected_user=None, ex
             tool,
             expected_user=expected_user,
             expected_site_blog=expected_site_blog,
+            refusal=refusal,
         )
     except EvidenceError as error:
         server_error = error
-    classification, client_flags, exit_class = classify_client_refusal(client, run)
+    classification, client_flags, exit_class = classify_client_refusal(client, run, refusal)
     base_flags = server_error.flags if server_error is not None else _server_flags(raw, client, token, tool)
     merged = {key: bool(base_flags.get(key, False) or client_flags.get(key, False)) for key in BOOL_KEYS}
     if classification == "client_local_unlisted_refusal":
@@ -933,6 +959,7 @@ def main():
             requested_tool,
             result,
             expected_user=expected_user,
+            refusal="coded_unavailable",
         )
         for probe in UNLISTED_PROBES:
             phase = client + "_denied_" + probe
@@ -1103,9 +1130,11 @@ namespace {
 		return true;
 	}
 	function wp_get_environment_type(): string { return 'local'; }
+	function wp_json_encode( mixed $value ): string|false { return json_encode( $value ); }
 	function get_current_user_id(): int { return (int) $GLOBALS['self_test_current_user']; }
 	$payload = json_decode( base64_decode( '__SELF_TEST_PAYLOAD__', true ), true, 64, JSON_THROW_ON_ERROR );
 	define( 'ABSPATH', $payload['root'] . '/' );
+	define( 'XNETVN_AGENT_HUB_WP_VERSION', $payload['version'] );
 	foreach ( array(
 		'/src/Domain/RiskTier.php',
 		'/src/Auth/FailureReason.php',
@@ -1184,6 +1213,18 @@ def _selftest_groups(plugin, root, control):
         "id": 1,
         "result": {"content": [{"type": "text", "text": UNIFORM_TEXT}], "isError": True},
     }
+    coded = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+            "content": [{"type": "text", "text": CODED_TEXT}],
+            "isError": True,
+            "resultType": "complete",
+            "_meta": SERVER_META,
+        },
+    }
+    coded_foreign = json.loads(json.dumps(coded))
+    coded_foreign["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] = "Other server"
     list_result = {"jsonrpc": "2.0", "id": 2, "result": {"tools": []}}
     mismatch = {
         "jsonrpc": "2.0",
@@ -1294,6 +1335,32 @@ def _selftest_groups(plugin, root, control):
         },
         {
             "name": "listed_denied",
+            "dispatches": [
+                dispatch(
+                    "inspector",
+                    tok_listed_denied,
+                    call_body(LISTED_DENIED_PROBE),
+                    coded,
+                    human_user=7,
+                    current_user=7,
+                )
+            ],
+        },
+        {
+            "name": "listed_foreign",
+            "dispatches": [
+                dispatch(
+                    "inspector",
+                    tok_listed_denied,
+                    call_body(LISTED_DENIED_PROBE),
+                    coded_foreign,
+                    human_user=7,
+                    current_user=7,
+                )
+            ],
+        },
+        {
+            "name": "listed_uniform",
             "dispatches": [
                 dispatch(
                     "inspector",
@@ -1456,7 +1523,8 @@ def _selftest_groups(plugin, root, control):
                     current_user=0,
                     revoked=True,
                 )
-            ],
+            ]
+            * HUMAN_REVOCATION_REQUESTS["fastmcp"],
         },
         {
             "name": "site_handshake_inspector_revocation",
@@ -1670,6 +1738,7 @@ def _selftest_groups(plugin, root, control):
     payload = {
         "plugin": str(plugin),
         "root": str(root),
+        "version": PLUGIN_VERSION,
         "control": control,
         "groups": groups,
     }
@@ -2478,29 +2547,44 @@ def self_test():
                 return _self_test_failed("listed_positive_validation")
     except Exception:
         return _self_test_failed("listed_positive_validation")
-    # The listed denied probe accepts the exact denial and rejects an answer of an allowed call.
+    # The listed denied probe accepts only the exact coded denial, from the server and in the client.
     try:
-        listed_record = verify_listed_probe(
-            groups.get("listed_denied"),
+        inspector_coded = ClientRun(
             "inspector",
-            tokens["listed_denied"],
-            LISTED_DENIED_PROBE,
-            inspector_positive,
-            expected_user=7,
+            5,
+            json.dumps(inspector_refusal(CODED_TEXT), separators=(",", ":")) + "\n",
+            inspector_notice + inspector_error,
         )
-        if type(listed_record) is not dict or listed_record["tool"] != LISTED_DENIED_PROBE:
-            return _self_test_failed("listed_denied_selection")
-        expect_server_error(
-            lambda: verify_listed_probe(
-                groups.get("listed_allowed"),
+        fastmcp_coded = ClientRun("fastmcp", 1, json.dumps(fastmcp_refusal(CODED_TEXT), indent=2) + "\n", "")
+
+        def verify_denied(group, run, refusal="coded_unavailable"):
+            return verify_listed_probe(
+                groups.get(group),
                 "inspector",
                 tokens["listed_denied"],
                 LISTED_DENIED_PROBE,
-                inspector_positive,
+                run,
                 expected_user=7,
-            ),
-            {"server_unavailable_mismatch"},
-        )
+                refusal=refusal,
+            )
+
+        listed_record = verify_denied("listed_denied", inspector_coded)
+        if type(listed_record) is not dict or listed_record["tool"] != LISTED_DENIED_PROBE:
+            return _self_test_failed("listed_denied_selection")
+        for group, run, refusal, expected in (
+            ("listed_allowed", inspector_coded, "coded_unavailable", "server_unavailable_mismatch"),
+            ("listed_uniform", inspector_coded, "coded_unavailable", "server_unavailable_mismatch"),
+            ("listed_foreign", inspector_coded, "coded_unavailable", "server_unavailable_mismatch"),
+            ("listed_denied", inspector_positive, "uniform_unavailable", "server_unavailable_mismatch"),
+            ("listed_denied", inspector_positive, "coded_unavailable", "generic_is_error"),
+        ):
+            expect_server_error(lambda: verify_denied(group, run, refusal), {expected})
+        if (
+            classify_client_refusal("fastmcp", fastmcp_coded, "coded_unavailable")[0] is not None
+            or classify_client_refusal("fastmcp", fastmcp_coded)[0] is None
+            or classify_client_refusal("fastmcp", fastmcp_positive, "coded_unavailable")[0] is None
+        ):
+            return _self_test_failed("listed_denied_selection")
         if LISTED_DENIED_PROBE in LISTED_REQUIRED_ABSENT_PROBES or LISTED_DENIED_PROBE in LISTED_POSITIVE_PROBES:
             return _self_test_failed("listed_denied_selection")
     except Exception:
@@ -2815,7 +2899,8 @@ def self_test():
             parsed = parse_option(groups.get(group_name))
             records = parsed[client]["phases"][tokens[token_name]]["records"]
             if (
-                len(records) != 1
+                len(records) != (1 if site else HUMAN_REVOCATION_REQUESTS[client])
+                or any(record != records[0] for record in records)
                 or records[0]["method"] != "other"
                 or records[0]["tool"] != ""
                 or records[0]["status"] != 401
@@ -2901,6 +2986,19 @@ def self_test():
                     site=False,
                 ),
                 {"duplicate_records"},
+            )
+            # One request that still succeeds after the refused ones must fail the phase.
+            accepted_raw = json.loads(json.dumps(groups.get(group_name)))
+            accepted_records = accepted_raw[client_name]["phases"][tokens[token_name]]["records"]
+            accepted_records.append(dict(accepted_records[0], status=200, revoked=False, anonymous=False))
+            expect_server_error(
+                lambda accepted_raw=accepted_raw, client_name=client_name, token_name=token_name: select_revocation(
+                    accepted_raw,
+                    client_name,
+                    tokens[token_name],
+                    site=False,
+                ),
+                {"revocation_unconfirmed"},
             )
         for group_name, client_name, token_name in (
             (
