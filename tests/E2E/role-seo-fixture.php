@@ -155,6 +155,28 @@ function xnetvn_agent_hub_wp_role_seo_save( string $file, #[SensitiveParameter] 
 }
 
 /**
+ * Return the upload folders of the current month to the web server owner.
+ *
+ * WP-CLI creates a new month folder as root, so the matrix could not upload
+ * media over HTTP afterwards. Only the base, year and month folders change.
+ *
+ * @throws RuntimeException For a missing folder or a refused owner change.
+ */
+function xnetvn_agent_hub_wp_role_seo_fix_uploads(): void {
+	$uploads = wp_get_upload_dir();
+	$base    = (string) ( $uploads['basedir'] ?? '' );
+	$month   = (string) ( $uploads['path'] ?? '' );
+	if ( '' === $base || ! str_starts_with( $month, $base . '/' ) ) {
+		throw new RuntimeException( 'Role SEO fixture upload folder unavailable.' );
+	}
+	foreach ( array( $base, dirname( $month ), $month ) as $dir ) {
+		if ( ! is_dir( $dir ) || is_link( $dir ) || ! chown( $dir, 'www-data' ) || ! chgrp( $dir, 'www-data' ) || ! chmod( $dir, 0755 ) ) {
+			throw new RuntimeException( 'Role SEO fixture upload folder ownership unavailable.' );
+		}
+	}
+}
+
+/**
  * Print one secret-free JSON report line.
  *
  * @param array<string,mixed> $report Safe report.
@@ -526,6 +548,7 @@ try {
 			$xnetvn_agent_hub_wp_role_seo_bump();
 		}
 		unset( $xnetvn_agent_hub_wp_role_seo_pixel );
+		xnetvn_agent_hub_wp_role_seo_fix_uploads();
 		update_option(
 			$xnetvn_agent_hub_wp_role_seo_marker_option,
 			array(
