@@ -1,6 +1,6 @@
 <?php
 /**
- * Controlled read-only load and timing instrumentation for the disposable lab.
+ * Timing and memory instrumentation for the disposable lab.
  *
  * @package XNetVN\AgentHubWP
  */
@@ -11,11 +11,6 @@ defined( 'ABSPATH' ) || exit;
 if ( ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) || ! get_option( 'xnetvn_agent_hub_wp_http_fixture', false ) ) {
 	return;
 }
-
-use XNetVN\AgentHubWP\Abilities\DefinitionFactory;
-use XNetVN\AgentHubWP\Abilities\Registry;
-use XNetVN\AgentHubWP\Abilities\SchemaFactory;
-use XNetVN\AgentHubWP\Domain\RiskTier;
 
 $GLOBALS['xnetvn_agent_hub_wp_benchmark_memory']          = memory_get_usage();
 $GLOBALS['xnetvn_agent_hub_wp_benchmark_auth_ns']         = 0;
@@ -87,41 +82,6 @@ add_filter(
 	},
 	1
 );
-add_action(
-	'xnetvn_agent_hub_wp_loaded',
-	static function ( object $kernel ): void {
-		foreach ( ( new ReflectionProperty( $kernel, 'providers' ) )->getValue( $kernel ) as $provider ) {
-			if ( ! $provider instanceof Registry ) {
-				continue;
-			}
-			// Five system descriptors and the existing read fixture make six visible tools.
-			for ( $i = 0; $i < 54; ++$i ) {
-				$provider->add(
-					( new DefinitionFactory() )->create(
-						array(
-							'name'          => sprintf( 'xnetvn/benchmark-read-%02d', $i ),
-							'label'         => 'Benchmark read fixture',
-							'description'   => 'Read-only synthetic descriptor for a controlled sixty-tool benchmark.',
-							'inputSchema'   => SchemaFactory::object( array() ),
-							'outputSchema'  => SchemaFactory::object( array( 'ok' => array( 'type' => 'boolean' ) ), array( 'ok' ), true ),
-							'tier'          => RiskTier::Read,
-							'toolset'       => 'fixture',
-							'visibilityCap' => 'use_xnetvn_agent_hub_wp',
-							'annotations'   => array(
-								'readonly'    => true,
-								'destructive' => false,
-								'idempotent'  => true,
-							),
-							'handler'       => static fn(): array => array( 'ok' => true ),
-							'example'       => array( 'ok' => true ),
-						)
-					)
-				);
-			}
-		}
-	}
-);
-
 add_filter(
 	'mcp_adapter_tools_list',
 	static function ( array $tools ): array {
