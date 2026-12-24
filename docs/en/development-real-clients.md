@@ -8,7 +8,7 @@ Before creating credentials, provision the public lab certificate through a trus
 
 The runner refuses existing fixtures. Ephemeral keys, users and configuration remain in private server files. CLI argv contains configuration paths, never tokens. Raw client output and exception traces are not exported.
 
-Each application must list the permitted tools, identify the key owner, execute a synthetic read and hide higher-tier tools. After bound-key revocation, a failed CLI invocation alone is insufficient. Test-only server instrumentation must record HTTP 401, the actual internal revoked-key reason and anonymous request context for the exact MCP route, validated ephemeral control and allowlisted client case. Missing evidence, malformed JSON and unrelated transport errors fail the gate.
+Each application must list the permitted tools, identify the key owner, execute the real read tools and hide higher-tier tools. After bound-key revocation, a failed CLI invocation alone is insufficient. Test-only server instrumentation must record HTTP 401, the actual internal revoked-key reason and anonymous request context for the exact MCP route, validated ephemeral control and allowlisted client case. Missing evidence, malformed JSON and unrelated transport errors fail the gate.
 
 Instrumentation is excluded from the release ZIP and records only bounded status/boolean evidence. Cleanup restores settings, removes bound users/keys/audit records and instrumentation, then deletes private client configuration. Failed cleanup or remaining paths cannot return success.
 

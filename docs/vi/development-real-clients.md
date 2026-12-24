@@ -8,7 +8,7 @@ Trước khi tạo thông tin xác thực, cung cấp chứng chỉ công khai c
 
 Runner từ chối fixture có sẵn. Khóa, người dùng và cấu hình tạm thời nằm trong tệp máy chủ riêng. argv CLI chứa đường dẫn cấu hình, tuyệt đối không chứa token. Đầu ra client thô và dấu vết ngoại lệ không được xuất.
 
-Mỗi ứng dụng phải liệt kê công cụ được phép, xác định chủ sở hữu khóa, thực thi thao tác đọc tổng hợp và ẩn công cụ cấp cao hơn. Sau khi thu hồi khóa đã ràng buộc, chỉ một lần gọi CLI thất bại là không đủ. Đo lường máy chủ chỉ dành cho kiểm thử phải ghi HTTP 401, lý do khóa bị thu hồi nội bộ thực tế và context yêu cầu ẩn danh cho đúng tuyến MCP, control tạm thời đã xác thực và trường hợp client trong danh sách cho phép. Thiếu bằng chứng, JSON sai định dạng và lỗi truyền tải không liên quan khiến cửa kiểm tra thất bại.
+Mỗi ứng dụng phải liệt kê công cụ được phép, xác định chủ sở hữu khóa, thực thi các công cụ đọc thật và ẩn công cụ cấp cao hơn. Sau khi thu hồi khóa đã ràng buộc, chỉ một lần gọi CLI thất bại là không đủ. Đo lường máy chủ chỉ dành cho kiểm thử phải ghi HTTP 401, lý do khóa bị thu hồi nội bộ thực tế và context yêu cầu ẩn danh cho đúng tuyến MCP, control tạm thời đã xác thực và trường hợp client trong danh sách cho phép. Thiếu bằng chứng, JSON sai định dạng và lỗi truyền tải không liên quan khiến cửa kiểm tra thất bại.
 
 Mã đo lường bị loại khỏi ZIP phát hành và chỉ ghi bằng chứng status/boolean có giới hạn. Dọn dẹp khôi phục cài đặt, xóa người dùng/khóa/bản ghi kiểm toán và mã đo lường đã ràng buộc, sau đó xóa cấu hình client riêng. Dọn dẹp thất bại hoặc còn đường dẫn không được trả thành công.
 
