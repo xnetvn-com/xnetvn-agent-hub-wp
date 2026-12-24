@@ -2100,6 +2100,10 @@ $xnetvn_agent_hub_wp_ok = $xnetvn_agent_hub_wp_time(
 xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'LIFE-09', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
 $xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 
+// No case below this line is refused at authentication, so this is the last
+// minute that can hold a charge of this matrix.
+$xnetvn_agent_hub_wp_charged_minute = intdiv( time(), 60 );
+
 // Teardown: delete every post this matrix created, drop temp keys and
 // restore site settings; the runner owns final cleanup.
 foreach ( $xnetvn_agent_hub_wp_owned_posts as $xnetvn_agent_hub_wp_owned_id ) {
@@ -2135,6 +2139,16 @@ try {
 	$xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'timezone', 'restore' );
 } catch ( \Throwable ) {
 	$xnetvn_agent_hub_wp_failed = true;
+}
+
+// The raised limit let the refused administrator calls of this matrix fill the
+// auth-failure counter of the address far past the normal limit that is active
+// again now. The next group would read 429 where it must prove 403. The limiter
+// weighs the current and the previous minute only, so the counter is clean two
+// minute boundaries after the last charge.
+$xnetvn_agent_hub_wp_cool_down = ( $xnetvn_agent_hub_wp_charged_minute + 2 ) * 60 - time();
+if ( 0 < $xnetvn_agent_hub_wp_cool_down ) {
+	sleep( $xnetvn_agent_hub_wp_cool_down );
 }
 
 $xnetvn_agent_hub_wp_report = array(
