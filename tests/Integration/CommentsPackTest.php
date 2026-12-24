@@ -48,6 +48,8 @@ final class CommentsPackTest extends WP_UnitTestCase {
 	 * @return mixed
 	 */
 	private function call( string $name, array $args = array() ): mixed {
+		if ( 'purge-comments' === $name && ! XNETVN_AGENT_HUB_WP_TESTS_ALLOW_DESTRUCTIVE ) {
+			return new \WP_Error( 'xnetvn_agent_hub_wp_tests_opt_in_required', 'Permanent deletion needs the destructive opt-in.' ); }
 		$tool = $this->tools[ 'xnetvn/' . $name ];
 		if ( true !== rest_validate_value_from_schema( $args, $tool->input_schema() ) ) {
 			return ReasonMapper::error( 'invalid_params' ); }
@@ -370,11 +372,20 @@ final class CommentsPackTest extends WP_UnitTestCase {
 		);
 		self::assertWPError( $toomany );
 	}
-	/** Purge honors the cutoff so newer spam survives. */
-	public function test_purge_cutoff(): void {
+	/** Purge deletes only with the destructive opt-in, and then honors the cutoff so newer spam survives. */
+	public function test_purge_cutoff_requires_opt_in(): void {
 		$post = $this->post();
 		$old  = array( $this->comment( $post, 'spam' ), $this->comment( $post, 'spam' ) );
 		$this->backdate( $old );
+		$purged = array();
+		add_action(
+			'deleted_comment',
+			static function ( mixed $id ) use ( $old, &$purged ): void {
+				if ( in_array( (int) $id, $old, true ) ) {
+					$purged[] = (int) $id;
+				}
+			}
+		);
 		$first = $this->call(
 			'purge-comments',
 			array(
@@ -382,7 +393,20 @@ final class CommentsPackTest extends WP_UnitTestCase {
 				'limit'  => 100,
 			)
 		);
+		if ( ! XNETVN_AGENT_HUB_WP_TESTS_ALLOW_DESTRUCTIVE ) {
+			self::assertWPError( $first );
+			self::assertCount( 0, $purged, 'No purge row may be deleted without the opt-in.' );
+			foreach ( $old as $id ) {
+				self::assertSame( 'spam', wp_get_comment_status( $id ) );
+			}
+			return;
+		}
 		self::assertSame( 2, $first['deleted'] );
+		self::assertCount( 2, $purged, 'Each purge row is deleted exactly once.' );
+		self::assertEqualsCanonicalizing( $old, $purged );
+		foreach ( $old as $id ) {
+			self::assertNull( get_comment( $id ) );
+		}
 		self::assertArrayHasKey( 'cutoff', $first );
 		$new    = $this->comment( $post, 'spam' );
 		$second = $this->call(
