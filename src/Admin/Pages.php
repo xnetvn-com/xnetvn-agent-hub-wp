@@ -15,6 +15,7 @@ use XNetVN\AgentHubWP\Auth\DelegationEligibility;
 use XNetVN\AgentHubWP\Contracts\AbilityCatalog;
 use XNetVN\AgentHubWP\Contracts\ServiceProvider;
 use XNetVN\AgentHubWP\Domain\RiskTier;
+use XNetVN\AgentHubWP\Persistence\StorageException;
 use XNetVN\AgentHubWP\Persistence\WpSiteSettings;
 use XNetVN\AgentHubWP\Rest\ManagementGate;
 
@@ -99,6 +100,9 @@ final class Pages implements ServiceProvider {
 	/**
 	 * Load assets only on profile or the plugin's own pages.
 	 *
+	 * Corrupt settings leave the script out, because its configuration comes from them, and
+	 * print the read-only notice instead. The Settings page renders its own notice.
+	 *
 	 * @param string $hook Admin screen hook.
 	 */
 	public function assets( string $hook ): void {
@@ -108,9 +112,17 @@ final class Pages implements ServiceProvider {
 		$assets = plugin_dir_path( $this->plugin_file ) . 'assets/';
 		$script = is_readable( $assets . 'admin.min.js' ) ? 'admin.min.js' : 'admin.js';
 		$style  = is_readable( $assets . 'admin.min.css' ) ? 'admin.min.css' : 'admin.css';
+		wp_enqueue_style( 'xnetvn-agent-hub-wp-admin', plugins_url( 'assets/' . $style, $this->plugin_file ), array(), XNETVN_AGENT_HUB_WP_VERSION );
+		$settings = $this->readable_settings();
+		if ( null === $settings ) {
+			if ( ! str_ends_with( $hook, '_page_xnetvn-agent-hub-wp-settings' ) ) {
+				add_action( 'admin_notices', array( $this, 'corrupt_settings_notice' ) );
+				add_action( 'network_admin_notices', array( $this, 'corrupt_settings_notice' ) );
+			}
+			return;
+		}
 		wp_enqueue_script( 'xnetvn-agent-hub-wp-admin', plugins_url( 'assets/' . $script, $this->plugin_file ), array( 'wp-api-fetch', 'wp-i18n', 'wp-a11y' ), XNETVN_AGENT_HUB_WP_VERSION, true );
 		wp_set_script_translations( 'xnetvn-agent-hub-wp-admin', 'xnetvn-agent-hub-wp', dirname( $this->plugin_file ) . '/languages' );
-		wp_enqueue_style( 'xnetvn-agent-hub-wp-admin', plugins_url( 'assets/' . $style, $this->plugin_file ), array(), XNETVN_AGENT_HUB_WP_VERSION );
 		wp_localize_script(
 			'xnetvn-agent-hub-wp-admin',
 			'xnetvnAgentHubConfig',
@@ -120,15 +132,22 @@ final class Pages implements ServiceProvider {
 				'userId'    => get_current_user_id(),
 				'site'      => array(
 					'endpoint'          => esc_url_raw( rest_url( ManagementGate::REST_NAMESPACE . '/site-keys' ) ),
-					'maxDays'           => (int) $this->settings->get( 'max_key_lifetime_days' ),
-					'defaultDays'       => (int) min( 90, (int) $this->settings->get( 'max_key_lifetime_days' ) ),
-					'moderationAllowed' => true === $this->settings->get( 'allow_admin_tier' ) && 'admin' === (string) $this->settings->get( 'tier_ceiling' ),
-					'ceiling'           => (string) $this->settings->get( 'tier_ceiling' ),
+					'maxDays'           => (int) $settings['max_key_lifetime_days'],
+					'defaultDays'       => (int) min( 90, (int) $settings['max_key_lifetime_days'] ),
+					'moderationAllowed' => true === $settings['allow_admin_tier'] && 'admin' === (string) $settings['tier_ceiling'],
+					'ceiling'           => (string) $settings['tier_ceiling'],
 					'personalProtected' => ! $this->eligibility->check( get_current_user_id() )->allowed,
 					'personalEligible'  => user_can( get_current_user_id(), Capabilities::USE ),
 				),
 			)
 		);
+	}
+
+	/** Print the read-only notice at the top of a screen for users who can edit posts. */
+	public function corrupt_settings_notice(): void {
+		if ( current_user_can( 'edit_posts' ) ) {
+			$this->settings_unavailable( 'notice notice-error xnetvn-settings-errors' );
+		}
 	}
 
 	/** Register non-autoloaded settings with a server-side sanitizer. */
@@ -318,9 +337,14 @@ final class Pages implements ServiceProvider {
 	 * belongs to the website, not to a person.
 	 */
 	private function site_keys(): void {
-		$max_days     = (int) $this->settings->get( 'max_key_lifetime_days' );
+		$settings = $this->readable_settings();
+		if ( null === $settings ) {
+			$this->settings_unavailable();
+			return;
+		}
+		$max_days     = (int) $settings['max_key_lifetime_days'];
 		$default_days = (int) min( 90, $max_days );
-		$moderation   = true === $this->settings->get( 'allow_admin_tier' ) && 'admin' === (string) $this->settings->get( 'tier_ceiling' );
+		$moderation   = true === $settings['allow_admin_tier'] && 'admin' === (string) $settings['tier_ceiling'];
 		echo '<section class="xnetvn-agent-hub-site" data-view="site-keys" aria-busy="false"><h2 id="xnetvn-site-heading" tabindex="-1">' . esc_html__( 'WordPress MCP API Keys', 'xnetvn-agent-hub-wp' ) . '</h2>';
 		echo '<p>' . esc_html__( 'WordPress MCP API Keys belong to this website, not to a WordPress account. External clients use them without inheriting a person\'s account or permissions.', 'xnetvn-agent-hub-wp' ) . '</p>';
 		echo '<ul class="xnetvn-site-help">';
@@ -491,7 +515,12 @@ final class Pages implements ServiceProvider {
 	 * @param int $user_id Owner.
 	 */
 	private function create_fields( int $user_id ): void {
-		echo '<div data-create-group role="group" aria-labelledby="xnetvn-create-title"><h3 id="xnetvn-create-title">' . esc_html__( 'Create a key', 'xnetvn-agent-hub-wp' ) . '</h3><fieldset data-group-basic><legend>' . esc_html__( 'Basic settings', 'xnetvn-agent-hub-wp' ) . '</legend><p><label for="xnetvn-key-name">' . esc_html__( 'Key name', 'xnetvn-agent-hub-wp' ) . '</label><input id="xnetvn-key-name" data-field="name" type="text" maxlength="100" required></p><p><label for="xnetvn-key-days">' . esc_html__( 'Expires in days', 'xnetvn-agent-hub-wp' ) . '</label><input id="xnetvn-key-days" data-field="expires_in_days" type="number" min="1" max="' . esc_attr( (string) $this->settings->get( 'max_key_lifetime_days' ) ) . '" value="' . esc_attr( (string) min( 90, (int) $this->settings->get( 'max_key_lifetime_days' ) ) ) . '" required></p><p><label for="xnetvn-key-tier">' . esc_html__( 'Risk tier', 'xnetvn-agent-hub-wp' ) . '</label><select id="xnetvn-key-tier" data-field="tier_max" aria-describedby="xnetvn-tier-help">';
+		$settings = $this->readable_settings();
+		if ( null === $settings ) {
+			$this->settings_unavailable();
+			return;
+		}
+		echo '<div data-create-group role="group" aria-labelledby="xnetvn-create-title"><h3 id="xnetvn-create-title">' . esc_html__( 'Create a key', 'xnetvn-agent-hub-wp' ) . '</h3><fieldset data-group-basic><legend>' . esc_html__( 'Basic settings', 'xnetvn-agent-hub-wp' ) . '</legend><p><label for="xnetvn-key-name">' . esc_html__( 'Key name', 'xnetvn-agent-hub-wp' ) . '</label><input id="xnetvn-key-name" data-field="name" type="text" maxlength="100" required></p><p><label for="xnetvn-key-days">' . esc_html__( 'Expires in days', 'xnetvn-agent-hub-wp' ) . '</label><input id="xnetvn-key-days" data-field="expires_in_days" type="number" min="1" max="' . esc_attr( (string) $settings['max_key_lifetime_days'] ) . '" value="' . esc_attr( (string) min( 90, (int) $settings['max_key_lifetime_days'] ) ) . '" required></p><p><label for="xnetvn-key-tier">' . esc_html__( 'Risk tier', 'xnetvn-agent-hub-wp' ) . '</label><select id="xnetvn-key-tier" data-field="tier_max" aria-describedby="xnetvn-tier-help">';
 		$labels = array(
 			'read'        => __( 'Read: view permitted data', 'xnetvn-agent-hub-wp' ),
 			'write'       => __( 'Write: create or change content', 'xnetvn-agent-hub-wp' ),
@@ -501,7 +530,7 @@ final class Pages implements ServiceProvider {
 		foreach ( RiskTier::cases() as $tier ) {
 			$cap = match ( $tier ) {
 				RiskTier::Read => Capabilities::USE, RiskTier::Write => 'edit_posts', RiskTier::Destructive => 'delete_posts', RiskTier::Admin => Capabilities::MANAGE };
-			if ( $tier->atMost( RiskTier::from( (string) $this->settings->get( 'tier_ceiling' ) ) ) && user_can( $user_id, $cap ) && ( RiskTier::Admin !== $tier || true === $this->settings->get( 'allow_admin_tier' ) ) ) {
+			if ( $tier->atMost( RiskTier::from( (string) $settings['tier_ceiling'] ) ) && user_can( $user_id, $cap ) && ( RiskTier::Admin !== $tier || true === $settings['allow_admin_tier'] ) ) {
 				echo '<option value="' . esc_attr( $tier->value ) . '">' . esc_html( $labels[ $tier->value ] ) . '</option>';
 			}
 		}
@@ -532,6 +561,33 @@ final class Pages implements ServiceProvider {
 		echo '<nav class="xnetvn-pagination" aria-label="' . esc_attr__( 'Result pages', 'xnetvn-agent-hub-wp' ) . '"><button type="button" class="button" data-prev disabled>' . esc_html__( 'Previous page', 'xnetvn-agent-hub-wp' ) . '</button> <span data-page></span> <button type="button" class="button" data-next disabled>' . esc_html__( 'Next page', 'xnetvn-agent-hub-wp' ) . '</button></nav>';
 	}
 
+	/**
+	 * Read the validated settings once, or null when the stored value is corrupt.
+	 *
+	 * Only the storage failure is handled, so any other error still surfaces.
+	 *
+	 * @return array<string,mixed>|null
+	 */
+	private function readable_settings(): ?array {
+		try {
+			return $this->settings->all();
+		} catch ( StorageException ) {
+			return null;
+		}
+	}
+
+	/**
+	 * Render the read-only repair notice without naming any stored value.
+	 *
+	 * WordPress hoists every div.notice to the top of the screen, so a notice inside the page
+	 * keeps the default class and only the admin notice hooks pass the core classes.
+	 *
+	 * @param string $css_class Container classes.
+	 */
+	private function settings_unavailable( string $css_class = 'xnetvn-settings-errors' ): void {
+		echo '<div class="' . esc_attr( $css_class ) . '" role="alert" tabindex="0"><p>' . esc_html__( 'Stored settings are unavailable, so this screen is read-only. Repair requires an explicit replacement of the invalid fields through the management API. No default value is written and no policy is changed for you.', 'xnetvn-agent-hub-wp' ) . '</p></div>';
+	}
+
 	/** Render Settings API fields, preserving the standard WordPress nonce and capability checks. */
 	private function settings_form(): void {
 		$errors = $this->settings_errors();
@@ -541,7 +597,7 @@ final class Pages implements ServiceProvider {
 		try {
 			$data = $this->settings->all();
 		} catch ( \Throwable ) {
-			echo '<div class="xnetvn-settings-errors" role="alert" tabindex="0"><p>' . esc_html__( 'Stored settings are unavailable, so this screen is read-only. Repair requires an explicit replacement of the invalid fields through the management API. No default value is written and no policy is changed for you.', 'xnetvn-agent-hub-wp' ) . '</p></div>';
+			$this->settings_unavailable();
 			return;
 		}
 		echo '<form method="post" action="' . esc_url( admin_url( 'options.php' ) ) . '" class="xnetvn-agent-hub">';
