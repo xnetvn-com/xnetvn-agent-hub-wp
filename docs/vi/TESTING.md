@@ -67,6 +67,10 @@ Dự án áp dụng mô hình Kim Tự Tháp Kiểm Thử (Test Pyramid) nghiêm
   XNETVN_TEST_MULTISITE=1 composer test:integration
   ```
   `composer test:integration` chạy `bin/test-integration.sh`, ủy thác cho `toolbox` của lab ngoài CI. Xem thiết lập lab ở §4.
+- **Xóa vĩnh viễn phải được bật rõ ràng (`XNETVN_ALLOW_DESTRUCTIVE_INTEGRATION`):** `test_purge_cutoff_requires_opt_in` luôn chạy. Khi không có biến này, test không bao giờ thực thi `purge-comments` và khẳng định không dòng nào thuộc diện purge bị xóa; với giá trị `1`, test chạy purge và khẳng định cả hai dòng đều bị xóa, mỗi dòng đúng một lần. Thư viện CI dùng một lần (`WP_TESTS_DIR` bằng `/wordpress-phpunit`) được coi là đã bật. Hãy đặt biến bên trong lệnh của container: `bin/test-integration.sh` chỉ chuyển tiếp `WP_MULTISITE`, nên giá trị đặt trước `composer test:integration` không bao giờ tới lab.
+  ```bash
+  RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" exec toolbox -- env XNETVN_ALLOW_DESTRUCTIVE_INTEGRATION=1 bash /work/infra/remote/run-integration.sh 6.9 --filter test_purge_cutoff_requires_opt_in --fail-on-empty-test-suite
+  ```
 
 ### 2.3 Contract Tests (Kiểm Thử Hợp Đồng)
 
@@ -247,6 +251,19 @@ RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/sc
 ```
 
 `tests/E2E/seo-review.spec.js` thuộc luồng bài viết S6 được giữ lại, cần handoff S6 và nằm ngoài P13; không thêm nó vào bộ trên.
+
+Ma trận vai trò của catalog chạy theo phase, vì một lệnh `rtl.py exec` bị giới hạn 600 s và một lượt chạy trọn vẹn lâu hơn mức đó. `XNETVN_CATALOG_PHASE` chọn phase; mọi phase của một target dùng chung một campaign:
+
+```bash
+CATALOG_CAMPAIGN="cat-$(date -u +%Y%m%dT%H%M%SZ)"
+for phase in main auth-subscriber-1 auth-subscriber-2 auth-banned-1 auth-banned-2 auth-anonymous-1 auth-anonymous-2 finish; do
+  RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" exec toolbox -- env XNETVN_CATALOG_PHASE="$phase" bash /work/infra/remote/run-catalog-role.sh wp69 "$CATALOG_CAMPAIGN" || break
+done
+```
+
+Dừng ở phase đầu tiên bị lỗi. `main` tạo fixture mà các phase sau cần. Mỗi phase trước `finish` chỉ báo exit code ma trận của riêng nó; `finish` gộp các phase, dọn dẹp và đưa ra kết luận trong report và exit code. Khi không có biến này, runner làm tất cả trong một lượt (`all`).
+
+Benchmark (`infra/remote/run-benchmark.sh`) liệt kê 14 tool thật của khóa read mà nó dùng: năm tool system và chín tool content. Không bao giờ so số liệu của nó với các mốc 60 tool trước đây, chẳng hạn `docs/en/reports/M1-60-tools.json`.
 
 #### 4.4.1 Đo tương phản và chuyển động bằng máy (`UI-MANUAL`)
 
