@@ -339,6 +339,32 @@ KEY blog_active (blog_id,revoked_at,expires_at)
 		self::assertTrue( $this->keys->touch_last_used( $key->id, '203.0.113.2', 'test' ) );
 	}
 
+	/** A damaged restriction makes the key unavailable; it is never read as an empty restriction. */
+	public function test_damaged_restrictions_fail_closed(): void {
+		global $wpdb;
+		$table = $wpdb->prefix . 'xnetvn_agent_hub_wp_keys';
+		$user  = self::factory()->user->create();
+		$key   = $this->keys->insert( new KeyId( 'abcdefghijkl' ), $user, 'Fixture', new Scope( RiskTier::Read ), str_repeat( 'a', 64 ), 1 );
+		foreach ( array( 'toolsets', 'ability_allow', 'ability_deny', 'ip_allowlist' ) as $column ) {
+			$original = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', $table, $key->id ), ARRAY_A );
+			self::assertSame( 1, $wpdb->update( $table, array( $column => '{' ), array( 'id' => $key->id ) ), $column );
+			foreach ( array(
+				fn() => $this->keys->find_by_key_id( $key->key_id ),
+				fn() => $this->keys->find_by_id( $key->id ),
+				fn() => $this->keys->list_all(),
+			) as $read ) {
+				try {
+					$read();
+					self::fail( 'A damaged restriction was accepted: ' . $column );
+				} catch ( \XNetVN\AgentHubWP\Persistence\StorageException $exception ) {
+					self::assertSame( 'Credential metadata is unavailable.', $exception->getMessage() );
+				}
+			}
+			$wpdb->update( $table, array( $column => $original[ $column ] ), array( 'id' => $key->id ) );
+		}
+		self::assertSame( 'Fixture', $this->keys->find_by_id( $key->id )?->name );
+	}
+
 	/** Stored peer metadata is bounded by characters and an invalid address is not stored. */
 	public function test_last_use_metadata_is_bounded_by_characters(): void {
 		global $wpdb;

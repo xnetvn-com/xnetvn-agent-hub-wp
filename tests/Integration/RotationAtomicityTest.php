@@ -96,6 +96,21 @@ final class RotationAtomicityTest extends WP_UnitTestCase {
 		}
 	}
 
+	/** While another connection holds the owner lock, a creation fails as unavailable and stores nothing. */
+	public function test_creation_under_lock_contention_stores_nothing(): void {
+		$other = new \wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
+		$other->set_prefix( $this->db->prefix );
+		$other->set_blog_id( 1 );
+		self::assertSame( $this->db->prefix, $other->prefix, 'Both connections must use the same lock name.' );
+		$refused = ( new WpOwnerLock( $other ) )->run( $this->owner, fn(): mixed => $this->service->create( $this->owner, array( 'name' => 'Contended' ) ) );
+		$other->close();
+		self::assertWPError( $refused );
+		self::assertSame( 'xnetvn_agent_hub_wp_unavailable', $refused->get_error_code() );
+		self::assertSame( 503, $refused->get_error_data()['status'] );
+		self::assertSame( 0, $this->keys->count_active_for_user( $this->owner ) );
+		self::assertNotWPError( $this->service->create( $this->owner, array( 'name' => 'Released' ) ) );
+	}
+
 	/** A failed grace write and failed compensating revoke cannot leave a second key. */
 	public function test_failed_update_and_revoke_leave_no_undisclosed_key(): void {
 		$old    = $this->service->create( $this->owner, array( 'name' => 'Rotation failure' ) );

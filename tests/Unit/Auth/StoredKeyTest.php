@@ -30,4 +30,16 @@ final class StoredKeyTest extends TestCase {
 			}
 		}
 	}
+
+	/** Debug, JSON and serialization output never contains the stored hash. */
+	public function test_stored_hash_is_not_exposed(): void {
+		$hash   = str_repeat( 'a1b2', 16 );
+		$stored = new StoredKey( new ApiKey( 1, new KeyId( 'abcdefghijkl' ), 7, 'Verifier fixture', new Scope( RiskTier::Read ), new \DateTimeImmutable( '@1791072000' ) ), $hash, 1 );
+		// phpcs:disable WordPress.PHP.DevelopmentFunctions.error_log_print_r, WordPress.PHP.DevelopmentFunctions.error_log_var_export, WordPress.WP.AlternativeFunctions.json_encode_json_encode, WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Inspect the real PHP output surfaces.
+		foreach ( array( print_r( $stored, true ), var_export( $stored, true ), (string) json_encode( $stored ), serialize( $stored ) ) as $output ) {
+			self::assertStringContainsString( 'Verifier fixture', $output );
+			self::assertStringNotContainsString( $hash, $output );
+		}
+		// phpcs:enable
+	}
 }
