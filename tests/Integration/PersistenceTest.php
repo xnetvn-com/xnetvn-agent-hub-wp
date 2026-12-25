@@ -199,7 +199,17 @@ KEY blog_active (blog_id,revoked_at,expires_at)
 				self::assertSame( 'Version 3 key', $this->keys->find_by_id( $key->id )?->name );
 
 				$activity = new WpdbAuditRepository( $wpdb );
-				self::assertSame( 1, $activity->insert_batch( array( $event + array( 'user_id' => $user ) ) ) );
+				self::assertSame(
+					1,
+					$activity->insert_batch(
+						array(
+							$event + array(
+								'user_id'  => $user,
+								'arg_keys' => array(),
+							),
+						)
+					)
+				);
 				self::assertSame( 2, $activity->query( array( 'user_id' => $user ) )['total'] );
 				self::assertSame( 3, $activity->query()['total'] );
 				$export = ( new WpPrivacyStore( $wpdb ) )->export_for_user( $user, 1 );
