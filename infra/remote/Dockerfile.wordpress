@@ -17,4 +17,3 @@ COPY infra/remote/wordpress-extra.php /opt/xnetvn/wordpress-extra.php
 COPY src/Support/Cidr.php /opt/xnetvn/Cidr.php
 
 COPY infra/remote/setup-client-tls.sh /opt/xnetvn/setup-client-tls.sh
-COPY infra/remote/fetch-fixture.php /opt/xnetvn/fetch-fixture.php

@@ -23,14 +23,6 @@ cat > /etc/apache2/sites-available/xnetvn-client-tls.conf <<'APACHE'
     SSLProtocol -all +TLSv1.2 +TLSv1.3
     SSLCertificateFile /opt/xnetvn/client-tls/server.crt
     SSLCertificateKeyFile /opt/xnetvn/client-tls/server.key
-    AliasMatch "^/xnetvn-fetch-fixture$" "/opt/xnetvn/fetch-fixture.php"
-    <Directory /opt/xnetvn>
-        AllowOverride None
-        Options -Indexes
-        <Files fetch-fixture.php>
-            Require all granted
-        </Files>
-    </Directory>
     <Directory /var/www/html>
         AllowOverride All
         Require all granted

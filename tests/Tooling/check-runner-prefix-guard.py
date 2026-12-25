@@ -54,11 +54,10 @@ REAL_CONFIGS = {
 MARKER = "FAKE_CONFIG_MARKER_DO_NOT_LEAK"
 TIMEOUT = 30
 
-RUNNERS = ("run-integration", "run-network", "run-coverage")
+RUNNERS = ("run-integration", "run-coverage")
 
 EXPECTED_COUNTS = {
     "run-integration": {"wp_dir": 1, "cd": 1, "sentinel": 1},
-    "run-network": {"wp_dir": 1, "cd": 1, "sentinel": 1},
     "run-coverage": {
         "wp_dir": 1,
         "cd": 1,
@@ -715,7 +714,7 @@ def check_runner_cases(root: Path, results: Results) -> None:
         results.record(label, not detail_bits, "; ".join(detail_bits))
 
     # Live single-version runners, each version, both directions.
-    for kind in ("run-integration", "run-network"):
+    for kind in ("run-integration",):
         for version, disposable in VERSION_PREFIXES.items():
             retained = RETAINED_PREFIXES[version]
             other = "7.1.2" if version == "6.9" else "6.9"
@@ -802,7 +801,7 @@ def check_runner_cases(root: Path, results: Results) -> None:
     )
 
     # Negative controls: unfixed fixtures must reach the sentinel.
-    for kind in ("run-integration", "run-network"):
+    for kind in ("run-integration",):
         for version in VERSION_PREFIXES:
             expect(
                 f"fixture {kind} {version} reaches sentinel when unguarded",
