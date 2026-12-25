@@ -1206,7 +1206,7 @@ final class CoverageGateTest extends TestCase {
 			if ( str_ends_with( $suite, '-single' ) ) {
 				$counts['skipped'] = 22;
 			} elseif ( str_ends_with( $suite, '-multisite' ) ) {
-				$counts['skipped'] = 12;
+				$counts['skipped'] = 11;
 			} else {
 				$counts['skipped'] = 0;
 			}

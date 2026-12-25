@@ -36,29 +36,26 @@ final class CoverageGate {
 	/**
 	 * Expected skipped counts, measured rather than estimated.
 	 *
-	 * A single-site suite skips 10 multisite-only cases. In wp-env,
+	 * A single-site suite skips 11 multisite-only cases. In wp-env,
 	 * `WP_TESTS_DIR=/wordpress-phpunit` also skips the 11 lab-only
-	 * `RoleSeoStabilityTest` cases, and `UsersPackTest::test_canary_absent_from_audit`
-	 * skips when the audit table is unavailable, which gives 22 single-site skips.
+	 * `RoleSeoStabilityTest` cases, which gives 22 single-site skips;
+	 * `UsersPackTest::test_canary_absent_from_audit` runs on this branch.
 	 *
-	 * On a multisite suite the 10 multisite-only cases run, so 11 + 1 = 12 remain.
+	 * On a multisite suite the 11 multisite-only cases run, so the 11 lab-only
+	 * cases remain.
 	 *
-	 * Measured in the remote lab on 2026-12-25 with the whole integration suite on
-	 * WordPress 6.9: `Tests: 419, Skipped: 11` single-site and `Tests: 419, Skipped: 1`
-	 * multisite. There `RoleSeoStabilityTest` runs and the audit table is available, so
-	 * only the multisite-only cases skip single-site and only the audit case skips
-	 * multisite. The five multisite-only cases of the removed
-	 * `NetworkUserProtectionTest` left the previous 27 single-site figure.
-	 *
-	 * Re-measured on 2026-12-26 with ADR-0022 (remote download removed, with its
-	 * integration test and the separate network suite): `Tests: 406, Skipped: 11`
-	 * single-site and `Tests: 406, Skipped: 1` multisite. No removed test carried an
-	 * expected skip, so the gate values stay 22 and 12. Update this comment together
-	 * with the constants whenever a guard is added or removed.
+	 * Re-measured on hosted wp-env on 2026-12-26 for
+	 * BUG_v1.0_2026-12-25_02 at 3293096 (Native coverage run 51866777488):
+	 * `Tests: 429, Assertions: 7726, Skipped: 22` on both single-site legs and
+	 * `Tests: 429, Assertions: 7807, Skipped: 11` on both multisite legs.
+	 * `UninstallTest::test_network_uninstall_keeps_the_site_with_unreadable_settings`
+	 * adds the eleventh multisite-only case and the audit-table case runs, so
+	 * the gate values become 22 and 11. Update this comment together with the
+	 * constants whenever a guard is added or removed.
 	 */
 	private const UNIT_EXPECTED_SKIPS      = 0;
 	private const SINGLE_EXPECTED_SKIPS    = 22;
-	private const MULTISITE_EXPECTED_SKIPS = 12;
+	private const MULTISITE_EXPECTED_SKIPS = 11;
 
 	/**
 	 * Collect every source fingerprint and its physical line bound.
