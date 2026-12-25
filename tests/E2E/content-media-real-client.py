@@ -94,8 +94,8 @@ try:
     # The invented spelling keeps the client's local suggestion list identical,
     # so only the requested name differs in the two answers.
     removed_error = refuse("content_editor", "create-user")
-    invented_error = refuse("content_editor", "create-uzer")
-    removed_tool_unknown = refusal_signature(removed_error, "create-user") == refusal_signature(invented_error, "create-uzer") and removed_error.returncode != 0
+    invented_error = refuse("content_editor", "create-usex")
+    removed_tool_unknown = refusal_signature(removed_error, "create-user") == refusal_signature(invented_error, "create-usex") and removed_error.returncode != 0
     if not removed_tool_unknown:
         raise RuntimeError("Removed tool error differs from an invented name")
     report = {"client": "published FastMCP CLI", "create_update": True, "cross_owner_denied": True, "upload_featured_delete": True, "removed_tool_unknown": True, "tls_verified": True, "scope": "Owned-container TLS fixture on the remote lab; no desktop or production claim."}
