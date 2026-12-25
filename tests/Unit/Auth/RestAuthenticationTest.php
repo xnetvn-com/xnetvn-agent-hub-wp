@@ -244,6 +244,16 @@ final class RestAuthenticationTest extends TestCase {
 		self::assertNull( $this->request->context );
 		self::assertSame( 0, $this->current_user );
 	}
+	/** A hook that fails after the credential is verified never becomes a success. */
+	public function test_hook_failure_after_verification_is_not_a_success(): void {
+		$this->keys->method( 'touch_last_used' )->willThrowException( new \RuntimeException( 'hook canary' ) );
+		$result = $this->auth->rest_result( null );
+		self::assertInstanceOf( \WP_Error::class, $result );
+		self::assertSame( 503, $result->data['status'] );
+		self::assertStringNotContainsString( 'canary', $result->message );
+		self::assertNull( $this->request->context );
+		self::assertSame( 0, $this->current_user );
+	}
 	/** A exhausted key budget returns429 with the measured retry delay available. */
 	public function test_key_budget_denies_verified_credentials(): void {
 		$limited = $this->createMock( RateLimiter::class );
@@ -253,6 +263,24 @@ final class RestAuthenticationTest extends TestCase {
 		self::assertSame( FailureReason::RateLimited, $this->request->failure );
 		self::assertSame( 75, $this->request->budget->retry_after );
 		self::assertNull( $this->request->context );
+	}
+	/** An unknown key and a wrong secret answer alike, and an exhausted key budget stays hidden behind the secret. */
+	public function test_failures_do_not_reveal_that_a_key_exists(): void {
+		$limited = $this->createMock( RateLimiter::class );
+		$limited->method( 'check' )->willReturnCallback( static fn( string $scope ): RateLimitResult => 'key' === $scope ? new RateLimitResult( false, 75, 0, 121.0 ) : new RateLimitResult( true, 0, 10, 0.0 ) );
+		$auth                          = $this->authenticator( $limited );
+		$_SERVER['HTTP_AUTHORIZATION'] = 'Bearer xnv_abcdefghijkl_' . str_repeat( 'B', 43 );
+		$wrong                         = $auth->rest_result( null );
+		self::assertSame( FailureReason::BadSecret, $this->request->failure );
+		$this->request->reset();
+		$this->keys = $this->createMock( KeyRepository::class );
+		$this->keys->method( 'find_by_key_id' )->willReturn( null );
+		$unknown = $this->authenticator( $limited )->rest_result( null );
+		self::assertSame( FailureReason::UnknownKey, $this->request->failure );
+		self::assertInstanceOf( \WP_Error::class, $wrong );
+		self::assertInstanceOf( \WP_Error::class, $unknown );
+		self::assertSame( 401, $wrong->data['status'] );
+		self::assertEquals( $wrong, $unknown );
 	}
 	/** WordPress slashing is removed once at the request boundary before metadata is stored. */
 	public function test_last_used_user_agent_is_unslashed(): void {

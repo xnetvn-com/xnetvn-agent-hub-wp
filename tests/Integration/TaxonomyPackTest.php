@@ -146,6 +146,63 @@ final class TaxonomyPackTest extends WP_UnitTestCase {
 		);
 		self::assertSame( $before, $after );
 	}
+	/** Metadata that is registered without REST visibility is refused and never projected. */
+	public function test_hidden_registered_meta_is_refused_and_not_projected(): void {
+		$open   = 'agent_hub_open_meta';
+		$hidden = 'agent_hub_hidden_meta';
+		foreach ( array(
+			$open   => true,
+			$hidden => false,
+		) as $key => $visible ) {
+			register_term_meta(
+				'category',
+				$key,
+				array(
+					'type'         => 'string',
+					'single'       => true,
+					'show_in_rest' => $visible,
+				)
+			);
+		}
+		try {
+			$created = $this->call(
+				'create-term',
+				array(
+					'taxonomy' => 'category',
+					'name'     => 'Meta visibility ' . wp_rand(),
+					'meta'     => array( $open => 'shown' ),
+				)
+			);
+			self::assertIsArray( $created, is_wp_error( $created ) ? $created->get_error_message() : '' );
+			$id = (int) $created['id'];
+			update_term_meta( $id, $hidden, 'CANARY' );
+			$refused = $this->call(
+				'update-term',
+				array(
+					'taxonomy' => 'category',
+					'id'       => $id,
+					'meta'     => array( $hidden => 'changed' ),
+				)
+			);
+			self::assertWPError( $refused );
+			self::assertSame( 'xnetvn_agent_hub_wp_invalid_params', $refused->get_error_code() );
+			self::assertSame( 'CANARY', get_term_meta( $id, $hidden, true ) );
+			$read = (string) wp_json_encode(
+				$this->call(
+					'get-term',
+					array(
+						'taxonomy' => 'category',
+						'id'       => $id,
+					)
+				)
+			);
+			self::assertSame( 'shown', get_term_meta( $id, $open, true ) );
+			self::assertStringNotContainsString( 'CANARY', $read );
+		} finally {
+			unregister_term_meta( 'category', $open );
+			unregister_term_meta( 'category', $hidden );
+		}
+	}
 	/** Unknown term IDs are not silently dropped. */
 	public function test_assign_unknown_id_is_not_found_without_write(): void {
 		$post   = self::factory()->post->create( array( 'post_status' => 'publish' ) );
@@ -351,6 +408,36 @@ final class TaxonomyPackTest extends WP_UnitTestCase {
 		self::assertWPError( $res );
 		self::assertSame( 'xnetvn_agent_hub_wp_invalid_params', $res->get_error_code() );
 	}
+	/** Term writes store filtered HTML on create and on update, and leave the core filters unchanged. */
+	public function test_term_writes_store_filtered_html(): void {
+		global $wpdb;
+		$kses_state = has_filter( 'content_save_pre', 'wp_filter_post_kses' );
+		$unsafe     = array(
+			'taxonomy'    => 'post_tag',
+			'name'        => '<b>Unsafe</b><script>alert(1)</script>',
+			'description' => '<strong>Safe</strong><script>alert(1)</script><a href="javascript:alert(1)">x</a>',
+		);
+		$created    = $this->call( 'create-term', $unsafe );
+		self::assertIsArray( $created, is_wp_error( $created ) ? $created->get_error_message() : '' );
+		$id = (int) $created['id'];
+		foreach ( array( 'create', 'update' ) as $step ) {
+			if ( 'update' === $step ) {
+				$wpdb->update( $wpdb->term_taxonomy, array( 'description' => 'before' ), array( 'term_id' => $id ) );
+				clean_term_cache( $id, 'post_tag' );
+				$unsafe['name'] = '<i>Changed</i><script>alert(2)</script>';
+				$updated        = $this->call( 'update-term', array_merge( $unsafe, array( 'id' => $id ) ) );
+				self::assertIsArray( $updated, is_wp_error( $updated ) ? $updated->get_error_message() : '' );
+			}
+			$row = $wpdb->get_row( $wpdb->prepare( 'SELECT t.name, tt.description FROM %i t INNER JOIN %i tt ON tt.term_id = t.term_id WHERE t.term_id = %d', $wpdb->terms, $wpdb->term_taxonomy, $id ) );
+			self::assertInstanceOf( \stdClass::class, $row );
+			self::assertStringNotContainsString( '<', (string) $row->name, $step );
+			self::assertStringContainsString( '<strong>Safe</strong>', (string) $row->description, $step );
+			self::assertStringNotContainsString( '<script', (string) $row->description, $step );
+			self::assertStringNotContainsString( 'javascript:', (string) $row->description, $step );
+		}
+		self::assertSame( $kses_state, has_filter( 'content_save_pre', 'wp_filter_post_kses' ) );
+	}
+
 	/** Stored scripts in descriptions are filtered even for administrators. */
 	public function test_kses_strips_script_in_term_description(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );

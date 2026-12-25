@@ -19,6 +19,7 @@ use XNetVN\AgentHubWP\Persistence\Migrator;
 use XNetVN\AgentHubWP\Persistence\MigrationProvider;
 use XNetVN\AgentHubWP\Persistence\Schema;
 use XNetVN\AgentHubWP\Persistence\WpdbKeyRepository;
+use XNetVN\AgentHubWP\Persistence\WpPrivacyStore;
 use XNetVN\AgentHubWP\Persistence\WpSiteSettings;
 use XNetVN\AgentHubWP\Tests\Support\FrozenClock;
 
@@ -112,6 +113,30 @@ final class MultisiteTest extends WP_UnitTestCase {
 			restore_current_blog();
 		}
 		self::assertSame( 'Root site fixture', $keys->find_by_id( $root->id )->name );
+	}
+
+	/** Export and erasure of personal data stay on the website where they run. */
+	public function test_privacy_requests_stay_on_their_site(): void {
+		global $wpdb;
+		$clock = new FrozenClock( time() );
+		$user  = self::factory()->user->create( array( 'role' => 'editor' ) );
+		( new Migrator( $wpdb, $clock ) )->migrate();
+		$keys = new WpdbKeyRepository( $wpdb, $clock );
+		$root = $keys->insert( new KeyId( 'cdefghijklmn' ), $user, 'Root privacy fixture', new Scope( RiskTier::Read ), str_repeat( 'a', 64 ), 1 );
+		$site = self::factory()->blog->create();
+		switch_to_blog( $site );
+		try {
+			( new Migrator( $wpdb, $clock ) )->migrate();
+			$other  = $keys->insert( new KeyId( 'defghijklmno' ), $user, 'Other privacy fixture', new Scope( RiskTier::Read ), str_repeat( 'b', 64 ), 1 );
+			$export = (string) wp_json_encode( ( new WpPrivacyStore( $wpdb ) )->export_for_user( $user, 1 ) );
+			self::assertStringContainsString( 'defghijklmno', $export );
+			self::assertStringNotContainsString( 'cdefghijklmn', $export );
+			self::assertTrue( ( new WpPrivacyStore( $wpdb ) )->erase_for_user( $user, 100 )['done'] );
+			self::assertNull( $keys->find_by_id( $other->id ) );
+		} finally {
+			restore_current_blog();
+		}
+		self::assertSame( 'Root privacy fixture', $keys->find_by_id( $root->id )?->name );
 	}
 
 	/** Initializing the current blog must leave the switched stack exactly as it found it. */

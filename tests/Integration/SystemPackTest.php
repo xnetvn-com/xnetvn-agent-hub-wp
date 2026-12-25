@@ -68,5 +68,19 @@ final class SystemPackTest extends WP_UnitTestCase {
 				)
 			)
 		);
+		// A tool outside the envelope or the scope answers exactly like a name that does not exist.
+		foreach ( array( 'get-ability-info', 'execute-ability' ) as $wrapper ) {
+			$errors = array();
+			foreach ( array( 'xnetvn/does-not-exist', 'xnetvn/create-user', 'xnetvn/set-user-status', 'xnetvn/create-post' ) as $hidden ) {
+				$arguments = 'execute-ability' === $wrapper ? array(
+					'name'      => $hidden,
+					'arguments' => array( 'user_id' => 9 ),
+				) : array( 'name' => $hidden );
+				$error     = $registry->get( 'xnetvn/' . $wrapper )->execute( $arguments );
+				self::assertWPError( $error, $wrapper . ' ' . $hidden );
+				$errors[] = array( $error->get_error_code(), $error->get_error_message() );
+			}
+			self::assertCount( 1, array_unique( $errors, SORT_REGULAR ), $wrapper );
+		}
 	}
 }
