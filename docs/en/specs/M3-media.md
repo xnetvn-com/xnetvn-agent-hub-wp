@@ -1,12 +1,10 @@
 # M3 — Media contract
 
-Design authority: E-03 through E-07 approved on 2026-10-08. Implementation is
-present; complete runtime acceptance and the independent security gate remain
-open. Comments are a separate milestone and are outside this feature.
+Design authority: E-03 through E-07 approved on 2026-10-08; the remote download part was replaced by ADR-0022 on 2026-12-26. Implementation is present; complete runtime acceptance and the independent security gate remain open. Comments are a separate milestone and are outside this feature.
 
 ## Private execution boundary
 
-All seven abilities use toolset `media` and visibility capability `upload_files`.
+All six abilities use toolset `media` and visibility capability `upload_files`.
 Visibility never replaces core object permissions. HTTP requires the verified
 key owner's AuthContext; key/site tiers and allow/deny lists still intersect
 current permissions. Packs never change the actor. The attachment route is
@@ -18,12 +16,11 @@ resolved by `rest_get_route_for_post_type_items('attachment')` at invocation tim
 | get-media | read | REST GET item | Exact attachment ID; raw needs edit_post |
 | update-media | write | REST POST item | At least one reviewed metadata field; parent edit permission |
 | upload-media-from-data | write | REST raw-body POST | Canonical bounded base64; actual file inspection |
-| upload-media-from-url | write | Direct download + REST raw-body POST | Off by default; public HTTPS; pinned private transport |
 | delete-media | destructive | REST DELETE force=true | Permanent deletion, including generated sizes |
 | get-media-upload-limits | read | Direct | Current-user core/plugin MIME and size intersection |
 
 Each definition has explicit readonly/destructive/idempotent/openWorldHint
-annotations. Only URL download has openWorldHint=true. Read tools are idempotent;
+annotations. No implemented media tool sets openWorldHint true. Read tools are idempotent;
 update-media is idempotent. Uploads and deletion are not declared idempotent.
 All tool descriptions are fixed English and treat site content as untrusted data.
 
@@ -50,13 +47,9 @@ The static encoded ceiling is 11184812 characters; the dynamic decoded limit is
 checked before and after strict decoding. Noncanonical padding, whitespace and
 data: prefixes are rejected. Upload metadata follows the update allowlist.
 
-URL upload requires an HTTPS URL<=2048 and optionally filename plus reviewed
-metadata. Omitted filename derives from the initial URL path, never an untrusted
-Content-Disposition response. MIME is detected from downloaded bytes.
-
 get-media-upload-limits has no input and reports max_upload_bytes,
-data_upload_max_bytes, remote_fetch_enabled, remote_fetch_max_bytes, pixels_max
-and sorted allowed_mime_types. It exposes no server paths or credentials.
+data_upload_max_bytes, pixels_max and sorted allowed_mime_types. It exposes no
+server paths or credentials.
 
 ## Output and mutation receipts
 
@@ -97,39 +90,18 @@ core raw-body attachment REST requests, with no fake $_FILES/get_file_params.
 Core retains upload quotas, sanitization, permissions and hooks. Remove the
 attachment-ID response header from the enclosing MCP response.
 
-## Remote fetch safety
+## No outbound requests
 
-Remote fetching defaults off. Require cURL/Requests and pinning constants; fail
-closed when unavailable. Validate HTTPS only, no userinfo, port 443 only, DNS names
-only, no single-label/local/internal/own-site host. Normalize IDN only with intl.
-Check every A and AAAA answer against explicit prohibited ranges; empty, excessive
-or mixed public/private answers are refused. WordPress URL validation is an
-additional check and cannot widen the independent policy. The site's
-`WP_HTTP_BLOCK_EXTERNAL` and `WP_ACCESSIBLE_HOSTS` settings are checked before DNS
-resolution and again on every redirect hop; an accessible host never bypasses the
-private-address and all-answer DNS policy.
+The plugin makes no outbound HTTP request. ADR-0022 removed the URL download
+tool, its request-private transport, the remote settings and the URL hook.
+There is no remote fetch path left to configure or fail. Media upload accepts
+only the bounded base64 data input. The plugin does not initiate the WordPress
+core oEmbed request reached while core renders post content through REST.
 
-ADR-0014 replaces the unsafe global HTTP-hook recipe with core-bundled Requests,
-an explicit Curl transport and a private Hooks collection. Before transmission,
-set the validated URL, clear CONNECT_TO/proxy, pin the checked IP, restrict
-protocols to HTTPS, verify peer/host with core CA roots, clear arbitrary headers,
-disable decompression and enforce time/stream byte bounds. No global HTTP hook is
-registered. Redirects are manual; each hop repeats the complete policy and pin.
-Accept only 200, nonempty bounded bytes and no encoded response. Ignore remote
-MIME and filename declarations. Delete every intermediate/error temporary file.
-All policy refusals use the same remote_fetch_refused reason/message.
-
-Requests max_bytes limits stored bytes but does not stop the transfer. Apply the
-same ceiling to storage and use CURLOPT_XFERINFOFUNCTION returning 1 on overflow;
-CURLE_ABORTED_BY_CALLBACK avoids Requests' write-error retry. Do not rely on
-throwing from request.progress: the installed PHP/cURL runtime deferred that
-exception until the delayed response tail. A real TLS regression checks abort
-before the tail, with no relaxation of the deadline or fixture size.
-
-On multisite, both upload paths check is_upload_space_available before decoding
-or fetching. Exhausted quota returns quota_exceeded rather than interpreting
-core's zero upload-size ceiling as malformed input or oversized payload. Core
-still checks quota again while persisting the attachment.
+On multisite, upload checks is_upload_space_available before decoding. Exhausted
+quota returns quota_exceeded rather than interpreting core's zero upload-size
+ceiling as malformed input or oversized payload. Core still checks quota again
+while persisting the attachment.
 
 The expensive-work budget consumes costly() for both uploads and bulk content.
 At most two connection-owned, nonblocking MySQL slots exist per site/key; STDIO
@@ -140,15 +112,12 @@ while work is still running. Storage failure never becomes an available slot.
 ## Settings and acceptance
 
 ENVIRONMENT.md is the canonical complete settings inventory. Media defaults:
-remote enabled=false; remote max 10485760 bytes (1024..67108864), timeout 15 seconds
-(3..30), redirects 3 (0..5), data max 1048576 bytes (1024..8388608), pixels 40000000
+data max 1048576 bytes (1024..8388608), pixels 40000000
 (1000000..100000000), MIME denylist empty. Numeric defaults are provisional budgets,
 not production capacity measurements. Persistence, management REST and UI share
 these bounds; management remains cookie+nonce+capability protected.
 
-Acceptance requires MD-01..35 and SS-01..24 from the approved request, both
-WordPress 6.9/7.1.2 fixtures and multisite, no-DIR_TESTDATA HTTP upload, all N-01..35
-regressions, real MCP application behavior, browser accessibility, packaged Plugin
-Check and independent security review. A successful public HTTPS sample does not
-prove controlled DNS rebinding, redirect, compressed-stream or cleanup matrices.
-Unverified gates remain explicit in the execution report.
+Acceptance requires the approved media cases, both WordPress 6.9/7.1.2 fixtures
+and multisite, no-DIR_TESTDATA HTTP upload, all N-01..35, real MCP clients,
+browser accessibility, Plugin Check for the ZIP and independent security review.
+Any gate that is not verified must be stated in the report.

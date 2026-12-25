@@ -23,7 +23,6 @@
     "test:unit": "phpunit -c phpunit.xml.dist",
     "test:integration": "bash bin/test-integration.sh",
     "test:packaging": "bash tests/Packaging/verify-zip.sh",
-    "test:network": "bash bin/test-network.sh",
     "test:http": "python3 -I -B \"$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py\" exec toolbox -- bash /work/infra/remote/run-http-matrix.sh",
     "check:docs": ["python3 -I -B bin/check-settings-docs.py", "python3 -I -B bin/check-docs-parity.py"],
     "check:skills": ["python3 -I -B bin/check-skills.py --self-test", "python3 -I -B bin/check-skills.py"],

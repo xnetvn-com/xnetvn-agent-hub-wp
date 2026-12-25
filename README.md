@@ -63,7 +63,7 @@ xNetVN Agent Hub WP adds that control layer to WordPress 6.9 and later. Every pe
 | 🔑 | User-owned keys | `xnv_…` keys bound to one WordPress user; the secret is shown once and stored as HMAC-SHA256 with a separate random per-site pepper. |
 | 🛡️ | Capability intersection | A call succeeds only when core capabilities, key scope, tier ceiling, toolset and site settings all allow it. |
 | 🔀 | Split authentication | Bearer keys on the MCP route; cookie plus `wp_rest` nonce on management routes. Neither credential works on the other surface. |
-| 🧰 | 51 reviewed abilities | Six toolsets: system (5), content (19), taxonomy (9), media (7), comments (10) and users (1), each with a strict input and output schema. **[See the catalog][catalog]**. |
+| 🧰 | 50 reviewed abilities | Six toolsets: system (5), content (19), taxonomy (9), media (6), comments (10) and users (1), each with a strict input and output schema. **[See the catalog][catalog]**. |
 | 🧾 | Audit and privacy | Top-level argument names only, bounded retention, optional IP anonymisation, and WordPress personal-data export and erasure support. |
 | 🚫 | Permanent exclusions | No arbitrary PHP, SQL or shell execution, no file editors, no secret or key-management tools, and no public abilities. |
 
@@ -178,12 +178,11 @@ All settings live under **Agent Hub → Settings** and are stored per site.
 
 | Setting | Default | What it controls |
 |---|---|---|
-| `enabled` | `true` | Whether the MCP server may start at all. |
-| `tier_ceiling` | `destructive` | Highest risk tier any key on this site may request. |
+| `enabled` | `false` | Whether the MCP server may start at all. A new install ships disabled. |
+| `tier_ceiling` | `write` | Highest risk tier any key on this site may request. |
 | `allowed_origins` | empty | Exact browser origins allowed to call the MCP route. |
 | `rate_limit_key_per_min` | `120` | Requests allowed per key per minute. |
 | `audit_retention_days` | `90` | Days an activity row is kept before the cleanup job removes it. |
-| `media_remote_fetch_enabled` | `false` | Whether media abilities may download from a remote URL. |
 | `delete_data_on_uninstall` | `true` | Whether deleting the plugin removes its keys, activity rows and settings. |
 
 Every setting, with ranges and defaults: **[environment reference][environment]**.
@@ -210,7 +209,7 @@ Yes, to use MCP. Install and activate the official MCP Adapter `0.7.x`. The plug
 <details>
 <summary><strong>Can agents run arbitrary PHP, SQL or shell commands?</strong></summary>
 
-No. Those capabilities are permanently excluded. The 51 abilities cover content, taxonomy, media, comments, one own-profile read and safe system discovery, each with fixed descriptions and strict schemas.
+No. Those capabilities are permanently excluded, and the plugin itself opens no outbound network connection. The 50 abilities cover content, taxonomy, media, comments, one own-profile read and safe system discovery, each with fixed descriptions and strict schemas.
 
 </details>
 

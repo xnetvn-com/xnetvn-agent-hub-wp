@@ -14,7 +14,6 @@ use PHPUnit\Framework\TestCase;
 use XNetVN\AgentHubWP\Domain\AbilityDescriptor;
 use XNetVN\AgentHubWP\Domain\ApiKey;
 use XNetVN\AgentHubWP\Domain\AuthContext;
-use XNetVN\AgentHubWP\Domain\DownloadReply;
 use XNetVN\AgentHubWP\Domain\KeyId;
 use XNetVN\AgentHubWP\Domain\RiskTier;
 use XNetVN\AgentHubWP\Domain\Scope;
@@ -53,11 +52,5 @@ final class ValueObjectGuardsTest extends TestCase {
 		);
 		$this->expectException( \InvalidArgumentException::class );
 		new AuthContext( $key, 'NOT-HEX' );
-	}
-
-	/** Only real HTTP status codes describe a remote reply. */
-	public function test_download_reply_rejects_an_out_of_range_status(): void {
-		$this->expectException( \InvalidArgumentException::class );
-		new DownloadReply( 99, null, false );
 	}
 }

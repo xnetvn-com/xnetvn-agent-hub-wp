@@ -73,7 +73,7 @@ final class RotationAtomicityTest extends WP_UnitTestCase {
 		}
 		$this->owner    = self::factory()->user->create( array( 'role' => 'editor' ) );
 		$this->clock    = new FrozenClock( time() );
-		$this->settings = new MemorySettings();
+		$this->settings = new MemorySettings( array( 'enabled' => true ) );
 		$this->keys     = new WpdbKeyRepository( $this->db, $this->clock );
 		$catalog        = $this->createMock( AbilityCatalog::class );
 		$catalog->method( 'all' )->willReturn( array() );

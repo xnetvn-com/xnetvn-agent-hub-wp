@@ -17,7 +17,7 @@ use XNetVN\AgentHubWP\Abilities\Packs\Media\MediaSchemas;
 final class MediaAuthorSchemaTest extends TestCase {
 
 	/** Media tools inspected by this contract. */
-	private const ALL_TOOLS = array( 'list-media', 'get-media', 'update-media', 'upload-media-from-url', 'upload-media-from-data', 'delete-media', 'get-media-upload-limits' );
+	private const ALL_TOOLS = array( 'list-media', 'get-media', 'update-media', 'upload-media-from-data', 'delete-media', 'get-media-upload-limits' );
 
 	/** The update schema never exposes an author. */
 	public function test_update_schema_never_exposes_author(): void {

@@ -17,11 +17,11 @@ xNetVN Agent Hub WP gives an AI agent a reviewed set of WordPress tools without 
 = What you can do =
 
 * **Hand an agent a real, limited identity.** Effective permission is the intersection of the user's capabilities, the key scope, the site ceiling and the selected toolsets. Revoking the key or changing the role applies on the next request.
-* **Choose tools one group at a time.** 51 reviewed abilities in six toolsets: content, taxonomy, media, comments, users and system. System is always on; the others are opt-in, and individual abilities can be denied.
-* **Keep risky work behind a higher tier.** Abilities are read, write or destructive. The site ceiling defaults to destructive, and a destructive key asks for the account password.
+* **Choose tools one group at a time.** 50 reviewed abilities in six toolsets: content, taxonomy, media, comments, users and system. System is always on; the others are opt-in, and individual abilities can be denied.
+* **Keep risky work behind a higher tier.** Abilities are read, write or destructive. A new install ships with the server off and a write ceiling; an administrator enables it, and a destructive key asks for the account password.
 * **See and account for what happened.** Activity lists time, user, ability, outcome and transport, with filters for owner, key, ability, outcome and date range; rows are kept 90 days by default. A personal data exporter and eraser cover the owner's keys, activity and preferences.
 * **Keep credentials out of reach.** A key is shown once; only an HMAC-SHA256 hash keyed with a separate random per-site pepper is stored. The MCP route takes bearer keys only; management routes take a cookie with a REST nonce.
-* **Bound abuse and control media.** Per-key and per-IP limits, a response cap, IP and origin allowlists and a TLS requirement run first. Remote media download is off by default and accepts public HTTPS only, with byte, pixel and MIME limits.
+* **Bound abuse and control media.** Per-key and per-IP limits, a response cap, IP and origin allowlists and a TLS requirement run first. Media upload accepts bounded base64 data with byte, pixel and MIME limits, and the plugin makes no outbound HTTP request.
 
 = Compatibility =
 
@@ -40,7 +40,7 @@ xNetVN Agent Hub WP gives an AI agent a reviewed set of WordPress tools without 
 
 = For developers =
 
-* Hooks include xnetvn_agent_hub_wp_loaded, xnetvn_agent_hub_wp_policy_decision, xnetvn_agent_hub_wp_tool_started, xnetvn_agent_hub_wp_tool_finished, xnetvn_agent_hub_wp_remote_url_allowed and xnetvn_agent_hub_wp_lock_release_incomplete (an unacknowledged connection-bound lock release independent of the operation outcome; observational only, receives the owner ID and never changes the result or reacquires the lock).
+* Hooks include xnetvn_agent_hub_wp_loaded, xnetvn_agent_hub_wp_policy_decision, xnetvn_agent_hub_wp_tool_started, xnetvn_agent_hub_wp_tool_finished and xnetvn_agent_hub_wp_lock_release_incomplete (an unacknowledged connection-bound lock release independent of the operation outcome; observational only, receives the owner ID and never changes the result or reacquires the lock).
 * Management REST namespace /wp-json/xnetvn-agent-hub-wp/v1/, MCP endpoint /wp-json/xnetvn-agent-hub-wp/mcp, and two capabilities: use_xnetvn_agent_hub_wp and manage_xnetvn_agent_hub_wp, both evaluated dynamically.
 
 = Credits =
@@ -49,13 +49,7 @@ xNetVN Agent Hub WP gives an AI agent a reviewed set of WordPress tools without 
 
 == External services ==
 
-The plugin has no vendor service and contacts none on its own. It can make one kind of outbound request, only for an authorized MCP client.
-
-* **Service:** The destination is the public HTTPS URL supplied by the client that calls upload-media-from-url. There is no fixed provider.
-* **When it is called:** Never on installation, activation, cron or an admin page load. Only when "Enable public HTTPS media downloads" is on (off by default; an administrator enables it) and a key calls upload-media-from-url. With it off, the ability returns a "remote fetch disabled" error and no request is made.
-* **What is sent:** One HTTPS GET to that URL, with the path and query string, the server IP address and a standard user agent. Redirects follow only through the same public-HTTPS policy.
-* **What comes back:** The file is stored in the site's own uploads directory. xNetVN receives nothing: no URL, no file, no report.
-* **Terms and privacy:** The destination site's terms and privacy policy apply, because the request comes from your server as an ordinary visitor.
+The plugin has no vendor service and contacts none on its own. It makes no outbound HTTP request; media upload accepts bounded base64 data only. The WordPress core oEmbed request made while core renders post content through REST is a core feature and is not initiated by the plugin.
 
 == Installation ==
 
@@ -86,7 +80,7 @@ No. The MCP endpoint is a private route that requires a user-owned bearer key. I
 
 = Can agents run arbitrary PHP, SQL or shell commands? =
 
-No. Those capabilities are permanently excluded. The 51 abilities cover content, taxonomy, media, comments, one own-profile read and safe system discovery, each with a fixed description and strict schemas.
+No. Those capabilities are permanently excluded, and the plugin opens no outbound network connection. The 50 abilities cover content, taxonomy, media, comments, one own-profile read and safe system discovery, each with a fixed description and strict schemas.
 
 = How are API keys stored? =
 
@@ -94,7 +88,7 @@ A key is 60 characters in the form xnv_<key_id>_<secret>. The plaintext value is
 
 = What limits can I set? =
 
-Per-key request limits and per-IP failed-authentication limits, maximum key lifetime and count, a response cap, site and key IP allowlists, an origin allowlist, a site risk ceiling, and media byte, timeout, redirect, pixel and MIME limits.
+Per-key request limits and per-IP failed-authentication limits, maximum key lifetime and count, a response cap, site and key IP allowlists, an origin allowlist, a site risk ceiling, and media byte, pixel and MIME limits.
 
 = Does it work on Multisite? =
 
@@ -126,16 +120,16 @@ User guide: https://github.com/xnetvn-com/xnetvn-agent-hub-wp/blob/main/docs/use
 6. Activity - every request with user, ability, outcome and transport.
 7. Activity filtered - see which calls were refused and by which ability.
 8. Settings: Access - decide who may connect and the highest risk a key can request.
-9. Settings: Media - bound remote downloads, uploads, size and MIME types.
+9. Settings: Media - bound data uploads, size and MIME types.
 10. Help - connect a client, read the common failures, revoke in an emergency.
 
 == Changelog ==
 
 = 1.0.0 =
-* First 1.0 release: 51 private abilities across six toolsets, user-owned keys with per-key scope, audit and privacy tooling, and guarded MCP transport through the official MCP Adapter 0.7.x.
+* First 1.0 release: 50 private abilities across six toolsets, user-owned keys with per-key scope, audit and privacy tooling, and guarded MCP transport through the official MCP Adapter 0.7.x.
 * The plugin can be activated before the MCP Adapter is installed; MCP stays disabled with an admin notice until a supported adapter is active.
 * Deactivation clears the plugin's owned scheduled events on the current site, and on every site for network-wide deactivation.
-* Remote media fetch honors the site's WP_HTTP_BLOCK_EXTERNAL and WP_ACCESSIBLE_HOSTS settings on every request and redirect hop.
+* The plugin makes no outbound HTTP request and ships with the server disabled and a write ceiling.
 
 == Upgrade Notice ==
 

@@ -17,7 +17,7 @@ Lõi hiện có kiểm tra yêu cầu, kernel provider, lưu trữ theo site, ch
 STDIO dùng người dùng WordPress được chọn rõ ràng, bỏ qua bảo vệ HTTP nhưng vẫn thực thi capability và chính sách site. Chỉ cho phép thiếu AuthContext đối với STDIO, tuyệt đối không đối với HTTP.
 
 ## Quyền hiệu lực
-Mọi điều kiện phải đồng thời đạt: capability/quyền đối tượng của lõi; cấp độ ability <= trần khóa và site; toolset đã bật; ràng buộc cho phép/từ chối rõ ràng; context HTTP đã xác thực. Các cấp: read < write < destructive. Trần site mặc định là destructive. Trong pack users chỉ còn `get-my-profile`; không công cụ MCP nào đổi tài khoản, vai trò, phiên hay cài đặt site. Quy tắc capability là động: `use_xnetvn_agent_hub_wp` theo edit_posts trừ khi có ghi đè vai trò; quản lý theo manage_options hoặc quản lý network.
+Mọi điều kiện phải đồng thời đạt: capability/quyền đối tượng của lõi; cấp độ ability <= trần khóa và site; toolset đã bật; ràng buộc cho phép/từ chối rõ ràng; context HTTP đã xác thực. Các cấp: read < write < destructive. Bản cài mới xuất bản với máy chủ tắt và trần site mặc định là write. Trong pack users chỉ còn `get-my-profile`; không công cụ MCP nào đổi tài khoản, vai trò, phiên hay cài đặt site. Quy tắc capability là động: `use_xnetvn_agent_hub_wp` theo edit_posts trừ khi có ghi đè vai trò; quản lý theo manage_options hoặc quản lý network.
 
 Ability có tiền tố khác `xnetvn/` bị `SafeMcpEnvelope` từ chối trước mọi điều kiện cấu hình được, nên không đường đi bên thứ ba nào bỏ qua registry riêng tư. Thiếu annotation mặc định là destructive. Bộ lọc cấp độ chỉ được nâng rủi ro; bộ lọc chính sách chỉ được từ chối thêm quyền truy cập. Kết quả bộ lọc cấp độ không hợp lệ bị đóng an toàn thành destructive.
 

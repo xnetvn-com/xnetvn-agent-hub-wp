@@ -22,7 +22,7 @@ use XNetVN\AgentHubWP\Tests\Support\MemorySettings;
 final class ServerGatewayTest extends WP_UnitTestCase {
 	/** Explicit server registration uses exact namespace/route and fails closed without context. */
 	public function test_server_registration_contract(): void {
-		$settings = new MemorySettings();
+		$settings = new MemorySettings( array( 'enabled' => true ) );
 		$request  = new RequestScope();
 		$registry = new Registry( new Policy( $settings ), $request, new OutputPipeline( $settings ) );
 		$gateway  = new ServerGateway( $registry, $request, $settings, static fn(): ?string => '0.7.0' );
@@ -54,7 +54,7 @@ final class ServerGatewayTest extends WP_UnitTestCase {
 
 	/** Unsupported runtime versions leave the plugin loaded but never call the adapter. */
 	public function test_unsupported_adapter_does_not_create_server(): void {
-		$settings = new MemorySettings();
+		$settings = new MemorySettings( array( 'enabled' => true ) );
 		$request  = new RequestScope();
 		$gateway  = new ServerGateway( new Registry( new Policy( $settings ), $request, new OutputPipeline( $settings ) ), $request, $settings, static fn(): ?string => '0.8.0' );
 		$adapter  = new class() {
@@ -76,7 +76,7 @@ final class ServerGatewayTest extends WP_UnitTestCase {
 	public function test_advertised_tool_list_follows_transport_and_route(): void {
 		$fixture_name = 'xnetvn/get-site-info';
 		self::assertTrue( ( new SafeMcpEnvelope() )->evaluate( $fixture_name )->allowed, 'The advertised-list fixture must be inside the reviewed envelope.' );
-		$settings  = new MemorySettings();
+		$settings  = new MemorySettings( array( 'enabled' => true ) );
 		$transport = 'stdio';
 		$request   = new class( $transport ) implements \XNetVN\AgentHubWP\Contracts\RequestContext {
 			/** Current transport.
@@ -179,7 +179,7 @@ final class ServerGatewayTest extends WP_UnitTestCase {
 	 * @dataProvider upstream_tool_statuses
 	 */
 	public function test_unknown_tool_record_is_uniform( int $upstream_status ): void {
-		$settings = new MemorySettings();
+		$settings = new MemorySettings( array( 'enabled' => true ) );
 		$request  = new RequestScope();
 		$gateway  = new ServerGateway( new Registry( new Policy( $settings ), $request, new OutputPipeline( $settings ) ), $request, $settings, static fn(): ?string => '0.7.0' );
 		$http     = new \WP_REST_Request( 'POST', '/xnetvn-agent-hub-wp/mcp' );
@@ -234,7 +234,7 @@ final class ServerGatewayTest extends WP_UnitTestCase {
 	 * @dataProvider unrelated_parameter_errors
 	 */
 	public function test_unrelated_parameter_error_is_preserved( string $message ): void {
-		$settings = new MemorySettings();
+		$settings = new MemorySettings( array( 'enabled' => true ) );
 		$request  = new RequestScope();
 		$gateway  = new ServerGateway( new Registry( new Policy( $settings ), $request, new OutputPipeline( $settings ) ), $request, $settings, static fn(): ?string => '0.7.0' );
 		$http     = new \WP_REST_Request( 'POST', '/xnetvn-agent-hub-wp/mcp' );

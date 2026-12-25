@@ -159,6 +159,33 @@ function xnetvn_agent_hub_wp_catalog_role_save( string $file, #[SensitiveParamet
 }
 
 /**
+ * Capture the exact stored settings option before the fixture changes it.
+ *
+ * @return array{stored:bool,value:mixed}
+ */
+function xnetvn_agent_hub_wp_catalog_role_capture_settings(): array {
+	$xnetvn_agent_hub_wp_catalog_role_missing = new \stdClass();
+	$xnetvn_agent_hub_wp_catalog_role_stored  = get_option( WpSiteSettings::OPTION, $xnetvn_agent_hub_wp_catalog_role_missing );
+	return array(
+		'stored' => $xnetvn_agent_hub_wp_catalog_role_stored !== $xnetvn_agent_hub_wp_catalog_role_missing,
+		'value'  => $xnetvn_agent_hub_wp_catalog_role_stored === $xnetvn_agent_hub_wp_catalog_role_missing ? null : $xnetvn_agent_hub_wp_catalog_role_stored,
+	);
+}
+
+/**
+ * Put one captured settings snapshot back without validating or merging it.
+ *
+ * @param array{stored:bool,value:mixed} $raw Captured settings.
+ */
+function xnetvn_agent_hub_wp_catalog_role_restore_settings( array $raw ): void {
+	if ( ! empty( $raw['stored'] ) ) {
+		update_option( WpSiteSettings::OPTION, $raw['value'], false );
+	} else {
+		delete_option( WpSiteSettings::OPTION );
+	}
+}
+
+/**
  * Print one secret-free JSON report line.
  *
  * @param array<string,mixed> $report Safe report.
@@ -872,10 +899,10 @@ function xnetvn_agent_hub_wp_catalog_role_catalog(): array {
 		$packs[ $descriptor->toolset ] = (int) ( $packs[ $descriptor->toolset ] ?? 0 ) + 1;
 	}
 	ksort( $packs );
-	if ( 51 !== count( $items ) || array(
+	if ( 50 !== count( $items ) || array(
 		'comments' => 10,
 		'content'  => 19,
-		'media'    => 7,
+		'media'    => 6,
 		'system'   => 5,
 		'taxonomy' => 9,
 		'users'    => 1,
@@ -1394,9 +1421,10 @@ try {
 		}
 		wp_mkdir_p( $xnetvn_agent_hub_wp_catalog_role_private_dir );
 		chmod( $xnetvn_agent_hub_wp_catalog_role_private_dir, 0700 );
-		$xnetvn_agent_hub_wp_catalog_role_control  = bin2hex( random_bytes( 24 ) );
-		$xnetvn_agent_hub_wp_catalog_role_settings = new WpSiteSettings();
-		$xnetvn_agent_hub_wp_catalog_role_state    = array(
+		$xnetvn_agent_hub_wp_catalog_role_control      = bin2hex( random_bytes( 24 ) );
+		$xnetvn_agent_hub_wp_catalog_role_raw_settings = xnetvn_agent_hub_wp_catalog_role_capture_settings();
+		$xnetvn_agent_hub_wp_catalog_role_settings     = new WpSiteSettings();
+		$xnetvn_agent_hub_wp_catalog_role_state        = array(
 			'suite'      => 'catalog-role-fixture',
 			'started_at' => gmdate( 'Y-m-d H:i:s' ),
 			'target'     => $xnetvn_agent_hub_wp_catalog_role_target,
@@ -1404,7 +1432,7 @@ try {
 			'blog'       => $xnetvn_agent_hub_wp_catalog_role_blog_id,
 			'control'    => $xnetvn_agent_hub_wp_catalog_role_control,
 			'snapshot'   => array(
-				'settings'        => $xnetvn_agent_hub_wp_catalog_role_settings->all(),
+				'settings'        => $xnetvn_agent_hub_wp_catalog_role_raw_settings,
 				'settings_digest' => xnetvn_agent_hub_wp_catalog_role_digest( $xnetvn_agent_hub_wp_catalog_role_settings->all() ),
 				'cron'            => get_option( 'cron', array() ),
 				'cron_digest'     => xnetvn_agent_hub_wp_catalog_role_digest( get_option( 'cron', array() ) ),
@@ -1468,7 +1496,12 @@ try {
 			),
 			false
 		);
-		( new WpSiteSettings() )->update( array( 'tier_ceiling' => 'destructive' ) );
+		( new WpSiteSettings() )->update(
+			array(
+				'enabled'      => true,
+				'tier_ceiling' => 'destructive',
+			)
+		);
 		xnetvn_agent_hub_wp_catalog_role_save( $xnetvn_agent_hub_wp_catalog_role_state_file, $xnetvn_agent_hub_wp_catalog_role_state );
 		xnetvn_agent_hub_wp_catalog_role_report(
 			array(
@@ -1632,7 +1665,7 @@ try {
 			'comments' => 0,
 		);
 		xnetvn_agent_hub_wp_catalog_role_remove_mu( $state );
-		( new WpSiteSettings() )->update( $state['snapshot']['settings'] );
+		xnetvn_agent_hub_wp_catalog_role_restore_settings( $state['snapshot']['settings'] );
 		xnetvn_agent_hub_wp_catalog_role_cleanup_cron( $state );
 		xnetvn_agent_hub_wp_catalog_role_cleanup_journal( $state, $removed );
 		foreach ( array_reverse( $state['ledger'] ) as $entry ) {

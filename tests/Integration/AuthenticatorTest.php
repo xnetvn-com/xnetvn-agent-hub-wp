@@ -70,11 +70,12 @@ final class AuthenticatorTest extends WP_UnitTestCase {
 		$clock                         = new FrozenClock( 1791072000 );
 		$this->request                 = new RequestScope();
 		$settings                      = new WpSiteSettings();
-		$peppers                       = new PepperStore();
-		$this->keys                    = new WpdbKeyRepository( $wpdb, $clock );
-		$this->owner                   = self::factory()->user->create( array( 'role' => 'editor' ) );
-		$this->key                     = $this->keys->insert( new KeyId( 'abcdefghijkl' ), $this->owner, 'Auth fixture', new Scope( RiskTier::Read, array(), array(), array(), array( '203.0.113.0/24' ) ), KeyHasher::hash( str_repeat( 'A', 43 ), $peppers->current()->reveal() ), 1 )->id;
-		$this->auth                    = new Authenticator( $this->keys, $peppers, $settings, new HeaderExtractor( $settings ), new SlidingWindowLimiter( new WpBucketStore( $wpdb ), $clock ), new TransportGuard( $settings ), $this->request, $clock );
+		$settings->update( array( 'enabled' => true ) );
+		$peppers     = new PepperStore();
+		$this->keys  = new WpdbKeyRepository( $wpdb, $clock );
+		$this->owner = self::factory()->user->create( array( 'role' => 'editor' ) );
+		$this->key   = $this->keys->insert( new KeyId( 'abcdefghijkl' ), $this->owner, 'Auth fixture', new Scope( RiskTier::Read, array(), array(), array(), array( '203.0.113.0/24' ) ), KeyHasher::hash( str_repeat( 'A', 43 ), $peppers->current()->reveal() ), 1 )->id;
+		$this->auth  = new Authenticator( $this->keys, $peppers, $settings, new HeaderExtractor( $settings ), new SlidingWindowLimiter( new WpBucketStore( $wpdb ), $clock ), new TransportGuard( $settings ), $this->request, $clock );
 	}
 
 	/** Restore global request data. */

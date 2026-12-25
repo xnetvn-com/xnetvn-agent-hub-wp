@@ -52,8 +52,8 @@
 ┌─────────────────────────────────────────────────────────────┐
 │ 4. TẦNG GÓI CHỨC NĂNG (ABILITY PACKS)                       │
 │    - SystemPack: 5 công cụ hệ thống (Discovery, Info, Exec) │
-│    - ContentPack (20): bài viết, bản sửa đổi, meta, media   │
-│    - Taxonomy (9), Media (7), Comments (10), Users (12)     │
+│    - ContentPack (19): bài viết, bản sửa đổi, meta, media   │
+│    - Taxonomy (9), Media (6), Comments (10), Users (1)      │
 │    - OutputPipeline: Lọc dữ liệu, kiểm tra Schema, Redaction│
 └─────────────────────────────────────────────────────────────┘
                                ▲
@@ -115,7 +115,7 @@ Trong đó:
   - `write` (Cấp 2): Tạo hoặc cập nhật nội dung.
   - `destructive` (Cấp 3): Xóa bài viết vĩnh viễn, xóa chuyên mục.
 - **`KeyTierMax`:** Cấp độ rủi ro tối đa được chỉ định khi tạo khóa API.
-- **`SiteCeiling`:** Giới hạn rủi ro tối đa toàn site do Quản trị viên hệ thống thiết lập trong Cài đặt (mặc định: `destructive`).
+- **`SiteCeiling`:** Giới hạn rủi ro tối đa toàn site do Quản trị viên hệ thống thiết lập trong Cài đặt (mặc định: `write`).
 
 ---
 

@@ -161,20 +161,30 @@ final class CommentsReviewFixture {
 			throw new RuntimeException( 'Review comment missing before setup: ' . implode( ',', array_map( 'intval', $missing ) ) );
 		}
 		$cleaned                               = $this->cleanup_disposable();
+		$missing                               = new \stdClass();
+		$stored                                = get_option( WpSiteSettings::OPTION, $missing );
 		$this->state                           = array(
-			'version'    => 1,
-			'site'       => $this->site,
-			'run_id'     => $this->run_id,
-			'option_key' => $this->option_key,
-			'users'      => $this->review['users'],
-			'posts'      => $this->review['posts'],
-			'keys'       => array(),
-			'created_at' => gmdate( 'Y-m-d\TH:i:s\Z' ),
+			'version'         => 1,
+			'site'            => $this->site,
+			'run_id'          => $this->run_id,
+			'option_key'      => $this->option_key,
+			'users'           => $this->review['users'],
+			'posts'           => $this->review['posts'],
+			'keys'            => array(),
+			'created_at'      => gmdate( 'Y-m-d\TH:i:s\Z' ),
+			'settings'        => $stored === $missing ? null : $stored,
+			'settings_stored' => $stored !== $missing,
 		);
 		$settings                              = ( new WpSiteSettings() )->all();
 		$this->state['rate_limit_key_per_min'] = (int) ( $settings['rate_limit_key_per_min'] ?? 0 );
 		$this->save_state();
-		( new WpSiteSettings() )->update( array( 'rate_limit_key_per_min' => 1000 ) );
+		( new WpSiteSettings() )->update(
+			array(
+				'enabled'                => true,
+				'tier_ceiling'           => 'destructive',
+				'rate_limit_key_per_min' => 1000,
+			)
+		);
 		$this->create_keys();
 		$pingback = $this->insert_pingback();
 		$sentinel = $this->insert_sentinel();
@@ -534,6 +544,14 @@ final class CommentsReviewFixture {
 		$current = ( new WpSiteSettings() )->all();
 		if ( 1000 !== (int) ( $current['rate_limit_key_per_min'] ?? 0 ) ) {
 			return 'skipped_changed';
+		}
+		if ( array_key_exists( 'settings_stored', $state ) ) {
+			if ( $state['settings_stored'] ) {
+				update_option( WpSiteSettings::OPTION, $state['settings'], false );
+			} else {
+				delete_option( WpSiteSettings::OPTION );
+			}
+			return 'restored';
 		}
 		( new WpSiteSettings() )->update( array( 'rate_limit_key_per_min' => (int) $state['rate_limit_key_per_min'] ) );
 		return 'restored';

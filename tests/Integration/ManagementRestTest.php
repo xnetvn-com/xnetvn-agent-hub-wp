@@ -12,6 +12,7 @@ namespace XNetVN\AgentHubWP\Tests\Integration;
 use WP_REST_Request;
 use WP_UnitTestCase;
 use XNetVN\AgentHubWP\Persistence\Migrator;
+use XNetVN\AgentHubWP\Persistence\WpSiteSettings;
 use XNetVN\AgentHubWP\Persistence\WpdbKeyRepository;
 use XNetVN\AgentHubWP\Rest\ManagementGate;
 use XNetVN\AgentHubWP\Tests\Support\FrozenClock;
@@ -253,6 +254,7 @@ final class ManagementRestTest extends WP_UnitTestCase {
 
 	/** Destructive tiers demand the current password; rotation windows stay within a day. */
 	public function test_high_risk_create_requires_current_password(): void {
+		( new WpSiteSettings() )->update( array( 'tier_ceiling' => 'destructive' ) );
 		self::assertSame(
 			403,
 			$this->call(

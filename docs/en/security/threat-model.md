@@ -11,7 +11,7 @@ This is the required security design, not proof of a deployed security boundary.
 | Denial of service | Key/IP rate limits; payload/depth/output/bulk/timeout limits; bounded cron purges |
 | Elevation of privilege | No arbitrary execution/file editing; trusted upgrader sources; role ceiling; DISALLOW_FILE_MODS/EDIT respected |
 | CSRF/DNS rebinding | Validated Origin; management nonce+cookie; MCP rejects cookies even with a nonce; trusted proxy allowlist |
-| SSRF | HTTPS public hostnames only; complete A/AAAA checks; pinned cURL address before transmission; exclude own host and alternate ports; manual revalidated redirects; streamed byte limit; no credentials/proxy; deny-only filters; fail closed without transport proof |
+| SSRF | The plugin makes no outbound HTTP request; `INV-010` rejects network, socket, cURL, Requests and DNS helpers under `src/`; media upload accepts only bounded base64 data; the only counted plugin-stack call is WordPress core oEmbed through REST rendering, not plugin-initiated |
 | Prompt injection | Site content is untrusted data; fixed tool descriptions; scope, toolset and confirmation constrain effects; term/user names/descriptions/URLs/meta are data, deletion needs destructive tier with dry_run and default-term guard; no user administration tool is exposed |
 | Taxonomy abuse | Managed-taxonomy allowlist with block list and deny-only filter; int-only assignment without silent drops or side-effect creation; parent-loop prechecks; default-term and trash guards; bulk caps with costly slots |
 | Users privilege escalation | Only `get-my-profile` remains in the users pack; `HardDeny` permanently forbids the removed user, role, plugin, theme and metadata writers; `INV-009` rejects new calls or routes that change an account, a role, a plugin or a theme; delegation refuses every administrator key (super admin, administrator, privileged role, direct privileged cap, effective has_cap) |
@@ -21,7 +21,7 @@ This is the required security design, not proof of a deployed security boundary.
 
 OWASP API Top 10 (2023) mapping: API1 object authorization through core controllers; API2 credential lifecycle; API3 strict schemas and sensitive field controls; API4 resource limits; API5 tier/toolset/function authorization; API6 high-risk confirmation; API7 SSRF controls; API8 fail-closed defaults; API9 versioned tool inventory; API10 safe upstream consumption.
 
-Negative tests must include valid key plus bad Origin/TLS (earlier errors cannot become success), cached cookie identity plus another user's key, route confusion, forbidden direct ability execution, scope widening, audit canaries, DNS rebinding, oversized base64 and uninstall boundaries.
+Negative tests must include valid key plus bad Origin/TLS (earlier errors cannot become success), cached cookie identity plus another user's key, route confusion, forbidden direct ability execution, scope widening, audit canaries, oversized base64, outbound-request counting and uninstall boundaries.
 
 Official references: [WordPress security](https://developer.wordpress.org/apis/security/), [OWASP API Security](https://owasp.org/API-Security/), [MCP security practices](https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices). Verified 2026-10-04.
 

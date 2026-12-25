@@ -126,6 +126,25 @@ check_inv_009() {
   report_pass INV-009 "$description"
 }
 
+check_inv_010() {
+  local srcdir="$root/src"
+  local description="src/ calls no network, socket, cURL, Requests or DNS function"
+  local violation=""
+  if [ ! -d "$srcdir" ]; then
+    report_pass INV-010 "$description"
+    return
+  fi
+  violation="$(grep -REn --include='*.php' '\b(wp_(safe_)?remote_[A-Za-z0-9_]*|curl_[A-Za-z0-9_]*|fsockopen|pfsockopen|stream_socket_client|dns_get_record|gethostbyname|gethostbynamel|checkdnsrr)[[:space:]]*\(' "$srcdir" 2>/dev/null | head -n 1 || true)"
+  if [ -z "$violation" ]; then
+    violation="$(grep -REn --include='*.php' '(WpOrg\\+Requests|\bRequests::request)' "$srcdir" 2>/dev/null | head -n 1 || true)"
+  fi
+  if [ -n "$violation" ]; then
+    report_fail INV-010 "$description ($violation)"
+    return
+  fi
+  report_pass INV-010 "$description"
+}
+
 run_checks() {
   root="$1"
   failures=0
@@ -144,6 +163,7 @@ run_checks() {
   check_exists INV-007 .gitleaks.toml "the Gitleaks secret-scanning configuration exists"
   check_exists INV-008 languages/xnetvn-agent-hub-wp.pot "the translation template exists"
   check_inv_009
+  check_inv_010
   if [ "$failures" -ne 0 ]; then
     return 1
   fi
@@ -237,7 +257,7 @@ run_fixture() {
 
   fixtures_run=$((fixtures_run + 1))
 
-  for invariant in INV-001 INV-002 INV-003 INV-004 INV-005 INV-006 INV-007 INV-008 INV-009; do
+  for invariant in INV-001 INV-002 INV-003 INV-004 INV-005 INV-006 INV-007 INV-008 INV-009 INV-010; do
     if [ "$invariant" != "$expected_fail" ]; then
       expected_pass_ids="$expected_pass_ids$invariant "
     fi
@@ -269,8 +289,8 @@ run_fixture() {
       failures=$((failures + 1))
       return
     fi
-    if [ "$stdout_lines" -ne 9 ]; then
-      printf 'FAIL: self-test %s: expected nine PASS lines, got %s\n' \
+    if [ "$stdout_lines" -ne 10 ]; then
+      printf 'FAIL: self-test %s: expected ten PASS lines, got %s\n' \
         "$label" "$stdout_lines" >&2
       failures=$((failures + 1))
       return
@@ -287,8 +307,8 @@ run_fixture() {
       failures=$((failures + 1))
       return
     fi
-    if [ "$stdout_lines" -ne 8 ] || [ "$stderr_lines" -ne 1 ]; then
-      printf 'FAIL: self-test %s: expected eight PASS lines and one FAIL line\n' \
+    if [ "$stdout_lines" -ne 9 ] || [ "$stderr_lines" -ne 1 ]; then
+      printf 'FAIL: self-test %s: expected nine PASS lines and one FAIL line\n' \
         "$label" >&2
       failures=$((failures + 1))
       return
@@ -367,6 +387,26 @@ run_self_test() {
   add_bad_fixture "inv-009-option-fn" "INV-009 rejects a user option writer call" "<?php update_user_option( \$id, 'fixture', 'value' );"
   add_bad_fixture "inv-009-plugin-fn" "INV-009 rejects a plugin writer call" "<?php activate_plugin( 'fixture/fixture.php' );"
   add_bad_fixture "inv-009-theme-fn" "INV-009 rejects a theme writer call" "<?php switch_theme( 'fixture' );"
+
+  add_bad_network_fixture() {
+    local name="$1"
+    local label="$2"
+    local source="$3"
+    copy_root "$positive" "$fixtures/$name"
+    printf '%s\n' "$source" > "$fixtures/$name/src/BadNetworkFixture.php"
+    run_fixture "$label" "$fixtures/$name" "INV-010"
+  }
+  add_bad_network_fixture "inv-010-wp-remote" "INV-010 rejects wp_remote_* calls" "<?php wp_remote_get( 'https://example.test' );"
+  add_bad_network_fixture "inv-010-wp-safe-remote" "INV-010 rejects wp_safe_remote_* calls" "<?php wp_safe_remote_post( 'https://example.test', array() );"
+  add_bad_network_fixture "inv-010-curl" "INV-010 rejects cURL calls" "<?php curl_init( 'https://example.test' );"
+  add_bad_network_fixture "inv-010-requests" "INV-010 rejects Requests calls" "<?php \\WpOrg\\Requests\\Requests::request( 'GET', 'https://example.test' );"
+  add_bad_network_fixture "inv-010-fsockopen" "INV-010 rejects fsockopen calls" "<?php fsockopen( 'example.test', 443 );"
+  add_bad_network_fixture "inv-010-stream-socket" "INV-010 rejects stream_socket_client calls" "<?php stream_socket_client( 'tcp://example.test:443' );"
+  add_bad_network_fixture "inv-010-dns" "INV-010 rejects DNS lookup calls" "<?php dns_get_record( 'example.test', DNS_A );"
+
+  copy_root "$positive" "$fixtures/inv-010-good"
+  printf '%s\n' "<?php function fixture_good(): string { return 'no network'; }" > "$fixtures/inv-010-good/src/GoodSample.php"
+  run_fixture "INV-010 accepts a file with no network call" "$fixtures/inv-010-good" ""
 
   if [ "$failures" -ne 0 ]; then
     return 1

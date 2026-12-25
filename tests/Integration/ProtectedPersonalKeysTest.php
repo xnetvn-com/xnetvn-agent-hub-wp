@@ -80,7 +80,7 @@ final class ProtectedPersonalKeysTest extends WP_UnitTestCase {
 		$this->clock                   = new FrozenClock( time() );
 		( new Migrator( $wpdb, $this->clock ) )->migrate();
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i', $wpdb->prefix . 'xnetvn_agent_hub_wp_keys' ) );
-		$this->settings = new MemorySettings();
+		$this->settings = new MemorySettings( array( 'enabled' => true ) );
 		$this->keys     = new WpdbKeyRepository( $wpdb, $this->clock );
 		$this->request  = new RequestScope();
 		$registry       = new Registry( new Policy( $this->settings ), $this->request, new OutputPipeline( $this->settings ) );

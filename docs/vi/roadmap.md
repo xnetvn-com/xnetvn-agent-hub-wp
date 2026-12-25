@@ -78,9 +78,9 @@ Xây dựng một nền tảng MCP Server tiêu chuẩn vàng cho toàn bộ h�
 ---
 
 ### Cột Mốc 3: Đa Phương Tiện & Tương Tác (M3 - Media, Comments & Moderation) — [ĐÃ HIỆN THỰC; CHỜ NGHIỆM THU]
-- [x] Triển khai `MediaPack` (7 abilities):
+- [x] Triển khai `MediaPack` (6 abilities):
   - Duyệt và lấy thông tin file đính kèm (`list-media`, `get-media`).
-  - Tải lên file đa phương tiện từ URL hoặc dữ liệu nhị phân với kiểm duyệt MIME và giới hạn dung lượng nghiêm ngặt.
+  - Tải lên file đa phương tiện từ dữ liệu base64 có giới hạn với kiểm duyệt MIME và giới hạn dung lượng nghiêm ngặt.
   - Cập nhật và xóa tệp đính kèm.
 - [x] Triển khai `CommentsPack` (10 abilities, ADR-0016):
   - Đọc, lọc và lấy bình luận (`list-comments`, `get-comment`).
@@ -100,6 +100,7 @@ Xây dựng một nền tảng MCP Server tiêu chuẩn vàng cho toàn bộ h�
 
 ## Content and media implementation authority (2026-10-08)
 
-E-01 through E-08 and early implementation were approved. Content has 19 tools; media has seven including get-media-upload-limits. Implementation and runtime acceptance remain separate. M1 independent security acceptance still gates release. Taxonomy, Blocks and Comments remain outside this feature. Remote media requires all-answer DNS validation, IP pinning, strict MIME/base64/file limits and MD/SS regression evidence.
+E-01 through E-08 and early implementation were approved. Content has 19 tools; media has six now that ADR-0022 removed `upload-media-from-url`, including get-media-upload-limits. Implementation and runtime acceptance remain separate. M1 independent security acceptance still gates release. Taxonomy, Blocks and Comments remain outside this feature. Media upload uses strict MIME/base64/file limits and the plugin makes no outbound HTTP request.
 
 Cập nhật trạng thái (2026-11-03): taxonomy (ADR-0017) và comments (ADR-0016) đã được triển khai, đang chờ nghiệm thu; blocks vẫn nằm trong kế hoạch. Cập nhật này không thay đổi biên bản quyết định ngày 2026-10-08 ở trên.
+Cập nhật trạng thái (2026-12-26): ADR-0022 đã gỡ `upload-media-from-url`, nên danh mục quản lý có 50 tool và pack media có sáu.

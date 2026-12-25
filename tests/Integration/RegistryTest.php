@@ -22,7 +22,7 @@ use XNetVN\AgentHubWP\Tests\Support\MemorySettings;
 final class RegistryTest extends WP_UnitTestCase {
 	/** A private definition executes through core and stays private in normalized meta. */
 	public function test_private_core_registration(): void {
-		$settings   = new MemorySettings();
+		$settings   = new MemorySettings( array( 'enabled' => true ) );
 		$request    = new RequestScope();
 		$registry   = new Registry( new Policy( $settings ), $request, new OutputPipeline( $settings ) );
 		$name       = 'xnetvn/get-site-info';
@@ -171,7 +171,7 @@ final class RegistryTest extends WP_UnitTestCase {
 	}
 	/** Duplicate names/tool mappings cannot replace a previously reviewed definition. */
 	public function test_duplicate_definition_is_rejected(): void {
-		$settings = new MemorySettings();
+		$settings = new MemorySettings( array( 'enabled' => true ) );
 		$registry = new Registry( new Policy( $settings ), new RequestScope(), new OutputPipeline( $settings ) );
 		$factory  = new DefinitionFactory();
 		$data     = array(
@@ -203,7 +203,7 @@ final class RegistryTest extends WP_UnitTestCase {
 
 	/** An existing foreign callback cannot inherit approval from this private definition map. */
 	public function test_foreign_registration_collision_is_denied(): void {
-		$settings = new MemorySettings();
+		$settings = new MemorySettings( array( 'enabled' => true ) );
 		$request  = new RequestScope();
 		$registry = new Registry( new Policy( $settings ), $request, new OutputPipeline( $settings ) );
 		$name     = 'xnetvn/test-foreign-collision';

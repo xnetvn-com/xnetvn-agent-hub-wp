@@ -105,12 +105,8 @@ test('overview, tools, activity, settings and help load without console exceptio
 test('media settings expose bounded inputs and accessible labels', async ({ page }) => {
 	await signIn(page, ADMIN_LOGIN);
 	await page.goto('/wp-admin/admin.php?page=xnetvn-agent-hub-wp-settings');
-	await expect(page.getByLabel('Enable public HTTPS media downloads')).toBeVisible();
 	for (const [name, min, max] of [
-		['Remote media maximum bytes', '1024', '67108864'],
 		['Data upload maximum bytes', '1024', '8388608'],
-		['Remote media timeout seconds', '3', '30'],
-		['Remote media maximum redirects', '0', '5'],
 		['Maximum image pixels', '1000000', '100000000'],
 	]) {
 		const field = page.getByLabel(name, { exact: true });

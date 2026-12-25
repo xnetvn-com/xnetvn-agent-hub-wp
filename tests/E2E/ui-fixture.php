@@ -386,16 +386,20 @@ if ( 'snapshot' === $xnetvn_agent_hub_wp_ui_scenario ) {
 	foreach ( array( 'xnetvn-agent-hub-wp-ui-fixture-mail-sink.php', 'xnetvn-agent-hub-wp-ui-fixture-notice.php' ) as $xnetvn_agent_hub_wp_ui_file ) {
 		$xnetvn_agent_hub_wp_ui_mu[ $xnetvn_agent_hub_wp_ui_file ] = is_file( trailingslashit( WPMU_PLUGIN_DIR ) . $xnetvn_agent_hub_wp_ui_file );
 	}
+	$xnetvn_agent_hub_wp_ui_missing = new \stdClass();
+	$xnetvn_agent_hub_wp_ui_stored  = get_option( WpSiteSettings::OPTION, $xnetvn_agent_hub_wp_ui_missing );
 	update_option(
 		'xnetvn_ui_fixture_snapshot',
 		array(
-			'settings' => get_option( WpSiteSettings::OPTION, array() ),
-			'notify'   => $xnetvn_agent_hub_wp_ui_notify,
-			'ledger'   => xnetvn_agent_hub_wp_ui_ledger(),
-			'mu'       => $xnetvn_agent_hub_wp_ui_mu,
+			'settings'        => $xnetvn_agent_hub_wp_ui_stored === $xnetvn_agent_hub_wp_ui_missing ? null : $xnetvn_agent_hub_wp_ui_stored,
+			'settings_stored' => $xnetvn_agent_hub_wp_ui_stored !== $xnetvn_agent_hub_wp_ui_missing,
+			'notify'          => $xnetvn_agent_hub_wp_ui_notify,
+			'ledger'          => xnetvn_agent_hub_wp_ui_ledger(),
+			'mu'              => $xnetvn_agent_hub_wp_ui_mu,
 		),
 		false
 	);
+	( new WpSiteSettings() )->update( array( 'tier_ceiling' => 'destructive' ) );
 	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CLI-only success marker.
 	echo 'UI-FIX snapshot users=' . count( $xnetvn_agent_hub_wp_ui_users ) . " ok=1\n";
 	return;
@@ -403,7 +407,13 @@ if ( 'snapshot' === $xnetvn_agent_hub_wp_ui_scenario ) {
 if ( 'restore' === $xnetvn_agent_hub_wp_ui_scenario ) {
 	$xnetvn_agent_hub_wp_ui_snapshot = get_option( 'xnetvn_ui_fixture_snapshot', null );
 	if ( is_array( $xnetvn_agent_hub_wp_ui_snapshot ) ) {
-		if ( isset( $xnetvn_agent_hub_wp_ui_snapshot['settings'] ) && is_array( $xnetvn_agent_hub_wp_ui_snapshot['settings'] ) ) {
+		if ( array_key_exists( 'settings_stored', $xnetvn_agent_hub_wp_ui_snapshot ) ) {
+			if ( $xnetvn_agent_hub_wp_ui_snapshot['settings_stored'] ) {
+				update_option( WpSiteSettings::OPTION, $xnetvn_agent_hub_wp_ui_snapshot['settings'], false );
+			} else {
+				delete_option( WpSiteSettings::OPTION );
+			}
+		} elseif ( isset( $xnetvn_agent_hub_wp_ui_snapshot['settings'] ) && is_array( $xnetvn_agent_hub_wp_ui_snapshot['settings'] ) ) {
 			update_option( WpSiteSettings::OPTION, $xnetvn_agent_hub_wp_ui_snapshot['settings'], false );
 		}
 		if ( isset( $xnetvn_agent_hub_wp_ui_snapshot['notify'] ) && is_array( $xnetvn_agent_hub_wp_ui_snapshot['notify'] ) ) {

@@ -1,6 +1,6 @@
 # ADR-0014: Bounded media and remote fetching
 
-- Trạng thái: Đã chấp thuận
+- Trạng thái: Đã chấp thuận; phần tải từ xa, cài đặt tải media từ xa và `upload-media-from-url` đã được [ADR-0022](0022-no-outbound-requests.md) thay thế.
 - Ngày: 2026-10-08
 - Thẩm quyền: chủ dự án duyệt rõ ràng E-01 đến E-08 và cho phép triển khai ngay.
 
@@ -63,7 +63,7 @@ Trình tự giống nhau ở hai phiên bản đã kiểm. Số dòng `class-wp-
 13. `Curl::stream_body()` dispatch `request.progress` nhưng bỏ qua giá trị trả về, cắt dữ liệu lưu tại `max_bytes`, và trả về độ dài chunk gốc (`:533-559`; `:537-563`). Cắt bớt không phải là hủy truyền sớm.
 14. Sau khi `Requests::request()` trả về, `WP_Http::request()` bắn action toàn cục `http_api_debug` (`class-wp-http.php:440` ở 6.9; `:441` ở 7.1.2) và trả response qua filter toàn cục `http_response` (`:467`; `:468`). Cả hai là writer phía response liên quan H-10 và H-12.
 
-Transport riêng cho từng request hiện tại tránh vòng đời này: nó tự tạo `WpOrg\Requests\Hooks`, đăng ký `curl.before_send` trực tiếp, chọn rõ `WpOrg\Requests\Transport\Curl`, ghim `CURLOPT_RESOLVE` trước `curl_exec`, tắt proxy/auth/giải nén, và không đăng ký callback HTTP toàn cục nào của WordPress (`src/Support/Http/RequestsDownloadTransport.php:59-140`).
+Transport riêng cho từng request hiện tại tránh vòng đời này: nó tự tạo `WpOrg\Requests\Hooks`, đăng ký `curl.before_send` trực tiếp, chọn rõ `WpOrg\Requests\Transport\Curl`, ghim `CURLOPT_RESOLVE` trước `curl_exec`, tắt proxy/auth/giải nén, và không đăng ký callback HTTP toàn cục nào của WordPress (`RequestsDownloadTransport` tại dòng 59-140; đã bỏ theo ADR-0022).
 
 ### So sánh phương án
 
@@ -92,7 +92,7 @@ Phương án A đơn giản nhất nhưng thất bại hợp đồng an toàn th
 | H-11 | Gắn request sống qua lời gọi lồng nhau, kể cả URL trùng; chỉ gỡ callback sở hữu trong `finally`; giữ callback không liên quan | Closure giữ target đã kiểm và đối tượng `Hooks` riêng; không dùng khớp URL hay boolean chung (`RequestsDownloadTransport.php:65-104`) | Hook toàn cục không theo phạm vi request; khớp URL không phân biệt URL trùng lồng nhau; boolean chung là không đủ | **KHÔNG GIỮ ĐƯỢC.** API hook toàn cục không có danh tính request. | Chỉ gỡ callback sở hữu; integration test request lồng nhau cùng URL. |
 | H-12 | Mọi lỗi dọn tệp trung gian và giữ từ vựng lý do công khai; không lộ URL/query/địa chỉ/đường dẫn/header/exception/payload | `SafeRemoteFetcher` dùng `finally` xoá tệp chưa chuyển; `FetchedFile` sở hữu cleanup; `ReasonMapper` làm sạch lý do (`SafeRemoteFetcher.php:84-113`; `FetchedFile.php:36-43`) | Wrapper có thể dọn tệp tạm của mình và ánh xạ lý do, nhưng không bảo đảm không có tệp trung gian hoặc text exception từ lõi/hook writer | **MỘT PHẦN.** Dọn dẹp và ánh xạ lý do của wrapper là khả thi; tương đương biên đầy đủ chưa được chứng minh. | Xoá tệp chưa chuyển; unit/integration test từ vựng lỗi và dọn dẹp. |
 | H-13 | Nêu biên tin cậy đạt được; không tuyên bố miễn nhiễm với PHP cùng quyền tùy ý hoặc runtime WordPress bị xâm phạm | Quyết định đã chấp thuận nêu hook toàn cục có thể thay đổi là lý do dùng transport riêng (`ADR-0014:15-17`) | Đường cấp cao có nhiều extension point được ghi hơn; PHP cùng quyền vẫn ngoài mọi biên plugin | **ĐÃ GHI NHẬN.** Không plugin nào được tuyên bố miễn nhiễm với PHP cùng quyền tùy ý hoặc runtime WordPress bị xâm phạm. | Ghi giới hạn tin cậy; rà mô hình mối đe dọa với PHP cùng quyền. |
-| H-14 | Giữ test không có filter HTTP toàn cục và quyết định ADR, hoặc có uỷ quyền rõ cho thay đổi tích hợp có chủ đích | `RemoteFetchTest::test_transport_is_private_from_global_http_filters()` khẳng định 0 lần gọi `http_request_args` (`tests/Integration/RemoteFetchTest.php:200-216`); transport riêng đáp ứng | Mọi lời gọi `WP_Http::request()` chạy `http_request_args` tại `class-wp-http.php:252`; khẳng định 0 lần gọi không thể sống sót với lời gọi cấp cao nếu không đổi hợp đồng test | **KHÔNG TƯƠNG THÍCH.** Migration cấp cao cần thay đổi hành vi tích hợp được uỷ quyền rõ; điều tra này không cấp quyền đó. | Integration test thất bại khi filter toàn cục chạy; thay đổi có chủ đích cần uỷ quyền rõ. |
+| H-14 | Giữ test không có filter HTTP toàn cục và quyết định ADR, hoặc có uỷ quyền rõ cho thay đổi tích hợp có chủ đích | `RemoteFetchTest::test_transport_is_private_from_global_http_filters()` khẳng định 0 lần gọi `http_request_args` (`RemoteFetchTest` tại dòng 200-216; đã bỏ theo ADR-0022); transport riêng đáp ứng | Mọi lời gọi `WP_Http::request()` chạy `http_request_args` tại `class-wp-http.php:252`; khẳng định 0 lần gọi không thể sống sót với lời gọi cấp cao nếu không đổi hợp đồng test | **KHÔNG TƯƠNG THÍCH.** Migration cấp cao cần thay đổi hành vi tích hợp được uỷ quyền rõ; điều tra này không cấp quyền đó. | Integration test thất bại khi filter toàn cục chạy; thay đổi có chủ đích cần uỷ quyền rõ. |
 
 ### Quyết định
 

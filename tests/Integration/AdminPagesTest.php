@@ -764,7 +764,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 	 */
 	public function unreadable_settings_rows(): array {
 		return array(
-			'wrong string length' => array( str_replace( 's:11:"destructive"', 's:12:"destructive"', serialize( WpSiteSettings::DEFAULTS ) ) ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Builds a raw stored row.
+			'wrong string length' => array( str_replace( 's:12:"tier_ceiling";s:5:"write"', 's:12:"tier_ceiling";s:6:"write"', serialize( WpSiteSettings::DEFAULTS ) ) ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Builds a raw stored row.
 			'serialized false'    => array( 'b:0;' ),
 			'plain string'        => array( 'broken' ),
 		);

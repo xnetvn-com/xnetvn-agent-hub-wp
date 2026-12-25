@@ -113,7 +113,7 @@ docs/en/
 - **[adr/0011-toolsets-and-discovery.md](adr/0011-toolsets-and-discovery.md):** Toolsets and discovery.
 - **[adr/0012-textual-ip.md](adr/0012-textual-ip.md):** Store IP addresses as text.
 - **[adr/0013-content-type-policy.md](adr/0013-content-type-policy.md):** Content types, extended DTO and edit conflicts.
-- **[adr/0014-media-policy.md](adr/0014-media-policy.md):** Bounded media and remote fetching.
+- **[adr/0014-media-policy.md](adr/0014-media-policy.md):** Bounded media (remote fetching part superseded by ADR-0022).
 - **[adr/0015-safe-tool-errors.md](adr/0015-safe-tool-errors.md):** Allowlisted execution reasons.
 - **[adr/0016-comments-policy.md](adr/0016-comments-policy.md):** Comments policy and direct moderation.
 - **[adr/0017-taxonomy-policy.md](adr/0017-taxonomy-policy.md):** Taxonomy policy.
@@ -121,6 +121,7 @@ docs/en/
 - **[adr/0019-coverage-policy.md](adr/0019-coverage-policy.md):** Coverage enforcement policy.
 - **[adr/0020-site-machine-principals.md](adr/0020-site-machine-principals.md):** Site machine principals (superseded by ADR-0021).
 - **[adr/0021-one-account-per-key.md](adr/0021-one-account-per-key.md):** Every key belongs to one account.
+- **[adr/0022-no-outbound-requests.md](adr/0022-no-outbound-requests.md):** No outbound HTTP requests and safe defaults for new installs.
 
 **Milestone specifications:**
 - **[specs/M1-core.md](specs/M1-core.md):** M1 core authentication, policy and MCP facade.

@@ -94,12 +94,12 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Declarations expose exactly the installed fifty-one tools.
+	 * Declarations expose exactly the installed fifty tools.
 	 */
 	public function test_declared_tool_set_matches_real_catalog(): void {
 		$declared = self::$declarations['tools'];
-		self::assertCount( 51, self::$catalog );
-		self::assertCount( 51, $declared );
+		self::assertCount( 50, self::$catalog );
+		self::assertCount( 50, $declared );
 		$catalog_names  = array_keys( self::$catalog );
 		$declared_names = array_keys( $declared );
 		sort( $catalog_names, SORT_STRING );
@@ -123,7 +123,7 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 			array(
 				'comments' => 10,
 				'content'  => 19,
-				'media'    => 7,
+				'media'    => 6,
 				'system'   => 5,
 				'taxonomy' => 9,
 				'users'    => 1,
@@ -181,9 +181,7 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 				$without_allowed[] = $name;
 			}
 		}
-		$expected = array(
-			'xnetvn/upload-media-from-url',
-		);
+		$expected = array();
 		sort( $expected, SORT_STRING );
 		sort( $without_allowed, SORT_STRING );
 		self::assertSame( $expected, $without_allowed );
@@ -364,8 +362,8 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 	 * The reviewed envelope matches the reviewed catalog exactly.
 	 */
 	public function test_reviewed_envelope_matrix(): void {
-		self::assertCount( 51, self::$catalog );
-		self::assertCount( 50, SafeMcpEnvelope::REVIEWED_EDITORIAL_SYSTEM_OPERATIONS );
+		self::assertCount( 50, self::$catalog );
+		self::assertCount( 49, SafeMcpEnvelope::REVIEWED_EDITORIAL_SYSTEM_OPERATIONS );
 		self::assertCount( 1, SafeMcpEnvelope::OWN_PROFILE_OPERATIONS );
 
 		$descriptors = array();
@@ -382,7 +380,7 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 			$key             = $envelope->evaluate( $descriptor->name )->allowed ? 'allowed' : 'denied';
 			$split[ $key ][] = $descriptor->name;
 		}
-		self::assertCount( 51, $split['allowed'] );
+		self::assertCount( 50, $split['allowed'] );
 		self::assertCount( 0, $split['denied'] );
 	}
 

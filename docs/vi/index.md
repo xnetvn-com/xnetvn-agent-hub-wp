@@ -113,7 +113,7 @@ docs/vi/
 - **[adr/0011-toolsets-and-discovery.md](adr/0011-toolsets-and-discovery.md):** Toolset và khám phá.
 - **[adr/0012-textual-ip.md](adr/0012-textual-ip.md):** Lưu địa chỉ IP dạng văn bản.
 - **[adr/0013-content-type-policy.md](adr/0013-content-type-policy.md):** Loại nội dung, DTO mở rộng và xung đột sửa.
-- **[adr/0014-media-policy.md](adr/0014-media-policy.md):** Media có giới hạn và tải từ xa.
+- **[adr/0014-media-policy.md](adr/0014-media-policy.md):** Media có giới hạn (phần tải từ xa được ADR-0022 thay thế).
 - **[adr/0015-safe-tool-errors.md](adr/0015-safe-tool-errors.md):** Lý do thực thi trong allowlist.
 - **[adr/0016-comments-policy.md](adr/0016-comments-policy.md):** Chính sách bình luận và kiểm duyệt trực tiếp.
 - **[adr/0017-taxonomy-policy.md](adr/0017-taxonomy-policy.md):** Chính sách taxonomy.
@@ -121,6 +121,7 @@ docs/vi/
 - **[adr/0019-coverage-policy.md](adr/0019-coverage-policy.md):** Chính sách cưỡng chế độ bao phủ.
 - **[adr/0020-site-machine-principals.md](adr/0020-site-machine-principals.md):** Danh tính máy theo website (đã được ADR-0021 thay thế).
 - **[adr/0021-one-account-per-key.md](adr/0021-one-account-per-key.md):** Mỗi khóa thuộc về một tài khoản.
+- **[adr/0022-no-outbound-requests.md](adr/0022-no-outbound-requests.md):** Không tự mở kết nối mạng và mặc định an toàn cho bản cài mới.
 
 **Đặc tả cột mốc:**
 - **[specs/M1-core.md](specs/M1-core.md):** M1 lõi xác thực, chính sách và facade MCP.

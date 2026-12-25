@@ -414,14 +414,14 @@ xnetvn_agent_hub_wp_http_case(
  * @throws RuntimeException For failed fixture control.
  */
 function xnetvn_agent_hub_wp_http_action( string $action ): ?array {
-	if ( ! in_array( $action, array( 'delete-owner', 'demote', 'restore-role', 'ceiling-write', 'ceiling-destructive', 'key-rate', 'restore-rate', 'seed-bulk', 'status' ), true ) ) {
+	if ( ! in_array( $action, array( 'delete-owner', 'demote', 'restore-role', 'ceiling-write', 'ceiling-destructive', 'key-rate', 'restore-rate', 'seed-bulk', 'settings', 'status' ), true ) ) {
 		throw new RuntimeException( 'Invalid fixture action.' );
 	}
 	exec( 'bash /work/infra/remote/run-wp.sh wp69 eval-file /work/tests/E2E/http-fixture.php ' . $action . ' --use-include', $output, $status ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- Fixed owned toolbox actions with no credential arguments.
 	if ( 0 !== $status ) {
 		throw new RuntimeException( 'Fixture action failed.' );
 	}
-	return in_array( $action, array( 'seed-bulk', 'status' ), true ) ? json_decode( implode( "\n", $output ), true, 32, JSON_THROW_ON_ERROR ) : null;
+	return in_array( $action, array( 'seed-bulk', 'settings', 'status' ), true ) ? json_decode( implode( "\n", $output ), true, 32, JSON_THROW_ON_ERROR ) : null;
 }
 
 xnetvn_agent_hub_wp_http_case(
@@ -685,6 +685,13 @@ $xnetvn_agent_hub_wp_report['probe']       = array(
 	'error_code' => $xnetvn_agent_hub_wp_probe['body']['error']['code'] ?? $xnetvn_agent_hub_wp_probe['body']['code'] ?? null,
 );
 $xnetvn_agent_hub_wp_report['diagnostics'] = $xnetvn_agent_hub_wp_diagnostics;
+$xnetvn_agent_hub_wp_fixture_settings      = xnetvn_agent_hub_wp_http_action( 'settings' );
+$xnetvn_agent_hub_wp_report['fixture']     = array(
+	'settings_stored_before' => $xnetvn_agent_hub_wp_state['settings_stored'] ?? null,
+	'settings'               => $xnetvn_agent_hub_wp_fixture_settings,
+);
+$xnetvn_agent_hub_wp_fixture_ok            = true === ( $xnetvn_agent_hub_wp_fixture_settings['enabled'] ?? null )
+	&& 'destructive' === ( $xnetvn_agent_hub_wp_fixture_settings['tier_ceiling'] ?? null );
 file_put_contents( '/work/.local/http-matrix/results.json', json_encode( $xnetvn_agent_hub_wp_report, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR ) );
 echo json_encode( $xnetvn_agent_hub_wp_report, JSON_THROW_ON_ERROR ) . "\n";
-exit( $xnetvn_agent_hub_wp_report['failed'] || $xnetvn_agent_hub_wp_report['remaining'] ? 1 : 0 );
+exit( $xnetvn_agent_hub_wp_report['failed'] || $xnetvn_agent_hub_wp_report['remaining'] || ! $xnetvn_agent_hub_wp_fixture_ok ? 1 : 0 );

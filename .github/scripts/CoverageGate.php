@@ -48,8 +48,13 @@ final class CoverageGate {
 	 * multisite. There `RoleSeoStabilityTest` runs and the audit table is available, so
 	 * only the multisite-only cases skip single-site and only the audit case skips
 	 * multisite. The five multisite-only cases of the removed
-	 * `NetworkUserProtectionTest` left the previous 27 single-site figure. Update this
-	 * comment together with the constants whenever a guard is added or removed.
+	 * `NetworkUserProtectionTest` left the previous 27 single-site figure.
+	 *
+	 * Re-measured on 2026-12-26 with ADR-0022 (remote download removed, with its
+	 * integration test and the separate network suite): `Tests: 406, Skipped: 11`
+	 * single-site and `Tests: 406, Skipped: 1` multisite. No removed test carried an
+	 * expected skip, so the gate values stay 22 and 12. Update this comment together
+	 * with the constants whenever a guard is added or removed.
 	 */
 	private const UNIT_EXPECTED_SKIPS      = 0;
 	private const SINGLE_EXPECTED_SKIPS    = 22;
@@ -387,7 +392,7 @@ final class CoverageGate {
 			$skips = self::UNIT_EXPECTED_SKIPS;
 		}
 		if ( $counts['skipped'] !== $skips || $counts['tests'] <= $skips ) {
-			throw new RuntimeException( $suite . ' requires executed tests and exactly ' . $skips . ' expected network-only and lab-only skips.' );
+			throw new RuntimeException( $suite . ' requires executed tests and exactly ' . $skips . ' expected multisite-only, lab-only and audit-table skips.' );
 		}
 	}
 

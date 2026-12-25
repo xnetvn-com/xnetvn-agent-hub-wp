@@ -21,20 +21,19 @@ final class AbilityLookupRegressionTest extends WP_UnitTestCase {
 	 */
 	public function representative_abilities(): array {
 		return array(
-			'xnetvn/get-session-info'      => array( 'system', 'read' ),
-			'xnetvn/get-site-info'         => array( 'system', 'read' ),
-			'xnetvn/get-ability-info'      => array( 'system', 'read' ),
-			'xnetvn/execute-ability'       => array( 'system', 'read' ),
-			'xnetvn/list-posts'            => array( 'content', 'read' ),
-			'xnetvn/get-post'              => array( 'content', 'read' ),
-			'xnetvn/delete-post'           => array( 'content', 'destructive' ),
-			'xnetvn/list-media'            => array( 'media', 'read' ),
-			'xnetvn/upload-media-from-url' => array( 'media', 'write' ),
-			'xnetvn/list-comments'         => array( 'comments', 'read' ),
-			'xnetvn/delete-comment'        => array( 'comments', 'destructive' ),
-			'xnetvn/list-terms'            => array( 'taxonomy', 'read' ),
-			'xnetvn/delete-term'           => array( 'taxonomy', 'destructive' ),
-			'xnetvn/get-my-profile'        => array( 'users', 'read' ),
+			'xnetvn/get-session-info' => array( 'system', 'read' ),
+			'xnetvn/get-site-info'    => array( 'system', 'read' ),
+			'xnetvn/get-ability-info' => array( 'system', 'read' ),
+			'xnetvn/execute-ability'  => array( 'system', 'read' ),
+			'xnetvn/list-posts'       => array( 'content', 'read' ),
+			'xnetvn/get-post'         => array( 'content', 'read' ),
+			'xnetvn/delete-post'      => array( 'content', 'destructive' ),
+			'xnetvn/list-media'       => array( 'media', 'read' ),
+			'xnetvn/list-comments'    => array( 'comments', 'read' ),
+			'xnetvn/delete-comment'   => array( 'comments', 'destructive' ),
+			'xnetvn/list-terms'       => array( 'taxonomy', 'read' ),
+			'xnetvn/delete-term'      => array( 'taxonomy', 'destructive' ),
+			'xnetvn/get-my-profile'   => array( 'users', 'read' ),
 		);
 	}
 
@@ -99,6 +98,6 @@ final class AbilityLookupRegressionTest extends WP_UnitTestCase {
 				++$ours;
 			}
 		}
-		self::assertSame( 51, $ours );
+		self::assertSame( 50, $ours );
 	}
 }

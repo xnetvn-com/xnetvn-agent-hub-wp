@@ -78,9 +78,9 @@ Build a gold-standard MCP Server platform for the entire WordPress ecosystem, en
 ---
 
 ### Milestone 3: Multimedia & Interaction (M3 - Media, Comments & Moderation) — [IMPLEMENTED; ACCEPTANCE PENDING]
-- [x] Implement `MediaPack` (7 abilities):
+- [x] Implement `MediaPack` (6 abilities):
   - Browse and retrieve attachment information (`list-media`, `get-media`).
-  - Upload multimedia files from URLs or binary data with MIME checks and strict size limits.
+  - Upload multimedia files from bounded base64 data with MIME checks and strict size limits.
   - Update and delete attachments.
 - [x] Implement `CommentsPack` (10 abilities, ADR-0016):
   - Read, filter and retrieve comments (`list-comments`, `get-comment`).
@@ -100,6 +100,7 @@ Build a gold-standard MCP Server platform for the entire WordPress ecosystem, en
 
 ## Content and media implementation authority (2026-10-08)
 
-E-01 through E-08 and early implementation were approved. Content has 19 tools; media has seven including get-media-upload-limits. Implementation and runtime acceptance remain separate. M1 independent security acceptance still gates release. Taxonomy, Blocks and Comments remain outside this feature. Remote media requires all-answer DNS validation, IP pinning, strict MIME/base64/file limits and MD/SS regression evidence.
+E-01 through E-08 and early implementation were approved. Content has 19 tools; media has six now that ADR-0022 removed `upload-media-from-url`, including get-media-upload-limits. Implementation and runtime acceptance remain separate. M1 independent security acceptance still gates release. Taxonomy, Blocks and Comments remain outside this feature. Media upload uses strict MIME/base64/file limits and the plugin makes no outbound HTTP request.
 
 Status update (2026-11-03): taxonomy (ADR-0017) and comments (ADR-0016) are implemented with acceptance pending, and blocks remain planned. This update does not change the 2026-10-08 decision record above.
+Status update (2026-12-26): ADR-0022 removed `upload-media-from-url`, so the managed catalog is 50 tools and the media pack has six.

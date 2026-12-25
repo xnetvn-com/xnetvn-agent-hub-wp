@@ -27,7 +27,7 @@ final class ToolVisibilityTest extends TestCase {
 	public function test_visibility_obeys_live_capability_and_scope(): void {
 		$can_use = true;
 		$policy  = new Policy(
-			new MemorySettings(),
+			new MemorySettings( array( 'enabled' => true ) ),
 			static function () use ( &$can_use ): bool {
 				return $can_use;
 			},

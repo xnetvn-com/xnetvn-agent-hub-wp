@@ -47,7 +47,7 @@ As AI Agent models (such as Claude Desktop, Cursor, OpenAI Agents, etc.) develop
   - Secrets appear only 1 time when issued or rotated (rotation).
 - **Capability Intersection:**
   - Actual Agent permissions are the intersection: $\text{User Permissions} \cap \text{Key Scope} \cap \text{Site Ceiling} \cap \text{Toolset}$
-  - Risk Tiers: `read` < `write` < `destructive` (the default site ceiling is `destructive`).
+  - Risk Tiers: `read` < `write` < `destructive` (the default site ceiling is `write`, and a new install ships disabled).
 - **Route & Authentication Separation (Transport Separation):**
   - MCP route (`/wp-json/xnetvn-agent-hub-wp/mcp`): Accepts only Bearer Tokens, rejects all Cookies.
   - Management REST routes (`/wp-json/xnetvn-agent-hub-wp/v1/*`): Accept only a valid login Cookie + `wp_rest` nonce.
@@ -67,10 +67,10 @@ As AI Agent models (such as Claude Desktop, Cursor, OpenAI Agents, etc.) develop
   3. `xnetvn/discover-abilities`: Discover available tools.
   4. `xnetvn/get-ability-info`: Retrieve the detailed JSON Schema of a specific tool.
   5. `xnetvn/execute-ability`: Delegate execution of an allowed tool with strict schema enforcement.
-- **Implemented business packs (46 tools beyond the system set):**
+- **Implemented business packs (45 tools beyond the system set):**
   - **Content (19):** posts, revisions, metadata, featured media, sticky state, bulk updates and search.
   - **Taxonomy (9):** taxonomies, terms, assignment and bounded bulk operations.
-  - **Media (7):** listing, reading, updating, URL/data upload, limits and deletion.
+  - **Media (6):** listing, reading, updating, data upload, limits and deletion.
   - **Comments (10):** reading, creation, replies, editing, moderation, bulk moderation and permanent deletion.
   - **Users (1):** the key owner's own profile read.
 

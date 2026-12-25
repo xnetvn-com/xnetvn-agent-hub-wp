@@ -25,5 +25,5 @@ for version in 8.3.35 8.4.26; do
       make -j1 > build.log 2>&1
     )
   fi
-  "$matrix_dir/php-$version/sapi/cli/php" -n /work/tests/Network/runtime-smoke.php
+  "$matrix_dir/php-$version/sapi/cli/php" -n -r 'exit((int) !(extension_loaded("curl") && extension_loaded("openssl") && extension_loaded("filter")));'
 done

@@ -4,7 +4,7 @@
  *
  * Pins the mechanism the remote media matrix relies on: harness IMG case
  * ids, upload limits, the featured/inline round trip, role-scoped denials,
- * byte and pixel ceilings, the disabled remote fetcher and audit hygiene.
+ * byte and pixel ceilings and audit hygiene.
  * Real HTTPS behavior stays in tests/E2E/role-seo-media.php; this file pins
  * the reviewed pack behavior without any network.
  *
@@ -179,17 +179,14 @@ final class RoleSeoMediaTest extends WP_UnitTestCase {
 		}
 	}
 
-	/** Limits report the actor ceiling and keep remote fetching disabled. */
-	public function test_limits_shape_and_remote_fetch_disabled(): void {
+	/** Limits report the actor ceiling and the reviewed media set is complete. */
+	public function test_limits_shape(): void {
 		$limits = $this->callMedia( 'get-media-upload-limits' );
 		self::assertIsArray( $limits );
-		self::assertFalse( $limits['remote_fetch_enabled'] );
+		self::assertSame( array( 'max_upload_bytes', 'data_upload_max_bytes', 'pixels_max', 'allowed_mime_types' ), array_keys( $limits ) );
+		self::assertCount( 6, $this->media );
 		self::assertContains( 'image/png', $limits['allowed_mime_types'] );
 		self::assertSame( 1048576, $limits['data_upload_max_bytes'] );
-		self::assertSame(
-			'xnetvn_agent_hub_wp_remote_fetch_disabled',
-			$this->callMedia( 'upload-media-from-url', array( 'url' => 'https://example.test/image.png' ) )->get_error_code()
-		);
 		self::assertSame( 0, $this->attachmentCount() );
 	}
 

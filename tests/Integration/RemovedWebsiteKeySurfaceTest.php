@@ -16,7 +16,7 @@ use WP_UnitTestCase;
 final class RemovedWebsiteKeySurfaceTest extends WP_UnitTestCase {
 
 	/**
-	 * The removed route and the four tools that accepted another author.
+	 * The removed route and the three tools that accepted another author.
 	 *
 	 * @return array<string,array{string,array<string,mixed>}>
 	 */
@@ -25,7 +25,6 @@ final class RemovedWebsiteKeySurfaceTest extends WP_UnitTestCase {
 			'management route'       => array( '/site-keys', array() ),
 			'create-post'            => array( 'xnetvn/create-post', array( 'title' => 'Fixture' ) ),
 			'duplicate-post'         => array( 'xnetvn/duplicate-post', array( 'id' => 1 ) ),
-			'upload-media-from-url'  => array( 'xnetvn/upload-media-from-url', array( 'url' => 'https://example.test/pixel.png' ) ),
 			'upload-media-from-data' => array(
 				'xnetvn/upload-media-from-data',
 				array(

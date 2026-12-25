@@ -42,7 +42,7 @@ Minimal sequence: `xnetvn/list-terms` to resolve the term IDs, then the assignme
 Minimal sequence: `xnetvn/get-media` to confirm the attachment and its owner, then the update, then `xnetvn/get-media` again.
 
 - **Do:** read the upload limits before an upload and confirm the target when the media is attached to a published post.
-- **Do not:** upload from a URL when the site disabled remote fetching; `remote_fetch_disabled` and `remote_fetch_refused` are final answers, not retry prompts.
+- **Do not:** look for a URL upload tool; it does not exist. Use `upload-media-from-data` with bounded base64 data, or ask the human to upload the file outside the agent.
 
 ## 6. Comments
 

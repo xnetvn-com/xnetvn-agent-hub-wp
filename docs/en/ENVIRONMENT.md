@@ -24,9 +24,9 @@ Stored as a non-autoloaded WordPress option array with these fields:
 
 | Setting | Type | Default |
 |---|---|---|
-| `enabled` | `bool` | `true` |
+| `enabled` | `bool` | `false` |
 | `allowed_roles_override` | `null or array` | `null` |
-| `tier_ceiling` | `string` | `"destructive"` |
+| `tier_ceiling` | `string` | `"write"` |
 | `max_keys_per_user` | `int` | `10` |
 | `max_key_lifetime_days` | `int` | `365` |
 | `allowed_origins` | `array` | `[]` |
@@ -45,15 +45,11 @@ Stored as a non-autoloaded WordPress option array with these fields:
 | `notify_key_expiring` | `bool` | `true` |
 | `notify_unusual_ip` | `bool` | `true` |
 | `delete_data_on_uninstall` | `bool` | `true` |
-| `media_remote_fetch_enabled` | `bool` | `false` |
-| `media_remote_max_bytes` | `int` | `10485760` |
-| `media_remote_timeout_seconds` | `int` | `15` |
-| `media_remote_max_redirects` | `int` | `3` |
 | `media_data_max_bytes` | `int` | `1048576` |
 | `media_pixels_max` | `int` | `40000000` |
 | `media_mime_denylist` | `array` | `[]` |
 
-The non-autoloaded WordPress option stores a PHP array, not a separate JSON document. These defaults come from WpSiteSettings::DEFAULTS. Key toolsets are selected from the private registry, not an enabled_toolsets site option. Numeric media ranges: remote bytes 1024..67108864; data bytes 1024..8388608; timeout 3..30 seconds; redirects 0..5; pixels 1000000..100000000. MIME denylist can only remove approved types. Remote fetching defaults off. Limits are provisional budgets, not measured production capacity.
+The non-autoloaded WordPress option stores a PHP array, not a separate JSON document. These defaults come from WpSiteSettings::DEFAULTS. A fresh installation stores no settings option and ships with the server disabled and a `write` ceiling; an administrator enables the server and chooses the ceiling under Agent Hub Settings. Key toolsets are selected from the private registry, not an enabled_toolsets site option. Numeric media ranges: data bytes 1024..8388608; pixels 1000000..100000000. MIME denylist can only remove approved types. The plugin makes no outbound HTTP request. Limits are provisional budgets, not measured production capacity.
 
 ### 2.2 Secret Pepper (`xnetvn_agent_hub_wp_pepper`)
 - **Value:** A 32-byte binary string randomly generated using `random_bytes(32)`.
@@ -76,6 +72,6 @@ The non-autoloaded WordPress option stores a PHP array, not a separate JSON docu
 
 ### 3.3 Production Environment (Production)
 - HTTPS/TLS with a valid certificate is mandatory.
-- Keep the maximum site ceiling at `destructive` and lower it when a key does not need permanent deletion.
+- Keep the site ceiling at the shipped `write` default unless a reviewed workflow needs permanent deletion; raise it to `destructive` only when required.
 - Configure Proxy/CDN IP ranges accurately to protect against IP Spoofing.
 - Ensure the MySQL database uses InnoDB and scheduled backups are configured for `wp_xnetvn_agent_hub_wp_keys` and the Pepper option.

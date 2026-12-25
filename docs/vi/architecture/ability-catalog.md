@@ -1,6 +1,6 @@
 # Danh mục ability và phạm vi REST lõi
 
-Sáu pack ability đã được triển khai: system (5), content (19), taxonomy (9), media (7), comments (10) và users (1). Các mục ghi `Planned` cần hợp đồng cột mốc và kiểm thử quyền đối tượng; triển khai và nghiệm thu runtime được theo dõi riêng. Điểm vào execute-ability hệ thống kiểm tra lại toàn bộ chính sách của đích; cấp read của điểm vào không cấp quyền write/destructive trên đích. Danh sách cho phép tĩnh trong `SafeMcpEnvelope` cho một khóa MCP dùng 51 trong 51 ability: 50 ability biên tập và hệ thống đã rà soát, cộng `xnetvn/get-my-profile` cho hồ sơ của chính chủ khóa. Các tên quản trị người dùng đã gỡ bị cấm vĩnh viễn và bị từ chối với mọi khóa.
+Sáu pack ability đã được triển khai: system (5), content (19), taxonomy (9), media (6), comments (10) và users (1). Các mục ghi `Planned` cần hợp đồng cột mốc và kiểm thử quyền đối tượng; triển khai và nghiệm thu runtime được theo dõi riêng. Điểm vào execute-ability hệ thống kiểm tra lại toàn bộ chính sách của đích; cấp read của điểm vào không cấp quyền write/destructive trên đích. Danh sách cho phép tĩnh trong `SafeMcpEnvelope` cho một khóa MCP dùng 49 trong 50 ability, cộng `xnetvn/get-my-profile` cho hồ sơ của chính chủ khóa. Các tên quản trị người dùng đã gỡ bị cấm vĩnh viễn và bị từ chối với mọi khóa; `xnetvn/upload-media-from-url` đã bị gỡ và không còn trong danh mục.
 
 | Ability | Cấp độ | Toolset | Capability hiển thị đề xuất | Nền tảng | Cột mốc | Trạng thái |
 |---|---|---|---|---|---|---|
@@ -46,7 +46,6 @@ Sáu pack ability đã được triển khai: system (5), content (19), taxonomy
 | xnetvn/list-media | read | media | upload_files | REST | M3 | Đã hiện thực; chờ nghiệm thu |
 | xnetvn/get-media | read | media | upload_files | REST | M3 | Đã hiện thực; chờ nghiệm thu |
 | xnetvn/update-media | write | media | upload_files | REST | M3 | Đã hiện thực; chờ nghiệm thu |
-| xnetvn/upload-media-from-url | write | media | upload_files | Direct + REST | M3 | Đã hiện thực; chờ nghiệm thu |
 | xnetvn/upload-media-from-data | write | media | upload_files | REST | M3 | Đã hiện thực; chờ nghiệm thu |
 | xnetvn/get-media-upload-limits | read | media | upload_files | Trực tiếp | M3 | Đã hiện thực; chờ nghiệm thu |
 | xnetvn/delete-media | destructive | media | upload_files | REST | M3 | Đã hiện thực; chờ nghiệm thu |

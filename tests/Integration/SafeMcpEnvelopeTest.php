@@ -84,7 +84,6 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 		'xnetvn/update-post-meta',
 		'xnetvn/update-term',
 		'xnetvn/upload-media-from-data',
-		'xnetvn/upload-media-from-url',
 	);
 
 	/** Operations on the profile of the key owner. */
@@ -125,8 +124,8 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 		self::assertSame( self::sorted( SafeMcpEnvelope::REVIEWED_EDITORIAL_SYSTEM_OPERATIONS ), $reviewed, 'The reviewed literal set must equal the static envelope reviewed operations.' );
 		self::assertSame( self::sorted( SafeMcpEnvelope::OWN_PROFILE_OPERATIONS ), $profile, 'The own-profile literal set must equal the static envelope own-profile operations.' );
 
-		self::assertCount( 51, $catalog, 'The plugin must register exactly 51 private catalog abilities.' );
-		self::assertCount( 50, $reviewed, 'The reviewed literal set must keep its measured size.' );
+		self::assertCount( 50, $catalog, 'The plugin must register exactly 50 private catalog abilities.' );
+		self::assertCount( 49, $reviewed, 'The reviewed literal set must keep its measured size.' );
 		self::assertCount( 1, $profile, 'The own-profile literal set must keep its measured size.' );
 
 		self::assertSame( array(), array_values( array_intersect( $reviewed, $profile ) ), 'The two literal sets must be disjoint.' );
@@ -144,7 +143,7 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 				self::assertSame( 'operation_outside_safe_envelope', $decision->reason, 'A denied name must carry the envelope reason for ' . $name . '.' );
 			}
 		}
-		self::assertSame( 51, $allowed, 'The envelope must permit exactly 51 of the 51 catalog names.' );
+		self::assertSame( 50, $allowed, 'The envelope must permit exactly 50 of the 50 catalog names.' );
 
 		$unknown = $envelope->evaluate( self::UNKNOWN_OPERATION );
 		self::assertFalse( $unknown->allowed, 'An unregistered canonical name must be denied.' );
@@ -155,9 +154,9 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 	public function test_registered_tools_equal_allowlist(): void {
 		$catalog   = $this->catalog_names();
 		$allowlist = self::sorted( array_merge( SafeMcpEnvelope::REVIEWED_EDITORIAL_SYSTEM_OPERATIONS, SafeMcpEnvelope::OWN_PROFILE_OPERATIONS ) );
-		self::assertCount( 50, SafeMcpEnvelope::REVIEWED_EDITORIAL_SYSTEM_OPERATIONS );
+		self::assertCount( 49, SafeMcpEnvelope::REVIEWED_EDITORIAL_SYSTEM_OPERATIONS );
 		self::assertCount( 1, SafeMcpEnvelope::OWN_PROFILE_OPERATIONS );
-		self::assertCount( 51, $catalog );
+		self::assertCount( 50, $catalog );
 		self::assertSame( $allowlist, $catalog );
 		foreach ( self::REMOVED_NAMES as $removed ) {
 			self::assertFalse( wp_has_ability( $removed ), $removed . ' must be absent from the WordPress ability registry.' );
@@ -178,7 +177,7 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 			self::assertStringNotContainsString( $seam, $source, 'The static envelope must not contain ' . $seam . '.' );
 		}
 
-		$settings = new MemorySettings();
+		$settings = new MemorySettings( array( 'enabled' => true ) );
 		$policy   = new Policy( $settings );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 
@@ -211,7 +210,12 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 	/** Gateway advertisement and the direct call filter refuse every name outside the envelope. */
 	public function test_every_ability_outside_the_envelope_is_refused_at_the_mcp_gateway(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$settings    = new MemorySettings();
+		$settings    = new MemorySettings(
+			array(
+				'enabled'      => true,
+				'tier_ceiling' => 'destructive',
+			)
+		);
 		$request     = $this->spy_request();
 		$registry    = new Registry( new Policy( $settings ), $request, new OutputPipeline( $settings ) );
 		$definitions = array();
@@ -239,7 +243,7 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 				$expected[] = str_replace( '/', '-', $name );
 			}
 		}
-		self::assertCount( 51, $wire, 'The gateway must advertise exactly the 51 envelope names for an administrator.' );
+		self::assertCount( 50, $wire, 'The gateway must advertise exactly the 50 envelope names for an administrator.' );
 		self::assertSame( self::sorted( $expected ), $wire, 'The advertised list must be exactly the sorted envelope wire names.' );
 
 		$unknown = $this->tool( 'xnetvn-unknown' );
@@ -267,7 +271,7 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 	/** A registered tool outside the envelope stays registered, hidden and refused like an invented name. */
 	public function test_registered_tool_outside_the_envelope_is_refused(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$settings = new MemorySettings();
+		$settings = new MemorySettings( array( 'enabled' => true ) );
 		$request  = $this->spy_request();
 		$registry = new Registry( new Policy( $settings ), $request, new OutputPipeline( $settings ) );
 		$fixture  = ( new DefinitionFactory() )->create( $this->synthetic_outside_data() );
@@ -347,7 +351,7 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 
 	/** A registered but unreviewed callback is refused by core before its handler runs. */
 	public function test_registered_but_unreviewed_ability_is_denied_at_the_core_callback(): void {
-		$settings     = new MemorySettings();
+		$settings     = new MemorySettings( array( 'enabled' => true ) );
 		$request      = new RequestScope();
 		$local        = new Registry( new Policy( $settings ), $request, new OutputPipeline( $settings ) );
 		$marker       = array(

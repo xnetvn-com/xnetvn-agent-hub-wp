@@ -17,13 +17,11 @@ function main() {
   const packageJsonRaw = readFile('package.json');
   const composerJsonRaw = readFile('composer.json');
   const integrationWrapper = readFile('bin/test-integration.sh');
-  const networkWrapper = readFile('bin/test-network.sh');
 
   const sources = {
     'package.json': packageJsonRaw,
     'composer.json': composerJsonRaw,
     'bin/test-integration.sh': integrationWrapper,
-    'bin/test-network.sh': networkWrapper,
   };
 
   // Root cause: every remote entrypoint must reference the renamed skill directory.
@@ -56,14 +54,13 @@ function main() {
   assert.ok(testHttp.includes('python3 -I -B'), 'composer.json script test:http must keep python3 -I -B');
   assert.ok(testHttp.includes('run-http-matrix.sh'), 'composer.json script test:http must keep run-http-matrix.sh');
 
-  for (const [name, content] of [['bin/test-integration.sh', integrationWrapper], ['bin/test-network.sh', networkWrapper]]) {
+  for (const [name, content] of [['bin/test-integration.sh', integrationWrapper]]) {
     assert.ok(content.includes(SKILL_REL), `${name} must use ${SKILL_REL}`);
     assert.ok(content.includes('python3 -I -B'), `${name} must keep python3 -I -B`);
     assert.ok(content.includes('"$@"'), `${name} must forward argv via "$@"`);
     assert.ok(!content.includes('docker') || content.includes('rtl.py'), `${name} must not add a local Docker fallback`);
   }
   assert.ok(integrationWrapper.includes('run-integration.sh'), 'bin/test-integration.sh must keep run-integration.sh');
-  assert.ok(networkWrapper.includes('run-network.sh'), 'bin/test-network.sh must keep run-network.sh');
 
   // Confirm the installed entrypoint exists; HOME is only used for this existence check.
   const home = process.env.HOME || process.env.USERPROFILE || '';

@@ -58,7 +58,7 @@ final class MediaOperations {
 	public function execute( string $name, array $args ): mixed {
 		if ( ! current_user_can( 'upload_files' ) ) {
 			return R::error( 'forbidden' ); }
-		if ( array_key_exists( 'author', $args ) && in_array( $name, array( 'upload-media-from-url', 'upload-media-from-data', 'update-media' ), true ) ) {
+		if ( array_key_exists( 'author', $args ) && in_array( $name, array( 'upload-media-from-data', 'update-media' ), true ) ) {
 			return new WP_Error( 'rest_invalid_param', 'The author field is not accepted for media writes.', array( 'status' => 400 ) ); }
 		if ( 'get-media-upload-limits' === $name ) {
 			return $this->limits(); }
@@ -77,20 +77,6 @@ final class MediaOperations {
 				return R::error( 'invalid_params' ); }
 			if ( ! current_user_can( 'edit_post', $parent->ID ) ) {
 				return R::error( 'forbidden' ); }
-		}
-		if ( 'upload-media-from-url' === $name ) {
-			$fetcher = new \XNetVN\AgentHubWP\Support\Http\SafeRemoteFetcher( new \XNetVN\AgentHubWP\Support\Http\NativeDnsResolver() );
-			if ( true !== $this->settings->get( 'media_remote_fetch_enabled' ) || ! $fetcher->available() ) {
-				return R::error( 'remote_fetch_disabled' ); }
-			if ( is_multisite() && ! is_upload_space_available() ) {
-				return R::error( 'quota_exceeded' ); }
-			$file = $fetcher->fetch( $args['url'], min( wp_max_upload_size(), (int) $this->settings->get( 'media_remote_max_bytes' ) ), (int) $this->settings->get( 'media_remote_timeout_seconds' ), (int) $this->settings->get( 'media_remote_max_redirects' ) );
-			if ( is_wp_error( $file ) ) {
-				return $file; }
-			try {
-				return $this->upload_bytes( $route, $file->bytes(), $args['filename'] ?? basename( (string) wp_parse_url( $args['url'], PHP_URL_PATH ) ), null, $args );
-			} finally {
-				$file->close(); }
 		}
 		if ( 'upload-media-from-data' === $name ) {
 			if ( is_multisite() && ! is_upload_space_available() ) {
@@ -149,7 +135,7 @@ final class MediaOperations {
 		} return $result;
 	}
 	/**
-	 * Single raw-body persistence path shared by data and remote uploads.
+	 * Single raw-body persistence path for data uploads.
 	 *
 	 * @param string              $route Attachment collection.
 	 * @param string              $bytes Validated bounded bytes.
@@ -204,12 +190,10 @@ final class MediaOperations {
 	private function limits(): array {
 		$max = wp_max_upload_size();
 		return array(
-			'max_upload_bytes'       => $max,
-			'data_upload_max_bytes'  => min( $max, (int) $this->settings->get( 'media_data_max_bytes' ) ),
-			'remote_fetch_enabled'   => true === $this->settings->get( 'media_remote_fetch_enabled' ) && ( new \XNetVN\AgentHubWP\Support\Http\SafeRemoteFetcher( new \XNetVN\AgentHubWP\Support\Http\NativeDnsResolver() ) )->available(),
-			'remote_fetch_max_bytes' => min( $max, (int) $this->settings->get( 'media_remote_max_bytes' ) ),
-			'pixels_max'             => $this->settings->get( 'media_pixels_max' ),
-			'allowed_mime_types'     => $this->upload->allowed(),
+			'max_upload_bytes'      => $max,
+			'data_upload_max_bytes' => min( $max, (int) $this->settings->get( 'media_data_max_bytes' ) ),
+			'pixels_max'            => $this->settings->get( 'media_pixels_max' ),
+			'allowed_mime_types'    => $this->upload->allowed(),
 		);
 	}
 }

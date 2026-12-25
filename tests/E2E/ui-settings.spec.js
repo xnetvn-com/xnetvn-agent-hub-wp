@@ -22,10 +22,7 @@ const GROUP_TITLES = ['Access', 'Network', 'Limits', 'Audit and data', 'Notifica
 
 const DEFAULT_RANGE = [1, 4194304];
 const RANGES = {
-	media_remote_max_bytes: [1024, 67108864],
 	media_data_max_bytes: [1024, 8388608],
-	media_remote_timeout_seconds: [3, 30],
-	media_remote_max_redirects: [0, 5],
 	media_pixels_max: [1000000, 100000000],
 };
 
@@ -33,13 +30,11 @@ const BOOLEAN_FIELDS = [
 	'enabled', 'fallback_header_enabled', 'anonymize_ip',
 	'disable_adapter_default_server', 'notify_key_created', 'notify_key_revoked',
 	'notify_key_expiring', 'notify_unusual_ip', 'delete_data_on_uninstall',
-	'media_remote_fetch_enabled',
 ];
 
 const INTEGER_FIELDS = [
 	'max_keys_per_user', 'max_key_lifetime_days', 'rate_limit_key_per_min',
 	'rate_limit_auth_fail_per_min_ip', 'output_max_bytes', 'audit_retention_days',
-	'media_remote_max_bytes', 'media_remote_timeout_seconds', 'media_remote_max_redirects',
 	'media_data_max_bytes', 'media_pixels_max',
 ];
 
