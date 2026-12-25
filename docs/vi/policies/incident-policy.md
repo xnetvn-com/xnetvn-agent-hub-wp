@@ -29,7 +29,7 @@
 - Đối với sự cố lộ khóa hoặc nghi ngờ khóa bị đánh cắp:
   - Thu hồi khóa ngay trong **Agent Hub → Keys (Khóa)**. Cũng có thể gửi `DELETE /wp-json/xnetvn-agent-hub-wp/v1/keys/{id}`, cần phiên cookie và `X-WP-Nonce` hợp lệ. Không có lệnh thu hồi qua WP-CLI.
 - Đối với sự cố rò rỉ mã bí mật Pepper:
-  - Sinh lại Pepper mới và thu hồi toàn bộ khóa API cá nhân và khóa site hiện tại để buộc tạo khóa mới.
+  - Sinh lại Pepper mới và thu hồi toàn bộ khóa API hiện tại để buộc tạo khóa mới.
 - Đối với sự cố tấn công DDoS / Brute-force:
   - Chặn dải IP độc hại ngay tại tầng Web Server (Nginx) hoặc CDN (Cloudflare).
 

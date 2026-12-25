@@ -47,5 +47,4 @@ The project integrates deeply with the WordPress Core Privacy Management interfa
   - Delete all of that user's API keys from the database.
   - Delete the user's email notification preferences.
   - Anonymize audit records by setting `user_id = NULL`, ensuring personal links are completely removed while retaining general technical statistics.
-  - Clear `created_by` and `revoked_by` references on site keys without deleting the site's keys.
   - If the user previously revoked another user's key, the `revoked_by` reference field is safely cleared without affecting the other owner's key.

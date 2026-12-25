@@ -29,7 +29,7 @@
 - For exposed or suspected stolen keys:
   - Immediately revoke the key in **Agent Hub → Keys**. You can also send `DELETE /wp-json/xnetvn-agent-hub-wp/v1/keys/{id}`, which requires a cookie session and a valid `X-WP-Nonce`. No WP-CLI revocation command exists.
 - For Pepper secret leakage:
-  - Generate a new Pepper and revoke all existing personal and site API keys to require new keys.
+  - Generate a new Pepper and revoke all existing API keys to require new keys.
 - For DDoS / Brute-force attacks:
   - Block malicious IP ranges immediately at the Web Server (Nginx) or CDN (Cloudflare) layer.
 

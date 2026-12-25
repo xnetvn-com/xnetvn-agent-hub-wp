@@ -41,13 +41,12 @@ As AI Agent models (such as Claude Desktop, Cursor, OpenAI Agents, etc.) develop
 
 ## ✨ Key Features
 
-- **Personal and Site API Keys:**
+- **API Keys:**
   - API keys in `xnv_<key_id>_<secret>` format, each owned by one user account (60 characters, Base32 + Base64URL).
   - Hashing using `HMAC-SHA256` combined with an independent 32-byte Pepper for each website.
   - Secrets appear only 1 time when issued or rotated (rotation).
 - **Capability Intersection:**
-  - For personal keys, actual Agent permissions are the intersection: $\text{User Permissions} \cap \text{Key Scope} \cap \text{Site Ceiling} \cap \text{Toolset}$
-  - Site keys skip the user term and are bounded by the site ceiling, the key scope and the static machine envelope.
+  - Actual Agent permissions are the intersection: $\text{User Permissions} \cap \text{Key Scope} \cap \text{Site Ceiling} \cap \text{Toolset}$
   - Risk Tiers: `read` < `write` < `destructive` < `admin` (the default site ceiling is `destructive`; `admin` is disabled by default).
 - **Route & Authentication Separation (Transport Separation):**
   - MCP route (`/wp-json/xnetvn-agent-hub-wp/mcp`): Accepts only Bearer Tokens, rejects all Cookies.

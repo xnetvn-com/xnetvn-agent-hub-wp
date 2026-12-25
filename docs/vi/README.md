@@ -41,13 +41,12 @@ Trong bối cảnh các mô hình AI Agent (như Claude Desktop, Cursor, OpenAI 
 
 ## ✨ Tính Năng Nổi Bật
 
-- **Khóa API Cá Nhân và Khóa Site:**
+- **Khóa API:**
   - Khóa API dạng `xnv_<key_id>_<secret>`, mỗi khóa thuộc về một tài khoản (độ dài 60 ký tự, Base32 + Base64URL).
   - Băm bằng thuật toán `HMAC-SHA256` kết hợp Pepper 32-byte độc lập của từng website.
   - Secret chỉ xuất hiện duy nhất 1 lần khi cấp phát hoặc xoay vòng (rotation).
 - **Phân Quyền Giao Thoa (Capability Intersection):**
-  - Với khóa cá nhân, quyền hạn thực tế của Agent là phép giao: $\text{Quyền User} \cap \text{Phạm vi Key} \cap \text{Trần Site} \cap \text{Toolset}$
-  - Khóa site bỏ thành phần người dùng và bị giới hạn bởi trần site, phạm vi khóa và envelope máy tĩnh.
+  - Quyền hạn thực tế của Agent là phép giao: $\text{Quyền User} \cap \text{Phạm vi Key} \cap \text{Trần Site} \cap \text{Toolset}$
   - Các cấp độ rủi ro (Risk Tiers): `read` < `write` < `destructive` < `admin` (mặc định trần site là `destructive`, `admin` bị vô hiệu hóa mặc định).
 - **Tách Biệt Tuyến Đường & Cơ Chế Xác Thực (Transport Separation):**
   - Tuyến MCP (`/wp-json/xnetvn-agent-hub-wp/mcp`): Chỉ chấp nhận Bearer Token, từ chối mọi Cookie.
