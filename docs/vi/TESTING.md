@@ -288,7 +288,7 @@ Các biến thể gồm viewport tham chiếu, mức zoom 200 % và 400 %, local
 
 #### 4.4.2 Xóa dữ liệu plugin của một website thử nghiệm
 
-`tests/E2E/reset-plugin-data.php` xóa bảng, tùy chọn, sự kiện hẹn giờ và lựa chọn nhận thông báo của chính plugin trên một website thử nghiệm. Script chạy `uninstall.php` thật, rồi xóa bảng `site_keys` cũ và các bảng của plugin mà bộ integration của cùng website để lại. Script chỉ bắt đầu trên `wp69`, `wp71` và `wpnetwork` của lab, và chỉ khi plugin đang tắt (mã thoát 2). Script báo lỗi với mã thoát 1 khi còn sót dữ liệu plugin, hoặc khi một bài viết, tệp media, bình luận, tài khoản hay bảng plugin của website khác bị thay đổi.
+`tests/E2E/reset-plugin-data.php` xóa bảng, tùy chọn, sự kiện hẹn giờ và lựa chọn nhận thông báo của chính plugin trên một website thử nghiệm. Script chạy `uninstall.php` thật, rồi xóa bảng `site_keys` cũ và các bảng của plugin mà bộ integration của cùng website để lại. Script chỉ bắt đầu trên `wp69`, `wp71` và `wpnetwork` của lab, và chỉ khi plugin đang tắt (mã thoát 2). Script báo lỗi với mã thoát 1 khi còn sót dữ liệu plugin, kể cả bản chụp khi cấm hoặc thời điểm đặt lại mật khẩu mà uninstall giữ lại trên tài khoản, hoặc khi một bài viết, tệp media, bình luận, tài khoản hay bảng plugin của website khác bị thay đổi.
 
 Trước tiên hãy sao lưu cơ sở dữ liệu dùng chung và kiểm tra rằng bản sao lưu khôi phục được. Sau đó chạy cho từng website:
 

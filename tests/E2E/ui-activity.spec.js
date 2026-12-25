@@ -362,7 +362,7 @@ test('UI-AC-04 activity rows name their user or read Anonymous', async ({ page }
 	const tableText = await root.locator('[data-activity]').textContent();
 	expect(tableText, 'no invented user 0').not.toContain('user 0');
 	expect(tableText, 'no invented unknown user').not.toContain('Unknown user');
-	expect(tableText, 'no payload element').not.toContain('<img');
+	expect(await rows.nth(2).locator('td').nth(2).textContent(), 'markup stays text').toBe('<img src="x" onerror="alert(1)">');
 	await expect(root.locator('[data-page]')).toContainText('Page 1');
 	await expect(root.locator('[data-next]')).toBeDisabled();
 
@@ -435,7 +435,11 @@ test('UI-AC-06 the key filter survives paging and Clear resets it', async ({ pag
 	const root = page.locator('.xnetvn-agent-hub[data-view="activity"]');
 	await expect(root).toBeVisible();
 	const keyId = root.locator('[data-filter="key_id"]');
-	const entriesAt = index => Object.fromEntries(new URL(seen[index].url).searchParams.entries());
+	// Core adds _locale to every admin request; every other parameter must be one of ours.
+	const entriesAt = index => {
+		const { _locale, ...entries } = Object.fromEntries(new URL(seen[index].url).searchParams.entries());
+		return entries;
+	};
 	await expect(root.locator('[data-activity] tr')).toHaveCount(20);
 	const baseline = seen.length;
 

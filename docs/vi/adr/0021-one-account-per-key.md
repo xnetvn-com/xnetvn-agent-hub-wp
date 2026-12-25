@@ -49,7 +49,9 @@ triển từng chạy phiên bản 3 giữ lại những thứ sau cho tới khi
 
 - bảng `{prefix}xnetvn_agent_hub_wp_site_keys` không còn dùng;
 - các cột nhật ký `principal_type`, `credential_ref` và `blog_id`, cùng chỉ mục
-  của chúng. Dòng nhật ký do khóa website ghi vẫn giữ tham chiếu cũ ở đó;
+  của chúng. Dòng do phiên bản 3 ghi vẫn giữ giá trị cũ ở đó, và
+  `credential_ref` chứa mã khóa. Việc xóa dữ liệu cá nhân gỡ mã người dùng khỏi dòng
+  nhật ký nhưng không động tới các cột cũ này;
 - bản chụp khi cấm người dùng do khóa website lưu. Mã hiện tại từ chối chúng, nên
   quản trị viên trả lại vai trò cho tài khoản ngay trong WordPress.
 

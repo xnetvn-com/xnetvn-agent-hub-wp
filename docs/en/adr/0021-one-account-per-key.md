@@ -50,7 +50,9 @@ by hand:
 
 - the unused `{prefix}xnetvn_agent_hub_wp_site_keys` table;
 - the audit columns `principal_type`, `credential_ref` and `blog_id`, with their
-  index. An audit row written by a website key keeps its old reference there;
+  index. Rows written by version 3 keep their old values there, and `credential_ref`
+  names the key ID. The erasure of personal data clears the user ID of a row, but
+  not these old columns;
 - ban snapshots saved by a website key. The current code refuses them, so an
   administrator gives the account its role back in WordPress.
 

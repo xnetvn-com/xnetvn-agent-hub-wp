@@ -288,7 +288,7 @@ The variants are the reference viewport, the zoom levels 200 % and 400 %, the Ar
 
 #### 4.4.2 Remove the plugin data of one test site
 
-`tests/E2E/reset-plugin-data.php` removes the plugin's own tables, options, scheduled events and notification preferences from one test site. It runs the real `uninstall.php`, then drops the old `site_keys` table and the plugin tables left by the integration tests of the same site. It starts only on `wp69`, `wp71` and `wpnetwork` of the lab and only while the plugin is inactive (exit code 2). It fails with exit code 1 when plugin data is left, or when a post, a media file, a comment, an account or a plugin table of another site changed.
+`tests/E2E/reset-plugin-data.php` removes the plugin's own tables, options, scheduled events and notification preferences from one test site. It runs the real `uninstall.php`, then drops the old `site_keys` table and the plugin tables left by the integration tests of the same site. It starts only on `wp69`, `wp71` and `wpnetwork` of the lab and only while the plugin is inactive (exit code 2). It fails with exit code 1 when plugin data is left, including a ban snapshot or a password reset time that uninstall keeps on an account, or when a post, a media file, a comment, an account or a plugin table of another site changed.
 
 Back up the shared database and check that the backup can be restored first. Then run, for each site:
 
