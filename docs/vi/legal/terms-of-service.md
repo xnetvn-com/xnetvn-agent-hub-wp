@@ -15,7 +15,7 @@ Tác giả và tổ chức **xNetVN Inc.** sẽ không chịu trách nhiệm đ�
 ## 2. Trách Nhiệm Của Người Vận Hành & Quản Trị Viên
 
 1. **Quản Lý Khóa API:** Người dùng và quản trị viên chịu trách nhiệm hoàn toàn về việc bảo mật chuỗi bí mật của khóa API (`secret`). Mọi hành động được thực hiện qua khóa API hợp lệ sẽ được xem là hành động ủy quyền chính thức của chủ sở hữu khóa.
-2. **Cấu Hình Cấp Độ Rủi Ro Thận Trọng:** Quản trị viên phải cân nhắc kỹ lưỡng khi cấp quyền `destructive` hoặc `admin` cho các tác nhân AI và nên áp dụng quy trình giám sát thường xuyên.
+2. **Cấu Hình Cấp Độ Rủi Ro Thận Trọng:** Quản trị viên phải cân nhắc kỹ lưỡng khi cấp quyền `destructive` cho các tác nhân AI và nên áp dụng quy trình giám sát thường xuyên.
 3. **Tuân Thủ Pháp Luật Sở Tại:** Người sử dụng cam kết không sử dụng plugin cho các mục đích vi phạm pháp luật, phát tán mã độc, tấn công từ chối dịch vụ hoặc thu thập thông tin trái phép.
 
 ---

@@ -17,8 +17,8 @@ xNetVN Agent Hub WP gives an AI agent a reviewed set of WordPress tools without 
 = What you can do =
 
 * **Hand an agent a real, limited identity.** Effective permission is the intersection of the user's capabilities, the key scope, the site ceiling and the selected toolsets. Revoking the key or changing the role applies on the next request.
-* **Choose tools one group at a time.** 62 reviewed abilities in six toolsets: content, taxonomy, media, comments, users and system. System is always on; the others are opt-in, and individual abilities can be denied.
-* **Keep risky work behind a higher tier.** Abilities are read, write, destructive or admin. The site ceiling defaults to destructive, admin is off by default, and a destructive or admin key asks for the account password.
+* **Choose tools one group at a time.** 51 reviewed abilities in six toolsets: content, taxonomy, media, comments, users and system. System is always on; the others are opt-in, and individual abilities can be denied.
+* **Keep risky work behind a higher tier.** Abilities are read, write or destructive. The site ceiling defaults to destructive, and a destructive key asks for the account password.
 * **See and account for what happened.** Activity lists time, user, ability, outcome and transport, with filters for owner, key, ability, outcome and date range; rows are kept 90 days by default. A personal data exporter and eraser cover the owner's keys, activity and preferences.
 * **Keep credentials out of reach.** A key is shown once; only an HMAC-SHA256 hash keyed with a separate random per-site pepper is stored. The MCP route takes bearer keys only; management routes take a cookie with a REST nonce.
 * **Bound abuse and control media.** Per-key and per-IP limits, a response cap, IP and origin allowlists and a TLS requirement run first. Remote media download is off by default and accepts public HTTPS only, with byte, pixel and MIME limits.
@@ -35,13 +35,13 @@ xNetVN Agent Hub WP gives an AI agent a reviewed set of WordPress tools without 
 
 * **Privacy:** Keys, activity, settings and the pepper stay in your database. No telemetry and no vendor service.
 * **Security:** Report vulnerabilities to security@xnetvn.net; never include secrets in a public issue. No bug bounty.
-* **Uninstall:** "Delete plugin data when uninstalled" is on by default and removes keys, activity, site options, events and notification preferences. The capability-less banned role and two per-user options (ban snapshot, password-reset timestamp) are not removed. Turn it off first to keep the site data.
+* **Uninstall:** "Delete plugin data when uninstalled" is on by default and removes keys, activity, site options, events and notification preferences. The plugin writes no role and no per-user option, so uninstall leaves nothing of the plugin behind. Turn it off first to keep the site data.
 * **Source code:** https://github.com/xnetvn-com/xnetvn-agent-hub-wp
 
 = For developers =
 
 * Hooks include xnetvn_agent_hub_wp_loaded, xnetvn_agent_hub_wp_policy_decision, xnetvn_agent_hub_wp_tool_started, xnetvn_agent_hub_wp_tool_finished, xnetvn_agent_hub_wp_remote_url_allowed and xnetvn_agent_hub_wp_lock_release_incomplete (an unacknowledged connection-bound lock release independent of the operation outcome; observational only, receives the owner ID and never changes the result or reacquires the lock).
-* Management REST namespace /wp-json/xnetvn-agent-hub-wp/v1/, MCP endpoint /wp-json/xnetvn-agent-hub-wp/mcp, and two capabilities: use_xnetvn_agent_hub_wp and manage_xnetvn_agent_hub_wp, both evaluated dynamically. Banning a user creates the capability-less banned role when missing.
+* Management REST namespace /wp-json/xnetvn-agent-hub-wp/v1/, MCP endpoint /wp-json/xnetvn-agent-hub-wp/mcp, and two capabilities: use_xnetvn_agent_hub_wp and manage_xnetvn_agent_hub_wp, both evaluated dynamically.
 
 = Credits =
 
@@ -86,7 +86,7 @@ No. The MCP endpoint is a private route that requires a user-owned bearer key. I
 
 = Can agents run arbitrary PHP, SQL or shell commands? =
 
-No. Those capabilities are permanently excluded. The 62 abilities cover content, taxonomy, media, comments, users and safe system discovery, each with a fixed description and strict schemas.
+No. Those capabilities are permanently excluded. The 51 abilities cover content, taxonomy, media, comments, one own-profile read and safe system discovery, each with a fixed description and strict schemas.
 
 = How are API keys stored? =
 
@@ -102,7 +102,7 @@ Yes. Settings and data are per site. Network-wide deactivation clears scheduled 
 
 = What happens to my data when I uninstall? =
 
-Deleting the plugin removes its own data by default: keys and activity tables are dropped, its site options and events are deleted, and notification preferences are removed. The capability-less banned role and two per-user options stay. Content, media and terms created by agents are not deleted.
+Deleting the plugin removes its own data by default: keys and activity tables are dropped, its site options and events are deleted, and notification preferences are removed. No plugin role or per-user option stays. Content, media and terms created by agents are not deleted.
 
 = Why do I get a 401 response? =
 
@@ -132,7 +132,7 @@ User guide: https://github.com/xnetvn-com/xnetvn-agent-hub-wp/blob/main/docs/use
 == Changelog ==
 
 = 1.0.0 =
-* First 1.0 release: 62 private abilities across six toolsets, user-owned keys with per-key scope, audit and privacy tooling, and guarded MCP transport through the official MCP Adapter 0.7.x.
+* First 1.0 release: 51 private abilities across six toolsets, user-owned keys with per-key scope, audit and privacy tooling, and guarded MCP transport through the official MCP Adapter 0.7.x.
 * The plugin can be activated before the MCP Adapter is installed; MCP stays disabled with an admin notice until a supported adapter is active.
 * Deactivation clears the plugin's owned scheduled events on the current site, and on every site for network-wide deactivation.
 * Remote media fetch honors the site's WP_HTTP_BLOCK_EXTERNAL and WP_ACCESSIBLE_HOSTS settings on every request and redirect hop.

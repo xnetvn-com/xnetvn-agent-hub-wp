@@ -53,10 +53,10 @@ Minimal sequence: list comments, `xnetvn/get-comment` for the target, then the m
 
 ## 7. Users
 
-Minimal sequence: `xnetvn/list-users`, then the user read, then the admin-gated change, then the user read again.
+Minimal sequence: `xnetvn/get-my-profile` to read the key owner's own profile. The users pack has no write tool.
 
-- **Do:** confirm every role, status or session change with a human and record the previous value.
-- **Do not:** create, edit or remove an account that the response marks as protected, and do not retry a refusal with a different account.
+- **Do:** request only the fields you need and mask personal data in the report.
+- **Do not:** look for a tool that creates, edits, re-roles, bans, resets or ends the session of an account; those names are permanently forbidden and answer like an unknown tool.
 
 ## 8. Confirmation before a write
 
@@ -67,7 +67,6 @@ State the object, the action, the sanitized before and after values and the visi
 | read | nothing |
 | write | every consequential write: publication, trashing, featured media, sticky state, comment moderation, taxonomy bulk work and every bulk mutation at any size |
 | destructive | every call |
-| admin | every call |
 
 A write that only changes a draft field inside the instruction the human already gave is not a consequential write; perform it, read the object back and report the persisted values. When in doubt, ask.
 
@@ -92,7 +91,7 @@ No mutation is automatically safe to repeat. Use three signals instead:
 
 - the object read: the change is already there or it is not;
 - the `conflict` message: another writer moved the object;
-- the duplicate messages (`duplicate_comment`, `duplicate_term`, `duplicate_user`): the object already exists.
+- the duplicate messages (`duplicate_comment`, `duplicate_term`): the object already exists.
 
 When the outcome is not clear from those signals, classify it with the reconciliation procedure in [the troubleshooting guide](troubleshooting.md) before any retry.
 

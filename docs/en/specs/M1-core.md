@@ -5,7 +5,7 @@ Implement the user-owned API-key, exact-route authentication, capability interse
 
 ## Interfaces and sequence
 1. Installed-adapter spike proves private custom-server abilities, runtime version, hook signatures, core-hook version floors, cached-cookie/route behavior, 401 headers and real-client configuration. Record each U1–U7/U10 independently; do not infer a live result from a static scan.
-2. Domain: RiskTier enum (read/write/destructive/admin, ordered ranks), validated KeyId/KeySecret/Toolset value objects, immutable Scope/ApiKey/AuthContext and denial decisions. Core domain classes call no WordPress APIs. A key record carries identity and scope, never a raw token.
+2. Domain: RiskTier enum (read/write/destructive, ordered ranks), validated KeyId/KeySecret/Toolset value objects, immutable Scope/ApiKey/AuthContext and denial decisions. Core domain classes call no WordPress APIs. A key record carries identity and scope, never a raw token.
 3. Crypto: KeyGenerator::generate(): GeneratedKey; KeyHasher::hash(secret, pepper): string and verify(secret, pepper, stored): bool; TokenParser::parse(token): ?ParsedToken. GeneratedKey reveals its full token once. Debug/JSON/serialization surfaces never expose secrets. Malformed tokens are rejected before repository access.
 4. Persistence: per-site forward-only schema, prepared repositories, bounded uniqueness retries, narrow-only scope updates, cache invalidation, throttled touches and audit batches. Settings/pepper are not autoloaded.
 5. Dynamic use/manage capabilities; route/Origin/TLS guards; request-local auth; timing-safe missing-key path; owner/expiry/IP/site checks and bounded key/IP rate limits. REST auth priority 80 preserves previous errors and reauthenticates any early-cached cookie user.

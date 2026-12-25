@@ -25,11 +25,9 @@ Each report includes every production PHP file under `src/`, the plugin entrypoi
 and `uninstall.php`, including files with no executable lines. Reports bind those
 files to their SHA-256 fingerprints and bind the test run to the tested revision.
 Missing suites, omitted files, mismatched revisions or fingerprints, malformed
-line data, failed tests and unexpected skips are rejected as invalid evidence.
-Four network-only skips are expected in each single-site suite; unit and multisite
-suites must not skip tests. The gate's skip contract accepts exactly seventeen
-single-site and twelve multisite lab-only skips and rejects every other count
-(ADR-0019 D4).
+line data and failed tests are rejected as invalid evidence. The gate's skip
+contract accepts exactly 22 single-site and 12 multisite lab-only skips and
+rejects every other count (ADR-0019 D4 and A4). Unit suites must not skip tests.
 
 The custom PHPUnit 9.6 printer exports numeric JSON directly from the in-process
 php-code-coverage object. It records covered and uncovered executable line IDs.

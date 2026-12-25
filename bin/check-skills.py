@@ -34,14 +34,14 @@ SKILL_MAX_LINES = 500
 REFERENCE_MIN_LINES = 80
 REFERENCE_MAX_LINES = 400
 
-IMPLEMENTED_TOTAL = 62
+IMPLEMENTED_TOTAL = 51
 GROUP_COUNTS = (
     ("system", 5),
     ("content", 19),
     ("taxonomy", 9),
     ("media", 7),
     ("comments", 10),
-    ("users", 12),
+    ("users", 1),
 )
 MAX_CANONICAL_NAMES = 15
 
@@ -92,7 +92,7 @@ REQUIRED_FACTS = (
     ("taxonomy group", "taxonomy (9)"),
     ("media group", "media (7)"),
     ("comments group", "comments (10)"),
-    ("users group", "users (12)"),
+    ("users group", "users (1)"),
     ("key lifecycle", "create, rotate, revoke"),
     ("secret redaction", "REDACTED"),
     ("untrusted data", "untrusted data"),
@@ -827,7 +827,7 @@ def run(root):
 
 
 def fixture_catalog_text():
-    """Build the synthetic catalog: 62 implemented rows and one planned row."""
+    """Build the synthetic catalog: 51 implemented rows and one planned row."""
     lines = [
         "# Ability catalog",
         "",
@@ -880,7 +880,7 @@ def fixture_skill_lines():
         "- Request metadata: `io.modelcontextprotocol/protocolVersion` in `params._meta`.",
         "- Ability catalog: `docs/en/architecture/ability-catalog.md`.",
         "",
-        "Groups: system (5), content (19), taxonomy (9), media (7), comments (10) and users (12).",
+        "Groups: system (5), content (19), taxonomy (9), media (7), comments (10) and users (1).",
         "",
         "## Naming",
         "",

@@ -1,12 +1,12 @@
 # Operations and verification boundaries
 
-The core implements six private ability packs (62 tools), scoped authentication, credential management, audit/privacy and profile/admin pages. Full runtime acceptance and later milestones remain open. Passing a subset does not establish production readiness.
+The core implements six private ability packs (51 tools), scoped authentication, credential management, audit/privacy and profile/admin pages. Full runtime acceptance and later milestones remain open. Passing a subset does not establish production readiness.
 
 ## Keys
 
 Create a key on its owner's Profile page. Creation/rotation return the token once; acknowledgement or Escape clears the dialog and reload never recovers it. Store it in the client's secret store. Existing keys can only become more restrictive; create a new key when adding permissions.
 
-Management requires a logged-in WordPress cookie and its `wp_rest` nonce. Bearer keys and Application Password identity alone cannot substitute. Managers can list/revoke other owners' keys; rotation belongs to the owner. Destructive/Admin issuance checks the current password with a five-attempt minute budget. Quota-sensitive writes use a non-blocking, connection-bound database lock. Keys and named locks need one authoritative database primary; multi-primary/NDB behavior is unverified.
+Management requires a logged-in WordPress cookie and its `wp_rest` nonce. Bearer keys and Application Password identity alone cannot substitute. Managers can list/revoke other owners' keys; rotation belongs to the owner. Destructive issuance checks the current password with a five-attempt minute budget. Quota-sensitive writes use a non-blocking, connection-bound database lock. Keys and named locks need one authoritative database primary; multi-primary/NDB behavior is unverified.
 
 Rotation additionally requires InnoDB and a mysqli connection with no enclosing transaction. Its insertion and old-key grace update commit together; it never retries writes on a replacement connection. If the commit response is lost, inspect the refreshed key list and revoke any undisclosed replacement before retrying. A response failure alone does not establish whether the database committed.
 
@@ -42,9 +42,7 @@ Enabling `show_in_rest` for a legacy taxonomy also exposes its public term-readi
 
 ## Users operations
 
-Issue keys with the `users` toolset. Daily lookup uses tier `read`; owner-profile edits use tier `write`; account administration needs tier `admin` plus site `allow_admin_tier` (default off, only for `manage_options` holders with password re-entry). Only Administrators see the ten admin/lookup tools by default; Contributors and above see the two owner-profile tools when granted plugin use.
-
-The Admin protection zone has no exceptions: administrators, super administrators and privileged-role/capability holders cannot be edited, re-roled, banned, reset or session-terminated through MCP, including by their own keys; owners edit only non-sensitive profile fields. No password is accepted or returned; new accounts get a random server password plus a core email to set their own; resets only email the account owner with cooldown and budgets. Banning moves the account to the capability-less `banned` role, removes direct caps and destroys cookie sessions; unbanning restores the snapshot after revalidation. Banned keys stop at authentication without revocation. Email changes keep the core old-address notice; sessions survive email changes unless terminated. Editor carries `unfiltered_html` by default and remains assignable; widen protection with `xnetvn_agent_hub_wp_user_privileged_caps` when needed. Exclude `/wp/v2/users` request bodies from activity-log plugins because `create-user` transmits a one-time random password.
+The users toolset holds one ability, `get-my-profile`, a read of the key owner's own profile at tier `read`. Contributors and above see it when granted plugin use; it returns the public profile fields without status, protection state or ban data. No MCP tool creates, edits, re-roles, bans, resets or ends the session of an account, and no plugin settings change through MCP. Administrators, super administrators and privileged-role/capability holders remain protected by the delegation eligibility check, which refuses every key they own; widen the privileged capability set with `xnetvn_agent_hub_wp_user_privileged_caps` when needed. The users pack writes no user meta.
 
 ## Remote lab
 

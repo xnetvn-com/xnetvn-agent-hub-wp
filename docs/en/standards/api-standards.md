@@ -50,7 +50,6 @@ Every tool must belong to exactly 1 of 4 tiers:
 - `read`: Read only non-sensitive data (idempotent, safe).
 - `write`: Create or update content (side effects, but recoverable).
 - `destructive`: Permanently delete data (irreversible).
-- `admin`: Change configuration or intervene deeply in the system.
 
 ---
 
@@ -86,4 +85,4 @@ Every tool must belong to exactly 1 of 4 tiers:
 
 ## MCP tool execution errors
 
-Tools use isError=true with fixed English reason/message text. Reviewed reasons: invalid_params, forbidden, not_found, post_type_unavailable, taxonomy_unavailable, duplicate_term, duplicate_user, protected_account, role_unavailable, cooldown_active, invalid_state, unsupported_operation, conflict, partial_failure, restore_failed, payload_too_large, file_type_not_allowed, image_too_large, quota_exceeded, remote_fetch_disabled, remote_fetch_refused, remote_fetch_failed, rate_limited, duplicate_comment, comments_closed, tool_unavailable, internal_error. Provider messages/data never pass through. Hidden tools retain the uniform tool_unavailable response. The reason word is bare (for example `tool_unavailable`), while the `WP_Error` code keeps the `xnetvn_agent_hub_wp_` prefix. Unknown mutation outcomes require reconciliation before retrying. See ADR-0015, ADR-0017 and ADR-0018.
+Tools use isError=true with fixed English reason/message text. Reviewed reasons: invalid_params, forbidden, not_found, post_type_unavailable, taxonomy_unavailable, duplicate_term, invalid_state, unsupported_operation, conflict, partial_failure, restore_failed, payload_too_large, file_type_not_allowed, image_too_large, quota_exceeded, remote_fetch_disabled, remote_fetch_refused, remote_fetch_failed, rate_limited, duplicate_comment, comments_closed, tool_unavailable, internal_error. Provider messages/data never pass through. Hidden tools retain the uniform tool_unavailable response. The reason word is bare (for example `tool_unavailable`), while the `WP_Error` code keeps the `xnetvn_agent_hub_wp_` prefix. Unknown mutation outcomes require reconciliation before retrying. See ADR-0015, ADR-0017 and ADR-0018.

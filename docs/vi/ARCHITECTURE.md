@@ -114,7 +114,6 @@ Trong đó:
   - `read` (Cấp 1): Chỉ đọc dữ liệu không nhạy cảm.
   - `write` (Cấp 2): Tạo hoặc cập nhật nội dung.
   - `destructive` (Cấp 3): Xóa bài viết vĩnh viễn, xóa chuyên mục.
-  - `admin` (Cấp 4): Thay đổi cấu hình cốt lõi (mặc định bị khóa ở cấp độ site).
 - **`KeyTierMax`:** Cấp độ rủi ro tối đa được chỉ định khi tạo khóa API.
 - **`SiteCeiling`:** Giới hạn rủi ro tối đa toàn site do Quản trị viên hệ thống thiết lập trong Cài đặt (mặc định: `destructive`).
 
@@ -131,4 +130,4 @@ Trong đó:
 
 ## Authoritative security boundary
 
-The current authorization formula and permanent exclusions are maintained in [architecture/overview.md](architecture/overview.md). Every operation requires current core object permissions, key/site risk ceilings, enabled key toolset, allow/deny constraints, explicit admin opt-in when applicable, and a verified AuthContext on HTTP. Sanctioned uploads are through core APIs only. Do not interpret any abbreviated diagram above as permission to omit these terms.
+The current authorization formula and permanent exclusions are maintained in [architecture/overview.md](architecture/overview.md). Every operation requires current core object permissions, key/site risk ceilings, enabled key toolset, allow/deny constraints, and a verified AuthContext on HTTP. Sanctioned uploads are through core APIs only. Do not interpret any abbreviated diagram above as permission to omit these terms.

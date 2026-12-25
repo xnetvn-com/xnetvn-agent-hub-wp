@@ -9,7 +9,7 @@ Triển khai theo từng bước. Một cột mốc chỉ hoàn tất sau khi c�
 | M2 | Nội dung, taxonomy và block | Hợp đồng pack nghiêm ngặt; phân quyền đối tượng REST thực tế |
 | M3 | Media và bình luận | Giới hạn SSRF/DNS/MIME/base64 và kiểm thử quyền kiểm duyệt |
 | M4 | Giao diện và cài đặt | Danh sách cho phép, cài đặt quản trị nhạy cảm, tài liệu loại trừ công cụ hỗ trợ trình biên tập |
-| M5 | Người dùng (12 tools đã làm, ADR-0018), plugin và bảo trì | Trần vai trò (RoleGuard/UserTargetGuard), vòng đời vai trò banned, hạn chế trình nâng cấp lõi, rà soát bảo mật độc lập |
+| M5 | Người dùng (1 tool đọc hồ sơ đã làm, ADR-0018 và ADR-0021), plugin và bảo trì | Rà soát bảo mật độc lập và hạn chế trình nâng cấp lõi; không lộ công cụ ghi người dùng, vai trò, plugin, theme hay cài đặt |
 | M6 | Resource/prompt, CLI, network, xác nhận, bản dịch, khả năng tiếp cận | Tương đương giữa các tầng truyền tải, cô lập theo site và bằng chứng tiếp cận trên trình duyệt |
 | M7 | OAuth và tích hợp tùy chọn; chuẩn bị phát hành | Kiểm thử ranh giới tin cậy OAuth và hợp đồng theo từng tích hợp |
 

@@ -36,20 +36,23 @@ final class CoverageGate {
 	/**
 	 * Expected skipped counts, measured rather than estimated.
 	 *
-	 * On a single-site suite the skip set is 27 cases in three groups: 15
-	 * multisite-only cases, 11 lab-only `RoleSeoStabilityTest` cases skipped inside
-	 * wp-env, and 1 case (`UsersPackTest::test_canary_absent_from_audit`) that skips
-	 * when the audit table is unavailable.
+	 * A single-site suite skips 10 multisite-only cases. In wp-env,
+	 * `WP_TESTS_DIR=/wordpress-phpunit` also skips the 11 lab-only
+	 * `RoleSeoStabilityTest` cases, and `UsersPackTest::test_canary_absent_from_audit`
+	 * skips when the audit table is unavailable, which gives 22 single-site skips.
 	 *
-	 * On a multisite suite the 15 multisite-only cases run, so 11 + 1 = 12 remain.
+	 * On a multisite suite the 10 multisite-only cases run, so 11 + 1 = 12 remain.
 	 *
-	 * Measured on 2026-12-25 with the whole integration suite on WordPress 6.9 and
-	 * `WP_TESTS_DIR=/wordpress-phpunit`, the value wp-env sets: `Tests: 454,
-	 * Skipped: 27` single-site and `Tests: 454, Skipped: 12` multisite. Update this
+	 * Measured in the remote lab on 2026-12-25 with the whole integration suite on
+	 * WordPress 6.9: `Tests: 419, Skipped: 11` single-site and `Tests: 419, Skipped: 1`
+	 * multisite. There `RoleSeoStabilityTest` runs and the audit table is available, so
+	 * only the multisite-only cases skip single-site and only the audit case skips
+	 * multisite. The five multisite-only cases of the removed
+	 * `NetworkUserProtectionTest` left the previous 27 single-site figure. Update this
 	 * comment together with the constants whenever a guard is added or removed.
 	 */
 	private const UNIT_EXPECTED_SKIPS      = 0;
-	private const SINGLE_EXPECTED_SKIPS    = 27;
+	private const SINGLE_EXPECTED_SKIPS    = 22;
 	private const MULTISITE_EXPECTED_SKIPS = 12;
 
 	/**

@@ -191,7 +191,7 @@ With the setting off, that site's data is kept, but the plugin's scheduled event
 
 Content, media, comments and terms that agents created are ordinary WordPress data and are never deleted by uninstall.
 
-Uninstall does not remove the capability-less `banned` role, does not un-ban users banned through the Users pack, and leaves two per-user options in place: the ban snapshot and the password-reset timestamp.
+The plugin no longer creates a plugin role or writes a ban snapshot or a password-reset timestamp, so uninstall leaves no plugin role or account metadata behind.
 
 ## Privacy
 

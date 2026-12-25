@@ -60,7 +60,6 @@
   - [ ] `read` (Chỉ đọc)
   - [ ] `write` (Tạo hoặc cập nhật)
   - [ ] `destructive` (Xóa hoặc hủy)
-  - [ ] `admin` (Thay đổi cấu hình hệ thống)
 
 - **Quyền hạn WordPress tối thiểu cần có (Capability):**  
   _(Ví dụ: `read`, `edit_posts`, `upload_files`, `manage_options`)_

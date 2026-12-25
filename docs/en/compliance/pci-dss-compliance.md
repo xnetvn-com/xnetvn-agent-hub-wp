@@ -15,7 +15,6 @@
 ## 2. Measures Addressing PCI DSS v4.0 Requirements
 
 ### Requirement 2: Apply Secure Default Configurations (Secure Configurations)
-- By default, the plugin completely disables the `admin` risk tier.
 - By default, reject unencrypted HTTP connections and Origins not included in the trusted list.
 
 ### Requirement 3: Protect Stored Account Data

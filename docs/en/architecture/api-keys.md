@@ -8,7 +8,7 @@ A key belongs to one user on one site. An administrator, or an account with an e
 
 Use the per-site keys and audit tables, prepared database operations, UTC timestamps and VARCHAR(45) IP strings. Key ID has a unique index, with at most three generation retries. Last-used updates occur at most every five minutes. Scope edits can only narrow privileges and expiry. Rotation creates a new key and bounds the old key's grace expiry (default 24 hours).
 
-Key management requires logged-in cookie authentication, a valid wp_rest nonce and ownership or management capability. Destructive/admin key creation requires password reauthentication, bounded lifetime and rate limiting. MCP bearer keys cannot manage keys or authenticate to other REST routes. Never enable bearer-token query parameters or token passthrough.
+Key management requires logged-in cookie authentication, a valid wp_rest nonce and ownership or management capability. Destructive key creation requires password reauthentication, bounded lifetime and rate limiting. MCP bearer keys cannot manage keys or authenticate to other REST routes. Never enable bearer-token query parameters or token passthrough.
 
 Default policy: 10 active keys/user; maximum lifetime 365 days; 120 requests/minute/key; 10 failed auth attempts/minute/IP. Revocation invalidates any cache immediately. Management notifications and privacy export/erasure never disclose secrets or hashes.
 

@@ -24,7 +24,7 @@
   1. **TLS/HTTPS error:** The request is sent over an insecure HTTP connection.
   2. **Origin error:** The browser's `Origin` header is not in the `allowed_origins` allowlist or is `null`.
   3. **Capability error:** The key owner lacks the corresponding WordPress capability (for example, an account with only `subscriber` permissions calls a post creation tool requiring `edit_posts`).
-  4. **Risk Tier error:** The tool requires `destructive` or `admin`, but the API key or the site tier ceiling (`tier_ceiling`) allows only `read` or `write`.
+  4. **Risk Tier error:** The tool requires `destructive`, but the API key or the site tier ceiling (`tier_ceiling`) allows only `read` or `write`.
   5. **IP restriction error:** The request comes from an IP address outside the CIDR range specified for the API key.
 - **Remedies:**
   - Ensure the client sends requests over HTTPS.
