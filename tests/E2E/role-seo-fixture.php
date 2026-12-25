@@ -16,8 +16,6 @@ if ( ! defined( 'WP_CLI' ) || ! WP_CLI || '1' !== getenv( 'XNETVN_RTL' ) || ! in
 	exit( 2 );
 }
 
-use XNetVN\AgentHubWP\Abilities\Packs\Users\BanSnapshot;
-use XNetVN\AgentHubWP\Abilities\Packs\Users\RoleGuard;
 use XNetVN\AgentHubWP\Auth\Capabilities;
 use XNetVN\AgentHubWP\Auth\DelegationEligibility;
 use XNetVN\AgentHubWP\Auth\KeyGenerator;
@@ -32,7 +30,7 @@ use XNetVN\AgentHubWP\Support\Json;
 // phpcs:disable WordPress.WP.AlternativeFunctions -- Root-only test fixture files require definite POSIX permissions, not an interactive filesystem transport.
 
 $xnetvn_agent_hub_wp_role_seo_action = $args[0] ?? 'seed';
-if ( ! in_array( $xnetvn_agent_hub_wp_role_seo_action, array( 'seed', 'verify', 'snapshot', 'restore', 'reconcile', 'counts', 'cleanup', 'role-swap', 'site-variant', 'key-temp', 'key-drop', 'cookie', 'content-digest', 'ban-verify', 'ban-reset', 'timezone', 'cron-due', 'cron-drift', 'lifecycle-fault', 'stability-barrier', 'stability-probe', 'protected-account' ), true ) ) {
+if ( ! in_array( $xnetvn_agent_hub_wp_role_seo_action, array( 'seed', 'verify', 'snapshot', 'restore', 'reconcile', 'counts', 'cleanup', 'role-swap', 'site-variant', 'key-temp', 'key-drop', 'cookie', 'content-digest', 'role-verify', 'timezone', 'cron-due', 'cron-drift', 'lifecycle-fault', 'stability-barrier', 'stability-probe', 'protected-account' ), true ) ) {
 	exit( 2 );
 }
 $xnetvn_agent_hub_wp_role_seo_target = getenv( 'XNETVN_MATRIX_SITE' );
@@ -84,17 +82,15 @@ $xnetvn_agent_hub_wp_role_seo_aliases       = array(
 	'author_b'    => 'author',
 	'contributor' => 'contributor',
 	'subscriber'  => 'subscriber',
-	'banned'      => 'banned',
 );
 $xnetvn_agent_hub_wp_role_seo_keys          = array(
-	'admin_full'       => array( 'admin', 'admin', array( 'system', 'content', 'media', 'taxonomy' ), array(), array() ),
-	'admin_ban'        => array( 'admin', 'admin', array( 'system', 'users' ), array(), array() ),
+	'admin_full'       => array( 'admin', 'destructive', array( 'system', 'content', 'media', 'taxonomy' ), array(), array() ),
+	'admin_ban'        => array( 'admin', 'destructive', array( 'system', 'users' ), array(), array() ),
 	'editor_all'       => array( 'editor', 'destructive', array( 'system', 'content', 'media', 'taxonomy' ), array(), array() ),
 	'author_write'     => array( 'author', 'write', array( 'system', 'content', 'media' ), array(), array( 'xnetvn/delete-post' ) ),
 	'author_b_limited' => array( 'author_b', 'write', array( 'system', 'content' ), array( 'xnetvn/get-session-info' ), array() ),
 	'contrib_write'    => array( 'contributor', 'write', array( 'system', 'content' ), array(), array( 'xnetvn/create-post' ) ),
 	'sub_read'         => array( 'subscriber', 'read', array( 'system' ), array(), array() ),
-	'banned_read'      => array( 'banned', 'read', array( 'system' ), array(), array() ),
 );
 $xnetvn_agent_hub_wp_role_seo_marker_option = 'xnetvn_agent_hub_wp_role_seo_fixture';
 $xnetvn_agent_hub_wp_role_seo_sink_option   = 'xnetvn_agent_hub_wp_role_seo_mail_sink';
@@ -378,17 +374,13 @@ try {
 			),
 			false
 		);
-		$xnetvn_agent_hub_wp_role_seo_made   = 0;
-		$xnetvn_agent_hub_wp_role_seo_bump   = static function () use ( &$xnetvn_agent_hub_wp_role_seo_made, $xnetvn_agent_hub_wp_role_seo_fail_after ): void {
+		$xnetvn_agent_hub_wp_role_seo_made = 0;
+		$xnetvn_agent_hub_wp_role_seo_bump = static function () use ( &$xnetvn_agent_hub_wp_role_seo_made, $xnetvn_agent_hub_wp_role_seo_fail_after ): void {
 			++$xnetvn_agent_hub_wp_role_seo_made;
 			if ( 0 < $xnetvn_agent_hub_wp_role_seo_fail_after && $xnetvn_agent_hub_wp_role_seo_made >= $xnetvn_agent_hub_wp_role_seo_fail_after ) {
 				throw new RuntimeException( 'Role SEO seed fault injection.' );
 			}
 		};
-		$xnetvn_agent_hub_wp_role_seo_banned = RoleGuard::ensure_banned_role();
-		if ( 'banned' !== $xnetvn_agent_hub_wp_role_seo_banned ) {
-			throw new RuntimeException( 'Role SEO banned role unavailable.' );
-		}
 		foreach ( $xnetvn_agent_hub_wp_role_seo_aliases as $xnetvn_agent_hub_wp_role_seo_alias => $xnetvn_agent_hub_wp_role_seo_role ) {
 			$xnetvn_agent_hub_wp_role_seo_uid = wp_insert_user(
 				array(
@@ -596,7 +588,7 @@ try {
 		return;
 	}
 
-	if ( in_array( $xnetvn_agent_hub_wp_role_seo_action, array( 'role-swap', 'site-variant', 'key-temp', 'key-drop', 'cookie', 'content-digest', 'ban-verify', 'ban-reset', 'timezone', 'cron-due', 'cron-drift', 'lifecycle-fault', 'stability-barrier', 'stability-probe' ), true ) ) {
+	if ( in_array( $xnetvn_agent_hub_wp_role_seo_action, array( 'role-swap', 'site-variant', 'key-temp', 'key-drop', 'cookie', 'content-digest', 'role-verify', 'timezone', 'cron-due', 'cron-drift', 'lifecycle-fault', 'stability-barrier', 'stability-probe' ), true ) ) {
 		if ( ! $xnetvn_agent_hub_wp_role_seo_state ) {
 			throw new RuntimeException( 'Role SEO fixture state unavailable.' );
 		}
@@ -635,7 +627,7 @@ try {
 			return;
 		}
 		if ( 'site-variant' === $xnetvn_agent_hub_wp_role_seo_action ) {
-			if ( ! in_array( $xnetvn_agent_hub_wp_role_seo_sub, array( 'ceiling-write', 'ceiling-admin', 'admin-off', 'admin-on', 'rate-high', 'rate-low', 'media-small', 'reset' ), true ) ) {
+			if ( ! in_array( $xnetvn_agent_hub_wp_role_seo_sub, array( 'ceiling-write', 'ceiling-destructive', 'rate-high', 'rate-low', 'media-small', 'reset' ), true ) ) {
 				exit( 2 );
 			}
 			if ( 'reset' === $xnetvn_agent_hub_wp_role_seo_sub ) {
@@ -652,10 +644,8 @@ try {
 				}
 			} elseif ( 'ceiling-write' === $xnetvn_agent_hub_wp_role_seo_sub ) {
 				( new WpSiteSettings() )->update( array( 'tier_ceiling' => 'write' ) );
-			} elseif ( 'ceiling-admin' === $xnetvn_agent_hub_wp_role_seo_sub ) {
-				( new WpSiteSettings() )->update( array( 'tier_ceiling' => 'admin' ) );
-			} elseif ( 'admin-off' === $xnetvn_agent_hub_wp_role_seo_sub ) {
-				( new WpSiteSettings() )->update( array( 'allow_admin_tier' => false ) );
+			} elseif ( 'ceiling-destructive' === $xnetvn_agent_hub_wp_role_seo_sub ) {
+				( new WpSiteSettings() )->update( array( 'tier_ceiling' => 'destructive' ) );
 			} elseif ( 'rate-high' === $xnetvn_agent_hub_wp_role_seo_sub ) {
 				( new WpSiteSettings() )->update(
 					array(
@@ -683,8 +673,6 @@ try {
 						'media_pixels_max'     => 1000000,
 					)
 				);
-			} else {
-				( new WpSiteSettings() )->update( array( 'allow_admin_tier' => true ) );
 			}
 			xnetvn_agent_hub_wp_role_seo_report(
 				array(
@@ -705,7 +693,7 @@ try {
 				'temp_contrib_open' => array( 'contributor', RiskTier::Write, array( 'system', 'content' ), '+1 day', false ),
 				'temp_expired'      => array( 'author', RiskTier::Write, array( 'system', 'content', 'media' ), '-1 day', false ),
 				'temp_revoked'      => array( 'author', RiskTier::Write, array( 'system', 'content', 'media' ), '+1 day', true ),
-				'temp_admin'        => array( 'admin', RiskTier::Admin, array( 'system', 'users' ), '+1 day', false ),
+				'temp_admin'        => array( 'admin', RiskTier::Destructive, array( 'system', 'users' ), '+1 day', false ),
 			);
 			$xnetvn_agent_hub_wp_role_seo_state['temp_keys']   = array();
 			$xnetvn_agent_hub_wp_role_seo_state['temp_tokens'] = array();
@@ -859,7 +847,7 @@ try {
 			xnetvn_agent_hub_wp_role_seo_report( array( 'content' => $xnetvn_agent_hub_wp_role_seo_digests ) );
 			return;
 		}
-		if ( 'ban-verify' === $xnetvn_agent_hub_wp_role_seo_action ) {
+		if ( 'role-verify' === $xnetvn_agent_hub_wp_role_seo_action ) {
 			if ( '' !== $xnetvn_agent_hub_wp_role_seo_sub ) {
 				exit( 2 );
 			}
@@ -874,7 +862,7 @@ try {
 			$xnetvn_agent_hub_wp_role_seo_sessions = xnetvn_agent_hub_wp_role_seo_session_count( $xnetvn_agent_hub_wp_role_seo_state['control'], 'author' );
 			$xnetvn_agent_hub_wp_role_seo_caps     = false;
 			foreach ( (array) $xnetvn_agent_hub_wp_role_seo_user->allcaps as $xnetvn_agent_hub_wp_role_seo_cap => $xnetvn_agent_hub_wp_role_seo_enabled ) {
-				if ( ! $xnetvn_agent_hub_wp_role_seo_enabled || 'banned' === (string) $xnetvn_agent_hub_wp_role_seo_cap ) {
+				if ( ! $xnetvn_agent_hub_wp_role_seo_enabled ) {
 					continue;
 				}
 				$xnetvn_agent_hub_wp_role_seo_caps = true;
@@ -887,26 +875,6 @@ try {
 					'use'        => user_can( $xnetvn_agent_hub_wp_role_seo_author, Capabilities::USE ),
 				)
 			);
-			return;
-		}
-		if ( 'ban-reset' === $xnetvn_agent_hub_wp_role_seo_action ) {
-			if ( '' !== $xnetvn_agent_hub_wp_role_seo_sub ) {
-				exit( 2 );
-			}
-			$xnetvn_agent_hub_wp_role_seo_author = (int) ( $xnetvn_agent_hub_wp_role_seo_state['users']['author'] ?? 0 );
-			$xnetvn_agent_hub_wp_role_seo_user   = get_userdata( $xnetvn_agent_hub_wp_role_seo_author );
-			if ( ! $xnetvn_agent_hub_wp_role_seo_user instanceof WP_User ) {
-				throw new RuntimeException( 'Role SEO fixture actor unavailable.' );
-			}
-			if ( array( 'banned' ) !== array_values( (array) $xnetvn_agent_hub_wp_role_seo_user->roles ) ) {
-				xnetvn_agent_hub_wp_role_seo_report( array( 'reset' => false ) );
-				return;
-			}
-			$xnetvn_agent_hub_wp_role_seo_user->set_role( 'author' );
-			BanSnapshot::clear( $xnetvn_agent_hub_wp_role_seo_author );
-			clean_user_cache( $xnetvn_agent_hub_wp_role_seo_author );
-			$xnetvn_agent_hub_wp_role_seo_fresh = get_userdata( $xnetvn_agent_hub_wp_role_seo_author );
-			xnetvn_agent_hub_wp_role_seo_report( array( 'reset' => $xnetvn_agent_hub_wp_role_seo_fresh instanceof WP_User && array( 'author' ) === array_values( (array) $xnetvn_agent_hub_wp_role_seo_fresh->roles ) ) );
 			return;
 		}
 		if ( 'timezone' === $xnetvn_agent_hub_wp_role_seo_action ) {
@@ -1177,11 +1145,6 @@ try {
 			$xnetvn_agent_hub_wp_role_seo_profile = get_userdata( (int) $xnetvn_agent_hub_wp_role_seo_uid );
 			if ( ! $xnetvn_agent_hub_wp_role_seo_profile instanceof WP_User || 'role-seo-' . $xnetvn_agent_hub_wp_role_seo_run . '-' . $xnetvn_agent_hub_wp_role_seo_alias !== $xnetvn_agent_hub_wp_role_seo_profile->user_login || ! in_array( $xnetvn_agent_hub_wp_role_seo_role, $xnetvn_agent_hub_wp_role_seo_profile->roles, true ) ) {
 				throw new RuntimeException( 'Role SEO fixture actor mismatch.' );
-			}
-			if ( 'banned' === $xnetvn_agent_hub_wp_role_seo_alias ) {
-				if ( $xnetvn_agent_hub_wp_role_seo_profile->has_cap( 'read' ) || user_can( (int) $xnetvn_agent_hub_wp_role_seo_uid, Capabilities::USE ) ) {
-					throw new RuntimeException( 'Role SEO fixture banned actor mismatch.' );
-				}
 			}
 		}
 		if ( $xnetvn_agent_hub_wp_role_seo_state['users']['author'] === $xnetvn_agent_hub_wp_role_seo_state['users']['author_b'] ) {

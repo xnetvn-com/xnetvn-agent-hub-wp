@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace XNetVN\AgentHubWP\Tests\Integration;
 
 use WP_UnitTestCase;
-use XNetVN\AgentHubWP\Abilities\Packs\Users\BanSnapshot;
 use XNetVN\AgentHubWP\Audit\Retention;
 use XNetVN\AgentHubWP\Auth\PepperStore;
 use XNetVN\AgentHubWP\Auth\Authenticator;
@@ -172,8 +171,7 @@ final class UninstallTest extends WP_UnitTestCase {
 				),
 			)
 		);
-		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
-		update_user_meta( $admin, BanSnapshot::KEY, 'synthetic-snapshot' );
+		$admin           = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		$unrelated_table = $wpdb->prefix . 'fr25_unrelated';
 		$wpdb->query( $wpdb->prepare( 'CREATE TABLE %i ( id int unsigned NOT NULL )', $unrelated_table ) );
 		$this->expectOutputString( '' );
@@ -195,7 +193,6 @@ final class UninstallTest extends WP_UnitTestCase {
 			$admin_user = get_userdata( $admin );
 			self::assertInstanceOf( \WP_User::class, $admin_user );
 			self::assertSame( array( 'administrator' ), $admin_user->roles );
-			self::assertSame( 'synthetic-snapshot', get_user_meta( $admin, BanSnapshot::KEY, true ) );
 			self::assertSame( 'keep', get_option( 'unrelated_xnetvn_agent_hub_wp_fixture' ) );
 			self::assertNotNull( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $unrelated_table ) ) ) );
 			self::assertTrue( xnetvn_agent_hub_wp_uninstall_site() );

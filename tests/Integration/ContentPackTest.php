@@ -11,7 +11,6 @@ namespace XNetVN\AgentHubWP\Tests\Integration;
 use WP_UnitTestCase;
 use XNetVN\AgentHubWP\Abilities\DefinitionFactory;
 use XNetVN\AgentHubWP\Abilities\Packs\Content\ContentPack;
-use XNetVN\AgentHubWP\Abilities\Packs\Users\RoleGuard;
 use XNetVN\AgentHubWP\Abilities\ReasonMapper;
 use XNetVN\AgentHubWP\Abilities\OutputPipeline;
 use XNetVN\AgentHubWP\Tests\Support\MemorySettings;

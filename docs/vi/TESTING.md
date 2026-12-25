@@ -256,7 +256,7 @@ Ma trận vai trò của catalog chạy theo phase, vì một lệnh `rtl.py exe
 
 ```bash
 CATALOG_CAMPAIGN="cat-$(date -u +%Y%m%dT%H%M%SZ)"
-for phase in main auth-subscriber-1 auth-subscriber-2 auth-banned-1 auth-banned-2 auth-anonymous-1 auth-anonymous-2 finish; do
+for phase in main auth-subscriber-1 auth-subscriber-2 auth-anonymous-1 auth-anonymous-2 finish; do
   RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" exec toolbox -- env XNETVN_CATALOG_PHASE="$phase" bash /work/infra/remote/run-catalog-role.sh wp69 "$CATALOG_CAMPAIGN" || break
 done
 ```

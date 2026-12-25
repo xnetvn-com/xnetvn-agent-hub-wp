@@ -30,7 +30,7 @@ const RANGES = {
 };
 
 const BOOLEAN_FIELDS = [
-	'enabled', 'allow_admin_tier', 'fallback_header_enabled', 'anonymize_ip',
+	'enabled', 'fallback_header_enabled', 'anonymize_ip',
 	'disable_adapter_default_server', 'notify_key_created', 'notify_key_revoked',
 	'notify_key_expiring', 'notify_unusual_ip', 'delete_data_on_uninstall',
 	'media_remote_fetch_enabled',
@@ -45,7 +45,7 @@ const INTEGER_FIELDS = [
 
 const LIST_FIELDS = [
 	'allowed_roles_override', 'allowed_origins', 'site_ip_allowlist', 'trusted_proxy_headers',
-	'trusted_proxy_cidrs', 'exposed_third_party_abilities', 'media_mime_denylist',
+	'trusted_proxy_cidrs', 'media_mime_denylist',
 ];
 
 test.afterEach(async ({ page }) => {

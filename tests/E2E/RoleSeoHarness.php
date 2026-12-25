@@ -53,10 +53,7 @@ final class RoleSeoHarness {
 		'comments_closed',
 		'taxonomy_unavailable',
 		'duplicate_term',
-		'duplicate_user',
 		'protected_account',
-		'role_unavailable',
-		'cooldown_active',
 		'internal_error',
 		'unavailable',
 	);

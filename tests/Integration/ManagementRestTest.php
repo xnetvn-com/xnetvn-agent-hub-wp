@@ -271,7 +271,7 @@ final class ManagementRestTest extends WP_UnitTestCase {
 				'/keys',
 				array(
 					'name'             => 'Bad password',
-					'tier_max'         => 'admin',
+					'tier_max'         => 'destructive',
 					'current_password' => 'wrong-password',
 				)
 			)->get_status()

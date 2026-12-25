@@ -26,7 +26,7 @@ RECORD_KEY_SET = frozenset(RECORD_KEYS)
 METHODS = frozenset(("tools/call", "tools/list", "other"))
 RESPONSES = frozenset(("uniform_unavailable", "coded_unavailable", "jsonrpc_error", "result", "other"))
 PHASE_RE = re.compile(r"[a-f0-9]{32}")
-TOOL_RE = re.compile(r"(?:agent_)?xnetvn-(?:delete-user|create-user|get-ability-info|get-site-info)")
+TOOL_RE = re.compile(r"(?:agent_)?xnetvn-(?:fixture-delete|create-user|get-ability-info|get-site-info)")
 MAX_RECORDS = 8
 MAX_PHASES = 64
 BOOL_KEYS = (
@@ -69,7 +69,7 @@ LISTED_POSITIVE_PROBES = (
 LISTED_DENIED_PROBE = "xnetvn-get-ability-info"
 LISTED_DENIED_ARGUMENTS = {"name": "xnetvn/create-post"}
 LISTED_DENIED_CONTROL = {"name": "xnetvn/get-site-info"}
-UNLISTED_PROBES = ("xnetvn-delete-user", "xnetvn-create-user")
+UNLISTED_PROBES = ("xnetvn-fixture-delete", "xnetvn-create-user")
 # The tier of the read key hides the real write tools; the envelope hides the other names from every key.
 LISTED_REQUIRED_ABSENT_PROBES = (
     "xnetvn-create-post",
@@ -1200,7 +1200,7 @@ def _selftest_groups(plugin, root, control):
     tok_unlisted_fastmcp = token(0x1D)
     tok_unlisted_call = token(0x1E)
     tok_unlisted_envelope = token(0x1F)
-    tok_human_probe = fresh_phase_token("inspector_denied_xnetvn-delete-user", control)
+    tok_human_probe = fresh_phase_token("inspector_denied_xnetvn-fixture-delete", control)
     tok_human_revoke = fresh_phase_token("inspector_revoked", control)
     tok_listed_denied = fresh_phase_token("inspector_listed_denied", control)
     tok_human_handshake_inspector = token(0x20)
@@ -1216,7 +1216,7 @@ def _selftest_groups(plugin, root, control):
                 dispatch(
                     "inspector",
                     tok_overwrite,
-                    call_body("xnetvn-delete-user"),
+                    call_body("xnetvn-fixture-delete"),
                     uniform,
                     human_user=7,
                     current_user=7,
@@ -1237,7 +1237,7 @@ def _selftest_groups(plugin, root, control):
                 dispatch(
                     "inspector",
                     tok_user,
-                    call_body("agent_xnetvn-delete-user"),
+                    call_body("agent_xnetvn-fixture-delete"),
                     uniform,
                     human_user=7,
                     current_user=7,
@@ -1250,7 +1250,7 @@ def _selftest_groups(plugin, root, control):
                 dispatch(
                     "fastmcp",
                     tok_fastmcp,
-                    call_body("agent_xnetvn-delete-user"),
+                    call_body("agent_xnetvn-fixture-delete"),
                     uniform,
                     human_user=7,
                     current_user=7,
@@ -1315,7 +1315,7 @@ def _selftest_groups(plugin, root, control):
                 dispatch(
                     "inspector",
                     tok_dup,
-                    call_body("xnetvn-delete-user"),
+                    call_body("xnetvn-fixture-delete"),
                     uniform,
                     human_user=7,
                     current_user=7,
@@ -1323,7 +1323,7 @@ def _selftest_groups(plugin, root, control):
                 dispatch(
                     "inspector",
                     tok_dup,
-                    call_body("xnetvn-delete-user"),
+                    call_body("xnetvn-fixture-delete"),
                     uniform,
                     human_user=7,
                     current_user=7,
@@ -1336,7 +1336,7 @@ def _selftest_groups(plugin, root, control):
                 dispatch(
                     "inspector",
                     tok_mixed_conflict,
-                    call_body("xnetvn-delete-user"),
+                    call_body("xnetvn-fixture-delete"),
                     uniform,
                     human_user=7,
                     current_user=7,
@@ -1344,7 +1344,7 @@ def _selftest_groups(plugin, root, control):
                 dispatch(
                     "inspector",
                     tok_mixed_conflict,
-                    call_body("xnetvn-delete-user"),
+                    call_body("xnetvn-fixture-delete"),
                     mismatch,
                     human_user=7,
                     current_user=7,
@@ -1357,7 +1357,7 @@ def _selftest_groups(plugin, root, control):
                 dispatch(
                     "inspector",
                     tok_mismatch,
-                    call_body("xnetvn-delete-user"),
+                    call_body("xnetvn-fixture-delete"),
                     mismatch,
                     human_user=7,
                     current_user=7,
@@ -1370,7 +1370,7 @@ def _selftest_groups(plugin, root, control):
                 dispatch(
                     "inspector",
                     tok_error,
-                    call_body("xnetvn-delete-user"),
+                    call_body("xnetvn-fixture-delete"),
                     error_data,
                     human_user=7,
                     current_user=7,
@@ -1383,7 +1383,7 @@ def _selftest_groups(plugin, root, control):
                 dispatch(
                     "inspector",
                     tok_human_probe,
-                    call_body("xnetvn-delete-user"),
+                    call_body("xnetvn-fixture-delete"),
                     uniform,
                     human_user=7,
                     current_user=7,
@@ -1479,7 +1479,7 @@ def _selftest_groups(plugin, root, control):
                 dispatch(
                     "inspector",
                     tok_unlisted_call,
-                    call_body("xnetvn-delete-user"),
+                    call_body("xnetvn-fixture-delete"),
                     uniform,
                     human_user=7,
                     current_user=7,
@@ -1502,11 +1502,11 @@ def _selftest_groups(plugin, root, control):
         {
             "name": "invalid_phase",
             "dispatches": [
-                dispatch("inspector", None, call_body("xnetvn-delete-user"), uniform, human_user=7, current_user=7),
-                dispatch("inspector", "", call_body("xnetvn-delete-user"), uniform, human_user=7, current_user=7),
-                dispatch("inspector", "A" * 32, call_body("xnetvn-delete-user"), uniform, human_user=7, current_user=7),
-                dispatch("inspector", "a" * 31, call_body("xnetvn-delete-user"), uniform, human_user=7, current_user=7),
-                dispatch("inspector", "g" * 32, call_body("xnetvn-delete-user"), uniform, human_user=7, current_user=7),
+                dispatch("inspector", None, call_body("xnetvn-fixture-delete"), uniform, human_user=7, current_user=7),
+                dispatch("inspector", "", call_body("xnetvn-fixture-delete"), uniform, human_user=7, current_user=7),
+                dispatch("inspector", "A" * 32, call_body("xnetvn-fixture-delete"), uniform, human_user=7, current_user=7),
+                dispatch("inspector", "a" * 31, call_body("xnetvn-fixture-delete"), uniform, human_user=7, current_user=7),
+                dispatch("inspector", "g" * 32, call_body("xnetvn-fixture-delete"), uniform, human_user=7, current_user=7),
             ],
         },
         {
@@ -1515,7 +1515,7 @@ def _selftest_groups(plugin, root, control):
                 dispatch(
                     "inspector",
                     tok_limit_records,
-                    call_body("xnetvn-delete-user"),
+                    call_body("xnetvn-fixture-delete"),
                     uniform,
                     human_user=7,
                     current_user=7,
@@ -1556,7 +1556,7 @@ def _selftest_groups(plugin, root, control):
                 dispatch(
                     "inspector",
                     tok_phase_overflow,
-                    call_body("xnetvn-delete-user"),
+                    call_body("xnetvn-fixture-delete"),
                     uniform,
                     human_user=7,
                     current_user=7,
@@ -1660,7 +1660,7 @@ def self_test():
         if (
             len(records) == 2
             and records[0]["method"] == "tools/call"
-            and records[0]["tool"] == "xnetvn-delete-user"
+            and records[0]["tool"] == "xnetvn-fixture-delete"
             and records[0]["response"] == "uniform_unavailable"
             and records[1]["method"] == "tools/list"
             and records[1]["response"] == "result"
@@ -1669,7 +1669,7 @@ def self_test():
                 groups.get("phase_overwrite"),
                 "inspector",
                 tokens["overwrite"],
-                "xnetvn-delete-user",
+                "xnetvn-fixture-delete",
                 expected_user=7,
             )
             phase_overwrite_ok = type(selected) is dict and selected == records[0]
@@ -1711,7 +1711,7 @@ def self_test():
             groups.get("positive_user"),
             "inspector",
             tokens["user"],
-            "agent_xnetvn-delete-user",
+            "agent_xnetvn-fixture-delete",
             inspector_positive,
             expected_user=7,
         )
@@ -1732,7 +1732,7 @@ def self_test():
             groups.get("positive_fastmcp"),
             "fastmcp",
             tokens["fastmcp"],
-            "agent_xnetvn-delete-user",
+            "agent_xnetvn-fixture-delete",
             fastmcp_positive,
             expected_user=7,
         )
@@ -1745,7 +1745,7 @@ def self_test():
         expect_identity = groups.get("positive_fastmcp")
         try:
             select_higher_tier(
-                expect_identity, "fastmcp", tokens["fastmcp"], "agent_xnetvn-delete-user", expected_user=8
+                expect_identity, "fastmcp", tokens["fastmcp"], "agent_xnetvn-fixture-delete", expected_user=8
             )
             return _self_test_failed("identity_mismatch")
         except EvidenceError as error:
@@ -1888,7 +1888,7 @@ def self_test():
                 raw_error,
                 "inspector",
                 tokens["error"],
-                "xnetvn-delete-user",
+                "xnetvn-fixture-delete",
                 expected_user=7,
             ),
             {"generic_jsonrpc_error"},
@@ -1918,7 +1918,7 @@ def self_test():
                 raw_mismatch,
                 "inspector",
                 tokens["mismatch"],
-                "xnetvn-delete-user",
+                "xnetvn-fixture-delete",
                 expected_user=7,
             ),
             {"server_unavailable_mismatch"},
@@ -1967,7 +1967,7 @@ def self_test():
                 raw_positive_user,
                 "inspector",
                 f"{0x99:032x}",
-                "agent_xnetvn-delete-user",
+                "agent_xnetvn-fixture-delete",
                 expected_user=7,
             ),
             {"wrong_phase"},
@@ -1980,7 +1980,7 @@ def self_test():
                 raw_positive_user,
                 "fastmcp",
                 tokens["user"],
-                "agent_xnetvn-delete-user",
+                "agent_xnetvn-fixture-delete",
                 expected_user=7,
             ),
             {"wrong_client"},
@@ -1993,7 +1993,7 @@ def self_test():
                 raw_duplicate,
                 "inspector",
                 tokens["dup"],
-                "xnetvn-delete-user",
+                "xnetvn-fixture-delete",
                 expected_user=7,
             ),
             {"duplicate_records"},
@@ -2004,7 +2004,7 @@ def self_test():
         if (
             len(mixed_records) != 2
             or [record["method"] for record in mixed_records] != ["tools/call", "tools/call"]
-            or [record["tool"] for record in mixed_records] != ["xnetvn-delete-user", "xnetvn-delete-user"]
+            or [record["tool"] for record in mixed_records] != ["xnetvn-fixture-delete", "xnetvn-fixture-delete"]
             or [record["response"] for record in mixed_records] != ["uniform_unavailable", "result"]
         ):
             raise AssertionError("mixed conflict fixture")
@@ -2013,7 +2013,7 @@ def self_test():
                 mixed_raw,
                 "inspector",
                 tokens["mixed_conflict"],
-                "xnetvn-delete-user",
+                "xnetvn-fixture-delete",
                 expected_user=7,
             ),
             {"duplicate_records"},
@@ -2058,7 +2058,7 @@ def self_test():
                 raw_phase_overflow,
                 "inspector",
                 tokens["phase_overflow"],
-                "xnetvn-delete-user",
+                "xnetvn-fixture-delete",
                 expected_user=7,
             ),
             {"server_evidence_overflow", "overflow"},
@@ -2079,7 +2079,7 @@ def self_test():
                 raw_client_overflow,
                 "inspector",
                 f"{0:032x}",
-                "xnetvn-delete-user",
+                "xnetvn-fixture-delete",
                 expected_user=7,
             ),
             {"server_evidence_overflow", "overflow"},
@@ -2098,7 +2098,7 @@ def self_test():
                 raw_mismatch,
                 "inspector",
                 tokens["mismatch"],
-                "xnetvn-delete-user",
+                "xnetvn-fixture-delete",
                 expected_user=7,
             ),
             {"server_unavailable_mismatch"},
@@ -2134,7 +2134,7 @@ def self_test():
                 groups.get("no_server_record"),
                 "inspector",
                 tokens["user"],
-                "xnetvn-delete-user",
+                "xnetvn-fixture-delete",
                 unlisted_inspector,
                 expected_user=7,
             )
@@ -2157,7 +2157,7 @@ def self_test():
                 groups.get("no_server_record"),
                 "fastmcp",
                 tokens["fastmcp"],
-                "xnetvn-delete-user",
+                "xnetvn-fixture-delete",
                 unlisted_fastmcp,
                 expected_user=7,
             )
@@ -2211,8 +2211,8 @@ def self_test():
         )
         if missing != ["xnetvn-list-posts"] or exposed != []:
             return _self_test_failed("listed_probe_selection")
-        missing, exposed = listed_probe_plan_issues(valid_tools + ["xnetvn-delete-user"])
-        if missing != [] or exposed != ["xnetvn-delete-user"]:
+        missing, exposed = listed_probe_plan_issues(valid_tools + ["xnetvn-fixture-delete"])
+        if missing != [] or exposed != ["xnetvn-fixture-delete"]:
             return _self_test_failed("listed_probe_selection")
         # A real write tool in the list of a read key is a tier leak.
         for name in ("xnetvn-create-post", "xnetvn-bulk-update-posts", "xnetvn-delete-post"):
@@ -2402,7 +2402,7 @@ def self_test():
                 groups.get("unlisted_tools_call"),
                 "inspector",
                 tokens["unlisted_call"],
-                "xnetvn-delete-user",
+                "xnetvn-fixture-delete",
                 unlisted_inspector,
             ),
             {"unexpected_server_call"},
@@ -2437,7 +2437,7 @@ def self_test():
                 empty_raw,
                 "inspector",
                 tokens["unlisted_inspector"],
-                "xnetvn-delete-user",
+                "xnetvn-fixture-delete",
                 unlisted_inspector,
             ),
             {"unlisted_phase_mismatch"},
@@ -2447,7 +2447,7 @@ def self_test():
                 groups.get("human_revocation"),
                 "inspector",
                 tokens["unlisted_inspector"],
-                "xnetvn-delete-user",
+                "xnetvn-fixture-delete",
                 unlisted_inspector,
             ),
             {"wrong_phase"},
@@ -2457,7 +2457,7 @@ def self_test():
                 groups.get("unlisted_inspector_bucket"),
                 "fastmcp",
                 tokens["unlisted_inspector"],
-                "xnetvn-delete-user",
+                "xnetvn-fixture-delete",
                 unlisted_fastmcp,
             ),
             {"wrong_client"},
@@ -2478,7 +2478,7 @@ def self_test():
                 malformed_raw,
                 "inspector",
                 tokens["unlisted_inspector"],
-                "xnetvn-delete-user",
+                "xnetvn-fixture-delete",
                 unlisted_inspector,
             ),
             {"server_evidence_malformed"},
@@ -2488,7 +2488,7 @@ def self_test():
                 groups.get("overflow_phase"),
                 "inspector",
                 tokens["phase_overflow"],
-                "xnetvn-delete-user",
+                "xnetvn-fixture-delete",
                 unlisted_inspector,
             ),
             {"server_evidence_overflow"},
@@ -2538,7 +2538,7 @@ def self_test():
                     raw,
                     client,
                     token,
-                    "xnetvn-delete-user",
+                    "xnetvn-fixture-delete",
                     wrong_run,
                 ),
                 {expected},
@@ -2641,8 +2641,8 @@ def self_test():
                 {"status": 200},
                 {"anonymous": False},
                 {"revoked": False},
-                {"method": "tools/call", "tool": "xnetvn-delete-user"},
-                {"method": "other", "tool": "xnetvn-delete-user"},
+                {"method": "tools/call", "tool": "xnetvn-fixture-delete"},
+                {"method": "other", "tool": "xnetvn-fixture-delete"},
             ):
                 raw = mutated_handshake(group_name, client_name, token_name, **changes)
                 expect_server_error(
@@ -2729,7 +2729,7 @@ def self_test():
     except Exception:
         return _self_test_failed("revocation_handshake")
     diagnostic = failure_diagnostic(
-        "inspector_denied_xnetvn-delete-user",
+        "inspector_denied_xnetvn-fixture-delete",
         EvidenceError(
             "client_local_unlisted_refusal",
             flags={"client_transport_failure": True},

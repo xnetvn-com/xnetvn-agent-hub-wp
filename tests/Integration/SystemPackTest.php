@@ -74,20 +74,91 @@ final class SystemPackTest extends WP_UnitTestCase {
 			)
 		);
 		self::assertNull( $registry->get( 'xnetvn/does-not-exist' ) );
-		// A registered tool outside the envelope or the scope answers exactly like a name that does not exist.
+		$fixture = ( new DefinitionFactory() )->create(
+			array(
+				'name'          => 'xnetvn/fixture-outside',
+				'label'         => 'Outside envelope fixture',
+				'description'   => 'Returns a safe fixture marker. Use this only to verify that the envelope denies a registered outside tool.',
+				'inputSchema'   => array(
+					'type'                 => 'object',
+					'additionalProperties' => false,
+				),
+				'outputSchema'  => array(
+					'type'                 => 'object',
+					'additionalProperties' => false,
+					'properties'           => array( 'id' => array( 'type' => 'integer' ) ),
+					'required'             => array( 'id' ),
+				),
+				'tier'          => RiskTier::Destructive,
+				'toolset'       => 'fixture',
+				'annotations'   => array(
+					'readonly'    => false,
+					'destructive' => true,
+					'idempotent'  => true,
+				),
+				'visibilityCap' => 'read',
+				'handler'       => static fn(): array => array( 'id' => 7 ),
+				'example'       => array( 'id' => 7 ),
+			)
+		);
+		$registry->add( $fixture );
+		self::assertSame( $fixture, $registry->get( 'xnetvn/fixture-outside' ), 'The synthetic fixture must be registered in the test registry.' );
+		$visible = array_map( static fn( $definition ): string => $definition->descriptor()->name, $registry->visible() );
+		self::assertNotContains( 'xnetvn/fixture-outside', $visible, 'The synthetic fixture must never be listed.' );
+	}
+
+	/** Wrapper tools hide a registered tool outside the envelope exactly like an invented name. */
+	public function test_wrappers_hide_a_registered_tool_outside_the_envelope(): void {
+		$settings = new MemorySettings();
+		$request  = new RequestScope();
+		$registry = new Registry( new Policy( $settings ), $request, new OutputPipeline( $settings ) );
+		$registry->add_pack( new SystemPack( new DefinitionFactory(), $registry, $request, new SchemaBuilder() ) );
+		$definition = ( new DefinitionFactory() )->create(
+			array(
+				'name'          => 'xnetvn/fixture-outside',
+				'label'         => 'Outside envelope fixture',
+				'description'   => 'Returns a safe fixture marker. Use this only to verify that the envelope denies a registered outside tool.',
+				'inputSchema'   => array(
+					'type'                 => 'object',
+					'additionalProperties' => false,
+				),
+				'outputSchema'  => array(
+					'type'                 => 'object',
+					'additionalProperties' => false,
+					'properties'           => array( 'id' => array( 'type' => 'integer' ) ),
+					'required'             => array( 'id' ),
+				),
+				'tier'          => RiskTier::Destructive,
+				'toolset'       => 'fixture',
+				'annotations'   => array(
+					'readonly'    => false,
+					'destructive' => true,
+					'idempotent'  => true,
+				),
+				'visibilityCap' => 'read',
+				'handler'       => static fn(): array => array( 'id' => 7 ),
+				'example'       => array( 'id' => 7 ),
+			)
+		);
+		$registry->add( $definition );
+		$owner = self::factory()->user->create( array( 'role' => 'editor' ) );
+		wp_set_current_user( $owner );
+		$request->context = new AuthContext( new ApiKey( 1, new KeyId( 'abcdefghijkl' ), $owner, 'Fixture', new Scope( RiskTier::Read ), new \DateTimeImmutable() ), '0123456789abcdef' );
+		self::assertSame( $definition, $registry->get( 'xnetvn/fixture-outside' ), 'The synthetic fixture must be registered in the test registry.' );
+		$visible = array_map( static fn( $item ): string => $item->descriptor()->name, $registry->visible() );
+		self::assertNotContains( 'xnetvn/fixture-outside', $visible );
 		foreach ( array( 'get-ability-info', 'execute-ability' ) as $wrapper ) {
-			$errors = array();
-			foreach ( array( 'xnetvn/does-not-exist', 'xnetvn/create-user', 'xnetvn/set-user-status', 'xnetvn/update-my-profile' ) as $hidden ) {
-				self::assertSame( 'xnetvn/does-not-exist' !== $hidden, null !== $registry->get( $hidden ), 'Hidden tools must be registered: ' . $hidden );
+			$answers = array();
+			foreach ( array( 'xnetvn/does-not-exist', 'xnetvn/fixture-outside' ) as $hidden ) {
 				$arguments = 'execute-ability' === $wrapper ? array(
 					'name'      => $hidden,
 					'arguments' => array( 'user_id' => 9 ),
 				) : array( 'name' => $hidden );
 				$error     = $registry->get( 'xnetvn/' . $wrapper )->execute( $arguments );
 				self::assertWPError( $error, $wrapper . ' ' . $hidden );
-				$errors[] = array( $error->get_error_code(), $error->get_error_message() );
+				$answers[ $hidden ] = array( $error->get_error_code(), $error->get_error_message() );
 			}
-			self::assertCount( 1, array_unique( $errors, SORT_REGULAR ), $wrapper );
+			self::assertSame( $answers['xnetvn/does-not-exist'], $answers['xnetvn/fixture-outside'], $wrapper );
 		}
 	}
 }

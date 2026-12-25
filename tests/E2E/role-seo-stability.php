@@ -53,7 +53,7 @@ function xnetvn_agent_hub_wp_role_seo_stability_declare_cases(): array {
 		array(
 			'id'           => 'STAB-01',
 			'owner'        => 'matrix',
-			'roles'        => array( 'administrator', 'editor', 'author', 'author_b', 'contributor', 'subscriber', 'banned' ),
+			'roles'        => array( 'administrator', 'editor', 'author', 'author_b', 'contributor', 'subscriber' ),
 			'scope_modes'  => array( 'read', 'write' ),
 			'variants'     => array( 'round-1', 'round-2', 'round-3', 'round-4', 'round-5' ),
 			'targets'      => array( 'wp69', 'wp71' ),
@@ -641,8 +641,8 @@ function xnetvn_agent_hub_wp_role_seo_stability_selftest(): array {
 	$checks['allowed-and-denied-are-separated']   = ( 'allowed' === ( $alpha['class'] ?? '' ) && 'denied' === ( $write['class'] ?? '' ) );
 	$checks['every-actor-keeps-every-operation']  = ( 6 === count( $probe['samples'] ) && 6 === count( xnetvn_agent_hub_wp_role_seo_stability_tasks( $actors, 'Stability selftest' ) ) );
 	$checks['a-missing-metric-stays-unavailable'] = ( 'unavailable' === xnetvn_agent_hub_wp_role_seo_stability_bucket( array() )['latency'] );
-	// A refusal with a specific HTTP status is a denial: the subscriber and
-	// the banned actor never reach an ability, so the status is the reason.
+	// A refusal with a specific HTTP status is a denial: the subscriber never
+	// reaches an ability, so the status is the reason.
 	$refused                                  = xnetvn_agent_hub_wp_role_seo_stability_classify( array( 'status' => 403 ) );
 	$checks['an-http-refusal-is-a-denial']    = ( 'denied' === ( $refused['class'] ?? '' ) && 'http_403' === ( $refused['reason'] ?? '' ) );
 	$limited                                  = xnetvn_agent_hub_wp_role_seo_stability_classify( array( 'status' => 429 ) );
@@ -994,10 +994,7 @@ $xnetvn_agent_hub_wp_record = static function ( string $case_id, bool $ok, strin
 		'comments_closed',
 		'taxonomy_unavailable',
 		'duplicate_term',
-		'duplicate_user',
 		'protected_account',
-		'role_unavailable',
-		'cooldown_active',
 		'internal_error',
 		'unavailable',
 	);
@@ -1118,7 +1115,7 @@ $xnetvn_agent_hub_wp_tool = static function ( McpClient $client, int &$id, strin
 $xnetvn_agent_hub_wp_action = static function ( string $site, string $run_id, string ...$argv ): array {
 	$allowed_actions = array( 'seed', 'verify', 'snapshot', 'restore', 'reconcile', 'counts', 'cleanup', 'site-variant', 'key-temp', 'key-drop', 'content-digest', 'cron-drift', 'lifecycle-fault', 'stability-barrier', 'stability-probe', 'protected-account' );
 	$allowed_subs    = array( 'rate-high', 'rate-low', 'reset', 'prepare-fail-once', 'none', 'hold', 'hold-short', 'release', 'status' );
-	$allowed_actors  = array( 'admin', 'editor', 'author', 'author_b', 'contributor', 'subscriber', 'banned' );
+	$allowed_actors  = array( 'admin', 'editor', 'author', 'author_b', 'contributor', 'subscriber' );
 	foreach ( $argv as $index => $part ) {
 		if ( 0 === $index && ! in_array( $part, $allowed_actions, true ) ) {
 			throw new \RuntimeException( 'Invalid fixture action.' );

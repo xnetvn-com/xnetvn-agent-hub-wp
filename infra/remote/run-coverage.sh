@@ -12,6 +12,18 @@ XNETVN_COVERAGE_DIR="$(mktemp -d /work/.local/coverage-XXXXXX)"
 export XDEBUG_MODE=coverage
 php -d memory_limit=768M vendor/bin/phpunit -c phpunit.xml.dist --coverage-php "$XNETVN_COVERAGE_DIR/unit.php" > "$XNETVN_COVERAGE_DIR/unit.log" 2>&1
 for version in 6.9 7.1.2; do
+  case "$version" in
+    6.9)
+      matrix_site='wp69'
+      ;;
+    7.1.2)
+      matrix_site='wp71'
+      ;;
+  esac
+  # The stability class maps the core pin to the matrix target and requires a
+  # bounded run id. These values are process environment only.
+  export XNETVN_MATRIX_SITE="$matrix_site"
+  export XNETVN_ROLE_SEO_RUN_ID="${XNETVN_ROLE_SEO_RUN_ID:-it-$(date -u +%y%m%d%H%M%S)-$$}"
   for mode in single multisite; do
     export WP_TESTS_DIR="/opt/wp-tests/$version"
     export WP_TESTS_CONFIG_FILE_PATH="$WP_TESTS_DIR/wp-tests-config.php"

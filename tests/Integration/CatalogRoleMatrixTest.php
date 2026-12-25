@@ -25,7 +25,6 @@ use XNetVN\AgentHubWP\Abilities\Packs\Content\ContentPack;
 use XNetVN\AgentHubWP\Abilities\Packs\Media\MediaPack;
 use XNetVN\AgentHubWP\Abilities\Packs\System\SystemPack;
 use XNetVN\AgentHubWP\Abilities\Packs\Taxonomy\TaxonomyPack;
-use XNetVN\AgentHubWP\Abilities\Packs\Users\RoleGuard;
 use XNetVN\AgentHubWP\Abilities\Packs\Users\UsersPack;
 use XNetVN\AgentHubWP\Abilities\Registry;
 use XNetVN\AgentHubWP\Abilities\SchemaBuilder;
@@ -95,12 +94,12 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Declarations expose exactly the installed sixty-two tools.
+	 * Declarations expose exactly the installed fifty-one tools.
 	 */
 	public function test_declared_tool_set_matches_real_catalog(): void {
 		$declared = self::$declarations['tools'];
-		self::assertCount( 62, self::$catalog );
-		self::assertCount( 62, $declared );
+		self::assertCount( 51, self::$catalog );
+		self::assertCount( 51, $declared );
 		$catalog_names  = array_keys( self::$catalog );
 		$declared_names = array_keys( $declared );
 		sort( $catalog_names, SORT_STRING );
@@ -127,7 +126,7 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 				'media'    => 7,
 				'system'   => 5,
 				'taxonomy' => 9,
-				'users'    => 12,
+				'users'    => 1,
 			),
 			$packs
 		);
@@ -136,7 +135,7 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 	/**
 	 * Every tool declares exactly one row per actor class.
 	 */
-	public function test_every_tool_declares_eight_actor_rows(): void {
+	public function test_every_tool_declares_seven_actor_rows(): void {
 		$actors = self::$declarations['actors'];
 		$seen   = array();
 		foreach ( self::$declarations['cases'] as $id => $case ) {
@@ -183,16 +182,6 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 			}
 		}
 		$expected = array(
-			'xnetvn/create-user',
-			'xnetvn/get-user',
-			'xnetvn/get-user-capabilities',
-			'xnetvn/list-roles',
-			'xnetvn/list-users',
-			'xnetvn/send-password-reset',
-			'xnetvn/set-user-role',
-			'xnetvn/set-user-status',
-			'xnetvn/terminate-user-sessions',
-			'xnetvn/update-user',
 			'xnetvn/upload-media-from-url',
 		);
 		sort( $expected, SORT_STRING );
@@ -299,8 +288,6 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 	 * Real WordPress capabilities agree with the declaration model.
 	 */
 	public function test_declaration_agrees_with_real_wordpress_capabilities(): void {
-		$role_guard = RoleGuard::ensure_banned_role();
-		self::assertSame( 'banned', $role_guard );
 		$ids = array();
 		foreach ( array(
 			'admin'       => 'administrator',
@@ -308,7 +295,6 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 			'author'      => 'author',
 			'contributor' => 'contributor',
 			'subscriber'  => 'subscriber',
-			'banned'      => 'banned',
 		) as $actor => $role ) {
 			$ids[ $actor ] = self::factory()->user->create( array( 'role' => $role ) );
 		}
@@ -331,7 +317,7 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 		// DelegationEligibility and Authenticator own the refusal and the mapping.
 		self::assertSame( 'delegation_protected_account', ( new DelegationEligibility() )->check( (int) $ids['admin'] )->reason );
 		self::assertTrue( ( new DelegationEligibility() )->check( (int) $ids['editor'] )->allowed );
-		foreach ( array( 'subscriber', 'banned' ) as $actor ) {
+		foreach ( array( 'subscriber' ) as $actor ) {
 			self::assertFalse( user_can( (int) $ids[ $actor ], Capabilities::USE ), $actor );
 		}
 		foreach ( self::$declarations['cases'] as $case ) {
@@ -378,29 +364,17 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 	 * The reviewed envelope matches the reviewed catalog exactly.
 	 */
 	public function test_reviewed_envelope_matrix(): void {
-		self::assertCount( 62, self::$catalog );
+		self::assertCount( 51, self::$catalog );
 		self::assertCount( 50, SafeMcpEnvelope::REVIEWED_EDITORIAL_SYSTEM_OPERATIONS );
-		self::assertCount( 2, SafeMcpEnvelope::OWN_PROFILE_OPERATIONS );
+		self::assertCount( 1, SafeMcpEnvelope::OWN_PROFILE_OPERATIONS );
 
 		$descriptors = array();
 		foreach ( self::$catalog as $definition ) {
 			$descriptors[] = $definition->descriptor();
 		}
 
-		$permanently_unavailable = array(
-			'xnetvn/create-user',
-			'xnetvn/get-user',
-			'xnetvn/get-user-capabilities',
-			'xnetvn/list-roles',
-			'xnetvn/list-users',
-			'xnetvn/send-password-reset',
-			'xnetvn/set-user-role',
-			'xnetvn/set-user-status',
-			'xnetvn/terminate-user-sessions',
-			'xnetvn/update-user',
-		);
-		$envelope                = new SafeMcpEnvelope();
-		$split                   = array(
+		$envelope = new SafeMcpEnvelope();
+		$split    = array(
 			'allowed' => array(),
 			'denied'  => array(),
 		);
@@ -408,12 +382,8 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 			$key             = $envelope->evaluate( $descriptor->name )->allowed ? 'allowed' : 'denied';
 			$split[ $key ][] = $descriptor->name;
 		}
-		self::assertCount( 52, $split['allowed'] );
-		self::assertCount( 10, $split['denied'] );
-		self::assertSame(
-			$this->sorted_names( $permanently_unavailable ),
-			$this->sorted_names( $split['denied'] )
-		);
+		self::assertCount( 51, $split['allowed'] );
+		self::assertCount( 0, $split['denied'] );
 	}
 
 	/**
@@ -432,7 +402,7 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 	 */
 	public function test_refused_actors_cover_every_tool(): void {
 		$actors = self::$declarations['auth_denied_actors'];
-		self::assertSame( array( 'subscriber', 'banned', 'anonymous' ), $actors );
+		self::assertSame( array( 'subscriber', 'anonymous' ), $actors );
 		$rows = array_filter(
 			self::$declarations['cases'],
 			static fn( array $row ): bool => 'auth' === ( $row['layer'] ?? '' ) && in_array( $row['actor'], $actors, true )
@@ -511,13 +481,13 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 		try {
 			$settings->update(
 				array(
-					'tier_ceiling'     => 'admin',
-					'allow_admin_tier' => true,
+					'tier_ceiling'            => 'write',
+					'fallback_header_enabled' => false,
 				)
 			);
 			$changed = ( new WpSiteSettings() )->all();
-			self::assertSame( 'admin', $changed['tier_ceiling'] );
-			self::assertTrue( $changed['allow_admin_tier'] );
+			self::assertSame( 'write', $changed['tier_ceiling'] );
+			self::assertFalse( $changed['fallback_header_enabled'] );
 			$settings->update( $before );
 			self::assertSame( $before, ( new WpSiteSettings() )->all() );
 		} finally {

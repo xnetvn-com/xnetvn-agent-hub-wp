@@ -211,7 +211,7 @@ $rows = array(
 	array( 26, 0, 0, 'xnetvn/assign-post-terms', 'success', '', array( 'id', 'taxonomy', 'terms' ) ),
 	array( 30, 0, 0, 'xnetvn/moderate-comment', 'denied', 'forbidden', array( 'id', 'status' ) ),
 	array( 34, 0, 0, 'xnetvn/delete-comment', 'denied', 'forbidden', array( 'id' ) ),
-	array( 38, 0, 0, 'xnetvn/create-user', 'denied', 'forbidden', array( 'username', 'email', 'role' ) ),
+	array( 38, 0, 0, 'xnetvn/trash-post', 'denied', 'forbidden', array( 'id' ) ),
 	array( 42, 0, 2, 'xnetvn/list-media', 'success', '', array( 'fields' ) ),
 	array( 47, 1, 1, 'xnetvn/get-post', 'success', '', array( 'id' ) ),
 	array( 52, 1, 1, 'xnetvn/search-content', 'success', '', array( 'query', 'fields' ) ),

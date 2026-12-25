@@ -89,11 +89,10 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 	/** Operations on the profile of the key owner. */
 	private const OWN_PROFILE = array(
 		'xnetvn/get-my-profile',
-		'xnetvn/update-my-profile',
 	);
 
-	/** Registered names outside the envelope. */
-	private const OUTSIDE = array(
+	/** Removed user administration names that must never be registered. */
+	private const REMOVED_NAMES = array(
 		'xnetvn/create-user',
 		'xnetvn/get-user',
 		'xnetvn/get-user-capabilities',
@@ -103,6 +102,7 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 		'xnetvn/set-user-role',
 		'xnetvn/set-user-status',
 		'xnetvn/terminate-user-sessions',
+		'xnetvn/update-my-profile',
 		'xnetvn/update-user',
 	);
 
@@ -120,20 +120,16 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 		$catalog  = $this->catalog_names();
 		$reviewed = self::sorted( self::REVIEWED_EDITORIAL_SYSTEM );
 		$profile  = self::sorted( self::OWN_PROFILE );
-		$outside  = self::sorted( self::OUTSIDE );
 
 		self::assertSame( self::sorted( SafeMcpEnvelope::REVIEWED_EDITORIAL_SYSTEM_OPERATIONS ), $reviewed, 'The reviewed literal set must equal the static envelope reviewed operations.' );
 		self::assertSame( self::sorted( SafeMcpEnvelope::OWN_PROFILE_OPERATIONS ), $profile, 'The own-profile literal set must equal the static envelope own-profile operations.' );
 
-		self::assertCount( 62, $catalog, 'The plugin must register exactly 62 private catalog abilities.' );
+		self::assertCount( 51, $catalog, 'The plugin must register exactly 51 private catalog abilities.' );
 		self::assertCount( 50, $reviewed, 'The reviewed literal set must keep its measured size.' );
-		self::assertCount( 2, $profile, 'The own-profile literal set must keep its measured size.' );
-		self::assertCount( 10, $outside, 'The outside literal set must keep its measured size.' );
+		self::assertCount( 1, $profile, 'The own-profile literal set must keep its measured size.' );
 
-		foreach ( array( array( $reviewed, $profile ), array( $reviewed, $outside ), array( $profile, $outside ) ) as $pair ) {
-			self::assertSame( array(), array_values( array_intersect( $pair[0], $pair[1] ) ), 'The three literal sets must be pairwise disjoint.' );
-		}
-		self::assertSame( $catalog, self::sorted( array_merge( $reviewed, $profile, $outside ) ), 'The literal union must equal the runtime catalog.' );
+		self::assertSame( array(), array_values( array_intersect( $reviewed, $profile ) ), 'The two literal sets must be disjoint.' );
+		self::assertSame( $catalog, self::sorted( array_merge( $reviewed, $profile ) ), 'The literal union must equal the runtime catalog.' );
 
 		$envelope = new SafeMcpEnvelope();
 		$allowed  = 0;
@@ -147,11 +143,38 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 				self::assertSame( 'operation_outside_safe_envelope', $decision->reason, 'A denied name must carry the envelope reason for ' . $name . '.' );
 			}
 		}
-		self::assertSame( 52, $allowed, 'The envelope must permit exactly 52 of the 62 catalog names.' );
+		self::assertSame( 51, $allowed, 'The envelope must permit exactly 51 of the 51 catalog names.' );
 
 		$unknown = $envelope->evaluate( self::UNKNOWN_OPERATION );
 		self::assertFalse( $unknown->allowed, 'An unregistered canonical name must be denied.' );
 		self::assertSame( 'operation_outside_safe_envelope', $unknown->reason, 'An unregistered name must be denied by the envelope.' );
+	}
+
+	/** Registered tools equal the allowlist and removed tools are absent. */
+	public function test_registered_tools_equal_allowlist(): void {
+		$catalog   = $this->catalog_names();
+		$allowlist = self::sorted( array_merge( SafeMcpEnvelope::REVIEWED_EDITORIAL_SYSTEM_OPERATIONS, SafeMcpEnvelope::OWN_PROFILE_OPERATIONS ) );
+		self::assertCount( 50, SafeMcpEnvelope::REVIEWED_EDITORIAL_SYSTEM_OPERATIONS );
+		self::assertCount( 1, SafeMcpEnvelope::OWN_PROFILE_OPERATIONS );
+		self::assertCount( 51, $catalog );
+		self::assertSame( $allowlist, $catalog );
+		foreach ( self::REMOVED_NAMES as $removed ) {
+			self::assertFalse( wp_has_ability( $removed ), $removed . ' must be absent from the WordPress ability registry.' );
+			self::assertContains( $removed, $this->removed_local_names(), $removed );
+		}
+	}
+
+	/**
+	 * The eleven removed local names.
+	 *
+	 * @return array<string>
+	 */
+	private function removed_local_names(): array {
+		$names = array();
+		foreach ( self::REMOVED_NAMES as $name ) {
+			$names[] = substr( $name, strlen( 'xnetvn/' ) );
+		}
+		return $names;
 	}
 
 	/** The envelope is deny-only: no seam widens it and no extension hook can grant access. */
@@ -167,21 +190,15 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 			self::assertStringNotContainsString( $seam, $source, 'The static envelope must not contain ' . $seam . '.' );
 		}
 
-		$settings = new MemorySettings(
-			array(
-				'allow_admin_tier' => true,
-				'tier_ceiling'     => 'admin',
-			)
-		);
+		$settings = new MemorySettings();
 		$policy   = new Policy( $settings );
-		$outside  = self::sorted( self::OUTSIDE );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 
 		$permit_policy = static fn(): mixed => Decision::permit();
 		add_filter( 'xnetvn_agent_hub_wp_policy_decision', $permit_policy, 10, 4 );
 		try {
-			foreach ( $outside as $name ) {
-				$descriptor = $this->descriptor( $name );
+			foreach ( array( 'xnetvn/fixture-outside', 'xnetvn/create-user', 'other/get-data' ) as $name ) {
+				$descriptor = new AbilityDescriptor( $name, RiskTier::Destructive, 'fixture', 'read' );
 				$decision   = $policy->evaluate( $descriptor, null, 'stdio' );
 				self::assertFalse( $decision->allowed, 'An outside name must stay denied while a permit extension is attached for ' . $name . '.' );
 				self::assertSame( 'operation_outside_safe_envelope', $decision->reason, 'The denial must be the envelope reason for ' . $name . '.' );
@@ -206,12 +223,7 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 	/** Gateway advertisement and the direct call filter refuse every name outside the envelope. */
 	public function test_every_ability_outside_the_envelope_is_refused_at_the_mcp_gateway(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$settings    = new MemorySettings(
-			array(
-				'allow_admin_tier' => true,
-				'tier_ceiling'     => 'admin',
-			)
-		);
+		$settings    = new MemorySettings();
 		$request     = $this->spy_request();
 		$registry    = new Registry( new Policy( $settings ), $request, new OutputPipeline( $settings ) );
 		$definitions = array();
@@ -239,16 +251,9 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 				$expected[] = str_replace( '/', '-', $name );
 			}
 		}
-		self::assertCount( 52, $wire, 'The gateway must advertise exactly the 52 envelope names for an administrator.' );
+		self::assertCount( 51, $wire, 'The gateway must advertise exactly the 51 envelope names for an administrator.' );
 		self::assertSame( self::sorted( $expected ), $wire, 'The advertised list must be exactly the sorted envelope wire names.' );
 
-		foreach ( self::sorted( self::OUTSIDE ) as $name ) {
-			$tool  = $this->tool( str_replace( '/', '-', $name ) );
-			$error = $gateway->pre_call( array(), $tool->getName(), $tool, $server );
-			self::assertWPError( $error, 'Every outside name must be refused before the call: ' . $name . '.' );
-			self::assertSame( 'xnetvn_agent_hub_wp_tool_unavailable', $error->get_error_code(), 'The outside refusal code must match the gateway contract for ' . $name . '.' );
-			self::assertSame( 'The tool is unavailable.', $error->get_error_message(), 'The outside refusal message must stay uniform for ' . $name . '.' );
-		}
 		$unknown = $this->tool( 'xnetvn-unknown' );
 		$error   = $gateway->pre_call( array(), 'xnetvn-unknown', $unknown, $server );
 		self::assertWPError( $error, 'An unknown wire name must be refused before the call.' );
@@ -263,10 +268,93 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 		self::assertGreaterThanOrEqual( 1, $request->current_reads, 'The reviewed control must read the request identity.' );
 		self::assertGreaterThanOrEqual( 1, $request->transport_reads, 'The reviewed control must read the transport.' );
 
+		$fixture = ( new DefinitionFactory() )->create( $this->synthetic_outside_data() );
+		$registry->add( $fixture );
 		$request->reset_counters();
-		self::assertFalse( $registry->allowed( $definitions['xnetvn/create-user'] ), 'An outside name must be denied.' );
+		self::assertFalse( $registry->allowed( $fixture ), 'A registered outside fixture must be denied.' );
 		self::assertSame( 0, $request->current_reads, 'The envelope must reject an outside name before the identity term.' );
 		self::assertSame( 0, $request->transport_reads, 'The envelope must reject an outside name before the transport term.' );
+	}
+
+	/** A registered tool outside the envelope stays registered, hidden and refused like an invented name. */
+	public function test_registered_tool_outside_the_envelope_is_refused(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$settings = new MemorySettings();
+		$request  = $this->spy_request();
+		$registry = new Registry( new Policy( $settings ), $request, new OutputPipeline( $settings ) );
+		$fixture  = ( new DefinitionFactory() )->create( $this->synthetic_outside_data() );
+		$registry->add( $fixture );
+		$invented = 'xnetvn/invented-outside-operation';
+		self::assertSame( $fixture, $registry->get( 'xnetvn/fixture-outside' ) );
+		self::assertNull( $registry->get( $invented ) );
+		$visible = array_map( static fn( $definition ): string => $definition->descriptor()->name, $registry->visible() );
+		self::assertNotContains( 'xnetvn/fixture-outside', $visible );
+
+		$policy = new Policy( $settings );
+		$permit = static fn(): mixed => Decision::permit();
+		add_filter( 'xnetvn_agent_hub_wp_policy_decision', $permit, 10, 4 );
+		try {
+			$denied  = $policy->evaluate( $fixture->descriptor(), null, 'stdio' );
+			$unknown = $policy->evaluate( new AbilityDescriptor( $invented, RiskTier::Destructive, 'fixture', 'read' ), null, 'stdio' );
+			self::assertFalse( $denied->allowed );
+			self::assertFalse( $unknown->allowed );
+			self::assertSame( $denied->reason, $unknown->reason );
+			self::assertSame( 'operation_outside_safe_envelope', $denied->reason );
+		} finally {
+			remove_filter( 'xnetvn_agent_hub_wp_policy_decision', $permit, 10 );
+		}
+
+		$gateway   = new ServerGateway( $registry, $request, $settings, static fn(): ?string => '0.7.0' );
+		$server    = $this->server();
+		$fixture_t = $gateway->pre_call( array(), 'xnetvn-fixture-outside', $this->tool( 'xnetvn-fixture-outside' ), $server );
+		$unknown_t = $gateway->pre_call( array(), 'xnetvn-invented-outside-operation', $this->tool( 'xnetvn-invented-outside-operation' ), $server );
+		self::assertWPError( $fixture_t );
+		self::assertWPError( $unknown_t );
+		self::assertSame( $unknown_t->get_error_code(), $fixture_t->get_error_code() );
+		self::assertSame( $unknown_t->get_error_message(), $fixture_t->get_error_message() );
+		$listed = $gateway->tools_list(
+			array( $this->tool( 'xnetvn-fixture-outside' ), $this->tool( 'xnetvn-get-post' ) ),
+			$server,
+			new \stdClass()
+		);
+		$names  = array();
+		foreach ( $listed as $tool ) {
+			$names[] = $tool->getName();
+		}
+		self::assertNotContains( 'xnetvn-fixture-outside', $names );
+	}
+
+	/**
+	 * Synthetic definition data registered only by the test.
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function synthetic_outside_data(): array {
+		return array(
+			'name'          => 'xnetvn/fixture-outside',
+			'label'         => 'Outside envelope fixture',
+			'description'   => 'Returns a safe fixture marker. Use this only to verify that the envelope denies a registered outside tool.',
+			'inputSchema'   => array(
+				'type'                 => 'object',
+				'additionalProperties' => false,
+			),
+			'outputSchema'  => array(
+				'type'                 => 'object',
+				'additionalProperties' => false,
+				'properties'           => array( 'id' => array( 'type' => 'integer' ) ),
+				'required'             => array( 'id' ),
+			),
+			'tier'          => RiskTier::Destructive,
+			'toolset'       => 'fixture',
+			'annotations'   => array(
+				'readonly'    => false,
+				'destructive' => true,
+				'idempotent'  => true,
+			),
+			'visibilityCap' => 'read',
+			'handler'       => static fn(): array => array( 'id' => 7 ),
+			'example'       => array( 'id' => 7 ),
+		);
 	}
 
 	/** A registered but unreviewed callback is refused by core before its handler runs. */

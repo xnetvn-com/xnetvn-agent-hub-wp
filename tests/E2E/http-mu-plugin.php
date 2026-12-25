@@ -149,7 +149,7 @@ function xnetvn_agent_hub_wp_http_fixture_valid_record( mixed $record ): bool {
 	if ( ! in_array( $record['method'], array( 'tools/call', 'tools/list', 'other' ), true ) || ! is_string( $record['tool'] ) ) {
 		return false;
 	}
-	if ( '' !== $record['tool'] && 1 !== preg_match( '/\A(?:agent_)?xnetvn-(?:delete-user|create-user|get-ability-info|get-site-info)\z/', $record['tool'] ) ) {
+	if ( '' !== $record['tool'] && 1 !== preg_match( '/\A(?:agent_)?xnetvn-(?:fixture-delete|create-user|get-ability-info|get-site-info)\z/', $record['tool'] ) ) {
 		return false;
 	}
 	if ( ! is_int( $record['status'] ) || ! in_array( $record['response'], array( 'uniform_unavailable', 'coded_unavailable', 'jsonrpc_error', 'result', 'other' ), true ) ) {
@@ -315,7 +315,7 @@ add_action(
 					}
 					$params    = is_array( $body['params'] ?? null ) ? $body['params'] : array();
 					$requested = $params['name'] ?? null;
-					if ( 'tools/call' === $method && is_string( $requested ) && 1 === preg_match( '/\A(?:agent_)?xnetvn-(?:delete-user|create-user|get-ability-info|get-site-info)\z/', $requested ) ) {
+					if ( 'tools/call' === $method && is_string( $requested ) && 1 === preg_match( '/\A(?:agent_)?xnetvn-(?:fixture-delete|create-user|get-ability-info|get-site-info)\z/', $requested ) ) {
 						$tool = $requested;
 					}
 				}
@@ -385,12 +385,12 @@ add_action(
 			3
 		);
 		$factory = new DefinitionFactory();
-		// delete-user squats a reviewed ADMIN name with no real pack yet (D4 deferred) so the fixture passes AbilityDefinition checks without colliding.
+		// fixture-delete is a destructive-tier name that no real pack registers, so the fixture passes AbilityDefinition checks without colliding.
 		foreach ( array(
-			'fixture-read'  => RiskTier::Read,
-			'fixture-write' => RiskTier::Write,
-			'fixture-bulk'  => RiskTier::Write,
-			'delete-user'   => RiskTier::Admin,
+			'fixture-read'   => RiskTier::Read,
+			'fixture-write'  => RiskTier::Write,
+			'fixture-bulk'   => RiskTier::Write,
+			'fixture-delete' => RiskTier::Destructive,
 		) as $name => $tier ) {
 			$properties = 'fixture-bulk' === $name ? array(
 				'items' => array(
@@ -415,10 +415,10 @@ add_action(
 						'tier'          => $tier,
 						'toolset'       => 'fixture',
 						'costly'        => 'fixture-bulk' === $name,
-						'visibilityCap' => RiskTier::Admin === $tier ? 'manage_options' : 'use_xnetvn_agent_hub_wp',
+						'visibilityCap' => 'use_xnetvn_agent_hub_wp',
 						'annotations'   => array(
 							'readonly'    => RiskTier::Read === $tier,
-							'destructive' => RiskTier::Admin === $tier,
+							'destructive' => RiskTier::Destructive === $tier,
 							'idempotent'  => true,
 						),
 						'handler'       => static function () use ( $name ): array {
