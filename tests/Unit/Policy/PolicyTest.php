@@ -35,7 +35,12 @@ final class PolicyTest extends TestCase {
 	 */
 	public function test_tier_intersection( RiskTier $ability_tier, RiskTier $key_tier, RiskTier $site_tier, bool $expected ): void {
 		$policy  = new Policy(
-			new MemorySettings( array( 'tier_ceiling' => $site_tier->value ) ),
+			new MemorySettings(
+				array(
+					'enabled'      => true,
+					'tier_ceiling' => $site_tier->value,
+				)
+			),
 			static fn(): bool => true,
 			static fn( Decision $decision ): Decision => $decision
 		);
@@ -61,7 +66,7 @@ final class PolicyTest extends TestCase {
 	}
 	/** Missing HTTP identity cannot be granted by a filter. */
 	public function test_http_requires_context_even_if_filter_grants(): void {
-		$policy  = new Policy( new MemorySettings(), static fn(): bool => true, static fn(): Decision => Decision::permit() );
+		$policy  = new Policy( new MemorySettings( array( 'enabled' => true ) ), static fn(): bool => true, static fn(): Decision => Decision::permit() );
 		$ability = new AbilityDescriptor( 'xnetvn/get-post', RiskTier::Read, 'content', 'read' );
 		self::assertFalse( $policy->evaluate( $ability, null, 'http' )->allowed );
 		self::assertTrue( $policy->evaluate( $ability, null, 'stdio' )->allowed );
@@ -72,15 +77,30 @@ final class PolicyTest extends TestCase {
 		$ability  = new AbilityDescriptor( 'xnetvn/get-post', RiskTier::Read, 'content', 'read' );
 		$pass     = static fn(): bool => true;
 		$identity = static fn( Decision $decision ): Decision => $decision;
-		$policy   = new Policy( new MemorySettings(), $pass, $identity );
+		$policy   = new Policy( new MemorySettings( array( 'enabled' => true ) ), $pass, $identity );
 		self::assertFalse( $policy->evaluate( $ability, $this->context( new Scope( RiskTier::Read, array( 'media' ) ) ), 'http' )->allowed );
 		self::assertFalse( $policy->evaluate( $ability, $this->context( new Scope( RiskTier::Read, array( 'content' ), array( 'xnetvn/get-site-info' ) ) ), 'http' )->allowed );
 		self::assertFalse( $policy->evaluate( $ability, $this->context( new Scope( RiskTier::Read, array( 'content' ), array(), array( 'xnetvn/get-post' ) ) ), 'http' )->allowed );
-		self::assertFalse( ( new Policy( new MemorySettings(), static fn(): bool => false, $identity ) )->evaluate( $ability, $this->context( new Scope( RiskTier::Read, array( 'content' ) ) ), 'http' )->allowed );
+		self::assertFalse( ( new Policy( new MemorySettings( array( 'enabled' => true ) ), static fn(): bool => false, $identity ) )->evaluate( $ability, $this->context( new Scope( RiskTier::Read, array( 'content' ) ) ), 'http' )->allowed );
 		self::assertFalse( ( new Policy( new MemorySettings( array( 'enabled' => false ) ), $pass, $identity ) )->evaluate( $ability, null, 'stdio' )->allowed );
 		$destructive = new AbilityDescriptor( 'xnetvn/delete-post', RiskTier::Destructive, 'content', 'delete_posts' );
-		self::assertFalse( ( new Policy( new MemorySettings( array( 'tier_ceiling' => 'write' ) ), $pass, $identity ) )->evaluate( $destructive, $this->context( new Scope( RiskTier::Destructive, array( 'content' ) ) ), 'http' )->allowed );
-		$denied = new Policy( new MemorySettings(), $pass, static fn(): Decision => Decision::deny( 'extension_denied' ) );
+		self::assertFalse(
+			( new Policy(
+				new MemorySettings(
+					array(
+						'enabled'      => true,
+						'tier_ceiling' => 'write',
+					)
+				),
+				$pass,
+				$identity
+			) )->evaluate(
+				$destructive,
+				$this->context( new Scope( RiskTier::Destructive, array( 'content' ) ) ),
+				'http'
+			)->allowed
+		);
+		$denied = new Policy( new MemorySettings( array( 'enabled' => true ) ), $pass, static fn(): Decision => Decision::deny( 'extension_denied' ) );
 		self::assertSame( 'extension_denied', $denied->evaluate( $ability, $this->context( new Scope( RiskTier::Read, array( 'content' ) ) ), 'http' )->reason );
 	}
 	/** The static envelope admits only reviewed names. */
@@ -101,7 +121,12 @@ final class PolicyTest extends TestCase {
 	/** Envelope refusal precedes every configurable policy term. */
 	public function test_safe_envelope_denies_before_policy_terms(): void {
 		$policy  = new Policy(
-			new MemorySettings( array( 'tier_ceiling' => 'destructive' ) ),
+			new MemorySettings(
+				array(
+					'enabled'      => true,
+					'tier_ceiling' => 'destructive',
+				)
+			),
 			static fn(): bool => true,
 			static fn(): Decision => Decision::permit()
 		);
@@ -122,7 +147,7 @@ final class PolicyTest extends TestCase {
 		$ability = new AbilityDescriptor( 'xnetvn/get-post', RiskTier::Read, 'content', 'read' );
 		$granted = $this->context( new Scope( RiskTier::Read, array( 'content' ) ) );
 		$other   = $this->context( new Scope( RiskTier::Read, array( 'media' ) ) );
-		$policy  = static fn( mixed $answer ): Policy => new Policy( new MemorySettings(), static fn(): bool => true, static fn(): mixed => $answer );
+		$policy  = static fn( mixed $answer ): Policy => new Policy( new MemorySettings( array( 'enabled' => true ) ), static fn(): bool => true, static fn(): mixed => $answer );
 		self::assertTrue( $policy( true )->evaluate( $ability, $granted, 'http' )->allowed );
 		foreach ( array( false, null, 1, 'yes' ) as $answer ) {
 			self::assertSame( 'extension_denied', $policy( $answer )->evaluate( $ability, $granted, 'http' )->reason );
@@ -136,7 +161,7 @@ final class PolicyTest extends TestCase {
 	public function test_foreign_prefix_is_refused_by_the_envelope(): void {
 		$ability  = new AbilityDescriptor( 'other/get-data', RiskTier::Read, 'content', 'read' );
 		$context  = $this->context( new Scope( RiskTier::Read, array( 'content' ) ) );
-		$policy   = new Policy( new MemorySettings(), static fn(): bool => true, static fn( Decision $decision ): Decision => $decision->allowed ? Decision::permit() : $decision );
+		$policy   = new Policy( new MemorySettings( array( 'enabled' => true ) ), static fn(): bool => true, static fn( Decision $decision ): Decision => $decision->allowed ? Decision::permit() : $decision );
 		$decision = $policy->evaluate( $ability, $context, 'http' );
 		self::assertFalse( $decision->allowed );
 		self::assertSame( 'operation_outside_safe_envelope', $decision->reason );

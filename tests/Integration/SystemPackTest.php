@@ -29,7 +29,7 @@ use XNetVN\AgentHubWP\Tests\Support\MemorySettings;
 final class SystemPackTest extends WP_UnitTestCase {
 	/** All five system definitions have valid strict schemas and safe examples. */
 	public function test_system_contract_and_execution(): void {
-		$settings = new MemorySettings();
+		$settings = new MemorySettings( array( 'enabled' => true ) );
 		$request  = new RequestScope();
 		$registry = new Registry( new Policy( $settings ), $request, new OutputPipeline( $settings ) );
 		$pack     = new SystemPack( new DefinitionFactory(), $registry, $request, new \XNetVN\AgentHubWP\Abilities\SchemaBuilder() );
@@ -110,7 +110,7 @@ final class SystemPackTest extends WP_UnitTestCase {
 
 	/** Wrapper tools hide a registered tool outside the envelope exactly like an invented name. */
 	public function test_wrappers_hide_a_registered_tool_outside_the_envelope(): void {
-		$settings = new MemorySettings();
+		$settings = new MemorySettings( array( 'enabled' => true ) );
 		$request  = new RequestScope();
 		$registry = new Registry( new Policy( $settings ), $request, new OutputPipeline( $settings ) );
 		$registry->add_pack( new SystemPack( new DefinitionFactory(), $registry, $request, new SchemaBuilder() ) );

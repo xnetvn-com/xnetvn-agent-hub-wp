@@ -197,7 +197,7 @@ final class RestAuthenticationTest extends TestCase {
 		$this->limits = $this->createMock( RateLimiter::class );
 		$this->limits->method( 'check' )->willReturn( new RateLimitResult( true, 0, 99, 1.0 ) );
 		$this->request  = new RequestScope();
-		$this->settings = new MemorySettings();
+		$this->settings = new MemorySettings( array( 'enabled' => true ) );
 		$this->auth     = $this->authenticator( $this->limits );
 	}
 

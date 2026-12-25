@@ -70,7 +70,7 @@ final class KeyServiceTest extends WP_UnitTestCase {
 				'user_pass' => 'Fixture-only-password-93',
 			)
 		);
-		$this->settings = new MemorySettings();
+		$this->settings = new MemorySettings( array( 'tier_ceiling' => 'destructive' ) );
 		$this->keys     = new WpdbKeyRepository( $wpdb, $this->clock );
 		$request        = new RequestScope();
 		$registry       = new Registry( new Policy( $this->settings ), $request, new OutputPipeline( $this->settings ) );

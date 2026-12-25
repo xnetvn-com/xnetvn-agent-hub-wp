@@ -54,7 +54,7 @@ final class RoleSeoPermissionsTest extends WP_UnitTestCase {
 	 * @return \XNetVN\AgentHubWP\Domain\Decision
 	 */
 	private static function decide( AbilityDescriptor $ability, Scope $scope, array $overrides = array(), int $user_id = 42 ) {
-		return ( new Policy( new MemorySettings( $overrides ) ) )->evaluate( $ability, self::context( $scope, $user_id ), 'http' );
+		return ( new Policy( new MemorySettings( array_merge( array( 'enabled' => true ), $overrides ) ) ) )->evaluate( $ability, self::context( $scope, $user_id ), 'http' );
 	}
 
 	/** AUTH ids are accepted alongside the FX vocabulary. */
@@ -124,7 +124,8 @@ final class RoleSeoPermissionsTest extends WP_UnitTestCase {
 	public function test_write_scope_denies_destructive_tool(): void {
 		$decision = self::decide(
 			new AbilityDescriptor( 'xnetvn/delete-post', RiskTier::Destructive, 'content', 'delete_posts' ),
-			new Scope( RiskTier::Write, array( 'system', 'content' ) )
+			new Scope( RiskTier::Write, array( 'system', 'content' ) ),
+			array( 'tier_ceiling' => 'destructive' )
 		);
 		self::assertFalse( $decision->allowed );
 		self::assertSame( 'key_tier', $decision->reason );
@@ -144,7 +145,8 @@ final class RoleSeoPermissionsTest extends WP_UnitTestCase {
 	public function test_deny_wins_over_allow(): void {
 		$decision = self::decide(
 			new AbilityDescriptor( 'xnetvn/delete-post', RiskTier::Destructive, 'content', 'delete_posts' ),
-			new Scope( RiskTier::Destructive, array( 'system', 'content' ), array( 'xnetvn/delete-post' ), array( 'xnetvn/delete-post' ) )
+			new Scope( RiskTier::Destructive, array( 'system', 'content' ), array( 'xnetvn/delete-post' ), array( 'xnetvn/delete-post' ) ),
+			array( 'tier_ceiling' => 'destructive' )
 		);
 		self::assertFalse( $decision->allowed );
 		self::assertSame( 'ability_denied', $decision->reason );
@@ -177,7 +179,7 @@ final class RoleSeoPermissionsTest extends WP_UnitTestCase {
 		$decision = self::decide(
 			new AbilityDescriptor( 'xnetvn/delete-post', RiskTier::Destructive, 'content', 'delete_posts' ),
 			new Scope( RiskTier::Destructive, array( 'system', 'content' ) ),
-			array(),
+			array( 'tier_ceiling' => 'destructive' ),
 			$admin
 		);
 		self::assertTrue( $decision->allowed );
@@ -215,7 +217,7 @@ final class RoleSeoPermissionsTest extends WP_UnitTestCase {
 
 	/** HTTP without an identity context cannot evaluate abilities. */
 	public function test_http_without_context_denies(): void {
-		$decision = ( new Policy( new MemorySettings() ) )->evaluate(
+		$decision = ( new Policy( new MemorySettings( array( 'enabled' => true ) ) ) )->evaluate(
 			new AbilityDescriptor( 'xnetvn/get-session-info', RiskTier::Read, 'system', 'read' ),
 			null,
 			'http'
@@ -228,7 +230,7 @@ final class RoleSeoPermissionsTest extends WP_UnitTestCase {
 	public function test_stdio_without_context_permits_read_tool(): void {
 		$reader = self::factory()->user->create( array( 'role' => 'subscriber' ) );
 		wp_set_current_user( $reader );
-		$decision = ( new Policy( new MemorySettings() ) )->evaluate(
+		$decision = ( new Policy( new MemorySettings( array( 'enabled' => true ) ) ) )->evaluate(
 			new AbilityDescriptor( 'xnetvn/get-session-info', RiskTier::Read, 'system', 'read' ),
 			null,
 			'stdio'

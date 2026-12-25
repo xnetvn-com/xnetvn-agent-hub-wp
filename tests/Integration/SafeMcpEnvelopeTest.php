@@ -178,7 +178,7 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 			self::assertStringNotContainsString( $seam, $source, 'The static envelope must not contain ' . $seam . '.' );
 		}
 
-		$settings = new MemorySettings();
+		$settings = new MemorySettings( array( 'enabled' => true ) );
 		$policy   = new Policy( $settings );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 
@@ -211,7 +211,7 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 	/** Gateway advertisement and the direct call filter refuse every name outside the envelope. */
 	public function test_every_ability_outside_the_envelope_is_refused_at_the_mcp_gateway(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$settings    = new MemorySettings();
+		$settings    = new MemorySettings( array( 'enabled' => true ) );
 		$request     = $this->spy_request();
 		$registry    = new Registry( new Policy( $settings ), $request, new OutputPipeline( $settings ) );
 		$definitions = array();
@@ -267,7 +267,7 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 	/** A registered tool outside the envelope stays registered, hidden and refused like an invented name. */
 	public function test_registered_tool_outside_the_envelope_is_refused(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$settings = new MemorySettings();
+		$settings = new MemorySettings( array( 'enabled' => true ) );
 		$request  = $this->spy_request();
 		$registry = new Registry( new Policy( $settings ), $request, new OutputPipeline( $settings ) );
 		$fixture  = ( new DefinitionFactory() )->create( $this->synthetic_outside_data() );
@@ -347,7 +347,7 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 
 	/** A registered but unreviewed callback is refused by core before its handler runs. */
 	public function test_registered_but_unreviewed_ability_is_denied_at_the_core_callback(): void {
-		$settings     = new MemorySettings();
+		$settings     = new MemorySettings( array( 'enabled' => true ) );
 		$request      = new RequestScope();
 		$local        = new Registry( new Policy( $settings ), $request, new OutputPipeline( $settings ) );
 		$marker       = array(

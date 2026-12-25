@@ -49,7 +49,7 @@ final class CapabilityMemoRegressionTest extends WP_UnitTestCase {
 			$request->context = $this->context( $actor );
 			$calls            = array();
 			$policy           = new Policy(
-				new MemorySettings(),
+				new MemorySettings( array( 'enabled' => true ) ),
 				static function ( string $capability, ?AuthContext $context ) use ( &$calls ): bool {
 					$calls[] = ( null === $context ? 0 : $context->user_id ) . '|' . $capability;
 					return null === $context ? current_user_can( $capability ) : user_can( $context->user_id, $capability );
@@ -88,7 +88,7 @@ final class CapabilityMemoRegressionTest extends WP_UnitTestCase {
 		$allow            = true;
 		$calls            = 0;
 		$policy           = new Policy(
-			new MemorySettings(),
+			new MemorySettings( array( 'enabled' => true ) ),
 			static function ( string $capability, ?AuthContext $context ) use ( &$allow, &$calls ): bool {
 				++$calls;
 				return $allow && ( null === $context ? current_user_can( $capability ) : user_can( $context->user_id, $capability ) );
@@ -104,7 +104,7 @@ final class CapabilityMemoRegressionTest extends WP_UnitTestCase {
 			$registry->add( $definition );
 		}
 		wp_set_current_user( $actor );
-		$gateway = new ServerGateway( $registry, $request, new MemorySettings(), static fn(): ?string => '0.7.0' );
+		$gateway = new ServerGateway( $registry, $request, new MemorySettings( array( 'enabled' => true ) ), static fn(): ?string => '0.7.0' );
 		$server  = $this->server();
 		$tools   = array();
 		foreach ( $definitions as $definition ) {
