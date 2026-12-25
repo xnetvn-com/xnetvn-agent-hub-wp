@@ -376,7 +376,7 @@ final class OutboundRequestTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * All tools, admin pages and cron make no HTTP call with plugin production code in the stack.
+	 * All tools, admin pages and cron initiate no HTTP call; the embed case reports the core oEmbed call.
 	 */
 	public function test_plugin_makes_no_outbound_request(): void {
 		$plugin_root = dirname( __DIR__, 2 );
@@ -399,11 +399,12 @@ final class OutboundRequestTest extends WP_UnitTestCase {
 			}
 			return str_starts_with( $file, $abspath . 'wp-includes/' ) && 1 === preg_match( '~/(?:http|class-wp-http[^/]*)\.php$~', $file );
 		};
-		$counter     = function () use ( $production, $http_api, $plugin_root ): \WP_Error {
+		$counter     = function () use ( $production, $http_api, $plugin_root, $abspath ): \WP_Error {
 			$plugin_any    = false;
 			$plugin_origin = false;
 			$seen_api      = false;
 			$origin_frame  = '';
+			$origin_file   = '';
 			$plugin_frames = array();
 			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace -- The counter must attribute each HTTP attempt to the call stack that caused it.
 			foreach ( debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS ) as $frame ) {
@@ -423,16 +424,20 @@ final class OutboundRequestTest extends WP_UnitTestCase {
 				}
 				if ( '' === $origin_frame ) {
 					$origin_frame  = (string) ( $frame['function'] ?? '' );
+					$origin_file   = $file;
 					$plugin_origin = $production( $file );
 				}
 			}
+			$origin_relative    = '' === $origin_file ? '' : ( str_starts_with( $origin_file, $abspath ) ? ltrim( substr( $origin_file, strlen( $abspath ) ), '/' ) : $origin_file );
 			$this->http_calls[] = array(
-				'phase'         => $this->phase,
-				'tool'          => $this->tool,
-				'plugin_any'    => $plugin_any,
-				'plugin_origin' => $plugin_origin,
-				'origin_frame'  => '' === $origin_frame ? 'wp-http-callback' : $origin_frame,
-				'plugin_frames' => array_values( array_unique( $plugin_frames ) ),
+				'phase'            => $this->phase,
+				'tool'             => $this->tool,
+				'plugin_any'       => $plugin_any,
+				'plugin_origin'    => $plugin_origin,
+				'origin_frame'     => '' === $origin_frame ? 'wp-http-callback' : $origin_frame,
+				'origin_file'      => $origin_relative,
+				'origin_from_core' => '' !== $origin_file && str_starts_with( $origin_file, $abspath . 'wp-includes/' ),
+				'plugin_frames'    => array_values( array_unique( $plugin_frames ) ),
 			);
 			return new \WP_Error( 'xnetvn_outbound_blocked', 'Outbound HTTP is blocked in this test.' );
 		};
@@ -683,37 +688,72 @@ final class OutboundRequestTest extends WP_UnitTestCase {
 				}
 			);
 			self::assertNotEmpty( $embed_attempts, 'The published post with an embed URL must attempt an oEmbed HTTP request during get-post.' );
-			$plugin_any    = 0;
-			$plugin_origin = 0;
-			$offenders     = array();
+			$allowed_dispatch = array(
+				'src/Abilities/RestBackedAbility.php:rest_do_request',
+				'src/Abilities/RestBackedAbility.php:send',
+				'src/Abilities/Packs/Content/ContentOperations.php:dispatch',
+				'src/Abilities/Packs/Content/ContentPack.php:execute',
+				'src/Abilities/AbilityDefinition.php:XNetVN\AgentHubWP\Abilities\Packs\Content\{closure}',
+				'src/Abilities/Registry.php:execute',
+				'src/Abilities/Registry.php:XNetVN\AgentHubWP\Abilities\{closure}',
+				'src/Abilities/Registry.php:invoke',
+			);
+			$plugin_any       = 0;
+			$plugin_origin    = 0;
+			$allowed_embed    = 0;
+			$unexpected       = array();
+			$stacks           = array();
 			foreach ( $this->http_calls as $call ) {
-				if ( $call['plugin_any'] ) {
-					++$plugin_any;
-					$offenders[] = $call['phase'] . ':' . ( $call['tool'] ?? '-' );
-				}
 				if ( $call['plugin_origin'] ) {
 					++$plugin_origin;
 				}
-			}
-			$stacks = array();
-			foreach ( $this->http_calls as $call ) {
-				if ( $call['plugin_any'] || $call['plugin_origin'] ) {
-					$stacks[] = $call['phase'] . ':' . ( $call['tool'] ?? '-' ) . ' origin=' . $call['origin_frame'] . ' plugin=' . implode( '|', $call['plugin_frames'] );
+				if ( ! $call['plugin_any'] ) {
+					continue;
+				}
+				++$plugin_any;
+				$pairs = array();
+				foreach ( $call['plugin_frames'] as $frame ) {
+					$parts   = explode( ':', $frame, 3 );
+					$pairs[] = ( $parts[0] ?? '' ) . ':' . ( $parts[2] ?? '' );
+				}
+				$unknown  = array_values( array_diff( $pairs, $allowed_dispatch ) );
+				$entry    = $call['phase'] . ':' . ( $call['tool'] ?? '-' ) . ' origin=' . $call['origin_frame'] . '@' . $call['origin_file'] . ' plugin=' . implode( '|', $call['plugin_frames'] );
+				$stacks[] = $entry;
+				$allowed  = 'tools' === $call['phase']
+					&& 'xnetvn/get-post' === $call['tool']
+					&& 'wp_safe_remote_get' === $call['origin_frame']
+					&& true === $call['origin_from_core']
+					&& in_array( 'src/Abilities/RestBackedAbility.php:rest_do_request', $pairs, true )
+					&& array() === $unknown;
+				if ( $allowed ) {
+					++$allowed_embed;
+				} else {
+					$unexpected[] = $entry;
 				}
 			}
 			self::assertSame(
 				0,
-				$plugin_any,
+				$plugin_origin,
 				sprintf(
-					'HTTP calls with plugin production code in the stack must be 0 (plugin_any=%d plugin_origin=%d total=%d offenders=%s stacks=%s).',
-					$plugin_any,
+					'HTTP calls initiated by plugin production code must be 0 (plugin_origin=%d plugin_any=%d total=%d stacks=%s).',
 					$plugin_origin,
+					$plugin_any,
 					count( $this->http_calls ),
-					implode( ',', array_unique( $offenders ) ),
 					implode( ';', $stacks )
 				)
 			);
-			self::assertSame( 0, $plugin_origin, 'HTTP calls started by plugin production code must be 0.' );
+			self::assertSame(
+				array(),
+				$unexpected,
+				sprintf(
+					'Only the WordPress core oEmbed call in the get-post embed case may contain plugin code in the stack (plugin_any=%d allowed_embed=%d total=%d unexpected=%s stacks=%s).',
+					$plugin_any,
+					$allowed_embed,
+					count( $this->http_calls ),
+					implode( ';', $unexpected ),
+					implode( ';', $stacks )
+				)
+			);
 		} finally {
 			remove_filter( 'pre_http_request', $counter, 10 );
 			if ( null !== $request_scope ) {
