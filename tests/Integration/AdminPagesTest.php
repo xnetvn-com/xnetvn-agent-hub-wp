@@ -409,9 +409,10 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		self::assertStringContainsString( '<label for="xnetvn-tool-toolset">', $html );
 		self::assertStringContainsString( 'id="xnetvn-tool-toolset"', $html );
 		self::assertStringContainsString( '<label for="xnetvn-tool-tier">', $html );
-		foreach ( array( 'all', 'read', 'write', 'destructive', 'admin' ) as $tier ) {
+		foreach ( array( 'all', 'read', 'write', 'destructive' ) as $tier ) {
 			self::assertStringContainsString( 'value="' . $tier . '"', $html, "tier option {$tier}" );
 		}
+		self::assertStringNotContainsString( 'value="admin"', $html, 'the removed admin tier option is absent' );
 		self::assertStringContainsString( 'data-clear', $html );
 		self::assertStringContainsString( 'type="button"', $html );
 		self::assertStringContainsString( 'Clear filters', $html );

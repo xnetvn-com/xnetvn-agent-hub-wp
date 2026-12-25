@@ -25,6 +25,7 @@ use XNetVN\AgentHubWP\Domain\RiskTier;
 use XNetVN\AgentHubWP\Domain\Scope;
 use XNetVN\AgentHubWP\Http\RequestScope;
 use XNetVN\AgentHubWP\Mcp\ServerGateway;
+use XNetVN\AgentHubWP\Policy\HardDeny;
 use XNetVN\AgentHubWP\Policy\Policy;
 use XNetVN\AgentHubWP\Policy\SafeMcpEnvelope;
 use XNetVN\AgentHubWP\Tests\Support\MemorySettings;
@@ -160,21 +161,8 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 		self::assertSame( $allowlist, $catalog );
 		foreach ( self::REMOVED_NAMES as $removed ) {
 			self::assertFalse( wp_has_ability( $removed ), $removed . ' must be absent from the WordPress ability registry.' );
-			self::assertContains( $removed, $this->removed_local_names(), $removed );
+			self::assertTrue( HardDeny::forbidden( $removed ), $removed . ' must be permanently forbidden.' );
 		}
-	}
-
-	/**
-	 * The eleven removed local names.
-	 *
-	 * @return array<string>
-	 */
-	private function removed_local_names(): array {
-		$names = array();
-		foreach ( self::REMOVED_NAMES as $name ) {
-			$names[] = substr( $name, strlen( 'xnetvn/' ) );
-		}
-		return $names;
 	}
 
 	/** The envelope is deny-only: no seam widens it and no extension hook can grant access. */

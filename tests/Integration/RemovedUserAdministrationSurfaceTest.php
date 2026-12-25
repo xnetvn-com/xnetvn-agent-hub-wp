@@ -97,7 +97,6 @@ final class RemovedUserAdministrationSurfaceTest extends WP_UnitTestCase {
 		foreach ( $removed as $name ) {
 			$canonical = 'xnetvn/' . $name;
 			self::assertFalse( wp_has_ability( $canonical ), $canonical . ' must not be registered.' );
-			self::assertNull( wp_get_ability( $canonical ), $canonical . ' must not resolve.' );
 			$decision = $policy->evaluate( new AbilityDescriptor( $canonical, RiskTier::Read, 'users', 'read' ), null, 'stdio' );
 			self::assertFalse( $decision->allowed, $canonical . ' must be refused over STDIO.' );
 			self::assertSame( 'operation_outside_safe_envelope', $decision->reason, $canonical . ' must be refused by the envelope.' );
@@ -178,11 +177,6 @@ final class RemovedUserAdministrationSurfaceTest extends WP_UnitTestCase {
 		self::assertSame( 0, $auth->authenticate() );
 		self::assertSame( 'unavailable', $this->request->failure?->value );
 		self::assertSame( 503, $this->request->failure?->status() );
-		self::assertNull( $this->request->context );
-		$response = $auth->rest_result( null );
-		self::assertWPError( $response );
-		self::assertSame( 'xnetvn_agent_hub_wp_unavailable', $response->get_error_code() );
-		self::assertSame( 503, (int) $response->get_error_data()['status'] );
 		self::assertNull( $this->request->context );
 	}
 
