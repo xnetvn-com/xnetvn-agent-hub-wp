@@ -14,6 +14,7 @@ use XNetVN\AgentHubWP\Abilities\DefinitionFactory;
 use XNetVN\AgentHubWP\Abilities\OutputPipeline;
 use XNetVN\AgentHubWP\Abilities\Registry;
 use XNetVN\AgentHubWP\Abilities\Packs\System\SystemPack;
+use XNetVN\AgentHubWP\Abilities\Packs\Users\UsersPack;
 use XNetVN\AgentHubWP\Domain\ApiKey;
 use XNetVN\AgentHubWP\Domain\AuthContext;
 use XNetVN\AgentHubWP\Domain\KeyId;
@@ -39,6 +40,9 @@ final class SystemPackTest extends WP_UnitTestCase {
 			self::assertFalse( $definition->input_schema()['additionalProperties'] );
 			self::assertFalse( $definition->output_schema()['additionalProperties'] );
 			self::assertTrue( $validator->validate( json_decode( wp_json_encode( $definition->example() ) ), json_decode( wp_json_encode( $definition->output_schema() ) ) )->isValid(), $definition->descriptor()->name );
+			$registry->add( $definition );
+		}
+		foreach ( ( new UsersPack( new DefinitionFactory() ) )->definitions() as $definition ) {
 			$registry->add( $definition );
 		}
 		$owner = self::factory()->user->create( array( 'role' => 'editor' ) );
@@ -69,10 +73,12 @@ final class SystemPackTest extends WP_UnitTestCase {
 				)
 			)
 		);
-		// A tool outside the envelope or the scope answers exactly like a name that does not exist.
+		self::assertNull( $registry->get( 'xnetvn/does-not-exist' ) );
+		// A registered tool outside the envelope or the scope answers exactly like a name that does not exist.
 		foreach ( array( 'get-ability-info', 'execute-ability' ) as $wrapper ) {
 			$errors = array();
-			foreach ( array( 'xnetvn/does-not-exist', 'xnetvn/create-user', 'xnetvn/set-user-status', 'xnetvn/create-post' ) as $hidden ) {
+			foreach ( array( 'xnetvn/does-not-exist', 'xnetvn/create-user', 'xnetvn/set-user-status', 'xnetvn/update-my-profile' ) as $hidden ) {
+				self::assertSame( 'xnetvn/does-not-exist' !== $hidden, null !== $registry->get( $hidden ), 'Hidden tools must be registered: ' . $hidden );
 				$arguments = 'execute-ability' === $wrapper ? array(
 					'name'      => $hidden,
 					'arguments' => array( 'user_id' => 9 ),

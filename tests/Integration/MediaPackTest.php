@@ -84,6 +84,8 @@ final class MediaPackTest extends WP_UnitTestCase {
 		$this->settings->update( array( 'media_remote_fetch_enabled' => true ) );
 		$count  = static fn(): int => (int) array_sum( (array) wp_count_attachments() );
 		$before = $count();
+		$files  = static fn(): array => glob( wp_upload_dir()['path'] . '/pixel*' );
+		$stored = $files();
 		try {
 			self::assertFalse( is_upload_space_available() );
 			$broken = $this->call( 'upload-media-from-data', array_merge( $this->fixture(), array( 'data_base64' => '!!!' ) ) );
@@ -98,6 +100,7 @@ final class MediaPackTest extends WP_UnitTestCase {
 				self::assertSame( 'xnetvn_agent_hub_wp_quota_exceeded', $result->get_error_code() );
 			}
 			self::assertSame( $before, $count(), 'A refused upload leaves no attachment.' );
+			self::assertSame( $stored, $files(), 'A refused upload leaves no file.' );
 		} finally {
 			remove_filter( 'site_option_upload_space_check_disabled', '__return_false' );
 			remove_filter( 'pre_get_space_used', $used );

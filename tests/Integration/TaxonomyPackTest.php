@@ -174,7 +174,19 @@ final class TaxonomyPackTest extends WP_UnitTestCase {
 				)
 			);
 			self::assertIsArray( $created, is_wp_error( $created ) ? $created->get_error_message() : '' );
-			$id = (int) $created['id'];
+			$id   = (int) $created['id'];
+			$name = 'Hidden metadata ' . wp_rand();
+			$new  = $this->call(
+				'create-term',
+				array(
+					'taxonomy' => 'category',
+					'name'     => $name,
+					'meta'     => array( $hidden => 'submitted' ),
+				)
+			);
+			self::assertWPError( $new );
+			self::assertSame( 'xnetvn_agent_hub_wp_invalid_params', $new->get_error_code() );
+			self::assertNull( term_exists( $name, 'category' ), 'A refused create stores no term.' );
 			update_term_meta( $id, $hidden, 'CANARY' );
 			$refused = $this->call(
 				'update-term',

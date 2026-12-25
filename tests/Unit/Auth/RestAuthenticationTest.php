@@ -10,8 +10,11 @@ declare(strict_types=1);
 namespace XNetVN\AgentHubWP\Tests\Unit\Auth;
 
 use Brain\Monkey;
+use Brain\Monkey\Actions;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
+use XNetVN\AgentHubWP\Abilities\OutputPipeline;
+use XNetVN\AgentHubWP\Abilities\Registry;
 use XNetVN\AgentHubWP\Auth\Authenticator;
 use XNetVN\AgentHubWP\Auth\Capabilities;
 use XNetVN\AgentHubWP\Auth\FailureReason;
@@ -29,7 +32,9 @@ use XNetVN\AgentHubWP\Domain\Scope;
 use XNetVN\AgentHubWP\Http\RequestScope;
 use XNetVN\AgentHubWP\Http\RouteMatcher;
 use XNetVN\AgentHubWP\Http\TransportGuard;
+use XNetVN\AgentHubWP\Mcp\ServerGateway;
 use XNetVN\AgentHubWP\Persistence\StorageException;
+use XNetVN\AgentHubWP\Policy\Policy;
 use XNetVN\AgentHubWP\Tests\Support\FrozenClock;
 use XNetVN\AgentHubWP\Tests\Support\MemorySettings;
 
@@ -270,15 +275,82 @@ final class RestAuthenticationTest extends TestCase {
 		self::assertNull( $this->request->context );
 		self::assertSame( 0, $this->current_user );
 	}
-	/** A hook that fails after the credential is verified never becomes a success. */
-	public function test_hook_failure_after_verification_is_not_a_success(): void {
-		$this->keys->method( 'touch_last_used' )->willThrowException( new \RuntimeException( 'hook canary' ) );
+	/** A storage failure while the last use is recorded, before the identity is bound, is not a success. */
+	public function test_last_use_storage_failure_is_not_a_success(): void {
+		$this->keys->method( 'touch_last_used' )->willThrowException( new \RuntimeException( 'storage canary' ) );
 		$result = $this->auth->rest_result( null );
 		self::assertInstanceOf( \WP_Error::class, $result );
 		self::assertSame( 503, $result->data['status'] );
 		self::assertStringNotContainsString( 'canary', $result->message );
 		self::assertNull( $this->request->context );
 		self::assertSame( 0, $this->current_user );
+	}
+	/** A listener that throws after the identity is bound clears that identity and is not a success. */
+	public function test_throwing_authenticated_action_clears_the_bound_identity(): void {
+		$bound = null;
+		Actions\expectDone( 'xnetvn_agent_hub_wp_key_authenticated' )->once()->whenHappen(
+			function () use ( &$bound ): void {
+				$bound = $this->request->context?->user_id;
+				throw new \RuntimeException( 'hook canary' );
+			}
+		);
+		$result = $this->auth->rest_result( null );
+		self::assertSame( 7, $bound, 'The listener runs after the identity is bound.' );
+		self::assertInstanceOf( \WP_Error::class, $result );
+		self::assertSame( 503, $result->data['status'] );
+		self::assertStringNotContainsString( 'canary', $result->message );
+		self::assertNull( $this->request->context );
+		self::assertSame( 0, $this->current_user );
+	}
+	/** A failed attempt stays failed within its request and does not reach the next one. */
+	public function test_failure_is_kept_until_the_request_is_reset(): void {
+		$token                         = $_SERVER['HTTP_AUTHORIZATION'];
+		$_SERVER['HTTP_AUTHORIZATION'] = 'Bearer xnv_abcdefghijkl_' . str_repeat( 'B', 43 );
+		self::assertInstanceOf( \WP_Error::class, $this->auth->rest_result( null ) );
+		$_SERVER['HTTP_AUTHORIZATION'] = $token;
+		self::assertInstanceOf( \WP_Error::class, $this->auth->rest_result( null ) );
+		self::assertSame( 0, $this->current_user );
+		$this->request->reset();
+		self::assertTrue( $this->auth->rest_result( null ) );
+		self::assertSame( 7, $this->current_user );
+	}
+	/** The transport opens only for an identity that the real authenticator bound, never for a cookie alone. */
+	public function test_transport_opens_only_for_the_authenticated_key(): void {
+		define( 'XNETVN_AGENT_HUB_WP_VERSION', '1.0.0' );
+		Functions\when( 'did_action' )->justReturn( 0 );
+		Functions\when( 'get_current_user_id' )->alias( fn(): int => $this->current_user );
+		$adapter  = new class() {
+			/** Permission callback of the transport.
+			 *
+			 * @var \Closure|null
+			 */
+			public ?\Closure $permission = null;
+
+			/**
+			 * Capture the create_server call.
+			 *
+			 * @param mixed ...$args Arguments.
+			 * @return object
+			 */
+			public function create_server( mixed ...$args ): object {
+				$this->permission = $args[12];
+				return new \stdClass();
+			}
+		};
+		$registry = new Registry( new Policy( $this->settings ), $this->request, new OutputPipeline( $this->settings ) );
+		( new ServerGateway( $registry, $this->request, $this->settings, static fn(): string => '0.7.0' ) )->create( $adapter );
+		self::assertInstanceOf( \Closure::class, $adapter->permission );
+		self::assertTrue( $this->auth->rest_result( null ) );
+		self::assertTrue( ( $adapter->permission )() );
+
+		$this->request->reset();
+		unset( $_SERVER['HTTP_AUTHORIZATION'] );
+		$this->current_user = 7;
+		$refused            = $this->auth->rest_result( null );
+		self::assertInstanceOf( \WP_Error::class, $refused );
+		self::assertSame( 'xnetvn_agent_hub_wp_authentication_required', $refused->get_error_code() );
+		$this->current_user = 7;
+		self::assertFalse( ( $adapter->permission )(), 'A cookie identity without a key never opens the transport.' );
 	}
 	/** A exhausted key budget returns429 with the measured retry delay available. */
 	public function test_key_budget_denies_verified_credentials(): void {

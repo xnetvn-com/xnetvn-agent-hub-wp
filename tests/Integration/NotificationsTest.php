@@ -184,12 +184,14 @@ final class NotificationsTest extends WP_UnitTestCase {
 		$marker        = 'xnetvn_agent_hub_wp_notice_expiry_' . $key->key_id->value . '_' . $expiry;
 		$notifications = new Notifications( $this->keys, new MemorySettings(), $this->clock );
 		$reject        = static fn(): bool => false;
+		$announced     = did_action( 'xnetvn_agent_hub_wp_notification_unavailable' );
 		remove_filter( 'pre_wp_mail', '__return_true', PHP_INT_MAX );
 		add_filter( 'pre_wp_mail', $reject, PHP_INT_MAX );
 		try {
 			$notifications->expiring();
 			self::assertNotFalse( get_option( $marker ) );
 			$notifications->flush();
+			self::assertSame( $announced + 1, did_action( 'xnetvn_agent_hub_wp_notification_unavailable' ) );
 			self::assertFalse( get_option( $marker ) );
 			self::assertCount( 1, $this->messages );
 		} finally {

@@ -339,6 +339,17 @@ KEY blog_active (blog_id,revoked_at,expires_at)
 		self::assertTrue( $this->keys->touch_last_used( $key->id, '203.0.113.2', 'test' ) );
 	}
 
+	/** Stored peer metadata is bounded by characters and an invalid address is not stored. */
+	public function test_last_use_metadata_is_bounded_by_characters(): void {
+		global $wpdb;
+		$user = self::factory()->user->create();
+		$key  = $this->keys->insert( new KeyId( 'abcdefghijkl' ), $user, 'Fixture', new Scope( RiskTier::Read ), str_repeat( 'a', 64 ), 1 );
+		self::assertTrue( $this->keys->touch_last_used( $key->id, 'not-an-ip', str_repeat( 'ệ', 600 ) ) );
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT last_used_ip, last_used_ua FROM %i WHERE id = %d', $wpdb->prefix . 'xnetvn_agent_hub_wp_keys', $key->id ), ARRAY_A );
+		self::assertNull( $row['last_used_ip'] );
+		self::assertSame( str_repeat( 'ệ', 255 ), $row['last_used_ua'] );
+	}
+
 	/** Duplicate lookup identifiers do not replace an existing credential. */
 	public function test_identifier_is_unique(): void {
 		$user = self::factory()->user->create();

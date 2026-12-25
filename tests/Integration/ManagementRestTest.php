@@ -126,11 +126,14 @@ final class ManagementRestTest extends WP_UnitTestCase {
 			self::assertSame( 400, rest_do_request( $request )->get_status(), 'POST ' . $raw );
 			self::assertSame( $before, $this->call( 'GET', '/keys' )->get_data(), 'POST ' . $raw );
 		}
-		foreach ( array( '[{"name":"Changed"}]', '{', 'null' ) as $raw ) {
+		foreach ( array( '[{"name":"Changed"}]', '[{}]', '', 'null', '{' ) as $raw ) {
 			$request = $this->request( 'PATCH', '/keys/' . $id );
 			$request->set_header( 'content-type', 'application/json' );
 			$request->set_body( $raw );
-			self::assertSame( 400, rest_do_request( $request )->get_status(), 'PATCH ' . $raw );
+			$refused = rest_do_request( $request );
+			self::assertSame( 400, $refused->get_status(), 'PATCH ' . $raw );
+			// PATCH has no required field, so only the body check of the controller can refuse these values.
+			self::assertSame( '{' === $raw ? 'rest_invalid_json' : 'xnetvn_agent_hub_wp_management_unavailable', $refused->get_data()['code'], 'PATCH ' . $raw );
 			self::assertSame( $before, $this->call( 'GET', '/keys' )->get_data(), 'PATCH ' . $raw );
 		}
 	}
