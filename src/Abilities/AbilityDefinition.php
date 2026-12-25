@@ -63,7 +63,7 @@ final readonly class AbilityDefinition implements AbilitySpec {
 		if ( ! isset( $data['handler'] ) || ! is_callable( $data['handler'] ) ) {
 			throw new \InvalidArgumentException( 'Missing logical handler.' );
 		}
-		if ( HardDeny::forbidden( $data['name'] ) || ( RiskTier::Admin === $data['tier'] && ! HardDeny::reviewed_admin( $data['name'] ) ) ) {
+		if ( HardDeny::forbidden( $data['name'] ) ) {
 			throw new \InvalidArgumentException( 'Unreviewed or permanently excluded ability operation.' );
 		}
 		$this->policy  = new AbilityDescriptor( $data['name'], $data['tier'], $data['toolset'], $data['visibilityCap'] );

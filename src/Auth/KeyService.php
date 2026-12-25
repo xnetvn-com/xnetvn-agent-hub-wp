@@ -262,9 +262,8 @@ final class KeyService {
 			RiskTier::Read => Capabilities::USE,
 			RiskTier::Write => 'edit_posts',
 			RiskTier::Destructive => 'delete_posts',
-			RiskTier::Admin => Capabilities::MANAGE,
 		};
-		if ( ! $tier->atMost( $ceiling ) || ! user_can( $user_id, $cap ) || ( RiskTier::Admin === $tier && true !== $this->settings->get( 'allow_admin_tier' ) ) ) {
+		if ( ! $tier->atMost( $ceiling ) || ! user_can( $user_id, $cap ) ) {
 			return $this->error( 'forbidden', 403 );
 		}
 		$lists = array();

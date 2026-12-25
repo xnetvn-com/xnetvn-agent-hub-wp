@@ -842,7 +842,7 @@ function xnetvn_agent_hub_wp_catalog_role_catalog(): array {
 	$registry->add_pack( new MediaPack( new DefinitionFactory(), $settings ) );
 	$registry->add_pack( new CommentsPack( new DefinitionFactory() ) );
 	$registry->add_pack( new TaxonomyPack( new DefinitionFactory() ) );
-	$registry->add_pack( new UsersPack( new DefinitionFactory(), new SlidingWindowLimiter( new WpBucketStore( $wpdb ), new SystemClock() ) ) );
+	$registry->add_pack( new UsersPack( new DefinitionFactory() ) );
 	$registry->add_pack( new SystemPack( new DefinitionFactory(), $registry, $request, new SchemaBuilder() ) );
 	wp_get_ability_categories();
 	wp_get_abilities();

@@ -205,7 +205,7 @@ final class SettingsController extends ManagementController {
 			} elseif ( 'tier_ceiling' === $name ) {
 				$args[ $name ] = array(
 					'type' => 'string',
-					'enum' => array( 'read', 'write', 'destructive', 'admin' ),
+					'enum' => array( 'read', 'write', 'destructive' ),
 				);
 			} else {
 				$args[ $name ] = array(

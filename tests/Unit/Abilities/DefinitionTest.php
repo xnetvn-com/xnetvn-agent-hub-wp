@@ -46,11 +46,11 @@ final class DefinitionTest extends TestCase {
 		( new DefinitionFactory() )->create( $data );
 	}
 
-	/** Admin risk must be part of the explicitly reviewed administrator roster. */
-	public function test_unreviewed_admin_definition_is_excluded(): void {
+	/** A removed user administration name is permanently excluded. */
+	public function test_removed_user_administration_definition_is_excluded(): void {
 		$data                = $this->data();
-		$data['name']        = 'xnetvn/unreviewed-admin-operation';
-		$data['tier']        = RiskTier::Admin;
+		$data['name']        = 'xnetvn/set-user-status';
+		$data['tier']        = RiskTier::Destructive;
 		$data['annotations'] = array(
 			'readonly'    => false,
 			'destructive' => true,

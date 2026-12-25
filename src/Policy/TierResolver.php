@@ -13,7 +13,7 @@ use Closure;
 use XNetVN\AgentHubWP\Domain\AbilityDescriptor;
 use XNetVN\AgentHubWP\Domain\RiskTier;
 
-/** The private descriptor map wins; undeclared external abilities never imply admin. */
+/** The private descriptor map wins; invalid extension answers fail closed to destructive. */
 final class TierResolver {
 	/** Tier extension.
 	 *
@@ -47,8 +47,13 @@ final class TierResolver {
 			$tier    = self::from_annotations( isset( $meta['annotations'] ) && is_array( $meta['annotations'] ) ? $meta['annotations'] : null );
 		}
 		$changed = ( $this->extension )( $tier, $name );
-		$changed = is_string( $changed ) ? RiskTier::tryFrom( $changed ) : $changed;
-		return $changed instanceof RiskTier && $tier->atMost( $changed ) ? $changed : $tier;
+		if ( is_string( $changed ) ) {
+			$changed = RiskTier::tryFrom( $changed );
+		}
+		if ( ! $changed instanceof RiskTier ) {
+			return RiskTier::Destructive;
+		}
+		return $tier->atMost( $changed ) ? $changed : $tier;
 	}
 	/**
 	 * Infer only read/write/destructive from explicit boolean annotations.

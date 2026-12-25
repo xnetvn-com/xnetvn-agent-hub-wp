@@ -81,6 +81,51 @@ check_exists() {
   fi
 }
 
+check_inv_009() {
+  local srcdir="$root/src"
+  local description="src/ calls no removed user, role, plugin, theme or metadata writer and no forbidden route"
+  local violation=""
+  local line
+  local routes
+  if [ ! -d "$srcdir" ]; then
+    report_pass INV-009 "$description"
+    return
+  fi
+  violation="$(grep -REn --include='*.php' '\b(wp_insert_user|wp_create_user|wp_update_user|wp_delete_user|wpmu_create_user|wpmu_delete_user|add_user_to_blog|remove_user_from_blog|wp_set_password|reset_password|retrieve_password|wp_new_user_notification|grant_super_admin|revoke_super_admin|add_role|remove_role|set_role|add_cap|remove_cap|remove_all_caps|activate_plugin|deactivate_plugins|delete_plugins|switch_theme|delete_theme)[[:space:]]*\(' "$srcdir" 2>/dev/null | head -n 1 || true)"
+  if [ -z "$violation" ]; then
+    violation="$(grep -REn --include='*.php' '\b(WP_Session_Tokens|WP_Application_Passwords|[A-Za-z0-9_]+_Upgrader)\b' "$srcdir" 2>/dev/null | head -n 1 || true)"
+  fi
+  if [ -z "$violation" ]; then
+    violation="$(grep -REn --include='*.php' '\b(add_user_meta|update_user_meta|delete_user_meta)[[:space:]]*\(' "$srcdir" 2>/dev/null | grep -v "xnetvn_agent_hub_wp_notifications" | head -n 1 || true)"
+  fi
+  if [ -z "$violation" ]; then
+    violation="$(grep -REn --include='*.php' '\b(update_user_option|delete_user_option)[[:space:]]*\(' "$srcdir" 2>/dev/null | head -n 1 || true)"
+  fi
+  if [ -z "$violation" ]; then
+    violation="$(grep -REn --include='*.php' "\b(add_metadata|update_metadata|delete_metadata)[[:space:]]*\([[:space:]]*['\"]user['\"]" "$srcdir" 2>/dev/null | head -n 1 || true)"
+  fi
+  if [ -z "$violation" ]; then
+    routes="$(grep -REn --include='*.php' '/wp/v2/(users|plugins|themes|settings)' "$srcdir" 2>/dev/null || true)"
+    while IFS= read -r line; do
+      if [ -z "$line" ]; then
+        continue
+      fi
+      if printf '%s\n' "$line" | grep -Eq "'GET'[[:space:]]*,[[:space:]]*'/wp/v2/users/me'|\"GET\"[[:space:]]*,[[:space:]]*\"/wp/v2/users/me\""; then
+        if ! printf '%s\n' "$line" | grep -Eq '/wp/v2/(users([^/]|$)|plugins|themes|settings)'; then
+          continue
+        fi
+      fi
+      violation="$line"
+      break
+    done <<< "$routes"
+  fi
+  if [ -n "$violation" ]; then
+    report_fail INV-009 "$description ($violation)"
+    return
+  fi
+  report_pass INV-009 "$description"
+}
+
 run_checks() {
   root="$1"
   failures=0
@@ -98,6 +143,7 @@ run_checks() {
     "security@xnetvn.net"
   check_exists INV-007 .gitleaks.toml "the Gitleaks secret-scanning configuration exists"
   check_exists INV-008 languages/xnetvn-agent-hub-wp.pot "the translation template exists"
+  check_inv_009
   if [ "$failures" -ne 0 ]; then
     return 1
   fi
@@ -135,6 +181,29 @@ Contact: security@xnetvn.net
 EOF
   printf 'title = "fixture"\n' > "$target/.gitleaks.toml"
   printf 'msgid ""\n' > "$target/languages/xnetvn-agent-hub-wp.pot"
+  mkdir -p "$target/src/Admin" "$target/src/Persistence" "$target/src/Auth" "$target/src/Abilities/Packs/Users"
+  cat > "$target/src/Admin/Pages.php" <<'EOF'
+<?php
+update_user_meta( $user_id, 'xnetvn_agent_hub_wp_notifications', isset( $_POST['xnetvn_agent_hub_wp_notifications'] ) ? '1' : '0' );
+EOF
+  cat > "$target/src/Persistence/WpPrivacyStore.php" <<'EOF'
+<?php
+$preference_removed = delete_user_meta( $user_id, 'xnetvn_agent_hub_wp_notifications' );
+EOF
+  cat > "$target/src/Auth/Authenticator.php" <<'EOF'
+<?php
+wp_set_current_user( $this->authenticate() );
+EOF
+  cat > "$target/src/Auth/DelegationEligibility.php" <<'EOF'
+<?php
+$capabilities = array( 'activate_plugins', 'delete_plugins', 'switch_themes' );
+if ( ! current_user_can( 'activate_plugins' ) ) { return; }
+$wp_roles = wp_roles();
+EOF
+  cat > "$target/src/Abilities/Packs/Users/UserOperations.php" <<'EOF'
+<?php
+$response = $this->rest->dispatch( 'GET', '/wp/v2/users/me', array( 'context' => 'edit' ) );
+EOF
 }
 
 copy_root() {
@@ -168,7 +237,7 @@ run_fixture() {
 
   fixtures_run=$((fixtures_run + 1))
 
-  for invariant in INV-001 INV-002 INV-003 INV-004 INV-005 INV-006 INV-007 INV-008; do
+  for invariant in INV-001 INV-002 INV-003 INV-004 INV-005 INV-006 INV-007 INV-008 INV-009; do
     if [ "$invariant" != "$expected_fail" ]; then
       expected_pass_ids="$expected_pass_ids$invariant "
     fi
@@ -200,8 +269,8 @@ run_fixture() {
       failures=$((failures + 1))
       return
     fi
-    if [ "$stdout_lines" -ne 8 ]; then
-      printf 'FAIL: self-test %s: expected eight PASS lines, got %s\n' \
+    if [ "$stdout_lines" -ne 9 ]; then
+      printf 'FAIL: self-test %s: expected nine PASS lines, got %s\n' \
         "$label" "$stdout_lines" >&2
       failures=$((failures + 1))
       return
@@ -218,8 +287,8 @@ run_fixture() {
       failures=$((failures + 1))
       return
     fi
-    if [ "$stdout_lines" -ne 7 ] || [ "$stderr_lines" -ne 1 ]; then
-      printf 'FAIL: self-test %s: expected seven PASS lines and one FAIL line\n' \
+    if [ "$stdout_lines" -ne 8 ] || [ "$stderr_lines" -ne 1 ]; then
+      printf 'FAIL: self-test %s: expected eight PASS lines and one FAIL line\n' \
         "$label" >&2
       failures=$((failures + 1))
       return
@@ -278,6 +347,26 @@ run_self_test() {
   copy_root "$positive" "$fixtures/inv-008"
   rm "$fixtures/inv-008/languages/xnetvn-agent-hub-wp.pot"
   run_fixture "INV-008 without the translation template" "$fixtures/inv-008" "INV-008"
+
+  add_bad_fixture() {
+    local name="$1"
+    local label="$2"
+    local source="$3"
+    copy_root "$positive" "$fixtures/$name"
+    printf '%s\n' "$source" > "$fixtures/$name/src/BadFixture.php"
+    run_fixture "$label" "$fixtures/$name" "INV-009"
+  }
+  add_bad_fixture "inv-009-users-route" "INV-009 rejects the users route" "<?php \$this->rest->dispatch( 'POST', '/wp/v2/users', array() );"
+  add_bad_fixture "inv-009-plugins-route" "INV-009 rejects the plugins route" "<?php \$this->rest->dispatch( 'GET', '/wp/v2/plugins', array() );"
+  add_bad_fixture "inv-009-themes-route" "INV-009 rejects the themes route" "<?php \$this->rest->dispatch( 'GET', '/wp/v2/themes', array() );"
+  add_bad_fixture "inv-009-settings-route" "INV-009 rejects the settings route" "<?php \$this->rest->dispatch( 'POST', '/wp/v2/settings', array() );"
+  add_bad_fixture "inv-009-me-post" "INV-009 rejects POST on the own profile route" "<?php \$this->rest->dispatch( 'POST', '/wp/v2/users/me', array() );"
+  add_bad_fixture "inv-009-user-fn" "INV-009 rejects a user writer call" "<?php wp_insert_user( array() );"
+  add_bad_fixture "inv-009-role-fn" "INV-009 rejects a role writer call" "<?php add_role( 'fixture', 'Fixture', array() );"
+  add_bad_fixture "inv-009-meta-fn" "INV-009 rejects a user meta writer call" "<?php update_user_meta( \$id, 'fixture_key', 'value' );"
+  add_bad_fixture "inv-009-option-fn" "INV-009 rejects a user option writer call" "<?php update_user_option( \$id, 'fixture', 'value' );"
+  add_bad_fixture "inv-009-plugin-fn" "INV-009 rejects a plugin writer call" "<?php activate_plugin( 'fixture/fixture.php' );"
+  add_bad_fixture "inv-009-theme-fn" "INV-009 rejects a theme writer call" "<?php switch_theme( 'fixture' );"
 
   if [ "$failures" -ne 0 ]; then
     return 1

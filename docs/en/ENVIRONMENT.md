@@ -27,7 +27,6 @@ Stored as a non-autoloaded WordPress option array with these fields:
 | `enabled` | `bool` | `true` |
 | `allowed_roles_override` | `null or array` | `null` |
 | `tier_ceiling` | `string` | `"destructive"` |
-| `allow_admin_tier` | `bool` | `false` |
 | `max_keys_per_user` | `int` | `10` |
 | `max_key_lifetime_days` | `int` | `365` |
 | `allowed_origins` | `array` | `[]` |
@@ -40,7 +39,6 @@ Stored as a non-autoloaded WordPress option array with these fields:
 | `output_max_bytes` | `int` | `262144` |
 | `audit_retention_days` | `int` | `90` |
 | `anonymize_ip` | `bool` | `false` |
-| `exposed_third_party_abilities` | `array` | `[]` |
 | `disable_adapter_default_server` | `bool` | `false` |
 | `notify_key_created` | `bool` | `true` |
 | `notify_key_revoked` | `bool` | `true` |
@@ -78,6 +76,6 @@ The non-autoloaded WordPress option stores a PHP array, not a separate JSON docu
 
 ### 3.3 Production Environment (Production)
 - HTTPS/TLS with a valid certificate is mandatory.
-- Keep the maximum site ceiling at `destructive` (do not enable `admin` unless truly necessary and closely monitored).
+- Keep the maximum site ceiling at `destructive` and lower it when a key does not need permanent deletion.
 - Configure Proxy/CDN IP ranges accurately to protect against IP Spoofing.
 - Ensure the MySQL database uses InnoDB and scheduled backups are configured for `wp_xnetvn_agent_hub_wp_keys` and the Pepper option.

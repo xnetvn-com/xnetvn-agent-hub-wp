@@ -15,7 +15,7 @@
 	};
 	const clear = element => { while (element.firstChild) element.removeChild(element.firstChild); };
 	const date = value => value ? new Date(value).toLocaleString() : __('Never', 'xnetvn-agent-hub-wp');
-	const highRisk = tier => tier === 'destructive' || tier === 'admin';
+	const highRisk = tier => tier === 'destructive';
 	const values = element => element.value.split(/[\r\n,]+/).map(value => value.trim()).filter(Boolean);
 	const isSessionError = error => {
 		if (!error || typeof error !== 'object') return false;
@@ -840,7 +840,6 @@
 				read: __('Read: view permitted data', 'xnetvn-agent-hub-wp'),
 				write: __('Write: create or change content', 'xnetvn-agent-hub-wp'),
 				destructive: __('Destructive: permanently delete permitted data', 'xnetvn-agent-hub-wp'),
-				admin: __('Admin: install software or manage site operations', 'xnetvn-agent-hub-wp'),
 			};
 			let catalog = [];
 			/**

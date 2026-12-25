@@ -46,7 +46,7 @@ final class UsersPackTest extends WP_UnitTestCase {
 		}
 		wp_set_current_user( $admin );
 		$this->settings = new WpSiteSettings();
-		foreach ( ( new UsersPack( new DefinitionFactory(), null ) )->definitions() as $tool ) {
+		foreach ( ( new UsersPack( new DefinitionFactory() ) )->definitions() as $tool ) {
 			$this->tools[ $tool->descriptor()->name ] = $tool;
 		}
 	}
@@ -70,7 +70,7 @@ final class UsersPackTest extends WP_UnitTestCase {
 	/** Twelve strict contracts. */
 	public function test_contract(): void {
 		self::assertCount( 12, $this->tools );
-		\XNetVN\AgentHubWP\Tests\Contract\PackContractTestCase::assert_pack_contract( new UsersPack( new DefinitionFactory(), null ) );
+		\XNetVN\AgentHubWP\Tests\Contract\PackContractTestCase::assert_pack_contract( new UsersPack( new DefinitionFactory() ) );
 	}
 
 	/** Default list hides sensitive fields. */

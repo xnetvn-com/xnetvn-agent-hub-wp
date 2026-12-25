@@ -25,7 +25,7 @@ use XNetVN\AgentHubWP\Tests\Support\MemorySettings;
 /** Every independent policy term must succeed; filters may only deny more. */
 final class PolicyTest extends TestCase {
 	/**
-	 * Check all64 ability/key/site tier combinations.
+	 * Check all 27 ability/key/site tier combinations.
 	 *
 	 * @dataProvider tiers
 	 * @param RiskTier $ability_tier Ability risk.
@@ -35,12 +35,7 @@ final class PolicyTest extends TestCase {
 	 */
 	public function test_tier_intersection( RiskTier $ability_tier, RiskTier $key_tier, RiskTier $site_tier, bool $expected ): void {
 		$policy  = new Policy(
-			new MemorySettings(
-				array(
-					'tier_ceiling'     => $site_tier->value,
-					'allow_admin_tier' => true,
-				)
-			),
+			new MemorySettings( array( 'tier_ceiling' => $site_tier->value ) ),
 			static fn(): bool => true,
 			static fn( Decision $decision ): Decision => $decision
 		);
@@ -53,7 +48,7 @@ final class PolicyTest extends TestCase {
 	 * @return array<array{RiskTier,RiskTier,RiskTier,bool}>
 	 */
 	public function tiers(): array {
-		$values = array( RiskTier::Read, RiskTier::Write, RiskTier::Destructive, RiskTier::Admin );
+		$values = array( RiskTier::Read, RiskTier::Write, RiskTier::Destructive );
 		$cases  = array();
 		foreach ( $values as $i => $ability ) {
 			foreach ( $values as $j => $key ) {
@@ -83,8 +78,8 @@ final class PolicyTest extends TestCase {
 		self::assertFalse( $policy->evaluate( $ability, $this->context( new Scope( RiskTier::Read, array( 'content' ), array(), array( 'xnetvn/get-post' ) ) ), 'http' )->allowed );
 		self::assertFalse( ( new Policy( new MemorySettings(), static fn(): bool => false, $identity ) )->evaluate( $ability, $this->context( new Scope( RiskTier::Read, array( 'content' ) ) ), 'http' )->allowed );
 		self::assertFalse( ( new Policy( new MemorySettings( array( 'enabled' => false ) ), $pass, $identity ) )->evaluate( $ability, null, 'stdio' )->allowed );
-		$admin = new AbilityDescriptor( 'xnetvn/update-post', RiskTier::Admin, 'content', 'manage_options' );
-		self::assertFalse( ( new Policy( new MemorySettings( array( 'tier_ceiling' => 'admin' ) ), $pass, $identity ) )->evaluate( $admin, $this->context( new Scope( RiskTier::Admin, array( 'content' ) ) ), 'http' )->allowed );
+		$destructive = new AbilityDescriptor( 'xnetvn/delete-post', RiskTier::Destructive, 'content', 'delete_posts' );
+		self::assertFalse( ( new Policy( new MemorySettings( array( 'tier_ceiling' => 'write' ) ), $pass, $identity ) )->evaluate( $destructive, $this->context( new Scope( RiskTier::Destructive, array( 'content' ) ) ), 'http' )->allowed );
 		$denied = new Policy( new MemorySettings(), $pass, static fn(): Decision => Decision::deny( 'extension_denied' ) );
 		self::assertSame( 'extension_denied', $denied->evaluate( $ability, $this->context( new Scope( RiskTier::Read, array( 'content' ) ) ), 'http' )->reason );
 	}
@@ -92,11 +87,11 @@ final class PolicyTest extends TestCase {
 	public function test_safe_envelope_truth_table(): void {
 		$envelope = new SafeMcpEnvelope();
 
-		foreach ( array( 'xnetvn/get-post', 'xnetvn/discover-abilities', 'xnetvn/get-my-profile', 'xnetvn/update-my-profile' ) as $name ) {
+		foreach ( array( 'xnetvn/get-post', 'xnetvn/discover-abilities', 'xnetvn/get-my-profile' ) as $name ) {
 			self::assertTrue( $envelope->evaluate( $name )->allowed, $name );
 		}
 
-		foreach ( array( 'xnetvn/set-user-status', 'xnetvn/create-user', 'xnetvn/list-users', 'xnetvn/fixture-read', 'other/get-data', 'xnetvn/list-content-authors' ) as $name ) {
+		foreach ( array( 'xnetvn/set-user-status', 'xnetvn/create-user', 'xnetvn/update-my-profile', 'xnetvn/list-users', 'xnetvn/fixture-read', 'other/get-data', 'xnetvn/list-content-authors' ) as $name ) {
 			$decision = $envelope->evaluate( $name );
 			self::assertFalse( $decision->allowed, $name );
 			self::assertSame( 'operation_outside_safe_envelope', $decision->reason, $name );
@@ -106,25 +101,20 @@ final class PolicyTest extends TestCase {
 	/** Envelope refusal precedes every configurable policy term. */
 	public function test_safe_envelope_denies_before_policy_terms(): void {
 		$policy  = new Policy(
-			new MemorySettings(
-				array(
-					'tier_ceiling'     => 'admin',
-					'allow_admin_tier' => true,
-				)
-			),
+			new MemorySettings( array( 'tier_ceiling' => 'destructive' ) ),
 			static fn(): bool => true,
 			static fn(): Decision => Decision::permit()
 		);
 		$ability = new AbilityDescriptor( 'xnetvn/create-user', RiskTier::Read, 'users', 'read' );
-		$context = $this->context( new Scope( RiskTier::Admin, array( 'users' ) ) );
+		$context = $this->context( new Scope( RiskTier::Read, array( 'users' ) ) );
 		$denied  = $policy->evaluate( $ability, $context, 'http' );
 		self::assertFalse( $denied->allowed );
 		self::assertSame( 'operation_outside_safe_envelope', $denied->reason );
 
 		$reviewed = new AbilityDescriptor( 'xnetvn/get-post', RiskTier::Read, 'content', 'read' );
 		self::assertTrue( $policy->evaluate( $reviewed, $this->context( new Scope( RiskTier::Read, array( 'content' ) ) ), 'http' )->allowed );
-		$profile = new AbilityDescriptor( 'xnetvn/update-my-profile', RiskTier::Read, 'users', 'read' );
-		self::assertTrue( $policy->evaluate( $profile, $this->context( new Scope( RiskTier::Admin, array( 'users' ) ) ), 'http' )->allowed );
+		$profile = new AbilityDescriptor( 'xnetvn/get-my-profile', RiskTier::Read, 'users', 'read' );
+		self::assertTrue( $policy->evaluate( $profile, $this->context( new Scope( RiskTier::Read, array( 'users' ) ) ), 'http' )->allowed );
 	}
 
 	/** A boolean answer of an extension can deny a permitted tool and never widens the key scope. */
@@ -142,12 +132,14 @@ final class PolicyTest extends TestCase {
 		}
 	}
 
-	/** A third-party definition must be explicitly approved. */
-	public function test_third_party_requires_approval(): void {
-		$ability = new AbilityDescriptor( 'xnetvn/get-post', RiskTier::Read, 'content', 'read', true );
-		$context = $this->context( new Scope( RiskTier::Read, array( 'content' ) ) );
-		$policy  = new Policy( new MemorySettings(), static fn(): bool => true, static fn( Decision $decision ): Decision => $decision );
-		self::assertFalse( $policy->evaluate( $ability, $context, 'http' )->allowed );
+	/** An ability with a foreign prefix is refused by the envelope even when every other term allows it. */
+	public function test_foreign_prefix_is_refused_by_the_envelope(): void {
+		$ability  = new AbilityDescriptor( 'other/get-data', RiskTier::Read, 'content', 'read' );
+		$context  = $this->context( new Scope( RiskTier::Read, array( 'content' ) ) );
+		$policy   = new Policy( new MemorySettings(), static fn(): bool => true, static fn( Decision $decision ): Decision => $decision->allowed ? Decision::permit() : $decision );
+		$decision = $policy->evaluate( $ability, $context, 'http' );
+		self::assertFalse( $decision->allowed );
+		self::assertSame( 'operation_outside_safe_envelope', $decision->reason );
 	}
 	/**
 	 * Build a safe delegated actor.
