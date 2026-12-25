@@ -13,7 +13,7 @@ final class Schema {
 	/** Current forward-only schema version. */
 	public const VERSION = 4;
 	/**
-	 * Describe the three per-site tables.
+	 * Describe the two per-site tables.
 	 *
 	 * @param \wpdb $db Database connection.
 	 * @return array<string>
