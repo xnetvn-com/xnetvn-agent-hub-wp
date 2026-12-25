@@ -263,7 +263,7 @@ done
 
 Dừng ở phase đầu tiên bị lỗi. `main` tạo fixture mà các phase sau cần. Mỗi phase trước `finish` chỉ báo exit code ma trận của riêng nó; `finish` gộp các phase, dọn dẹp và đưa ra kết luận trong report và exit code. Khi không có biến này, runner làm tất cả trong một lượt (`all`).
 
-Benchmark (`infra/remote/run-benchmark.sh`) liệt kê 14 tool thật của khóa read mà nó dùng: năm tool system và chín tool content. Không bao giờ so số liệu của nó với các mốc 60 tool trước đây, chẳng hạn `docs/en/reports/M1-60-tools.json`.
+Benchmark (`infra/remote/run-benchmark.sh`) liệt kê 13 tool thật của khóa read mà nó dùng: năm tool system và tám tool content. Không bao giờ so số liệu của nó với các mốc 60 tool trước đây, chẳng hạn `docs/en/reports/M1-60-tools.json`.
 
 #### 4.4.1 Đo tương phản và chuyển động bằng máy (`UI-MANUAL`)
 

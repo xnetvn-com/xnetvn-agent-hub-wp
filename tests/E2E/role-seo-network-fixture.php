@@ -531,7 +531,7 @@ try {
 			);
 		}
 		$xnetvn_agent_hub_wp_net_state = Json::array( file_get_contents( $xnetvn_agent_hub_wp_net_state_file ) );
-		if ( 7 !== count( $xnetvn_agent_hub_wp_net_state['users'] ) - 1 || ! isset( $xnetvn_agent_hub_wp_net_state['users']['super'] ) ) {
+		if ( 6 !== count( $xnetvn_agent_hub_wp_net_state['users'] ) - 1 || ! isset( $xnetvn_agent_hub_wp_net_state['users']['super'] ) ) {
 			throw new RuntimeException( 'Role SEO network fixture actor mismatch.' );
 		}
 		xnetvn_agent_hub_wp_net_report(

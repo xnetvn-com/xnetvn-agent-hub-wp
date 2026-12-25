@@ -263,7 +263,7 @@ done
 
 Stop at the first phase that fails. `main` creates the fixture that the later phases need. Each phase before `finish` reports only its own matrix exit code; `finish` merges the phases, cleans up and gives the verdict in its report and exit code. Without the variable the runner does everything in one pass (`all`).
 
-The benchmark (`infra/remote/run-benchmark.sh`) lists the 14 real tools of its read key: five system and nine content tools. Never compare its numbers with the earlier 60-tool checkpoints, such as `docs/en/reports/M1-60-tools.json`.
+The benchmark (`infra/remote/run-benchmark.sh`) lists the 13 real tools of its read key: five system and eight content tools. Never compare its numbers with the earlier 60-tool checkpoints, such as `docs/en/reports/M1-60-tools.json`.
 
 #### 4.4.1 Machine measurement of contrast and motion (`UI-MANUAL`)
 

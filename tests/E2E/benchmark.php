@@ -19,8 +19,8 @@ $xnetvn_agent_hub_wp_benchmark_state = json_decode( file_get_contents( '/work/.l
 $xnetvn_agent_hub_wp_benchmark_host  = getenv( 'RTL_ALIAS_WP69' );
 $xnetvn_agent_hub_wp_benchmark_http  = new McpClient( 'https://' . $xnetvn_agent_hub_wp_benchmark_host, array( $xnetvn_agent_hub_wp_benchmark_host ), true );
 
-// The fixture key named read lists the five system tools and the nine content tools of the read tier.
-const XNETVN_AGENT_HUB_WP_BENCHMARK_TOOLS = 14;
+// The fixture key named read lists the five system tools and the eight content tools of the read tier.
+const XNETVN_AGENT_HUB_WP_BENCHMARK_TOOLS = 13;
 
 /**
  * Measure a single request, validate its expected result, retain numeric evidence only.

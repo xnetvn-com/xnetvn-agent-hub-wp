@@ -297,7 +297,7 @@ try {
 			if ( ! $xnetvn_agent_hub_wp_role_seo_same ) {
 				exit( 2 );
 			}
-			$xnetvn_agent_hub_wp_role_seo_idem = 7 === count( $xnetvn_agent_hub_wp_role_seo_state['users'] ?? array() ) && 8 === count( $xnetvn_agent_hub_wp_role_seo_state['keys'] ?? array() );
+			$xnetvn_agent_hub_wp_role_seo_idem = 6 === count( $xnetvn_agent_hub_wp_role_seo_state['users'] ?? array() ) && 7 === count( $xnetvn_agent_hub_wp_role_seo_state['keys'] ?? array() );
 			foreach ( $xnetvn_agent_hub_wp_role_seo_state['users'] ?? array() as $xnetvn_agent_hub_wp_role_seo_alias => $xnetvn_agent_hub_wp_role_seo_uid ) {
 				$xnetvn_agent_hub_wp_role_seo_profile = get_userdata( (int) $xnetvn_agent_hub_wp_role_seo_uid );
 				if ( ! $xnetvn_agent_hub_wp_role_seo_profile instanceof WP_User || 'role-seo-' . $xnetvn_agent_hub_wp_role_seo_run . '-' . $xnetvn_agent_hub_wp_role_seo_alias !== $xnetvn_agent_hub_wp_role_seo_profile->user_login ) {
