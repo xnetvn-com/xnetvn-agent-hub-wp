@@ -127,6 +127,21 @@ final class PolicyTest extends TestCase {
 		self::assertTrue( $policy->evaluate( $profile, $this->context( new Scope( RiskTier::Admin, array( 'users' ) ) ), 'http' )->allowed );
 	}
 
+	/** A boolean answer of an extension can deny a permitted tool and never widens the key scope. */
+	public function test_boolean_extension_only_denies(): void {
+		$ability = new AbilityDescriptor( 'xnetvn/get-post', RiskTier::Read, 'content', 'read' );
+		$granted = $this->context( new Scope( RiskTier::Read, array( 'content' ) ) );
+		$other   = $this->context( new Scope( RiskTier::Read, array( 'media' ) ) );
+		$policy  = static fn( mixed $answer ): Policy => new Policy( new MemorySettings(), static fn(): bool => true, static fn(): mixed => $answer );
+		self::assertTrue( $policy( true )->evaluate( $ability, $granted, 'http' )->allowed );
+		foreach ( array( false, null, 1, 'yes' ) as $answer ) {
+			self::assertSame( 'extension_denied', $policy( $answer )->evaluate( $ability, $granted, 'http' )->reason );
+		}
+		foreach ( array( true, Decision::permit() ) as $answer ) {
+			self::assertSame( 'toolset_denied', $policy( $answer )->evaluate( $ability, $other, 'http' )->reason );
+		}
+	}
+
 	/** A third-party definition must be explicitly approved. */
 	public function test_third_party_requires_approval(): void {
 		$ability = new AbilityDescriptor( 'xnetvn/get-post', RiskTier::Read, 'content', 'read', true );
