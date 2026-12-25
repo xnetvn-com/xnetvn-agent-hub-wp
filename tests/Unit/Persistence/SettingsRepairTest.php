@@ -52,4 +52,36 @@ final class SettingsRepairTest extends TestCase {
 		self::assertSame( 'read', $result['tier_ceiling'] );
 		self::assertSame( array(), $result['allowed_roles_override'] );
 	}
+
+	/** An unknown stored field refuses a partial update until every default key is replaced. */
+	public function test_unknown_stored_field_refuses_a_partial_update(): void {
+		Functions\when( 'get_option' )->justReturn(
+			array(
+				'invented_field' => 'x',
+				'tier_ceiling'   => 'read',
+			)
+		);
+		$this->expectException( \InvalidArgumentException::class );
+		$this->expectExceptionMessage( 'An unavailable policy snapshot requires a complete explicit replacement.' );
+		( new WpSiteSettings() )->prepare_update( array( 'notify_key_created' => false ) );
+	}
+
+	/** A complete explicit replacement may repair stored settings with an unknown field. */
+	public function test_unknown_stored_field_accepts_a_complete_replacement(): void {
+		Functions\when( 'get_option' )->justReturn(
+			array(
+				'invented_field' => 'x',
+				'tier_ceiling'   => 'read',
+			)
+		);
+		$replacement = array_merge(
+			WpSiteSettings::DEFAULTS,
+			array(
+				'enabled'      => false,
+				'tier_ceiling' => 'read',
+			)
+		);
+		$result      = ( new WpSiteSettings() )->prepare_update( $replacement );
+		self::assertSame( $replacement, $result );
+	}
 }

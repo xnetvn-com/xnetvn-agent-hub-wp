@@ -89,7 +89,7 @@ final class WpSiteSettings implements SiteSettings {
 	 * @throws StorageException For invalid persisted settings.
 	 */
 	public function all(): array {
-		$stored = get_option( self::OPTION, array() );
+		$stored = StoredOption::read( self::OPTION, array() );
 		if ( ! is_array( $stored ) ) {
 			throw new StorageException( 'Site settings are unavailable.' );
 		}
@@ -114,7 +114,7 @@ final class WpSiteSettings implements SiteSettings {
 	 * @param array<string,mixed> $changes Changes.
 	 * @return array<string,mixed>
 	 * @throws \InvalidArgumentException For unknown/invalid policy fields, raised by prepare_update().
-	 * @throws StorageException For unavailable persistence.
+	 * @throws StorageException For unavailable persistence or an unconfirmed stored option read.
 	 * @see prepare_update()
 	 */
 	public function update( array $changes ): array {
@@ -133,15 +133,19 @@ final class WpSiteSettings implements SiteSettings {
 	 * @param array<string,mixed> $changes Explicit fields.
 	 * @return array<string,mixed>
 	 * @throws \InvalidArgumentException For unknown/invalid policy fields.
+	 * @throws StorageException For an unconfirmed stored option read.
 	 */
 	public function prepare_update( array $changes ): array {
-		$valid = $this->validated( $changes, true );
+		$valid  = $this->validated( $changes, true );
+		$stored = StoredOption::read( self::OPTION, array() );
 		try {
-			$current = $this->all();
-		} catch ( StorageException ) {
+			if ( ! is_array( $stored ) ) {
+				throw new StorageException( 'Site settings are unavailable.' );
+			}
+			$current = array_merge( self::DEFAULTS, $this->validated( $stored ) );
+		} catch ( StorageException | \InvalidArgumentException ) {
 			$current = self::DEFAULTS;
-			$stored  = get_option( self::OPTION, array() );
-			if ( ! is_array( $stored ) && array_diff( array_keys( self::DEFAULTS ), array_keys( $valid ) ) ) {
+			if ( ( ! is_array( $stored ) || array() !== array_diff_key( $stored, self::DEFAULTS ) ) && array_diff( array_keys( self::DEFAULTS ), array_keys( $valid ) ) ) {
 				throw new \InvalidArgumentException( 'An unavailable policy snapshot requires a complete explicit replacement.' );
 			}
 			if ( is_array( $stored ) ) {
