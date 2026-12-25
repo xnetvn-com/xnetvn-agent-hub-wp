@@ -603,9 +603,9 @@ final class TaxonomyPackTest extends WP_UnitTestCase {
 			++$count;
 			$bytes += strlen( $tool->description() );
 		}
-		self::assertSame( 45, $count );
+		self::assertSame( 44, $count );
 		self::assertGreaterThan( 0, $bytes );
-		// Five system tools bring the managed total to fifty.
-		self::assertSame( 50, $count + 5 );
+		// Five system tools and the own-profile read tool bring the managed total to fifty.
+		self::assertSame( 50, $count + 6 );
 	}
 }

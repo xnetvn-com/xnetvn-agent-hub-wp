@@ -11,6 +11,7 @@ use XNetVN\AgentHubWP\Auth\KeyGenerator;
 use XNetVN\AgentHubWP\Auth\PepperStore;
 use XNetVN\AgentHubWP\Domain\RiskTier;
 use XNetVN\AgentHubWP\Domain\Scope;
+use XNetVN\AgentHubWP\Persistence\WpSiteSettings;
 use XNetVN\AgentHubWP\Persistence\WpdbKeyRepository;
 use XNetVN\AgentHubWP\Support\SystemClock;
 
@@ -24,6 +25,13 @@ $xnetvn_agent_hub_wp_state  = json_decode( file_get_contents( $xnetvn_agent_hub_
 $xnetvn_agent_hub_wp_action = $args[0] ?? 'setup';
 if ( 'setup' !== $xnetvn_agent_hub_wp_action || isset( $xnetvn_agent_hub_wp_state['keys']['taxonomy_editor'] ) ) {
 	throw new RuntimeException( 'Reconcile existing taxonomy fixture.' ); }
+
+( new WpSiteSettings() )->update(
+	array(
+		'enabled'      => true,
+		'tier_ceiling' => 'destructive',
+	)
+);
 $xnetvn_agent_hub_wp_contributor = wp_insert_user(
 	array(
 		'user_login' => 'http-taxonomy_contributor-' . substr( $xnetvn_agent_hub_wp_state['control'], 0, 12 ),

@@ -57,11 +57,14 @@ if ( 'setup' === $xnetvn_agent_hub_wp_action ) {
 	}
 	wp_mkdir_p( $xnetvn_agent_hub_wp_dir );
 	chmod( $xnetvn_agent_hub_wp_dir, 0700 );
-	$xnetvn_agent_hub_wp_state = array(
-		'control'  => bin2hex( random_bytes( 24 ) ),
-		'settings' => ( new WpSiteSettings() )->all(),
-		'users'    => array(),
-		'keys'     => array(),
+	$xnetvn_agent_hub_wp_missing = new \stdClass();
+	$xnetvn_agent_hub_wp_stored  = get_option( WpSiteSettings::OPTION, $xnetvn_agent_hub_wp_missing );
+	$xnetvn_agent_hub_wp_state   = array(
+		'control'         => bin2hex( random_bytes( 24 ) ),
+		'settings'        => $xnetvn_agent_hub_wp_stored === $xnetvn_agent_hub_wp_missing ? null : $xnetvn_agent_hub_wp_stored,
+		'settings_stored' => $xnetvn_agent_hub_wp_stored !== $xnetvn_agent_hub_wp_missing,
+		'users'           => array(),
+		'keys'            => array(),
 	);
 	xnetvn_agent_hub_wp_http_save( $xnetvn_agent_hub_wp_file, $xnetvn_agent_hub_wp_state );
 	foreach ( array(
@@ -107,7 +110,13 @@ if ( 'setup' === $xnetvn_agent_hub_wp_action ) {
 	$xnetvn_agent_hub_wp_state['nonce']  = wp_create_nonce( 'wp_rest' );
 	// Persist only inside the root-only toolbox directory; no raw token is returned to a caller.
 	xnetvn_agent_hub_wp_http_save( $xnetvn_agent_hub_wp_file, $xnetvn_agent_hub_wp_state );
-	( new WpSiteSettings() )->update( array( 'rate_limit_key_per_min' => 1000 ) );
+	( new WpSiteSettings() )->update(
+		array(
+			'enabled'                => true,
+			'tier_ceiling'           => 'destructive',
+			'rate_limit_key_per_min' => 1000,
+		)
+	);
 	update_option( 'xnetvn_agent_hub_wp_http_fixture', array( 'control' => $xnetvn_agent_hub_wp_state['control'] ), false );
 	update_option( 'xnetvn_agent_hub_wp_http_execution_counts', array(), false );
 	update_option( 'xnetvn_agent_hub_wp_http_client_denials', array(), false );
@@ -126,7 +135,15 @@ if ( 'setup' === $xnetvn_agent_hub_wp_action ) {
 			throw new RuntimeException( 'HTTP fixture instrumentation ownership mismatch.' );
 		}
 	}
-	( new WpSiteSettings() )->update( $xnetvn_agent_hub_wp_state['settings'] );
+	if ( array_key_exists( 'settings_stored', $xnetvn_agent_hub_wp_state ) ) {
+		if ( $xnetvn_agent_hub_wp_state['settings_stored'] ) {
+			update_option( WpSiteSettings::OPTION, $xnetvn_agent_hub_wp_state['settings'], false );
+		} else {
+			delete_option( WpSiteSettings::OPTION );
+		}
+	} else {
+		( new WpSiteSettings() )->update( $xnetvn_agent_hub_wp_state['settings'] );
+	}
 	delete_option( 'xnetvn_agent_hub_wp_http_fixture' );
 	delete_option( 'xnetvn_agent_hub_wp_http_execution_counts' );
 	delete_option( 'xnetvn_agent_hub_wp_http_client_denials' );
@@ -231,6 +248,19 @@ if ( 'setup' === $xnetvn_agent_hub_wp_action ) {
 	$xnetvn_agent_hub_wp_state['cookie'] = LOGGED_IN_COOKIE . '=' . $xnetvn_agent_hub_wp_cookie;
 	$xnetvn_agent_hub_wp_state['nonce']  = wp_create_nonce( 'wp_rest' );
 	xnetvn_agent_hub_wp_http_save( $xnetvn_agent_hub_wp_file, $xnetvn_agent_hub_wp_state );
+} elseif ( 'settings' === $xnetvn_agent_hub_wp_action && $xnetvn_agent_hub_wp_state ) {
+	$xnetvn_agent_hub_wp_missing = new \stdClass();
+	$xnetvn_agent_hub_wp_stored  = get_option( WpSiteSettings::OPTION, $xnetvn_agent_hub_wp_missing );
+	$xnetvn_agent_hub_wp_present = $xnetvn_agent_hub_wp_stored !== $xnetvn_agent_hub_wp_missing && is_array( $xnetvn_agent_hub_wp_stored );
+	WP_CLI::line(
+		Json::encode(
+			array(
+				'stored'       => $xnetvn_agent_hub_wp_stored !== $xnetvn_agent_hub_wp_missing,
+				'enabled'      => $xnetvn_agent_hub_wp_present ? ( $xnetvn_agent_hub_wp_stored['enabled'] ?? null ) : null,
+				'tier_ceiling' => $xnetvn_agent_hub_wp_present ? ( $xnetvn_agent_hub_wp_stored['tier_ceiling'] ?? null ) : null,
+			)
+		)
+	);
 } elseif ( 'status' === $xnetvn_agent_hub_wp_action && $xnetvn_agent_hub_wp_state ) {
 	$xnetvn_agent_hub_wp_forbidden = false;
 	foreach ( ( new ReflectionClass( \XNetVN\AgentHubWP\Policy\HardDeny::class ) )->getConstant( 'FORBIDDEN' ) as $xnetvn_agent_hub_wp_name ) {

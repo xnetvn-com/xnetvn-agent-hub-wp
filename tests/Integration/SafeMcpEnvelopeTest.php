@@ -210,7 +210,12 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 	/** Gateway advertisement and the direct call filter refuse every name outside the envelope. */
 	public function test_every_ability_outside_the_envelope_is_refused_at_the_mcp_gateway(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$settings    = new MemorySettings( array( 'enabled' => true ) );
+		$settings    = new MemorySettings(
+			array(
+				'enabled'      => true,
+				'tier_ceiling' => 'destructive',
+			)
+		);
 		$request     = $this->spy_request();
 		$registry    = new Registry( new Policy( $settings ), $request, new OutputPipeline( $settings ) );
 		$definitions = array();

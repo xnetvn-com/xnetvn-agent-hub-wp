@@ -185,14 +185,55 @@ function xnetvn_agent_hub_wp_net_on_blog( int $xnetvn_agent_hub_wp_net_blog, cal
 }
 
 /**
+ * Capture the exact stored settings option before the fixture changes it.
+ *
+ * @return array{stored:bool,value:mixed}
+ */
+function xnetvn_agent_hub_wp_net_capture_settings(): array {
+	$xnetvn_agent_hub_wp_net_missing = new \stdClass();
+	$xnetvn_agent_hub_wp_net_stored  = get_option( WpSiteSettings::OPTION, $xnetvn_agent_hub_wp_net_missing );
+	return array(
+		'stored' => $xnetvn_agent_hub_wp_net_stored !== $xnetvn_agent_hub_wp_net_missing,
+		'value'  => $xnetvn_agent_hub_wp_net_stored === $xnetvn_agent_hub_wp_net_missing ? null : $xnetvn_agent_hub_wp_net_stored,
+	);
+}
+
+/**
+ * Put one captured settings snapshot back without validating or merging it.
+ *
+ * @param array{stored:bool,value:mixed} $raw Captured settings.
+ */
+function xnetvn_agent_hub_wp_net_restore_raw_settings( array $raw ): void {
+	if ( ! empty( $raw['stored'] ) ) {
+		update_option( WpSiteSettings::OPTION, $raw['value'] );
+	} else {
+		delete_option( WpSiteSettings::OPTION );
+	}
+}
+
+/**
+ * Enable the server and raise the ceiling for this fixture's blog keys.
+ */
+function xnetvn_agent_hub_wp_net_enable_fixture(): void {
+	( new WpSiteSettings() )->update(
+		array(
+			'enabled'      => true,
+			'tier_ceiling' => 'destructive',
+		)
+	);
+}
+
+/**
  * Snapshot the restorable per-blog settings surface.
  *
  * @return array<string,mixed>
  */
 function xnetvn_agent_hub_wp_net_snapshot_blog(): array {
+	$xnetvn_agent_hub_wp_net_raw = xnetvn_agent_hub_wp_net_capture_settings();
+	xnetvn_agent_hub_wp_net_enable_fixture();
 	$xnetvn_agent_hub_wp_net_settings = new WpSiteSettings();
 	return array(
-		'settings'        => $xnetvn_agent_hub_wp_net_settings->all(),
+		'settings'        => $xnetvn_agent_hub_wp_net_raw,
 		'settings_digest' => xnetvn_agent_hub_wp_net_digest( $xnetvn_agent_hub_wp_net_settings->all() ),
 		'cron'            => get_option( 'cron', array() ),
 		'cron_digest'     => xnetvn_agent_hub_wp_net_digest( get_option( 'cron', array() ) ),
@@ -707,7 +748,8 @@ try {
 				exit( 2 );
 			}
 			if ( 'reset' === $xnetvn_agent_hub_wp_net_sub ) {
-				( new WpSiteSettings() )->update( $xnetvn_agent_hub_wp_net_state['snapshot'][ $xnetvn_agent_hub_wp_net_current_blog ]['settings'] );
+				xnetvn_agent_hub_wp_net_restore_raw_settings( $xnetvn_agent_hub_wp_net_state['snapshot'][ $xnetvn_agent_hub_wp_net_current_blog ]['settings'] );
+				xnetvn_agent_hub_wp_net_enable_fixture();
 				update_option( 'cron', $xnetvn_agent_hub_wp_net_state['snapshot'][ $xnetvn_agent_hub_wp_net_current_blog ]['cron'], false );
 				if ( array_key_exists( 'upload_space', $xnetvn_agent_hub_wp_net_state['snapshot'][ $xnetvn_agent_hub_wp_net_current_blog ] ) ) {
 					update_option( 'blog_upload_space', $xnetvn_agent_hub_wp_net_state['snapshot'][ $xnetvn_agent_hub_wp_net_current_blog ]['upload_space'] );
@@ -981,7 +1023,7 @@ try {
 				$xnetvn_agent_hub_wp_net_blog,
 				static function () use ( $xnetvn_agent_hub_wp_net_state, $xnetvn_agent_hub_wp_net_marker_option ): void {
 					if ( isset( $xnetvn_agent_hub_wp_net_state['snapshot'][ get_current_blog_id() ]['settings'] ) ) {
-						( new WpSiteSettings() )->update( $xnetvn_agent_hub_wp_net_state['snapshot'][ get_current_blog_id() ]['settings'] );
+						xnetvn_agent_hub_wp_net_restore_raw_settings( $xnetvn_agent_hub_wp_net_state['snapshot'][ get_current_blog_id() ]['settings'] );
 						update_option( 'cron', $xnetvn_agent_hub_wp_net_state['snapshot'][ get_current_blog_id() ]['cron'], false );
 						if ( array_key_exists( 'upload_space', $xnetvn_agent_hub_wp_net_state['snapshot'][ get_current_blog_id() ] ) ) {
 							update_option( 'blog_upload_space', $xnetvn_agent_hub_wp_net_state['snapshot'][ get_current_blog_id() ]['upload_space'] );

@@ -11,6 +11,7 @@ use XNetVN\AgentHubWP\Auth\KeyGenerator;
 use XNetVN\AgentHubWP\Auth\PepperStore;
 use XNetVN\AgentHubWP\Domain\RiskTier;
 use XNetVN\AgentHubWP\Domain\Scope;
+use XNetVN\AgentHubWP\Persistence\WpSiteSettings;
 use XNetVN\AgentHubWP\Persistence\WpdbKeyRepository;
 use XNetVN\AgentHubWP\Support\SystemClock;
 
@@ -23,6 +24,8 @@ if ( ! is_file( $xnetvn_agent_hub_wp_file ) || is_link( $xnetvn_agent_hub_wp_fil
 $xnetvn_agent_hub_wp_state = json_decode( file_get_contents( $xnetvn_agent_hub_wp_file ), true, 64, JSON_THROW_ON_ERROR );
 if ( isset( $xnetvn_agent_hub_wp_state['keys']['users_admin'] ) ) {
 	throw new RuntimeException( 'Reconcile existing users fixture.' ); }
+
+( new WpSiteSettings() )->update( array( 'enabled' => true ) );
 $xnetvn_agent_hub_wp_owner = wp_insert_user(
 	array(
 		'user_login' => 'http-users_owner-' . substr( $xnetvn_agent_hub_wp_state['control'], 0, 12 ),

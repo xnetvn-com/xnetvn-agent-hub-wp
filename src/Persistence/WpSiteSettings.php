@@ -30,9 +30,9 @@ final class WpSiteSettings implements SiteSettings {
 	public const OPTION = 'xnetvn_agent_hub_wp_settings';
 	/** Documented security defaults. */
 	public const DEFAULTS = array(
-		'enabled'                         => true,
+		'enabled'                         => false,
 		'allowed_roles_override'          => null,
-		'tier_ceiling'                    => 'destructive',
+		'tier_ceiling'                    => 'write',
 		'max_keys_per_user'               => 10,
 		'max_key_lifetime_days'           => 365,
 		'allowed_origins'                 => array(),

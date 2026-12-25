@@ -22,6 +22,7 @@ use XNetVN\AgentHubWP\Auth\KeyGenerator;
 use XNetVN\AgentHubWP\Auth\PepperStore;
 use XNetVN\AgentHubWP\Domain\RiskTier;
 use XNetVN\AgentHubWP\Domain\Scope;
+use XNetVN\AgentHubWP\Persistence\WpSiteSettings;
 use XNetVN\AgentHubWP\Persistence\WpdbKeyRepository;
 use XNetVN\AgentHubWP\Support\Json;
 use XNetVN\AgentHubWP\Support\SystemClock;
@@ -388,6 +389,18 @@ try {
 		if ( $xnetvn_agent_hub_wp_seo_review_campaign_obj->target() !== ( $xnetvn_agent_hub_wp_seo_review_state['target'] ?? '' ) || (int) ( $xnetvn_agent_hub_wp_seo_review_state['blog'] ?? 0 ) !== $xnetvn_agent_hub_wp_seo_review_campaign_obj->blog() ) {
 			throw new RuntimeException( 'SEO review journal ownership mismatch.' );
 		}
+		if ( ! isset( $xnetvn_agent_hub_wp_seo_review_state['checkpoints']['settings-before'] ) ) {
+			$xnetvn_agent_hub_wp_seo_review_missing = new \stdClass();
+			$xnetvn_agent_hub_wp_seo_review_stored  = get_option( WpSiteSettings::OPTION, $xnetvn_agent_hub_wp_seo_review_missing );
+			$xnetvn_agent_hub_wp_seo_review_journal->checkpoint(
+				'settings-before',
+				array(
+					'stored' => $xnetvn_agent_hub_wp_seo_review_stored !== $xnetvn_agent_hub_wp_seo_review_missing,
+					'value'  => $xnetvn_agent_hub_wp_seo_review_stored === $xnetvn_agent_hub_wp_seo_review_missing ? null : $xnetvn_agent_hub_wp_seo_review_stored,
+				)
+			);
+		}
+		( new WpSiteSettings() )->update( array( 'enabled' => true ) );
 		$xnetvn_agent_hub_wp_seo_review_made   = 0;
 		$xnetvn_agent_hub_wp_seo_review_marker = static fn( string $kind, string $ref ): string => Marker::build( $xnetvn_agent_hub_wp_seo_review_campaign_obj->target(), $xnetvn_agent_hub_wp_seo_review_campaign_obj->blog(), $xnetvn_agent_hub_wp_seo_review_campaign_obj->campaign(), $kind, $ref );
 		$xnetvn_agent_hub_wp_seo_review_actors = array(
@@ -570,6 +583,15 @@ try {
 
 	if ( 'credentials-cleanup' === $xnetvn_agent_hub_wp_seo_review_action ) {
 		global $wpdb;
+		$xnetvn_agent_hub_wp_seo_review_state  = $xnetvn_agent_hub_wp_seo_review_journal->open();
+		$xnetvn_agent_hub_wp_seo_review_before = $xnetvn_agent_hub_wp_seo_review_state['checkpoints']['settings-before'] ?? null;
+		if ( is_array( $xnetvn_agent_hub_wp_seo_review_before ) && array_key_exists( 'stored', $xnetvn_agent_hub_wp_seo_review_before ) ) {
+			if ( $xnetvn_agent_hub_wp_seo_review_before['stored'] ) {
+				update_option( WpSiteSettings::OPTION, $xnetvn_agent_hub_wp_seo_review_before['value'], false );
+			} else {
+				delete_option( WpSiteSettings::OPTION );
+			}
+		}
 		$xnetvn_agent_hub_wp_seo_review_repo = new WpdbKeyRepository( $wpdb, new SystemClock() );
 		$xnetvn_agent_hub_wp_seo_review_file = $xnetvn_agent_hub_wp_seo_review_campaign_obj->credentials_path();
 		if ( is_link( $xnetvn_agent_hub_wp_seo_review_file ) ) {

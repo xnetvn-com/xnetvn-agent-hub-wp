@@ -85,7 +85,8 @@ final class CapabilitiesTest extends WP_UnitTestCase {
 	/** Settings reject malformed values instead of coercing them into grants. */
 	public function test_settings_are_strict(): void {
 		$settings = new WpSiteSettings();
-		self::assertSame( 'destructive', $settings->get( 'tier_ceiling' ) );
+		self::assertSame( 'write', $settings->get( 'tier_ceiling' ) );
+		self::assertFalse( $settings->get( 'enabled' ) );
 		self::assertFalse( $settings->get( 'anonymize_ip' ) );
 		$this->expectException( \InvalidArgumentException::class );
 		$settings->update( array( 'anonymize_ip' => 'true' ) );
@@ -118,7 +119,8 @@ final class CapabilitiesTest extends WP_UnitTestCase {
 		$settings = new WpSiteSettings();
 		$settings->update( array( 'anonymize_ip' => false ) );
 		self::assertFalse( $settings->get( 'anonymize_ip' ) );
-		self::assertSame( 'destructive', $settings->get( 'tier_ceiling' ) );
+		self::assertSame( 'write', $settings->get( 'tier_ceiling' ) );
+		self::assertFalse( $settings->get( 'enabled' ) );
 	}
 
 	/** Repairing one invalid field must preserve other valid restrictions. */

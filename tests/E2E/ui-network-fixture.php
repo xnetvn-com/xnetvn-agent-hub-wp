@@ -675,7 +675,12 @@ if ( 'snapshot' === $xnetvn_agent_hub_wp_net_scenario ) {
 		$xnetvn_agent_hub_wp_net_settings[ $xnetvn_agent_hub_wp_net_blog ] = xnetvn_agent_hub_wp_net_on_blog(
 			$xnetvn_agent_hub_wp_net_blog,
 			static function () {
-				return get_option( WpSiteSettings::OPTION, array() );
+				$xnetvn_agent_hub_wp_net_missing = new \stdClass();
+				$xnetvn_agent_hub_wp_net_stored  = get_option( WpSiteSettings::OPTION, $xnetvn_agent_hub_wp_net_missing );
+				return array(
+					'stored' => $xnetvn_agent_hub_wp_net_stored !== $xnetvn_agent_hub_wp_net_missing,
+					'value'  => $xnetvn_agent_hub_wp_net_stored === $xnetvn_agent_hub_wp_net_missing ? null : $xnetvn_agent_hub_wp_net_stored,
+				);
 			}
 		);
 	}
@@ -771,11 +776,22 @@ $xnetvn_agent_hub_wp_net_snapshot = xnetvn_agent_hub_wp_net_on_main(
 );
 if ( is_array( $xnetvn_agent_hub_wp_net_snapshot ) && isset( $xnetvn_agent_hub_wp_net_snapshot['settings'] ) && is_array( $xnetvn_agent_hub_wp_net_snapshot['settings'] ) ) {
 	foreach ( $xnetvn_agent_hub_wp_net_snapshot['settings'] as $xnetvn_agent_hub_wp_net_blog => $xnetvn_agent_hub_wp_net_settings ) {
-		if ( is_array( $xnetvn_agent_hub_wp_net_settings ) ) {
+		if ( is_array( $xnetvn_agent_hub_wp_net_settings ) && array_key_exists( 'stored', $xnetvn_agent_hub_wp_net_settings ) ) {
 			xnetvn_agent_hub_wp_net_on_blog(
 				(int) $xnetvn_agent_hub_wp_net_blog,
 				static function () use ( $xnetvn_agent_hub_wp_net_settings ): void {
-					// The autoload flag of the option is never touched by the fixture.
+					if ( $xnetvn_agent_hub_wp_net_settings['stored'] ) {
+						// The autoload flag of the option is never touched by the fixture.
+						update_option( WpSiteSettings::OPTION, $xnetvn_agent_hub_wp_net_settings['value'] );
+					} else {
+						delete_option( WpSiteSettings::OPTION );
+					}
+				}
+			);
+		} elseif ( is_array( $xnetvn_agent_hub_wp_net_settings ) ) {
+			xnetvn_agent_hub_wp_net_on_blog(
+				(int) $xnetvn_agent_hub_wp_net_blog,
+				static function () use ( $xnetvn_agent_hub_wp_net_settings ): void {
 					update_option( WpSiteSettings::OPTION, $xnetvn_agent_hub_wp_net_settings );
 				}
 			);

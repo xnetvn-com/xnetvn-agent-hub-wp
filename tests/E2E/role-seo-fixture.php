@@ -151,6 +151,45 @@ function xnetvn_agent_hub_wp_role_seo_save( string $file, #[SensitiveParameter] 
 }
 
 /**
+ * Capture the exact stored settings option before the fixture changes it.
+ *
+ * @return array{stored:bool,value:mixed}
+ */
+function xnetvn_agent_hub_wp_role_seo_capture_settings(): array {
+	$xnetvn_agent_hub_wp_role_seo_missing = new \stdClass();
+	$xnetvn_agent_hub_wp_role_seo_stored  = get_option( WpSiteSettings::OPTION, $xnetvn_agent_hub_wp_role_seo_missing );
+	return array(
+		'stored' => $xnetvn_agent_hub_wp_role_seo_stored !== $xnetvn_agent_hub_wp_role_seo_missing,
+		'value'  => $xnetvn_agent_hub_wp_role_seo_stored === $xnetvn_agent_hub_wp_role_seo_missing ? null : $xnetvn_agent_hub_wp_role_seo_stored,
+	);
+}
+
+/**
+ * Put one captured settings snapshot back without validating or merging it.
+ *
+ * @param array{stored:bool,value:mixed} $raw Captured settings.
+ */
+function xnetvn_agent_hub_wp_role_seo_restore_settings( array $raw ): void {
+	if ( ! empty( $raw['stored'] ) ) {
+		update_option( WpSiteSettings::OPTION, $raw['value'], false );
+	} else {
+		delete_option( WpSiteSettings::OPTION );
+	}
+}
+
+/**
+ * Enable the server and raise the ceiling for this fixture's keys.
+ */
+function xnetvn_agent_hub_wp_role_seo_enable_fixture(): void {
+	( new WpSiteSettings() )->update(
+		array(
+			'enabled'      => true,
+			'tier_ceiling' => 'destructive',
+		)
+	);
+}
+
+/**
  * Return the upload folders of the current month to the web server owner.
  *
  * WP-CLI creates a new month folder as root, so the matrix could not upload
@@ -334,17 +373,19 @@ try {
 		}
 		wp_mkdir_p( $xnetvn_agent_hub_wp_role_seo_private_dir );
 		chmod( $xnetvn_agent_hub_wp_role_seo_private_dir, 0700 );
-		$xnetvn_agent_hub_wp_role_seo_control  = bin2hex( random_bytes( 24 ) );
-		$xnetvn_agent_hub_wp_role_seo_settings = new WpSiteSettings();
-		$xnetvn_agent_hub_wp_role_seo_state    = array(
+		$xnetvn_agent_hub_wp_role_seo_control      = bin2hex( random_bytes( 24 ) );
+		$xnetvn_agent_hub_wp_role_seo_raw_settings = xnetvn_agent_hub_wp_role_seo_capture_settings();
+		xnetvn_agent_hub_wp_role_seo_enable_fixture();
+		$xnetvn_agent_hub_wp_role_seo_all_settings = ( new WpSiteSettings() )->all();
+		$xnetvn_agent_hub_wp_role_seo_state        = array(
 			'suite'    => 'role-seo-fixture',
 			'target'   => $xnetvn_agent_hub_wp_role_seo_target,
 			'blog'     => $xnetvn_agent_hub_wp_role_seo_blog_id,
 			'run_id'   => $xnetvn_agent_hub_wp_role_seo_run,
 			'control'  => $xnetvn_agent_hub_wp_role_seo_control,
 			'snapshot' => array(
-				'settings'        => $xnetvn_agent_hub_wp_role_seo_settings->all(),
-				'settings_digest' => xnetvn_agent_hub_wp_role_seo_digest( $xnetvn_agent_hub_wp_role_seo_settings->all() ),
+				'settings'        => $xnetvn_agent_hub_wp_role_seo_raw_settings,
+				'settings_digest' => xnetvn_agent_hub_wp_role_seo_digest( $xnetvn_agent_hub_wp_role_seo_all_settings ),
 				'cron'            => get_option( 'cron', array() ),
 				'cron_digest'     => xnetvn_agent_hub_wp_role_seo_digest( get_option( 'cron', array() ) ),
 				'mu'              => 'absent',
@@ -402,7 +443,7 @@ try {
 			xnetvn_agent_hub_wp_role_seo_save( $xnetvn_agent_hub_wp_role_seo_state_file, $xnetvn_agent_hub_wp_role_seo_state );
 			$xnetvn_agent_hub_wp_role_seo_bump();
 		}
-		$xnetvn_agent_hub_wp_role_seo_quota           = (int) $xnetvn_agent_hub_wp_role_seo_settings->get( 'max_keys_per_user' );
+		$xnetvn_agent_hub_wp_role_seo_quota           = (int) $xnetvn_agent_hub_wp_role_seo_all_settings['max_keys_per_user'];
 		$xnetvn_agent_hub_wp_role_seo_pepper          = ( new PepperStore() )->current();
 		$xnetvn_agent_hub_wp_role_seo_tokens_by_owner = array();
 		foreach ( $xnetvn_agent_hub_wp_role_seo_keys as $xnetvn_agent_hub_wp_role_seo_kind => $xnetvn_agent_hub_wp_role_seo_config ) {
@@ -569,9 +610,11 @@ try {
 		if ( ! $xnetvn_agent_hub_wp_role_seo_state ) {
 			throw new RuntimeException( 'Role SEO fixture state unavailable.' );
 		}
+		$xnetvn_agent_hub_wp_role_seo_raw_settings = xnetvn_agent_hub_wp_role_seo_capture_settings();
+		xnetvn_agent_hub_wp_role_seo_enable_fixture();
 		$xnetvn_agent_hub_wp_role_seo_settings_all      = ( new WpSiteSettings() )->all();
 		$xnetvn_agent_hub_wp_role_seo_state['snapshot'] = array(
-			'settings'        => $xnetvn_agent_hub_wp_role_seo_settings_all,
+			'settings'        => $xnetvn_agent_hub_wp_role_seo_raw_settings,
 			'settings_digest' => xnetvn_agent_hub_wp_role_seo_digest( $xnetvn_agent_hub_wp_role_seo_settings_all ),
 			'cron'            => get_option( 'cron', array() ),
 			'cron_digest'     => xnetvn_agent_hub_wp_role_seo_digest( get_option( 'cron', array() ) ),
@@ -631,7 +674,8 @@ try {
 				exit( 2 );
 			}
 			if ( 'reset' === $xnetvn_agent_hub_wp_role_seo_sub ) {
-				( new WpSiteSettings() )->update( $xnetvn_agent_hub_wp_role_seo_state['snapshot']['settings'] );
+				xnetvn_agent_hub_wp_role_seo_restore_settings( $xnetvn_agent_hub_wp_role_seo_state['snapshot']['settings'] );
+				xnetvn_agent_hub_wp_role_seo_enable_fixture();
 				update_option( 'cron', $xnetvn_agent_hub_wp_role_seo_state['snapshot']['cron'], false );
 				delete_option( 'xnetvn_agent_hub_wp_role_seo_lifecycle_fault' );
 				delete_option( 'xnetvn_agent_hub_wp_role_seo_stability_barrier' );
@@ -1262,7 +1306,7 @@ try {
 				throw new RuntimeException( 'Role SEO fixture file cleanup failed.' );
 			}
 		}
-		( new WpSiteSettings() )->update( $xnetvn_agent_hub_wp_role_seo_state['snapshot']['settings'] );
+		xnetvn_agent_hub_wp_role_seo_restore_settings( $xnetvn_agent_hub_wp_role_seo_state['snapshot']['settings'] );
 		update_option( 'cron', $xnetvn_agent_hub_wp_role_seo_state['snapshot']['cron'], false );
 		delete_option( $xnetvn_agent_hub_wp_role_seo_marker_option );
 		delete_option( $xnetvn_agent_hub_wp_role_seo_sink_option );
