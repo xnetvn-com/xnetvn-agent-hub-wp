@@ -1,6 +1,6 @@
 <?php
 /**
- * Human media author attribution and stored HTML boundary contracts.
+ * Media author and stored HTML boundary contracts.
  *
  * @package XNetVN\AgentHubWP
  */
@@ -19,10 +19,10 @@ use XNetVN\AgentHubWP\Abilities\Packs\Media\MediaSchemas;
 use XNetVN\AgentHubWP\Abilities\ReasonMapper;
 use XNetVN\AgentHubWP\Persistence\WpSiteSettings;
 
-/** Proves attribution stays machine-only while human media writes stay filtered. */
+/** Proves media writes belong to the current user and stay filtered. */
 final class MediaAuthorContractTest extends WP_UnitTestCase {
 
-	/** Human editor identity.
+	/** Editor identity.
 	 *
 	 * @var int
 	 */
@@ -41,7 +41,7 @@ final class MediaAuthorContractTest extends WP_UnitTestCase {
 	 */
 	private array $tools = array();
 
-	/** Direct human handler.
+	/** Direct handler.
 	 *
 	 * @var MediaOperations
 	 */
@@ -204,22 +204,13 @@ final class MediaAuthorContractTest extends WP_UnitTestCase {
 		self::assertStringContainsString( $allowed, $value );
 	}
 
-	/** Only the two upload schemas carry attribution; human writes never do. */
-	public function test_media_definitions_expose_author_only_on_uploads(): void {
+	/** No media write exposes an author field. */
+	public function test_media_definitions_expose_no_author(): void {
 		foreach ( array( 'upload-media-from-url', 'upload-media-from-data' ) as $name ) {
 			$schema = $this->tools[ 'xnetvn/' . $name ]->input_schema();
 			self::assertSame( 'object', $schema['type'], $name );
 			self::assertFalse( $schema['additionalProperties'], $name );
-			self::assertArrayHasKey( 'author', $schema['properties'], $name );
-			self::assertSame(
-				array(
-					'type'    => 'integer',
-					'minimum' => 1,
-				),
-				$schema['properties']['author'],
-				$name
-			);
-			self::assertNotContains( 'author', $schema['required'], $name );
+			self::assertArrayNotHasKey( 'author', $schema['properties'], $name );
 		}
 		$update = $this->tools['xnetvn/update-media']->input_schema();
 		self::assertSame( 'object', $update['type'] );
@@ -228,8 +219,8 @@ final class MediaAuthorContractTest extends WP_UnitTestCase {
 		self::assertArrayNotHasKey( 'author', MediaSchemas::changes() );
 	}
 
-	/** A human upload without author keeps actor-derived ownership. */
-	public function test_human_upload_without_author_keeps_actor_ownership(): void {
+	/** An upload without author keeps actor-derived ownership. */
+	public function test_upload_without_author_keeps_actor_ownership(): void {
 		$media = $this->call( 'upload-media-from-data', $this->fixture() );
 		self::assertIsArray( $media, is_wp_error( $media ) ? $media->get_error_message() : '' );
 		$id                  = (int) $media['id'];

@@ -26,7 +26,7 @@ final class AuditQueryTest extends WP_UnitTestCase {
 	private const ROUTE = '/xnetvn-agent-hub-wp/v1/audit';
 
 	/** Exact reviewed wire fields, in projection order. */
-	private const ITEM_FIELDS = array( 'occurred_at', 'user_id', 'ability', 'outcome', 'transport', 'principal_type', 'blog_id', 'credential_ref' );
+	private const ITEM_FIELDS = array( 'occurred_at', 'user_id', 'ability', 'outcome', 'transport' );
 
 	/** Nonce tied to the current cookie session.
 	 *
@@ -202,6 +202,18 @@ final class AuditQueryTest extends WP_UnitTestCase {
 		self::assertSame( 200, $inert->get_status() );
 		self::assertSame( 1, $inert->get_data()['total'] );
 		self::assertSame( self::ITEM_FIELDS, array_keys( $inert->get_data()['items'][0] ) );
+
+		// Filters of the removed website keys are unknown parameters: they never widen the own scope.
+		foreach ( array( 'site', 'user', 'anonymous' ) as $kind ) {
+			$old = $this->listing(
+				array(
+					'principal_type' => $kind,
+					'credential_ref' => 'xns:abcdefghijkl',
+				)
+			);
+			self::assertSame( 200, $old->get_status(), $kind );
+			self::assertSame( $own->get_data(), $old->get_data(), $kind );
+		}
 		self::assertSame( $before, $this->audit_row_count() );
 	}
 

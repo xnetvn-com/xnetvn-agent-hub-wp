@@ -1,6 +1,6 @@
 <?php
 /**
- * Machine content-author contract on the human MCP path.
+ * Content author contract on the MCP path.
  *
  * @package XNetVN\AgentHubWP
  */
@@ -16,7 +16,7 @@ use XNetVN\AgentHubWP\Abilities\Packs\Content\ContentPack;
 use XNetVN\AgentHubWP\Abilities\ReasonMapper;
 use XNetVN\AgentHubWP\Tests\Support\MemorySettings;
 
-/** Proves attribution, refusal and KSES persistence against real core REST. */
+/** Proves ownership, refusal and KSES persistence against real core REST. */
 final class ContentAuthorContractTest extends WP_UnitTestCase {
 
 	/** Definitions.
@@ -25,13 +25,13 @@ final class ContentAuthorContractTest extends WP_UnitTestCase {
 	 */
 	private array $tools = array();
 
-	/** Human Editor identity.
+	/** Editor identity.
 	 *
 	 * @var int
 	 */
 	private int $editor;
 
-	/** Second Editor eligible as an attribution target.
+	/** Second Editor, never credited on the caller's request.
 	 *
 	 * @var int
 	 */
@@ -179,7 +179,7 @@ final class ContentAuthorContractTest extends WP_UnitTestCase {
 		self::assertSame( $this->target, (int) $unchanged->post_author );
 	}
 
-	/** An explicit human author is refused before any post is written. */
+	/** An explicit author is refused before any post is written. */
 	public function test_explicit_author_is_rejected_before_any_write(): void {
 		$source = self::factory()->post->create( array( 'post_author' => $this->editor ) );
 		$before = $this->count_posts();
@@ -275,53 +275,33 @@ final class ContentAuthorContractTest extends WP_UnitTestCase {
 		self::assertSame( $this->target, (int) get_post( $id )->post_author );
 	}
 
-	/** The shared machine schema accepts author and fails closed on bad values. */
-	public function test_machine_payload_author_validates_and_invalid_values_are_refused(): void {
+	/** The create and duplicate schemas refuse an author and any unknown field. */
+	public function test_create_and_duplicate_schemas_refuse_an_author(): void {
 		$create    = $this->tools['xnetvn/create-post']->input_schema();
 		$duplicate = $this->tools['xnetvn/duplicate-post']->input_schema();
-		self::assertTrue(
-			rest_validate_value_from_schema(
-				array(
-					'author'  => 5,
-					'content' => '<p>Machine</p>',
-					'title'   => 'Machine attribution',
-				),
-				$create
-			)
-		);
-		self::assertTrue(
-			rest_validate_value_from_schema(
-				array(
-					'author' => 5,
-					'id'     => 7,
-				),
-				$duplicate
-			)
-		);
-		foreach ( array( 0, -1, 1.5, 'not-an-integer', true ) as $invalid ) {
+		self::assertTrue( rest_validate_value_from_schema( array( 'title' => 'Plain' ), $create ) );
+		self::assertTrue( rest_validate_value_from_schema( array( 'id' => 7 ), $duplicate ) );
+		foreach ( array( 'author', 'unknown' ) as $field ) {
 			self::assertWPError(
 				rest_validate_value_from_schema(
 					array(
-						'author' => $invalid,
-						'title'  => 'Machine attribution',
+						'title' => 'Plain',
+						$field  => 5,
 					),
 					$create
-				)
+				),
+				$field
+			);
+			self::assertWPError(
+				rest_validate_value_from_schema(
+					array(
+						'id'   => 7,
+						$field => 5,
+					),
+					$duplicate
+				),
+				$field
 			);
 		}
-		self::assertWPError(
-			rest_validate_value_from_schema(
-				array(
-					'author'  => 5,
-					'title'   => 'Machine attribution',
-					'unknown' => 'widened',
-				),
-				$create
-			)
-		);
-		self::assertFalse( $create['additionalProperties'] );
-		self::assertSame( 1, $create['properties']['author']['minimum'] );
-		self::assertNotContains( 'author', $create['required'] ?? array() );
-		self::assertNotContains( 'author', $duplicate['required'] ?? array() );
 	}
 }

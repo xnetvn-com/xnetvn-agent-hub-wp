@@ -47,6 +47,7 @@ final class SystemPackTest extends WP_UnitTestCase {
 		$session          = $registry->get( 'xnetvn/get-session-info' )->execute( array() );
 		self::assertSame( $owner, $session['user']['id'] );
 		self::assertSame( 'abcdefghijkl', $session['key']['key_id'] );
+		self::assertSame( array( 'user', 'key', 'site', 'rate_limit' ), array_keys( $session ) );
 		$discover = $registry->get( 'xnetvn/discover-abilities' )->execute( array() );
 		$names    = array_column( $discover['items'], 'name' );
 		$sorted   = $names;

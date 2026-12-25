@@ -11,51 +11,11 @@ namespace XNetVN\AgentHubWP\Tests\Unit\Abilities;
 
 use Brain\Monkey;
 use Brain\Monkey\Functions;
-use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 use XNetVN\AgentHubWP\Abilities\Packs\Users\BanSnapshot;
-use XNetVN\AgentHubWP\Domain\KeyId;
-use XNetVN\AgentHubWP\Domain\RiskTier;
-use XNetVN\AgentHubWP\Domain\SiteAuthContext;
-use XNetVN\AgentHubWP\Domain\SiteCredential;
-use XNetVN\AgentHubWP\Domain\SiteScope;
-
-// phpcs:disable Generic.Files.OneObjectStructurePerFile.MultipleFound -- Test-only WordPress double must live beside the test.
-
-/** Minimal WP_User double for the site snapshot builder. */
-final class BanSnapshotUser {
-	/** User identity.
-	 *
-	 * @var int
-	 */
-	public int $ID;
-	/** Role slugs.
-	 *
-	 * @var array<string>
-	 */
-	public array $roles;
-	/** Direct capabilities.
-	 *
-	 * @var array<string,bool>
-	 */
-	public array $caps;
-
-	/**
-	 * Bind fixture state.
-	 *
-	 * @param int                $id Identity.
-	 * @param array<string>      $roles Roles.
-	 * @param array<string,bool> $caps Direct caps.
-	 */
-	public function __construct( int $id, array $roles, array $caps = array() ) {
-		$this->ID    = $id;
-		$this->roles = $roles;
-		$this->caps  = $caps;
-	}
-}
 
 /**
- * Pins v1 compatibility and the typed v2 machine/human actor boundary.
+ * Pins v1 compatibility and the typed v2 actor boundary.
  *
  * @runTestsInSeparateProcesses
  * @preserveGlobalState disabled
@@ -66,9 +26,6 @@ final class BanSnapshotActorTest extends TestCase {
 	protected function setUp(): void {
 		parent::setUp();
 		Monkey\setUp();
-		if ( ! class_exists( 'WP_User', false ) ) {
-			class_alias( BanSnapshotUser::class, 'WP_User' );
-		}
 		Functions\when( 'apply_filters' )->returnArg( 2 );
 		Functions\when( 'wp_roles' )->justReturn(
 			(object) array(
@@ -145,25 +102,14 @@ final class BanSnapshotActorTest extends TestCase {
 		self::assertTrue( BanSnapshot::validate( $snapshot ) );
 	}
 
-	/** A v2 machine snapshot identifies the site and key without a human user. */
-	public function test_v2_site_actor_is_accountless(): void {
-		$target   = new BanSnapshotUser( 9, array( 'author' ), array( 'edit_posts' => true ) );
-		$snapshot = BanSnapshot::build_for_site( $target, $this->context(), 'security' );
-
-		self::assertSame( 2, $snapshot['v'] );
-		self::assertSame( 'site', $snapshot['actor']['type'] );
-		self::assertSame( 3, $snapshot['actor']['blog_id'] );
-		self::assertSame( 'abcdefghijkl', $snapshot['actor']['key_id'] );
-		self::assertArrayNotHasKey( 'user_id', $snapshot['actor'] );
-		self::assertArrayNotHasKey( 'by', $snapshot );
-		self::assertSame( array( 'author' ), $snapshot['roles'] );
-		self::assertTrue( BanSnapshot::validate( $snapshot ) );
-	}
-
 	/** Conflicting, unknown or extra actor fields fail closed. */
 	public function test_v2_rejects_conflicting_or_extra_actor_fields(): void {
-		$site                     = BanSnapshot::build_for_site( new BanSnapshotUser( 9, array( 'author' ) ), $this->context(), 'spam' );
-		$site['actor']['user_id'] = 9;
+		$site          = BanSnapshot::build_for_user( array( 'author' ), array(), 7, 'spam' );
+		$site['actor'] = array(
+			'type'    => 'site',
+			'blog_id' => 3,
+			'key_id'  => 'abcdefghijkl',
+		);
 		self::assertFalse( BanSnapshot::validate( $site ) );
 
 		$user                     = BanSnapshot::build_for_user( array( 'author' ), array(), 7, 'spam' );
@@ -173,10 +119,6 @@ final class BanSnapshotActorTest extends TestCase {
 		$extra                   = BanSnapshot::build_for_user( array( 'author' ), array(), 7, 'spam' );
 		$extra['actor']['extra'] = 1;
 		self::assertFalse( BanSnapshot::validate( $extra ) );
-
-		$invalid_key                    = BanSnapshot::build_for_site( new BanSnapshotUser( 9, array( 'author' ) ), $this->context(), 'spam' );
-		$invalid_key['actor']['key_id'] = 'ABCDEFGHIJKL';
-		self::assertFalse( BanSnapshot::validate( $invalid_key ) );
 
 		$missing = BanSnapshot::build_for_user( array( 'author' ), array(), 7, 'spam' );
 		unset( $missing['actor'] );
@@ -211,29 +153,18 @@ final class BanSnapshotActorTest extends TestCase {
 	}
 
 	/** Builders strip role-name keys so stored caps stay direct capabilities. */
-	public function test_site_builder_strips_role_name_caps(): void {
-		$target   = new BanSnapshotUser(
-			9,
-			array( 'author' ),
-			array(
-				'edit_posts' => true,
-				'editor'     => true,
-			)
-		);
-		$snapshot = BanSnapshot::build_for_site( $target, $this->context(), 'spam' );
-		self::assertSame( array( 'edit_posts' => true ), $snapshot['caps'] );
-		self::assertTrue( BanSnapshot::validate( $snapshot ) );
-
+	public function test_builder_strips_role_name_caps(): void {
 		$user = BanSnapshot::build_for_user(
 			array( 'author' ),
 			array(
 				'edit_posts' => true,
 				'editor'     => false,
+				'author'     => true,
 			),
 			7,
 			'spam'
 		);
-		self::assertArrayNotHasKey( 'editor', $user['caps'] );
+		self::assertSame( array( 'edit_posts' => true ), $user['caps'] );
 		self::assertTrue( BanSnapshot::validate( $user ) );
 	}
 
@@ -271,24 +202,5 @@ final class BanSnapshotActorTest extends TestCase {
 
 		self::assertFalse( BanSnapshot::save( 7, $snapshot, $created ) );
 		self::assertFalse( $created );
-	}
-
-	/**
-	 * Build a verified machine identity.
-	 *
-	 * @return SiteAuthContext
-	 */
-	private function context(): SiteAuthContext {
-		$scope      = new SiteScope( RiskTier::Read, array( 'content' ), array( 'xnetvn/get-post' ), expires_at: new DateTimeImmutable( '2027-01-01T00:00:00Z' ) );
-		$credential = new SiteCredential(
-			1,
-			new KeyId( 'abcdefghijkl' ),
-			3,
-			'Site fixture',
-			$scope,
-			new DateTimeImmutable( '2026-11-17T00:00:00Z' )
-		);
-
-		return new SiteAuthContext( $credential, '0fa0fa0fa0fa0fa0', '203.0.113.9' );
 	}
 }

@@ -9,8 +9,6 @@ declare(strict_types=1);
 
 namespace XNetVN\AgentHubWP\Abilities\Packs\Users;
 
-use XNetVN\AgentHubWP\Domain\SiteAuthContext;
-
 /** Snapshot content is untrusted data. */
 final class BanSnapshot {
 	/** Storage key without site prefix; WordPress adds the prefix. */
@@ -63,30 +61,6 @@ final class BanSnapshot {
 			'actor'  => array(
 				'type'    => 'user',
 				'user_id' => $user_id,
-			),
-			'reason' => $payload['reason'],
-		);
-	}
-
-	/**
-	 * Build a v2 accountless website snapshot for a machine principal.
-	 *
-	 * @param \WP_User        $target Ban target.
-	 * @param SiteAuthContext $context Verified machine identity.
-	 * @param string          $reason Ban reason code.
-	 * @return array<string,mixed>
-	 */
-	public static function build_for_site( \WP_User $target, SiteAuthContext $context, string $reason ): array {
-		$payload = self::payload( array_values( (array) $target->roles ), (array) $target->caps, $reason );
-		return array(
-			'v'      => 2,
-			'roles'  => $payload['roles'],
-			'caps'   => $payload['caps'],
-			'at'     => $payload['at'],
-			'actor'  => array(
-				'type'    => 'site',
-				'blog_id' => $context->blog_id(),
-				'key_id'  => $context->credential->key_id->value,
 			),
 			'reason' => $payload['reason'],
 		);
@@ -315,14 +289,6 @@ final class BanSnapshot {
 		$type = $actor['type'] ?? null;
 		if ( 'user' === $type ) {
 			return self::has_exact_keys( $actor, array( 'type', 'user_id' ) ) && isset( $actor['user_id'] ) && is_int( $actor['user_id'] ) && $actor['user_id'] > 0;
-		}
-		if ( 'site' === $type ) {
-			return self::has_exact_keys( $actor, array( 'type', 'blog_id', 'key_id' ) )
-				&& isset( $actor['blog_id'], $actor['key_id'] )
-				&& is_int( $actor['blog_id'] )
-				&& $actor['blog_id'] > 0
-				&& is_string( $actor['key_id'] )
-				&& 1 === preg_match( '/\A[a-z2-7]{12}\z/', $actor['key_id'] );
 		}
 		return false;
 	}

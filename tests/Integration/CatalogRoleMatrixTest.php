@@ -33,12 +33,10 @@ use XNetVN\AgentHubWP\Auth\Capabilities;
 use XNetVN\AgentHubWP\Auth\DelegationEligibility;
 use XNetVN\AgentHubWP\Contracts\AbilitySpec;
 use XNetVN\AgentHubWP\Domain\RiskTier;
-use XNetVN\AgentHubWP\Domain\SiteScope;
 use XNetVN\AgentHubWP\Http\RequestScope;
 use XNetVN\AgentHubWP\Persistence\WpSiteSettings;
 use XNetVN\AgentHubWP\Policy\Policy;
 use XNetVN\AgentHubWP\Policy\SafeMcpEnvelope;
-use XNetVN\AgentHubWP\Policy\SitePolicy;
 use XNetVN\AgentHubWP\Tests\Support\MemorySettings;
 
 /** Pins the declaration, schema and cleanup contracts without network access. */
@@ -97,12 +95,12 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Declarations expose exactly the installed sixty-three tools.
+	 * Declarations expose exactly the installed sixty-two tools.
 	 */
 	public function test_declared_tool_set_matches_real_catalog(): void {
 		$declared = self::$declarations['tools'];
-		self::assertCount( 63, self::$catalog );
-		self::assertCount( 63, $declared );
+		self::assertCount( 62, self::$catalog );
+		self::assertCount( 62, $declared );
 		$catalog_names  = array_keys( self::$catalog );
 		$declared_names = array_keys( $declared );
 		sort( $catalog_names, SORT_STRING );
@@ -125,7 +123,7 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 		self::assertSame(
 			array(
 				'comments' => 10,
-				'content'  => 20,
+				'content'  => 19,
 				'media'    => 7,
 				'system'   => 5,
 				'taxonomy' => 9,
@@ -142,9 +140,6 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 		$actors = self::$declarations['actors'];
 		$seen   = array();
 		foreach ( self::$declarations['cases'] as $id => $case ) {
-			if ( isset( self::$declarations['site_keys'][ $case['actor'] ] ) ) {
-				continue;
-			}
 			self::assertSame( $id, $case['id'] );
 			self::assertContains( $case['actor'], $actors, $id );
 			self::assertContains( $case['expected'], array( 'allowed', 'denied', 'na' ), $id );
@@ -349,9 +344,6 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 			if ( in_array( $case['actor'], array( 'anonymous', 'super-admin' ), true ) ) {
 				continue;
 			}
-			if ( isset( self::$declarations['site_keys'][ $case['actor'] ] ) ) {
-				continue;
-			}
 			$id = (int) $ids[ $case['actor'] ];
 			if ( isset( $case['variant_action'] ) ) {
 				self::assertSame( 'denied', $case['expected'], $case['id'] );
@@ -383,12 +375,12 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The machine and personal envelopes match the reviewed catalog exactly.
+	 * The reviewed envelope matches the reviewed catalog exactly.
 	 */
-	public function test_machine_and_personal_envelope_matrix(): void {
-		self::assertCount( 63, self::$catalog );
-		self::assertCount( 51, SafeMcpEnvelope::REVIEWED_EDITORIAL_SYSTEM_OPERATIONS );
-		self::assertCount( 1, SafeMcpEnvelope::SITE_MODERATION_OPERATIONS );
+	public function test_reviewed_envelope_matrix(): void {
+		self::assertCount( 62, self::$catalog );
+		self::assertCount( 50, SafeMcpEnvelope::REVIEWED_EDITORIAL_SYSTEM_OPERATIONS );
+		self::assertCount( 2, SafeMcpEnvelope::OWN_PROFILE_OPERATIONS );
 
 		$descriptors = array();
 		foreach ( self::$catalog as $definition ) {
@@ -403,83 +395,25 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 			'xnetvn/list-users',
 			'xnetvn/send-password-reset',
 			'xnetvn/set-user-role',
+			'xnetvn/set-user-status',
 			'xnetvn/terminate-user-sessions',
 			'xnetvn/update-user',
 		);
-		$human_only              = array( 'xnetvn/get-my-profile', 'xnetvn/update-my-profile' );
-		$site_policy             = new SitePolicy(
-			new MemorySettings(
-				array(
-					'enabled'          => true,
-					'tier_ceiling'     => 'admin',
-					'allow_admin_tier' => true,
-				)
-			)
-		);
-
-		$granted = $this->split_site_scope( $site_policy, $descriptors, 'site_editorial' );
-		self::assertCount( 52, $granted['allowed'] );
-		self::assertCount( 11, $granted['denied'] );
-		self::assertSame(
-			$this->sorted_names( array_merge( $permanently_unavailable, $human_only ) ),
-			$granted['denied']
-		);
-
-		$plain = $this->split_site_scope( $site_policy, $descriptors, 'site_editorial_plain' );
-		self::assertCount( 51, $plain['allowed'] );
-		self::assertCount( 12, $plain['denied'] );
-		self::assertSame(
-			$this->sorted_names( array_merge( $permanently_unavailable, $human_only, array( 'xnetvn/set-user-status' ) ) ),
-			$plain['denied']
-		);
-
-		$envelope = new SafeMcpEnvelope();
-		$personal = array(
+		$envelope                = new SafeMcpEnvelope();
+		$split                   = array(
 			'allowed' => array(),
 			'denied'  => array(),
 		);
 		foreach ( $descriptors as $descriptor ) {
-			$key                = $envelope->evaluate( $descriptor->name, SafeMcpEnvelope::PRINCIPAL_USER )->allowed ? 'allowed' : 'denied';
-			$personal[ $key ][] = $descriptor->name;
-		}
-		self::assertCount( 53, $personal['allowed'] );
-		self::assertCount( 10, $personal['denied'] );
-		self::assertSame(
-			$this->sorted_names( array_merge( $permanently_unavailable, array( 'xnetvn/set-user-status' ) ) ),
-			$this->sorted_names( $personal['denied'] )
-		);
-	}
-
-	/**
-	 * Build a declared site scope and split the catalog through the site policy.
-	 *
-	 * @param SitePolicy                                             $policy      Site policy.
-	 * @param array<int,\XNetVN\AgentHubWP\Domain\AbilityDescriptor> $descriptors Real descriptors.
-	 * @param string                                                 $alias       Declared site key alias.
-	 * @return array{allowed:array<int,string>,denied:array<int,string>}
-	 */
-	private function split_site_scope( SitePolicy $policy, array $descriptors, string $alias ): array {
-		$spec  = self::$declarations['site_keys'][ $alias ];
-		$scope = new SiteScope(
-			RiskTier::from( (string) $spec['tier'] ),
-			(array) $spec['toolsets'],
-			(array) $spec['allow'],
-			(array) $spec['deny'],
-			(array) $spec['permissions'],
-			(array) $spec['ip_allowlist'],
-			new \DateTimeImmutable( '+' . (int) $spec['expires_in_days'] . ' day' )
-		);
-		$split = array(
-			'allowed' => array(),
-			'denied'  => array(),
-		);
-		foreach ( $descriptors as $descriptor ) {
-			$key             = $policy->evaluate_scope( $descriptor, $scope )->allowed ? 'allowed' : 'denied';
+			$key             = $envelope->evaluate( $descriptor->name )->allowed ? 'allowed' : 'denied';
 			$split[ $key ][] = $descriptor->name;
 		}
-		$split['allowed'] = $this->sorted_names( $split['allowed'] );
-		$split['denied']  = $this->sorted_names( $split['denied'] );
-		return $split;
+		self::assertCount( 52, $split['allowed'] );
+		self::assertCount( 10, $split['denied'] );
+		self::assertSame(
+			$this->sorted_names( $permanently_unavailable ),
+			$this->sorted_names( $split['denied'] )
+		);
 	}
 
 	/**
@@ -491,6 +425,19 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 	private function sorted_names( array $names ): array {
 		sort( $names, SORT_STRING );
 		return $names;
+	}
+
+	/**
+	 * Each refused actor owns one authentication row per declared tool.
+	 */
+	public function test_refused_actors_cover_every_tool(): void {
+		$actors = self::$declarations['auth_denied_actors'];
+		self::assertSame( array( 'subscriber', 'banned', 'anonymous' ), $actors );
+		$rows = array_filter(
+			self::$declarations['cases'],
+			static fn( array $row ): bool => 'auth' === ( $row['layer'] ?? '' ) && in_array( $row['actor'], $actors, true )
+		);
+		self::assertCount( count( self::$declarations['tools'] ) * count( $actors ), $rows );
 	}
 
 	/**

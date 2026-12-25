@@ -59,7 +59,7 @@ final class MediaOperations {
 		if ( ! current_user_can( 'upload_files' ) ) {
 			return R::error( 'forbidden' ); }
 		if ( array_key_exists( 'author', $args ) && in_array( $name, array( 'upload-media-from-url', 'upload-media-from-data', 'update-media' ), true ) ) {
-			return new WP_Error( 'rest_invalid_param', 'The author field is not accepted for human media operations.', array( 'status' => 400 ) ); }
+			return new WP_Error( 'rest_invalid_param', 'The author field is not accepted for media writes.', array( 'status' => 400 ) ); }
 		if ( 'get-media-upload-limits' === $name ) {
 			return $this->limits(); }
 		$route = rest_get_route_for_post_type_items( 'attachment' );

@@ -183,6 +183,7 @@ final class KeysPageTest extends TestCase {
 		self::assertSame( 6, substr_count( $html, '<li><a ' ), 'six navigation links' );
 		self::assertSame( 1, substr_count( $html, 'aria-current="page"' ), 'one current link' );
 		self::assertSame( 1, substr_count( $html, 'data-protected-personal-notice' ), 'the protected manager sees the fail-closed notice' );
+		self::assertSame( 0, substr_count( $html, 'role="tab"' ), 'one kind of key needs no tabs' );
 		preg_match_all( '/\sid="([^"]+)"/', $html, $ids );
 		self::assertNotEmpty( $ids[1] );
 		self::assertSame( count( $ids[1] ), count( array_unique( $ids[1] ) ), 'every element id is unique on the page' );
@@ -232,6 +233,7 @@ final class KeysPageTest extends TestCase {
 		$config = $this->localized['xnetvnAgentHubConfig'];
 		self::assertSame( 'wp_rest', $this->nonce_action, 'the script keeps the wp_rest nonce' );
 		self::assertSame( 'test-nonce', $config['nonce'] );
+		self::assertSame( array( 'namespace', 'nonce', 'userId' ), $this->sorted_keys( $config ) );
 		$flat = strtolower( (string) json_encode( $config ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Localized script payload under test.
 		foreach ( array( 'bearer', 'secret', 'password', 'xnv_', 'xns_' ) as $needle ) {
 			self::assertStringNotContainsString( $needle, $flat, "the localized config never carries {$needle}" );

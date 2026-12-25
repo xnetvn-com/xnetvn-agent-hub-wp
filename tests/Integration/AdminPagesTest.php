@@ -664,18 +664,16 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		}
 	}
 
-	/** Corrupt settings replace the site key panel with the notice and close the page. */
-	public function test_corrupt_settings_replace_site_keys_with_a_notice(): void {
+	/** Corrupt settings leave a closed Keys page without any way to create a key. */
+	public function test_corrupt_settings_leave_the_keys_page_without_key_creation(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$this->store_corrupt_settings( 'broken' );
 		$pages = $this->pages();
 		$html  = $this->capture( static fn() => $pages->render( 'keys' ) );
-		self::assertSame( 1, preg_match( '/<div id="xnetvn-panel-site"[^>]*>(.*)<\/div><\/div>$/s', $html, $panel ), 'the panel and the page are closed' );
-		self::assertSame( 1, substr_count( $panel[1], self::CORRUPT_NOTICE ), 'one notice in the site key panel' );
-		self::assertSame( 1, substr_count( $html, self::CORRUPT_NOTICE ), 'no second notice in the page body' );
-		self::assertStringContainsString( 'role="alert"', $panel[1], 'the notice is announced' );
-		self::assertStringNotContainsString( 'class="notice', $panel[1], 'core never hoists the notice out of its panel' );
-		self::assertStringNotContainsString( 'data-site-create', $panel[1], 'no key can be created' );
+		self::assertStringEndsWith( '</section></div>', $html, 'the section and the page are closed' );
+		self::assertStringContainsString( 'data-view="keys"', $html );
+		self::assertSame( 0, substr_count( $html, self::CORRUPT_NOTICE ), 'the single notice is an admin notice' );
+		self::assertStringNotContainsString( 'data-create', $html, 'no key can be created' );
 		self::assertStringNotContainsString( 'broken', $html, 'the stored value is never echoed' );
 	}
 

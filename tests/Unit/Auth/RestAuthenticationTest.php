@@ -234,6 +234,19 @@ final class RestAuthenticationTest extends TestCase {
 		self::assertSame( 0, $this->current_user );
 		self::assertNull( $this->request->context );
 	}
+	/** A cookie identity that core restores after a failed attempt is cleared again. */
+	public function test_attempted_failure_clears_a_late_cookie_identity(): void {
+		foreach ( array( 'xnv_abcdefghijkl_' . str_repeat( 'B', 43 ), 'xns_abcdefghijkl_' . str_repeat( 'A', 43 ), 'invalid' ) as $token ) {
+			$this->request->reset();
+			$_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $token;
+			self::assertSame( 0, $this->auth->determine_user( 99 ), $token );
+			$this->current_user = 99;
+			$result             = $this->auth->rest_result( null );
+			self::assertInstanceOf( \WP_Error::class, $result, $token );
+			self::assertSame( 0, $this->current_user, $token );
+			self::assertNull( $this->request->context, $token );
+		}
+	}
 	/** Unavailable shared storage produces503, never an empty budget or success. */
 	public function test_unavailable_storage_is_not_a_zero_budget(): void {
 		$unavailable = $this->createMock( RateLimiter::class );

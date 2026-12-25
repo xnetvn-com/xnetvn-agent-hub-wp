@@ -23,20 +23,16 @@ use XNetVN\AgentHubWP\Domain\KeyId;
 use XNetVN\AgentHubWP\Domain\RateLimitResult;
 use XNetVN\AgentHubWP\Domain\RiskTier;
 use XNetVN\AgentHubWP\Domain\Scope;
-use XNetVN\AgentHubWP\Domain\SiteAuthContext;
-use XNetVN\AgentHubWP\Domain\SiteCredential;
-use XNetVN\AgentHubWP\Domain\SiteScope;
 use XNetVN\AgentHubWP\Http\RequestScope;
 use XNetVN\AgentHubWP\Mcp\ServerGateway;
 use XNetVN\AgentHubWP\Policy\Policy;
 use XNetVN\AgentHubWP\Policy\SafeMcpEnvelope;
-use XNetVN\AgentHubWP\Policy\SitePolicy;
 use XNetVN\AgentHubWP\Tests\Support\MemorySettings;
 
 /** The literal oracle below is independent of the static envelope it verifies. */
 final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 
-	/** Reviewed editorial and system operations permitted to both principals. */
+	/** Reviewed editorial and system operations. */
 	private const REVIEWED_EDITORIAL_SYSTEM = array(
 		'xnetvn/assign-post-terms',
 		'xnetvn/bulk-assign-post-terms',
@@ -65,7 +61,6 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 		'xnetvn/get-site-info',
 		'xnetvn/get-term',
 		'xnetvn/list-comments',
-		'xnetvn/list-content-authors',
 		'xnetvn/list-media',
 		'xnetvn/list-posts',
 		'xnetvn/list-post-statuses',
@@ -91,18 +86,13 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 		'xnetvn/upload-media-from-url',
 	);
 
-	/** Human self-profile operations permitted only to the human principal. */
-	private const HUMAN_ONLY = array(
+	/** Operations on the profile of the key owner. */
+	private const OWN_PROFILE = array(
 		'xnetvn/get-my-profile',
 		'xnetvn/update-my-profile',
 	);
 
-	/** Site moderation operation permitted only to the site principal. */
-	private const SITE_ONLY = array(
-		'xnetvn/set-user-status',
-	);
-
-	/** Registered names outside both principals. */
+	/** Registered names outside the envelope. */
 	private const OUTSIDE = array(
 		'xnetvn/create-user',
 		'xnetvn/get-user',
@@ -111,6 +101,7 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 		'xnetvn/list-users',
 		'xnetvn/send-password-reset',
 		'xnetvn/set-user-role',
+		'xnetvn/set-user-status',
 		'xnetvn/terminate-user-sessions',
 		'xnetvn/update-user',
 	);
@@ -118,83 +109,49 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 	/** A canonical name that no pack registers. */
 	private const UNKNOWN_OPERATION = 'xnetvn/unknown-operation';
 
-	/** A principal kind the static envelope does not implement. */
-	private const UNKNOWN_PRINCIPAL = 'robot';
-
 	/** Restore the anonymous request identity after an assertion fails mid-test. */
 	public function tear_down(): void {
 		wp_set_current_user( 0 );
 		parent::tear_down();
 	}
 
-	/** Every registered catalog name is classified and decided for both principals. */
-	public function test_every_catalog_ability_is_classified_and_decided_for_both_principals(): void {
+	/** Every registered catalog name is classified and decided. */
+	public function test_every_catalog_ability_is_classified_and_decided(): void {
 		$catalog  = $this->catalog_names();
 		$reviewed = self::sorted( self::REVIEWED_EDITORIAL_SYSTEM );
-		$human    = self::sorted( self::HUMAN_ONLY );
-		$site     = self::sorted( self::SITE_ONLY );
+		$profile  = self::sorted( self::OWN_PROFILE );
 		$outside  = self::sorted( self::OUTSIDE );
 
 		self::assertSame( self::sorted( SafeMcpEnvelope::REVIEWED_EDITORIAL_SYSTEM_OPERATIONS ), $reviewed, 'The reviewed literal set must equal the static envelope reviewed operations.' );
-		self::assertSame( self::sorted( SafeMcpEnvelope::HUMAN_ONLY_PROFILE_OPERATIONS ), $human, 'The human-only literal set must equal the static envelope human-only operations.' );
-		self::assertSame( self::sorted( SafeMcpEnvelope::SITE_MODERATION_OPERATIONS ), $site, 'The site-only literal set must equal the static envelope site-moderation operations.' );
+		self::assertSame( self::sorted( SafeMcpEnvelope::OWN_PROFILE_OPERATIONS ), $profile, 'The own-profile literal set must equal the static envelope own-profile operations.' );
 
-		self::assertCount( 63, $catalog, 'The plugin must register exactly 63 private catalog abilities.' );
-		self::assertCount( 51, $reviewed, 'The reviewed literal set must keep its measured size.' );
-		self::assertCount( 2, $human, 'The human-only literal set must keep its measured size.' );
-		self::assertCount( 1, $site, 'The site-only literal set must keep its measured size.' );
-		self::assertCount( 9, $outside, 'The outside literal set must keep its measured size.' );
+		self::assertCount( 62, $catalog, 'The plugin must register exactly 62 private catalog abilities.' );
+		self::assertCount( 50, $reviewed, 'The reviewed literal set must keep its measured size.' );
+		self::assertCount( 2, $profile, 'The own-profile literal set must keep its measured size.' );
+		self::assertCount( 10, $outside, 'The outside literal set must keep its measured size.' );
 
-		$pairs = array(
-			array( $reviewed, $human ),
-			array( $reviewed, $site ),
-			array( $reviewed, $outside ),
-			array( $human, $site ),
-			array( $human, $outside ),
-			array( $site, $outside ),
-		);
-		foreach ( $pairs as $pair ) {
-			self::assertSame( array(), array_values( array_intersect( $pair[0], $pair[1] ) ), 'The four literal sets must be pairwise disjoint.' );
+		foreach ( array( array( $reviewed, $profile ), array( $reviewed, $outside ), array( $profile, $outside ) ) as $pair ) {
+			self::assertSame( array(), array_values( array_intersect( $pair[0], $pair[1] ) ), 'The three literal sets must be pairwise disjoint.' );
 		}
+		self::assertSame( $catalog, self::sorted( array_merge( $reviewed, $profile, $outside ) ), 'The literal union must equal the runtime catalog.' );
 
-		self::assertSame( $catalog, self::sorted( array_merge( $reviewed, $human, $site, $outside ) ), 'The literal union must equal the runtime catalog.' );
-		self::assertSame(
-			$outside,
-			array_values( array_diff( $catalog, self::sorted( array_merge( $reviewed, $human, $site ) ) ) ),
-			'Every runtime name outside the three envelope sets must be one of the nine literal outside names.'
-		);
-
-		$envelope      = new SafeMcpEnvelope();
-		$human_allowed = 0;
-		$site_allowed  = 0;
+		$envelope = new SafeMcpEnvelope();
+		$allowed  = 0;
 		foreach ( $catalog as $name ) {
-			$expected_user = in_array( $name, $reviewed, true ) || in_array( $name, $human, true );
-			$expected_site = in_array( $name, $reviewed, true ) || in_array( $name, $site, true );
-			$user          = $envelope->evaluate( $name, SafeMcpEnvelope::PRINCIPAL_USER );
-			$machine       = $envelope->evaluate( $name, SafeMcpEnvelope::PRINCIPAL_SITE );
-			self::assertSame( $expected_user, $user->allowed, 'The human decision must follow the literal oracle for ' . $name . '.' );
-			self::assertSame( $expected_site, $machine->allowed, 'The site decision must follow the literal oracle for ' . $name . '.' );
-			if ( $expected_user ) {
-				++$human_allowed;
+			$expected = in_array( $name, $reviewed, true ) || in_array( $name, $profile, true );
+			$decision = $envelope->evaluate( $name );
+			self::assertSame( $expected, $decision->allowed, 'The decision must follow the literal oracle for ' . $name . '.' );
+			if ( $expected ) {
+				++$allowed;
 			} else {
-				self::assertSame( 'operation_outside_safe_envelope', $user->reason, 'A denied human name must carry the envelope reason for ' . $name . '.' );
-			}
-			if ( $expected_site ) {
-				++$site_allowed;
-			} else {
-				self::assertSame( 'operation_outside_safe_envelope', $machine->reason, 'A denied site name must carry the envelope reason for ' . $name . '.' );
+				self::assertSame( 'operation_outside_safe_envelope', $decision->reason, 'A denied name must carry the envelope reason for ' . $name . '.' );
 			}
 		}
-		self::assertSame( 53, $human_allowed, 'The human principal must be permitted exactly 53 of the 63 catalog names.' );
-		self::assertSame( 52, $site_allowed, 'The site principal must be permitted exactly 52 of the 63 catalog names.' );
+		self::assertSame( 52, $allowed, 'The envelope must permit exactly 52 of the 62 catalog names.' );
 
-		$unknown = $envelope->evaluate( self::UNKNOWN_OPERATION, SafeMcpEnvelope::PRINCIPAL_USER );
+		$unknown = $envelope->evaluate( self::UNKNOWN_OPERATION );
 		self::assertFalse( $unknown->allowed, 'An unregistered canonical name must be denied.' );
 		self::assertSame( 'operation_outside_safe_envelope', $unknown->reason, 'An unregistered name must be denied by the envelope.' );
-
-		$invalid = $envelope->evaluate( 'xnetvn/get-site-info', self::UNKNOWN_PRINCIPAL );
-		self::assertFalse( $invalid->allowed, 'An invalid principal kind must be denied even for a reviewed name.' );
-		self::assertSame( 'operation_outside_safe_envelope', $invalid->reason, 'An invalid principal kind must be denied by the envelope, not by a masking unknown-name branch.' );
 	}
 
 	/** The envelope is deny-only: no seam widens it and no extension hook can grant access. */
@@ -210,61 +167,39 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 			self::assertStringNotContainsString( $seam, $source, 'The static envelope must not contain ' . $seam . '.' );
 		}
 
-		$settings      = new MemorySettings(
+		$settings = new MemorySettings(
 			array(
 				'allow_admin_tier' => true,
 				'tier_ceiling'     => 'admin',
 			)
 		);
-		$policy        = new Policy( $settings );
-		$site_policy   = new SitePolicy( $settings );
-		$outside       = self::sorted( self::OUTSIDE );
-		$outside_scope = new SiteScope( RiskTier::Admin, array( 'users' ), $outside, array(), array(), array(), new DateTimeImmutable( '2027-01-01T00:00:00Z' ) );
-		$machine       = $this->site_context( $outside_scope );
+		$policy   = new Policy( $settings );
+		$outside  = self::sorted( self::OUTSIDE );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 
 		$permit_policy = static fn(): mixed => Decision::permit();
-		$permit_site   = static fn(): mixed => Decision::permit();
 		add_filter( 'xnetvn_agent_hub_wp_policy_decision', $permit_policy, 10, 4 );
-		add_filter( 'xnetvn_agent_hub_wp_site_policy_decision', $permit_site, 10, 4 );
 		try {
 			foreach ( $outside as $name ) {
 				$descriptor = $this->descriptor( $name );
-				$human      = $policy->evaluate( $descriptor, null, 'stdio' );
-				self::assertFalse( $human->allowed, 'An outside name must stay denied while a permit extension is attached for ' . $name . '.' );
-				self::assertSame( 'operation_outside_safe_envelope', $human->reason, 'The human denial must be the envelope reason for ' . $name . '.' );
-				$site = $site_policy->evaluate( $descriptor, $machine, 'http' );
-				self::assertFalse( $site->allowed, 'An outside name must stay denied by the machine policy for ' . $name . '.' );
-				self::assertSame( 'operation_outside_safe_envelope', $site->reason, 'The machine denial must be the envelope reason for ' . $name . '.' );
+				$decision   = $policy->evaluate( $descriptor, null, 'stdio' );
+				self::assertFalse( $decision->allowed, 'An outside name must stay denied while a permit extension is attached for ' . $name . '.' );
+				self::assertSame( 'operation_outside_safe_envelope', $decision->reason, 'The denial must be the envelope reason for ' . $name . '.' );
 			}
 		} finally {
 			remove_filter( 'xnetvn_agent_hub_wp_policy_decision', $permit_policy, 10 );
-			remove_filter( 'xnetvn_agent_hub_wp_site_policy_decision', $permit_site, 10 );
 		}
 
 		$reviewed = $this->descriptor( 'xnetvn/get-site-info' );
-		self::assertTrue( $policy->evaluate( $reviewed, null, 'stdio' )->allowed, 'The base human policy must permit the reviewed control before any deny hook.' );
+		self::assertTrue( $policy->evaluate( $reviewed, null, 'stdio' )->allowed, 'The base policy must permit the reviewed control before any deny hook.' );
 		$deny_policy = static fn(): mixed => Decision::deny( 'extension_denied' );
 		add_filter( 'xnetvn_agent_hub_wp_policy_decision', $deny_policy, 10, 4 );
 		try {
 			$denied = $policy->evaluate( $reviewed, null, 'stdio' );
-			self::assertFalse( $denied->allowed, 'A human deny hook must be able to refuse a reviewed name.' );
-			self::assertSame( 'extension_denied', $denied->reason, 'The human denial must be attributable to the extension hook.' );
+			self::assertFalse( $denied->allowed, 'A deny hook must be able to refuse a reviewed name.' );
+			self::assertSame( 'extension_denied', $denied->reason, 'The denial must be attributable to the extension hook.' );
 		} finally {
 			remove_filter( 'xnetvn_agent_hub_wp_policy_decision', $deny_policy, 10 );
-		}
-
-		$system_scope = new SiteScope( RiskTier::Admin, array( 'system' ), array( 'xnetvn/get-site-info' ), array(), array(), array(), new DateTimeImmutable( '2027-01-01T00:00:00Z' ) );
-		$system_site  = $this->site_context( $system_scope );
-		self::assertTrue( $site_policy->evaluate( $reviewed, $system_site, 'http' )->allowed, 'The eligible machine scope must permit the reviewed control before any deny hook.' );
-		$deny_site = static fn(): mixed => Decision::deny( 'extension_denied' );
-		add_filter( 'xnetvn_agent_hub_wp_site_policy_decision', $deny_site, 10, 4 );
-		try {
-			$denied = $site_policy->evaluate( $reviewed, $system_site, 'http' );
-			self::assertFalse( $denied->allowed, 'A machine deny hook must be able to refuse a reviewed name.' );
-			self::assertSame( 'extension_denied', $denied->reason, 'The machine denial must be attributable to the extension hook, never to a scope or capability term.' );
-		} finally {
-			remove_filter( 'xnetvn_agent_hub_wp_site_policy_decision', $deny_site, 10 );
 		}
 	}
 
@@ -300,12 +235,12 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 
 		$expected = array();
 		foreach ( $this->catalog_names() as $name ) {
-			if ( in_array( $name, self::REVIEWED_EDITORIAL_SYSTEM, true ) || in_array( $name, self::HUMAN_ONLY, true ) ) {
+			if ( in_array( $name, self::REVIEWED_EDITORIAL_SYSTEM, true ) || in_array( $name, self::OWN_PROFILE, true ) ) {
 				$expected[] = str_replace( '/', '-', $name );
 			}
 		}
-		self::assertCount( 53, $wire, 'The gateway must advertise exactly the 53 human-envelope names for an administrator.' );
-		self::assertSame( self::sorted( $expected ), $wire, 'The advertised list must be exactly the sorted human-envelope wire names.' );
+		self::assertCount( 52, $wire, 'The gateway must advertise exactly the 52 envelope names for an administrator.' );
+		self::assertSame( self::sorted( $expected ), $wire, 'The advertised list must be exactly the sorted envelope wire names.' );
 
 		foreach ( self::sorted( self::OUTSIDE ) as $name ) {
 			$tool  = $this->tool( str_replace( '/', '-', $name ) );
@@ -571,17 +506,6 @@ final class SafeMcpEnvelopeTest extends WP_UnitTestCase {
 		self::assertArrayHasKey( $name, $metadata, 'The catalog must register ' . $name . '.' );
 		$meta = $metadata[ $name ];
 		return new AbilityDescriptor( $name, $meta['tier'], $meta['toolset'], $meta['visibility_cap'] );
-	}
-
-	/**
-	 * Build a verified machine identity for one pinned scope.
-	 *
-	 * @param SiteScope $scope Machine restrictions.
-	 * @return SiteAuthContext
-	 */
-	private function site_context( SiteScope $scope ): SiteAuthContext {
-		$credential = new SiteCredential( 1, new KeyId( 'abcdefghijkl' ), 3, 'Envelope fixture', $scope, new DateTimeImmutable( '2026-11-17T00:00:00Z' ) );
-		return new SiteAuthContext( $credential, str_repeat( 'a', 16 ), '203.0.113.9' );
 	}
 
 	/**
