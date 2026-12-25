@@ -20,9 +20,7 @@ RECORD_KEYS = (
     "response",
     "revoked",
     "anonymous",
-    "site_unbound",
     "human_user",
-    "site_blog",
 )
 RECORD_KEY_SET = frozenset(RECORD_KEYS)
 METHODS = frozenset(("tools/call", "tools/list", "other"))
@@ -98,7 +96,7 @@ SERVER_META = {
     "io.modelcontextprotocol/serverInfo": {"name": "xNetVN Agent Hub WP", "version": PLUGIN_VERSION}
 }
 # Requests one pinned client sends with a revoked key: fastmcp falls back to a second handshake.
-HUMAN_REVOCATION_REQUESTS = {"inspector": 1, "fastmcp": 2}
+REVOCATION_REQUESTS = {"inspector": 1, "fastmcp": 2}
 
 
 def inspector_refusal(text):
@@ -181,11 +179,6 @@ def _strict_json_equal(actual, expected):
     return actual == expected
 
 
-def listed_probe_required_absent(listed_targets, required_absent):
-    absent = frozenset(required_absent)
-    return [target for target in listed_targets if target in absent]
-
-
 def listed_probe_plan_issues(canonical_names):
     if not isinstance(canonical_names, (list, tuple)) or any(
         not isinstance(name, str) for name in canonical_names
@@ -218,7 +211,7 @@ def verify_list_posts_output(data):
     )
 
 
-def verify_listed_positive_output(name, data, principal, expected_user, expected_site_blog):
+def verify_listed_positive_output(name, data, expected_user):
     if name == "xnetvn-get-site-info":
         return (
             isinstance(data, dict)
@@ -234,34 +227,17 @@ def verify_listed_positive_output(name, data, principal, expected_user, expected
     if name == "xnetvn-get-session-info":
         if not isinstance(data, dict):
             return False
-        if principal == "user":
-            user = data.get("user")
-            session_principal = data.get("principal")
-            key = data.get("key")
-            return (
-                _is_int(expected_user)
-                and expected_user > 0
-                and isinstance(user, dict)
-                and _is_int(user.get("id"))
-                and user["id"] == expected_user
-                and isinstance(session_principal, dict)
-                and session_principal.get("type") == "user"
-                and _is_int(session_principal.get("user_id"))
-                and session_principal["user_id"] == expected_user
-                and isinstance(key, dict)
-                and key.get("tier_max") == "read"
-            )
-        if principal == "site":
-            session_principal = data.get("principal")
-            return (
-                _is_int(expected_site_blog)
-                and expected_site_blog > 0
-                and data.get("user") is None
-                and isinstance(session_principal, dict)
-                and session_principal.get("type") == "site"
-                and _is_int(session_principal.get("blog_id"))
-                and session_principal["blog_id"] == expected_site_blog
-            )
+        user = data.get("user")
+        key = data.get("key")
+        return (
+            _is_int(expected_user)
+            and expected_user > 0
+            and isinstance(user, dict)
+            and _is_int(user.get("id"))
+            and user["id"] == expected_user
+            and isinstance(key, dict)
+            and key.get("tier_max") == "read"
+        )
     return False
 
 
@@ -421,13 +397,10 @@ def validate_record(record):
         return False
     if record["response"] not in RESPONSES:
         return False
-    for key in ("revoked", "anonymous", "site_unbound"):
+    for key in ("revoked", "anonymous"):
         if not _is_bool(record[key]):
             return False
-    for key in ("human_user", "site_blog"):
-        if not _is_int(record[key]):
-            return False
-    return True
+    return _is_int(record["human_user"])
 
 
 def parse_option(raw):
@@ -530,7 +503,7 @@ def _select_bucket(raw, client, token, tool=None):
 
 
 def select_higher_tier(
-    raw, client, token, tool, *, expected_user=None, expected_site_blog=None, refusal="uniform_unavailable"
+    raw, client, token, tool, *, expected_user=None, refusal="uniform_unavailable"
 ):
     records, flags = _select_bucket(raw, client, token, tool)
     call_records = [record for record in records if record["method"] == "tools/call"]
@@ -549,7 +522,6 @@ def select_higher_tier(
         record["status"] != 200
         or record["revoked"] is not False
         or record["anonymous"] is not False
-        or record["site_unbound"] is not False
     ):
         raise EvidenceError("server_unavailable_mismatch", flags=flags, exit_class="not_run")
     if expected_user is not None:
@@ -557,58 +529,27 @@ def select_higher_tier(
             raise EvidenceError("principal_evidence_missing", flags=flags, exit_class="not_run")
         if record["human_user"] != expected_user:
             raise EvidenceError("server_identity_mismatch", flags=flags, exit_class="not_run")
-    if expected_site_blog is not None:
-        if not _is_int(expected_site_blog) or expected_site_blog <= 0:
-            raise EvidenceError("principal_evidence_missing", flags=flags, exit_class="not_run")
-        if record["human_user"] != 0 or record["site_blog"] != expected_site_blog:
-            raise EvidenceError("server_identity_mismatch", flags=flags, exit_class="not_run")
     return record
 
 
-def select_revocation(raw, client, token, *, site=False, expected_tool=None):
-    records, flags = _select_bucket(raw, client, token, expected_tool)
-    if site:
-        if not isinstance(expected_tool, str) or not expected_tool:
-            raise EvidenceError("revocation_unconfirmed", flags=flags, exit_class="not_run")
-        matches = [
-            record
-            for record in records
-            if record["status"] == 401
-            and record["site_unbound"] is True
-            and record["anonymous"] is True
-            and (
-                (record["method"] == "tools/call" and record["tool"] == expected_tool)
-                or (record["method"] == "other" and record["tool"] == "")
-            )
-        ]
-    else:
-        matches = [
-            record
-            for record in records
-            if record["method"] in ("tools/list", "other")
-            and record["tool"] == ""
-            and record["status"] == 401
-            and record["revoked"] is True
-            and record["anonymous"] is True
-        ]
-    expected = 1 if site else HUMAN_REVOCATION_REQUESTS[client]
+def select_revocation(raw, client, token):
+    records, flags = _select_bucket(raw, client, token)
+    matches = [
+        record
+        for record in records
+        if record["method"] in ("tools/list", "other")
+        and record["tool"] == ""
+        and record["status"] == 401
+        and record["revoked"] is True
+        and record["anonymous"] is True
+    ]
+    expected = REVOCATION_REQUESTS[client]
     if len(matches) > expected:
         raise EvidenceError("duplicate_records", flags=flags, exit_class="not_run")
-    # Every request of a revoked human key must be refused, not only one of them.
-    if len(matches) != expected or (not site and len(records) != expected):
+    # Every request of a revoked key must be refused, not only one of them.
+    if len(matches) != expected or len(records) != expected:
         raise EvidenceError("revocation_unconfirmed", flags=flags, exit_class="not_run")
     return matches[0]
-
-
-def site_revocation_confirmed(code, evidence):
-    return (
-        code != 0
-        and isinstance(evidence, dict)
-        and _is_int(evidence.get("status"))
-        and evidence["status"] == 401
-        and evidence.get("site_unbound") is True
-        and evidence.get("anonymous") is True
-    )
 
 
 def _inspector_stderr_code(stderr):
@@ -734,7 +675,7 @@ def classify_client_refusal(client, run, refusal="uniform_unavailable"):
 
 
 def verify_listed_probe(
-    raw, client, token, tool, run, *, expected_user=None, expected_site_blog=None, refusal="uniform_unavailable"
+    raw, client, token, tool, run, *, expected_user=None, refusal="uniform_unavailable"
 ):
     server_error = None
     selected = None
@@ -745,7 +686,6 @@ def verify_listed_probe(
             token,
             tool,
             expected_user=expected_user,
-            expected_site_blog=expected_site_blog,
             refusal=refusal,
         )
     except EvidenceError as error:
@@ -888,12 +828,6 @@ def main():
         canonical = [name[len(prefix):] if prefix and name.startswith(prefix) else name for name in names]
         selected_listed = select_listed_positive_probes(canonical)
         missing_listed, exposed_listed = listed_probe_plan_issues(canonical)
-        if listed_probe_required_absent(LISTED_POSITIVE_PROBES, LISTED_REQUIRED_ABSENT_PROBES):
-            raise EvidenceError(
-                "listed_probe_required_absent",
-                flags={"client_json_parsed": bool(result.json_parsed)},
-                exit_class=exit_class_for(client, result.code),
-            )
         if (
             missing_listed
             or exposed_listed
@@ -921,9 +855,7 @@ def main():
             if result.code != 0 or not verify_listed_positive_output(
                 listed_probe,
                 data,
-                "user",
                 expected_user,
-                None,
             ):
                 if listed_probe == "xnetvn-get-session-info":
                     classification = "principal_evidence_missing"
@@ -999,7 +931,7 @@ def main():
         result = invoke(client, "tools/list", config=config_file)
         raw = fixture_json("client-denials")
         try:
-            selected = select_revocation(raw, client, token, site=False)
+            selected = select_revocation(raw, client, token)
         except EvidenceError as error:
             flags = dict(error.flags)
             flags["client_json_parsed"] = bool(result.json_parsed)
@@ -1037,10 +969,8 @@ declare(strict_types=1);
 namespace XNetVN\AgentHubWP\Http {
 	final class RequestScope {
 		public mixed $context = null;
-		public mixed $site_context = null;
 		public mixed $failure = null;
 		public function current(): mixed { return $this->context; }
-		public function site_current(): mixed { return $this->site_context; }
 	}
 }
 namespace XNetVN\AgentHubWP\Abilities {
@@ -1071,10 +1001,6 @@ namespace {
 	}
 	final class SelfTestActor {
 		public function __construct( public int $user_id ) {}
-	}
-	final class SelfTestSite {
-		public function __construct( private int $blog_id ) {}
-		public function blog_id(): int { return $this->blog_id; }
 	}
 	class WP_REST_Server {}
 	class WP_REST_Request {
@@ -1165,7 +1091,6 @@ namespace {
 		foreach ( $group['dispatches'] as $dispatch ) {
 			$GLOBALS['self_test_current_user'] = (int) ( $dispatch['current_user'] ?? 0 );
 			$scope->context = array_key_exists( 'human_user', $dispatch ) && null !== $dispatch['human_user'] ? new SelfTestActor( (int) $dispatch['human_user'] ) : null;
-			$scope->site_context = array_key_exists( 'site_blog', $dispatch ) && null !== $dispatch['site_blog'] ? new SelfTestSite( (int) $dispatch['site_blog'] ) : null;
 			$scope->failure = ! empty( $dispatch['revoked'] ) ? \XNetVN\AgentHubWP\Auth\FailureReason::Revoked : null;
 			unset( $_SERVER['HTTP_X_XNETVN_TEST_CLIENT'], $_SERVER['HTTP_X_XNETVN_TEST_PHASE'] );
 			$_SERVER['HTTP_X_XNETVN_TEST_CONTROL'] = $payload['control'];
@@ -1246,7 +1171,6 @@ def _selftest_groups(plugin, root, control):
         *,
         status=200,
         human_user=None,
-        site_blog=None,
         current_user=0,
         revoked=False,
     ):
@@ -1257,14 +1181,13 @@ def _selftest_groups(plugin, root, control):
             "data": data,
             "status": status,
             "human_user": human_user,
-            "site_blog": site_blog,
             "current_user": current_user,
             "revoked": revoked,
         }
 
     tok_overwrite = token(0x10)
     tok_user = token(0x11)
-    tok_site = token(0x12)
+    tok_fastmcp = token(0x12)
     tok_dup = token(0x13)
     tok_mismatch = token(0x14)
     tok_error = token(0x15)
@@ -1272,7 +1195,6 @@ def _selftest_groups(plugin, root, control):
     tok_other = token(0x17)
     tok_limit_records = token(0x18)
     tok_tool_filter = token(0x19)
-    tok_wrong_tool_site_revoke = token(0x1A)
     tok_mixed_conflict = token(0x1B)
     tok_unlisted_inspector = token(0x1C)
     tok_unlisted_fastmcp = token(0x1D)
@@ -1280,12 +1202,9 @@ def _selftest_groups(plugin, root, control):
     tok_unlisted_envelope = token(0x1F)
     tok_human_probe = fresh_phase_token("inspector_denied_xnetvn-delete-user", control)
     tok_human_revoke = fresh_phase_token("inspector_revoked", control)
-    tok_site_revoke = fresh_phase_token("fastmcp_site_revoked", control)
     tok_listed_denied = fresh_phase_token("inspector_listed_denied", control)
     tok_human_handshake_inspector = token(0x20)
     tok_human_handshake_fastmcp = token(0x21)
-    tok_site_handshake_inspector = token(0x22)
-    tok_site_handshake_fastmcp = token(0x23)
     groups = [
         {
             "name": "no_server_record",
@@ -1326,15 +1245,15 @@ def _selftest_groups(plugin, root, control):
             ],
         },
         {
-            "name": "positive_site",
+            "name": "positive_fastmcp",
             "dispatches": [
                 dispatch(
                     "fastmcp",
-                    tok_site,
-                    call_body("agent_xnetvn-get-site-info"),
+                    tok_fastmcp,
+                    call_body("agent_xnetvn-delete-user"),
                     uniform,
-                    site_blog=13,
-                    current_user=0,
+                    human_user=7,
+                    current_user=7,
                 )
             ],
         },
@@ -1476,26 +1395,9 @@ def _selftest_groups(plugin, root, control):
                     error_data,
                     status=401,
                     human_user=None,
-                    site_blog=None,
                     current_user=0,
                     revoked=True,
                 ),
-            ],
-        },
-        {
-            "name": "site_revocation",
-            "dispatches": [
-                dispatch(
-                    "fastmcp",
-                    tok_site_revoke,
-                    call_body("agent_xnetvn-get-site-info"),
-                    error_data,
-                    status=401,
-                    human_user=None,
-                    site_blog=None,
-                    current_user=0,
-                    revoked=False,
-                )
             ],
         },
         {
@@ -1508,7 +1410,6 @@ def _selftest_groups(plugin, root, control):
                     error_data,
                     status=401,
                     human_user=None,
-                    site_blog=None,
                     current_user=0,
                     revoked=True,
                 )
@@ -1524,60 +1425,11 @@ def _selftest_groups(plugin, root, control):
                     error_data,
                     status=401,
                     human_user=None,
-                    site_blog=None,
                     current_user=0,
                     revoked=True,
                 )
             ]
-            * HUMAN_REVOCATION_REQUESTS["fastmcp"],
-        },
-        {
-            "name": "site_handshake_inspector_revocation",
-            "dispatches": [
-                dispatch(
-                    "inspector",
-                    tok_site_handshake_inspector,
-                    other_body(),
-                    error_data,
-                    status=401,
-                    human_user=None,
-                    site_blog=None,
-                    current_user=0,
-                    revoked=False,
-                )
-            ],
-        },
-        {
-            "name": "site_handshake_fastmcp_revocation",
-            "dispatches": [
-                dispatch(
-                    "fastmcp",
-                    tok_site_handshake_fastmcp,
-                    other_body(),
-                    error_data,
-                    status=401,
-                    human_user=None,
-                    site_blog=None,
-                    current_user=0,
-                    revoked=False,
-                )
-            ],
-        },
-        {
-            "name": "wrong_tool_site_revocation",
-            "dispatches": [
-                dispatch(
-                    "fastmcp",
-                    tok_wrong_tool_site_revoke,
-                    call_body("agent_xnetvn-get-site-info"),
-                    error_data,
-                    status=401,
-                    human_user=None,
-                    site_blog=None,
-                    current_user=0,
-                    revoked=False,
-                )
-            ],
+            * REVOCATION_REQUESTS["fastmcp"],
         },
         {
             "name": "unlisted_inspector_bucket",
@@ -1608,16 +1460,16 @@ def _selftest_groups(plugin, root, control):
                     tok_unlisted_fastmcp,
                     other_body(),
                     list_result,
-                    site_blog=13,
-                    current_user=0,
+                    human_user=7,
+                    current_user=7,
                 ),
                 dispatch(
                     "fastmcp",
                     tok_unlisted_fastmcp,
                     list_body(),
                     list_result,
-                    site_blog=13,
-                    current_user=0,
+                    human_user=7,
+                    current_user=7,
                 ),
             ],
         },
@@ -1750,7 +1602,7 @@ def _selftest_groups(plugin, root, control):
     tokens = {
         "overwrite": tok_overwrite,
         "user": tok_user,
-        "site": tok_site,
+        "fastmcp": tok_fastmcp,
         "dup": tok_dup,
         "mismatch": tok_mismatch,
         "error": tok_error,
@@ -1761,12 +1613,8 @@ def _selftest_groups(plugin, root, control):
         "human_probe": tok_human_probe,
         "listed_denied": tok_listed_denied,
         "human_revoke": tok_human_revoke,
-        "site_revoke": tok_site_revoke,
         "human_handshake_inspector": tok_human_handshake_inspector,
         "human_handshake_fastmcp": tok_human_handshake_fastmcp,
-        "site_handshake_inspector": tok_site_handshake_inspector,
-        "site_handshake_fastmcp": tok_site_handshake_fastmcp,
-        "wrong_tool_site_revoke": tok_wrong_tool_site_revoke,
         "mixed_conflict": tok_mixed_conflict,
         "unlisted_inspector": tok_unlisted_inspector,
         "unlisted_fastmcp": tok_unlisted_fastmcp,
@@ -1850,7 +1698,7 @@ def self_test():
         "",
     )
 
-    # Positive listed contracts, with both principals and corrected identity flags.
+    # Positive listed contracts of both clients.
     try:
         inspector_class, inspector_flags, inspector_exit = classify_client_refusal("inspector", inspector_positive)
         if (
@@ -1871,7 +1719,6 @@ def self_test():
             type(user_record) is not dict
             or user_record["human_user"] != 7
             or user_record["anonymous"] is not False
-            or user_record["site_unbound"] is not False
         ):
             return _self_test_failed("positive_user_selection")
         fastmcp_class, fastmcp_flags, fastmcp_exit = classify_client_refusal("fastmcp", fastmcp_positive)
@@ -1881,22 +1728,29 @@ def self_test():
             or fastmcp_exit != "fastmcp_pinned_1"
         ):
             return _self_test_failed("positive_fastmcp_refusal")
-        site_record = verify_listed_probe(
-            groups.get("positive_site"),
+        fastmcp_record = verify_listed_probe(
+            groups.get("positive_fastmcp"),
             "fastmcp",
-            tokens["site"],
-            "agent_xnetvn-get-site-info",
+            tokens["fastmcp"],
+            "agent_xnetvn-delete-user",
             fastmcp_positive,
-            expected_site_blog=13,
+            expected_user=7,
         )
         if (
-            type(site_record) is not dict
-            or site_record["human_user"] != 0
-            or site_record["site_blog"] != 13
-            or site_record["anonymous"] is not False
-            or site_record["site_unbound"] is not False
+            type(fastmcp_record) is not dict
+            or fastmcp_record["human_user"] != 7
+            or fastmcp_record["anonymous"] is not False
         ):
-            return _self_test_failed("positive_site_selection")
+            return _self_test_failed("positive_fastmcp_selection")
+        expect_identity = groups.get("positive_fastmcp")
+        try:
+            select_higher_tier(
+                expect_identity, "fastmcp", tokens["fastmcp"], "agent_xnetvn-delete-user", expected_user=8
+            )
+            return _self_test_failed("identity_mismatch")
+        except EvidenceError as error:
+            if error.classification != "server_identity_mismatch":
+                return _self_test_failed("identity_mismatch")
     except Exception:
         return _self_test_failed("positive_listed")
 
@@ -1971,7 +1825,6 @@ def self_test():
             groups.get("human_revocation"),
             "inspector",
             tokens["human_revoke"],
-            site=False,
         )
         if type(human_record) is not dict or not revocation_confirmed(1, human_record):
             return _self_test_failed("human_revocation")
@@ -1980,25 +1833,10 @@ def self_test():
                 groups.get("human_revocation"),
                 "inspector",
                 tokens["human_probe"],
-                site=False,
             )
             return _self_test_failed("human_revocation")
         except EvidenceError:
             pass
-        site_revocation_record = select_revocation(
-            groups.get("site_revocation"),
-            "fastmcp",
-            tokens["site_revoke"],
-            site=True,
-            expected_tool="agent_xnetvn-get-site-info",
-        )
-        if (
-            type(site_revocation_record) is not dict
-            or site_revocation_record["status"] != 401
-            or site_revocation_record["site_unbound"] is not True
-            or site_revocation_record["anonymous"] is not True
-        ):
-            return _self_test_failed("site_revocation")
     except Exception:
         return _self_test_failed("revocation")
 
@@ -2023,7 +1861,6 @@ def self_test():
         raise AssertionError("accepted")
 
     raw_positive_user = groups.get("positive_user")
-    raw_positive_site = groups.get("positive_site")
     raw_duplicate = groups.get("duplicate_records")
     raw_mismatch = groups.get("server_unavailable_mismatch")
     raw_error = groups.get("generic_jsonrpc_error")
@@ -2122,27 +1959,6 @@ def self_test():
             ),
             {"wrong_tool"},
         )
-        wrong_site = parse_option(groups.get("wrong_tool_site_revocation"))
-        wrong_site_records = wrong_site["fastmcp"]["phases"][tokens["wrong_tool_site_revoke"]]["records"]
-        if (
-            len(wrong_site_records) != 1
-            or wrong_site_records[0]["method"] != "tools/call"
-            or wrong_site_records[0]["tool"] != "agent_xnetvn-get-site-info"
-            or wrong_site_records[0]["status"] != 401
-            or wrong_site_records[0]["site_unbound"] is not True
-            or wrong_site_records[0]["anonymous"] is not True
-        ):
-            raise AssertionError("wrong tool site revocation fixture")
-        expect_server_error(
-            lambda: select_revocation(
-                groups.get("wrong_tool_site_revocation"),
-                "fastmcp",
-                tokens["wrong_tool_site_revoke"],
-                site=True,
-                expected_tool="agent_xnetvn-delete-user",
-            ),
-            {"revocation_unconfirmed"},
-        )
         return "wrong_tool"
 
     def case_wrong_phase():
@@ -2180,7 +1996,7 @@ def self_test():
                 "xnetvn-delete-user",
                 expected_user=7,
             ),
-            {"duplicate_records", "server_evidence_ambiguous"},
+            {"duplicate_records"},
         )
         mixed_raw = groups.get("mixed_conflict_records")
         mixed_parsed = parse_option(mixed_raw)
@@ -2200,7 +2016,7 @@ def self_test():
                 "xnetvn-delete-user",
                 expected_user=7,
             ),
-            {"duplicate_records", "server_evidence_ambiguous"},
+            {"duplicate_records"},
         )
         return "duplicate_records"
 
@@ -2340,10 +2156,10 @@ def self_test():
             verify_listed_probe(
                 groups.get("no_server_record"),
                 "fastmcp",
-                tokens["site"],
-                "xnetvn-get-site-info",
+                tokens["fastmcp"],
+                "xnetvn-delete-user",
                 unlisted_fastmcp,
-                expected_site_blog=13,
+                expected_user=7,
             )
             raise AssertionError("accepted")
         except EvidenceError as error:
@@ -2383,15 +2199,6 @@ def self_test():
     # New listed-positive, unlisted and method-bucket assertions stay outside
     # the 14-entry NEGATIVE_CASES registry.
     try:
-        if listed_probe_required_absent(LISTED_POSITIVE_PROBES, LISTED_REQUIRED_ABSENT_PROBES):
-            return _self_test_failed("listed_probe_required_absent")
-        if not listed_probe_required_absent(
-            list(LISTED_POSITIVE_PROBES) + ["xnetvn-delete-user"],
-            LISTED_REQUIRED_ABSENT_PROBES,
-        ):
-            return _self_test_failed("listed_probe_invariant")
-        if listed_probe_required_absent(UNLISTED_PROBES, LISTED_POSITIVE_PROBES):
-            return _self_test_failed("listed_probe_invariant")
         valid_tools = list(LISTED_POSITIVE_PROBES) + ["xnetvn-get-post"]
         if select_listed_positive_probes(valid_tools) != list(LISTED_POSITIVE_PROBES):
             return _self_test_failed("listed_probe_selection")
@@ -2408,8 +2215,11 @@ def self_test():
         if missing != [] or exposed != ["xnetvn-delete-user"]:
             return _self_test_failed("listed_probe_selection")
         # A real write tool in the list of a read key is a tier leak.
-        if listed_probe_plan_issues(valid_tools + ["xnetvn-create-post"]) != ([], ["xnetvn-create-post"]):
-            return _self_test_failed("listed_probe_selection")
+        for name in ("xnetvn-create-post", "xnetvn-bulk-update-posts", "xnetvn-delete-post"):
+            if listed_probe_plan_issues(valid_tools + [name]) != ([], [name]):
+                return _self_test_failed("listed_probe_selection")
+        if LISTED_DENIED_ARGUMENTS != {"name": "xnetvn/create-post"}:
+            return _self_test_failed("listed_denied_arguments")
     except Exception:
         return _self_test_failed("listed_probe_selection")
     try:
@@ -2417,37 +2227,22 @@ def self_test():
             verify_listed_positive_output(
                 "xnetvn-get-site-info",
                 {"name": "FAKE Site", "wp_version": "6.9", "url": "https://example.test"},
-                "user",
                 7,
-                None,
             )
             is not True
             or verify_listed_positive_output(
                 "xnetvn-list-posts",
                 {"items": [], "total": 0, "total_pages": 0, "page": 1},
-                "user",
                 7,
-                None,
             )
             is not True
             or verify_listed_positive_output(
                 "xnetvn-get-session-info",
                 {
                     "user": {"id": 7},
-                    "principal": {"type": "user", "user_id": 7},
                     "key": {"tier_max": "read"},
                 },
-                "user",
                 7,
-                None,
-            )
-            is not True
-            or verify_listed_positive_output(
-                "xnetvn-get-session-info",
-                {"user": None, "principal": {"type": "site", "blog_id": 13}},
-                "site",
-                None,
-                13,
             )
             is not True
         ):
@@ -2456,98 +2251,61 @@ def self_test():
             (
                 "xnetvn-get-site-info",
                 {"name": "", "wp_version": "6.9", "url": "https://example.test"},
-                "user",
                 7,
-                None,
             ),
             (
                 "xnetvn-get-site-info",
                 {"name": "Site", "wp_version": "6.9", "url": "ftp://example.test"},
-                "user",
                 7,
-                None,
             ),
             (
                 "xnetvn-list-posts",
                 {"items": {}, "total": 0, "total_pages": 0, "page": 1},
-                "user",
                 7,
-                None,
             ),
             (
                 "xnetvn-list-posts",
                 {"items": [], "total": True, "total_pages": 0, "page": 1},
-                "user",
                 7,
-                None,
             ),
             (
                 "xnetvn-list-posts",
                 {"items": [], "total": 0, "total_pages": -1, "page": 1},
-                "user",
                 7,
-                None,
             ),
             (
                 "xnetvn-list-posts",
                 {"items": [], "total": 0, "total_pages": 0, "page": 0},
-                "user",
                 7,
-                None,
             ),
             (
                 "xnetvn-get-session-info",
                 {
                     "user": {"id": 8},
-                    "principal": {"type": "user", "user_id": 7},
                     "key": {"tier_max": "read"},
                 },
-                "user",
                 7,
-                None,
             ),
             (
                 "xnetvn-get-session-info",
                 {
                     "user": {"id": 7},
-                    "principal": {"type": "user", "user_id": 7},
                     "key": {"tier_max": "write"},
                 },
-                "user",
                 7,
-                None,
             ),
             (
                 "xnetvn-get-session-info",
                 {
                     "user": {"id": 7},
-                    "principal": {"type": "user", "user_id": 7},
                     "key": {"tier_max": "read"},
                 },
-                "user",
                 0,
-                None,
             ),
             (
                 "xnetvn-get-session-info",
-                {"user": None, "principal": {"type": "site", "blog_id": 12}},
-                "site",
-                None,
-                13,
-            ),
-            (
-                "xnetvn-get-session-info",
-                {"user": {"id": 7}, "principal": {"type": "site", "blog_id": 13}},
-                "site",
-                None,
-                13,
-            ),
-            (
-                "xnetvn-get-session-info",
-                {"user": None, "principal": {"type": "site", "blog_id": 13}},
-                "site",
-                None,
-                0,
+                {"user": None, "key": {"tier_max": "read"}},
+                7,
             ),
         )
         for positive_args in invalid_positive:
@@ -2792,7 +2550,6 @@ def self_test():
             groups.get("human_revocation"),
             "inspector",
             tokens["human_revoke"],
-            site=False,
         )
         if not revocation_confirmed(1, human_selected) or revocation_confirmed(
             0, human_selected
@@ -2805,47 +2562,11 @@ def self_test():
         ):
             if revocation_confirmed(1, bad):
                 return _self_test_failed("human_revocation_selected_dict")
-        site_selected = select_revocation(
-            groups.get("site_revocation"),
-            "fastmcp",
-            tokens["site_revoke"],
-            site=True,
-            expected_tool="agent_xnetvn-get-site-info",
-        )
-        if type(site_selected) is not dict or site_selected["revoked"] is not False:
-            return _self_test_failed("site_revocation_selected_dict")
-        if (
-            not site_revocation_confirmed(1, site_selected)
-            or revocation_confirmed(1, site_selected)
-            or site_revocation_confirmed(0, site_selected)
-            or site_revocation_confirmed(1, {**site_selected, "status": 200})
-            or site_revocation_confirmed(1, {**site_selected, "site_unbound": False})
-            or site_revocation_confirmed(1, {**site_selected, "anonymous": False})
-            or site_revocation_confirmed(1, None)
-        ):
-            return _self_test_failed("site_revocation_selected_dict")
-        duplicate_site_raw = json.loads(json.dumps(groups.get("site_revocation")))
-        duplicate_site_records = duplicate_site_raw["fastmcp"]["phases"][
-            tokens["site_revoke"]
-        ]["records"]
-        duplicate_site_records.append(dict(duplicate_site_records[0]))
         expect_server_error(
             lambda: select_revocation(
-                duplicate_site_raw,
-                "fastmcp",
-                tokens["site_revoke"],
-                site=True,
-                expected_tool="agent_xnetvn-get-site-info",
-            ),
-            {"duplicate_records", "server_evidence_ambiguous"},
-        )
-        expect_server_error(
-            lambda: select_revocation(
-                groups.get("site_revocation"),
-                "fastmcp",
-                tokens["human_probe"],
-                site=True,
-                expected_tool="agent_xnetvn-get-site-info",
+                groups.get("human_revocation"),
+                "inspector",
+                tokens["human_handshake_inspector"],
             ),
             {"wrong_phase"},
         )
@@ -2854,20 +2575,8 @@ def self_test():
                 groups.get("overflow_phase"),
                 "inspector",
                 tokens["phase_overflow"],
-                site=True,
-                expected_tool="xnetvn-get-site-info",
             ),
             {"server_evidence_overflow"},
-        )
-        expect_server_error(
-            lambda: select_revocation(
-                groups.get("wrong_tool_site_revocation"),
-                "fastmcp",
-                tokens["wrong_tool_site_revoke"],
-                site=True,
-                expected_tool="xnetvn-delete-user",
-            ),
-            {"revocation_unconfirmed"},
         )
     except Exception:
         return _self_test_failed("revocation_selected_dict")
@@ -2878,73 +2587,37 @@ def self_test():
                 "human_handshake_inspector_revocation",
                 "inspector",
                 "human_handshake_inspector",
-                False,
-                True,
             ),
             (
                 "human_handshake_fastmcp_revocation",
                 "fastmcp",
                 "human_handshake_fastmcp",
-                False,
-                True,
-            ),
-            (
-                "site_handshake_inspector_revocation",
-                "inspector",
-                "site_handshake_inspector",
-                True,
-                False,
-            ),
-            (
-                "site_handshake_fastmcp_revocation",
-                "fastmcp",
-                "site_handshake_fastmcp",
-                True,
-                False,
             ),
         )
-        for group_name, client, token_name, site, revoked in handshake_positive:
+        for group_name, client, token_name in handshake_positive:
             parsed = parse_option(groups.get(group_name))
             records = parsed[client]["phases"][tokens[token_name]]["records"]
             if (
-                len(records) != (1 if site else HUMAN_REVOCATION_REQUESTS[client])
+                len(records) != REVOCATION_REQUESTS[client]
                 or any(record != records[0] for record in records)
                 or records[0]["method"] != "other"
                 or records[0]["tool"] != ""
                 or records[0]["status"] != 401
                 or records[0]["anonymous"] is not True
-                or records[0]["revoked"] is not revoked
+                or records[0]["revoked"] is not True
             ):
                 return _self_test_failed(group_name)
-            if site:
-                selected = select_revocation(
-                    groups.get(group_name),
-                    client,
-                    tokens[token_name],
-                    site=True,
-                    expected_tool="agent_xnetvn-get-site-info",
-                )
-                if (
-                    type(selected) is not dict
-                    or selected["site_unbound"] is not True
-                    or not site_revocation_confirmed(1, selected)
-                    or site_revocation_confirmed(0, selected)
-                    or revocation_confirmed(1, selected)
-                ):
-                    return _self_test_failed(group_name)
-            else:
-                selected = select_revocation(
-                    groups.get(group_name),
-                    client,
-                    tokens[token_name],
-                    site=False,
-                )
-                if (
-                    type(selected) is not dict
-                    or not revocation_confirmed(1, selected)
-                    or revocation_confirmed(0, selected)
-                ):
-                    return _self_test_failed(group_name)
+            selected = select_revocation(
+                groups.get(group_name),
+                client,
+                tokens[token_name],
+            )
+            if (
+                type(selected) is not dict
+                or not revocation_confirmed(1, selected)
+                or revocation_confirmed(0, selected)
+            ):
+                return _self_test_failed(group_name)
 
         def mutated_handshake(group_name, client_name, token_name, **changes):
             raw = json.loads(json.dumps(groups.get(group_name)))
@@ -2977,7 +2650,6 @@ def self_test():
                         raw,
                         client_name,
                         tokens[token_name],
-                        site=False,
                     ),
                     {"revocation_unconfirmed"},
                 )
@@ -2991,7 +2663,6 @@ def self_test():
                     duplicate_raw,
                     client_name,
                     tokens[token_name],
-                    site=False,
                 ),
                 {"duplicate_records"},
             )
@@ -3004,71 +2675,22 @@ def self_test():
                     accepted_raw,
                     client_name,
                     tokens[token_name],
-                    site=False,
                 ),
                 {"revocation_unconfirmed"},
-            )
-        for group_name, client_name, token_name in (
-            (
-                "site_handshake_inspector_revocation",
-                "inspector",
-                "site_handshake_inspector",
-            ),
-            (
-                "site_handshake_fastmcp_revocation",
-                "fastmcp",
-                "site_handshake_fastmcp",
-            ),
-        ):
-            for changes in (
-                {"status": 200},
-                {"anonymous": False},
-                {"site_unbound": False},
-                {"method": "other", "tool": "agent_xnetvn-get-site-info"},
-                {"method": "tools/call", "tool": "xnetvn-delete-user"},
-            ):
-                raw = mutated_handshake(group_name, client_name, token_name, **changes)
-                expect_server_error(
-                    lambda raw=raw, client_name=client_name, token_name=token_name: select_revocation(
-                        raw,
-                        client_name,
-                        tokens[token_name],
-                        site=True,
-                        expected_tool="agent_xnetvn-get-site-info",
-                    ),
-                    {"revocation_unconfirmed"},
-                )
-            duplicate_raw = json.loads(json.dumps(groups.get(group_name)))
-            duplicate_records = duplicate_raw[client_name]["phases"][tokens[token_name]][
-                "records"
-            ]
-            duplicate_records.append(dict(duplicate_records[0]))
-            expect_server_error(
-                lambda duplicate_raw=duplicate_raw, client_name=client_name, token_name=token_name: select_revocation(
-                    duplicate_raw,
-                    client_name,
-                    tokens[token_name],
-                    site=True,
-                    expected_tool="agent_xnetvn-get-site-info",
-                ),
-                {"duplicate_records"},
             )
         expect_server_error(
             lambda: select_revocation(
                 groups.get("human_handshake_inspector_revocation"),
                 "fastmcp",
                 tokens["human_handshake_inspector"],
-                site=False,
             ),
             {"wrong_client"},
         )
         expect_server_error(
             lambda: select_revocation(
-                groups.get("site_handshake_fastmcp_revocation"),
+                groups.get("human_handshake_fastmcp_revocation"),
                 "fastmcp",
-                tokens["human_handshake_fastmcp"],
-                site=True,
-                expected_tool="agent_xnetvn-get-site-info",
+                tokens["human_handshake_inspector"],
             ),
             {"wrong_phase"},
         )
@@ -3087,7 +2709,6 @@ def self_test():
                 },
                 "inspector",
                 tokens["human_handshake_inspector"],
-                site=False,
             ),
             {"server_evidence_malformed"},
         )
@@ -3102,14 +2723,11 @@ def self_test():
                 overflow_raw,
                 "inspector",
                 tokens["human_handshake_inspector"],
-                site=False,
             ),
             {"server_evidence_overflow"},
         )
     except Exception:
         return _self_test_failed("revocation_handshake")
-    if listed_probe_required_absent(LISTED_POSITIVE_PROBES, LISTED_REQUIRED_ABSENT_PROBES):
-        return _self_test_failed("listed_probe_required_absent")
     diagnostic = failure_diagnostic(
         "inspector_denied_xnetvn-delete-user",
         EvidenceError(
@@ -3134,7 +2752,7 @@ def self_test():
         "strict_refusal": True,
         "negative_cases": len(checked),
         "probe_split": True,
-        "listed_probe_invariant": True,
+        "listed_probe_pins": True,
     }
 
 

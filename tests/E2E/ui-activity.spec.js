@@ -17,10 +17,10 @@ const { loginAs, hubFor, installSecretCleanup, assertSafeArtifacts } = require('
  * uses result.total/per_page, stale responses are dropped, errors keep the
  * last rows, markup stays text, badges keep text, and no secret or argument
  * material reaches the table or artifacts. The browser never logs filter
- * values; assertions use booleans and counts, never raw values. UI-AC-04,
- * UI-AC-05, UI-AC-06 and UI-AC-07 add the post-FR_29 principal vocabulary:
- * a website key renders as itself, an empty page invents nothing, conflicting
- * principal filters never reach the route and non-managers send no request.
+ * values; assertions use booleans and counts, never raw values. UI-AC-04
+ * proves a row names its user or reads Anonymous, UI-AC-05 that an empty page
+ * invents nothing, UI-AC-06 that the key filter survives paging and Clear
+ * resets it, and UI-AC-07 that non-managers send no request.
  */
 
 const ARTIFACTS_DIR = process.env.RTL_ARTIFACTS_DIR;
@@ -323,55 +323,19 @@ test('UI-AC-03 paging follows total, stale rows drop, and markup stays text', as
 	expect(errors, 'no client script error').toEqual([]);
 });
 
-/**
- * Deterministic post-FR_29 page that answers the requested page: the first
- * page starts with the three documented rows and pads to the page size, and a
- * later page carries filler rows. Only the eight documented wire fields.
- */
-function syntheticPrincipalAudit(pageNumber, total) {
-	const perPage = 20;
-	const start = (pageNumber - 1) * perPage;
-	const count = Math.max(0, Math.min(perPage, total - start));
-	const seed = [
-		{ occurred_at: '2026-11-18 10:00:00', user_id: null, ability: 'xnetvn/create-post', outcome: 'success', transport: 'http', principal_type: 'site', blog_id: 1, credential_ref: 'xns:abcdefghijkl' },
-		{ occurred_at: '2026-11-18 09:59:00', user_id: 7, ability: 'xnetvn/create-post', outcome: 'denied', transport: 'http', principal_type: 'user', blog_id: 1, credential_ref: 'xnv:abcdefghijkl' },
-		{ occurred_at: '2026-11-18 09:58:00', user_id: null, ability: 'xnetvn/get-site-info', outcome: 'error', transport: 'stdio', principal_type: 'user', blog_id: 1, credential_ref: null },
-	];
-	const items = [];
-	for (let index = 0; index < count; index += 1) {
-		const offset = start + index;
-		items.push(offset < seed.length ? seed[offset] : {
-			occurred_at: '2026-11-18 09:00:00',
-			user_id: offset % 2 === 0 ? null : 7,
-			ability: 'xnetvn/get-site-info',
-			outcome: 'success',
-			transport: 'http',
-			principal_type: offset % 2 === 0 ? 'site' : 'user',
-			blog_id: 1,
-			credential_ref: offset % 2 === 0 ? 'xns:abcdefghijkl' : 'xnv:abcdefghijkl',
-		});
-	}
-	return { items, total, page: pageNumber, per_page: perPage };
-}
-
 const AUDIT_ROUTE = '**/xnetvn-agent-hub-wp/v1/audit**';
 
-test('UI-AC-04 site activity renders a website key without a fabricated user', async ({ page }) => {
+test('UI-AC-04 activity rows name their user or read Anonymous', async ({ page }) => {
 	const errors = [];
 	page.on('pageerror', error => errors.push(error.message));
-	const seed = syntheticPrincipalAudit(1, 3).items;
+	const row = { ability: 'xnetvn/create-post', outcome: 'success', transport: 'http' };
 	const payload = {
-		items: seed.concat([{
-			occurred_at: '2026-11-18 09:57:00',
-			user_id: null,
-			ability: 'xnetvn/get-site-info',
-			outcome: 'success',
-			transport: 'http',
-			principal_type: 'site',
-			blog_id: 1,
-			credential_ref: '<img src="x" onerror="alert(1)">',
-		}]),
-		total: 4,
+		items: [
+			{ ...row, occurred_at: '2026-11-18 10:00:00', user_id: 7 },
+			{ ...row, occurred_at: '2026-11-18 09:59:00', user_id: null },
+			{ ...row, occurred_at: '2026-11-18 09:58:00', user_id: null, ability: '<img src="x" onerror="alert(1)">', transport: 'stdio' },
+		],
+		total: 3,
 		page: 1,
 		per_page: 20,
 	};
@@ -380,19 +344,18 @@ test('UI-AC-04 site activity renders a website key without a fabricated user', a
 	await page.goto(ACTIVITY_URL);
 	const root = page.locator('.xnetvn-agent-hub[data-view="activity"]');
 	await expect(root).toBeVisible();
-	await expect(root.locator('[data-filter="principal_type"]')).toBeVisible();
-	await expect(root.locator('[data-filter="credential_ref"]')).toBeVisible();
-	await expect(root.locator('[data-activity] tr')).toHaveCount(4);
+	await expect(root.locator('[data-filter="principal_type"]')).toHaveCount(0);
+	await expect(root.locator('[data-filter="credential_ref"]')).toHaveCount(0);
+	await expect(root.locator('[data-activity] tr')).toHaveCount(3);
 
 	const rows = root.locator('[data-activity] tr');
-	for (let index = 0; index < 4; index += 1) {
+	for (let index = 0; index < 3; index += 1) {
 		expect(await rows.nth(index).locator('td').count(), `five cells in row ${index}`).toBe(5);
 	}
 	const userCells = root.locator('[data-activity] tr td:nth-child(2)');
-	expect(await userCells.nth(0).textContent(), 'site row names the key, never a person').toBe('Website MCP key · Not applicable · xns:abcdefghijkl');
-	expect(await userCells.nth(1).textContent(), 'human row keeps its user id').toBe('7');
-	expect(await userCells.nth(2).textContent(), 'legacy human row reads Anonymous').toBe('Anonymous');
-	expect(await userCells.nth(3).textContent(), 'malformed reference is discarded').toBe('Website MCP key · Not applicable · Unavailable');
+	expect(await userCells.nth(0).textContent(), 'a key row names its user').toBe('7');
+	expect(await userCells.nth(1).textContent(), 'a row without a user reads Anonymous').toBe('Anonymous');
+	expect(await userCells.nth(2).textContent(), 'a second row without a user reads Anonymous').toBe('Anonymous');
 	expect(await root.locator('thead th').count(), 'five headers').toBe(5);
 	expect(await root.locator('[data-filter="transport"]').count(), 'no transport filter').toBe(0);
 	expect(await root.locator('[data-activity] img').count(), 'payload creates no element').toBe(0);
@@ -440,7 +403,7 @@ test('UI-AC-05 an empty activity page invents no row and no total', async ({ pag
 	await page.route(AUDIT_ROUTE, async route => {
 		requests.push(new URL(route.request().url()).search);
 		const pageNumber = Number(new URL(route.request().url()).searchParams.get('page') || '1');
-		await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(syntheticPrincipalAudit(pageNumber, 41)) });
+		await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(syntheticAudit('empty', pageNumber, 41, 7)) });
 	});
 	await root.locator('[data-clear]').click();
 	await expect(root.locator('[data-activity] tr')).toHaveCount(20);
@@ -457,36 +420,24 @@ test('UI-AC-05 an empty activity page invents no row and no total', async ({ pag
 	expect(errors, 'no client script error').toEqual([]);
 });
 
-test('UI-AC-06 conflicting principal filters never reach the audit route', async ({ page }) => {
+test('UI-AC-06 the key filter survives paging and Clear resets it', async ({ page }) => {
 	const errors = [];
 	page.on('pageerror', error => errors.push(error.message));
-	const messageInvalidReference = 'Enter a credential reference such as xnv:abcdefghijkl or xns:abcdefghijkl.';
-	const messageWebsiteReferenceNeedsSource = 'A website reference needs the Website MCP key (xns:) source. Clear the reference or choose it.';
-	const messagePersonalReferenceNotWebsite = 'A personal reference does not belong to the Website MCP key (xns:) source. Clear it or change the source.';
-	const messageOwnerNotForWebsite = 'Owner ID does not apply to website activity. Clear the owner or the website reference.';
-	const messageKeyNotForWebsite = 'Key ID does not apply to website activity. Clear the key or the website reference.';
-	const messageReferenceMismatch = 'Key ID and credential reference must name the same personal key.';
 	const seen = [];
 	await page.route(AUDIT_ROUTE, async route => {
 		const request = route.request();
 		const url = new URL(request.url());
 		seen.push({ method: request.method(), url: request.url() });
-		await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(syntheticPrincipalAudit(Number(url.searchParams.get('page') || '1'), 41)) });
+		await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(syntheticAudit('key', Number(url.searchParams.get('page') || '1'), 41, 7)) });
 	});
 	await loginAs(page, 'administrator');
 	await page.goto(ACTIVITY_URL);
 	const root = page.locator('.xnetvn-agent-hub[data-view="activity"]');
 	await expect(root).toBeVisible();
-	const source = root.locator('[data-filter="principal_type"]');
-	const credential = root.locator('[data-filter="credential_ref"]');
-	const owner = root.locator('[data-filter="owner"]');
 	const keyId = root.locator('[data-filter="key_id"]');
-	const status = root.locator('.xnetvn-status');
-	const apply = () => root.locator('[data-apply]').click();
 	const entriesAt = index => Object.fromEntries(new URL(seen[index].url).searchParams.entries());
 	await expect(root.locator('[data-activity] tr')).toHaveCount(20);
 	const baseline = seen.length;
-	const me = await myId(page);
 
 	seen.forEach(record => {
 		expect(record.method, 'audit requests are GETs').toBe('GET');
@@ -494,106 +445,21 @@ test('UI-AC-06 conflicting principal filters never reach the audit route', async
 		expect(new Set(names).size, 'no duplicated parameter name').toBe(names.length);
 	});
 
-	await source.selectOption('site');
-	await apply();
+	await keyId.fill('abcdefghijkl');
+	await root.locator('[data-apply]').click();
 	await expect.poll(() => seen.length).toBe(baseline + 1);
-	let params = entriesAt(baseline);
-	expect(params.all).toBe('true');
-	expect(params.principal_type).toBe('site');
-	expect(params.page).toBe('1');
-	expect(params.per_page).toBe('20');
-	expect(params.user_id).toBeUndefined();
-	expect(params.key_id).toBeUndefined();
-	expect(params.credential_ref).toBeUndefined();
-	await expect(status).toHaveText('');
-
-	await source.selectOption('all');
-	await credential.fill('xns:abcdefghijkl');
-	await apply();
-	await expect.poll(() => seen.length).toBe(baseline + 2);
-	params = entriesAt(baseline + 1);
-	expect(params.all).toBe('true');
-	expect(params.credential_ref).toBe('xns:abcdefghijkl');
-	expect(params.principal_type).toBeUndefined();
-	expect(params.user_id).toBeUndefined();
-
-	await owner.fill(String(me));
-	await apply();
-	await expect(status).toHaveText(messageOwnerNotForWebsite);
-	expect(seen.length, 'refused owner never sends').toBe(baseline + 2);
-	await expect(credential).not.toHaveAttribute('aria-invalid', 'true');
-	await expect(root.locator('[data-loading]')).toBeHidden();
-	await expect(root.locator('[data-activity] tr')).toHaveCount(20);
-	await expect(root.locator('[data-page]')).toContainText('Page 1');
-
-	await owner.fill('');
-	await source.selectOption('site');
-	await keyId.fill('abcdefghijkl');
-	await apply();
-	await expect(status).toHaveText(messageKeyNotForWebsite);
-	expect(seen.length, 'refused key never sends').toBe(baseline + 2);
-
-	await keyId.fill('');
-	await source.selectOption('user');
-	await apply();
-	await expect(status).toHaveText(messageWebsiteReferenceNeedsSource);
-	await expect(credential).toHaveAttribute('aria-invalid', 'true');
-	expect(seen.length, 'refused source never sends').toBe(baseline + 2);
-
-	await source.selectOption('site');
-	await credential.fill('xnv:abcdefghijkl');
-	await apply();
-	await expect(status).toHaveText(messagePersonalReferenceNotWebsite);
-	await expect(credential).toHaveAttribute('aria-invalid', 'true');
-	expect(seen.length, 'refused personal reference never sends').toBe(baseline + 2);
-
-	await source.selectOption('all');
-	await keyId.fill('abcdefghijkl');
-	await credential.fill('xnv:bcdefghijklm');
-	await apply();
-	await expect(status).toHaveText(messageReferenceMismatch);
-	await expect(credential).toHaveAttribute('aria-invalid', 'true');
-	expect(seen.length, 'refused mismatch never sends').toBe(baseline + 2);
-
-	await credential.fill('xnv:abcdefghijkl');
-	await apply();
-	await expect.poll(() => seen.length).toBe(baseline + 3);
-	params = entriesAt(baseline + 2);
-	expect(params.all).toBe('true');
-	expect(params.key_id).toBe('abcdefghijkl');
-	expect(params.credential_ref).toBe('xnv:abcdefghijkl');
-	expect(params.principal_type).toBeUndefined();
-	await expect(credential).not.toHaveAttribute('aria-invalid', 'true');
-
-	await credential.fill('xns:ABCDEFGHIJKL');
-	await apply();
-	await expect(status).toHaveText(messageInvalidReference);
-	await expect(credential).toHaveAttribute('aria-invalid', 'true');
-	expect(seen.length, 'refused malformed reference never sends').toBe(baseline + 3);
+	expect(entriesAt(baseline)).toEqual({ page: '1', per_page: '20', all: 'true', key_id: 'abcdefghijkl' });
+	await expect(root.locator('.xnetvn-status')).toHaveText('');
 
 	await expect(root.locator('[data-next]')).toBeEnabled();
 	await root.locator('[data-next]').click();
-	await expect.poll(() => seen.length).toBe(baseline + 4);
-	params = entriesAt(baseline + 3);
-	expect(params.page).toBe('2');
-	expect(params.all).toBe('true');
-	expect(params.key_id).toBe('abcdefghijkl');
-	expect(params.credential_ref).toBe('xnv:abcdefghijkl');
-	expect(seen[baseline + 3].url, 'refused candidate never enters paging').not.toContain('ABCDEFGHIJKL');
+	await expect.poll(() => seen.length).toBe(baseline + 2);
+	expect(entriesAt(baseline + 1)).toEqual({ page: '2', per_page: '20', all: 'true', key_id: 'abcdefghijkl' });
 
 	await root.locator('[data-clear]').click();
-	await expect.poll(() => seen.length).toBe(baseline + 5);
-	params = entriesAt(baseline + 4);
-	expect(params.page).toBe('1');
-	expect(params.per_page).toBe('20');
-	expect(params.all).toBe('true');
-	expect(params.principal_type).toBeUndefined();
-	expect(params.credential_ref).toBeUndefined();
-	expect(params.key_id).toBeUndefined();
-	expect(params.user_id).toBeUndefined();
-	await expect(source).toHaveValue('all');
-	await expect(credential).toHaveValue('');
-	await expect(credential).not.toHaveAttribute('aria-invalid', 'true');
+	await expect.poll(() => seen.length).toBe(baseline + 3);
+	expect(entriesAt(baseline + 2)).toEqual({ page: '1', per_page: '20', all: 'true' });
+	await expect(keyId).toHaveValue('');
 	await page.unroute(AUDIT_ROUTE);
 	expect(errors, 'no client script error').toEqual([]);
 });

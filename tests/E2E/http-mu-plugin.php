@@ -138,8 +138,6 @@ function xnetvn_agent_hub_wp_http_fixture_valid_record( mixed $record ): bool {
 		'method',
 		'response',
 		'revoked',
-		'site_blog',
-		'site_unbound',
 		'status',
 		'tool',
 	);
@@ -157,12 +155,12 @@ function xnetvn_agent_hub_wp_http_fixture_valid_record( mixed $record ): bool {
 	if ( ! is_int( $record['status'] ) || ! in_array( $record['response'], array( 'uniform_unavailable', 'coded_unavailable', 'jsonrpc_error', 'result', 'other' ), true ) ) {
 		return false;
 	}
-	foreach ( array( 'revoked', 'anonymous', 'site_unbound' ) as $key ) {
+	foreach ( array( 'revoked', 'anonymous' ) as $key ) {
 		if ( ! is_bool( $record[ $key ] ) ) {
 			return false;
 		}
 	}
-	return is_int( $record['human_user'] ) && is_int( $record['site_blog'] );
+	return is_int( $record['human_user'] );
 }
 
 /**
@@ -337,19 +335,15 @@ add_action(
 					}
 				}
 				$human = $request->current();
-				$site  = $request->site_current();
-				// Recorded evidence states both safe identities: the delegated user principal and
-				// the website principal, never a token, hash or cookie.
+				// Recorded evidence states the safe key owner, never a token, hash or cookie.
 				$record   = array(
-					'method'       => $method,
-					'tool'         => $tool,
-					'status'       => (int) $response->get_status(),
-					'response'     => $kind,
-					'revoked'      => \XNetVN\AgentHubWP\Auth\FailureReason::Revoked === $request->failure,
-					'anonymous'    => null === $human && null === $site && 0 === get_current_user_id(),
-					'site_unbound' => null === $site && 0 === get_current_user_id(),
-					'human_user'   => null === $human ? 0 : (int) $human->user_id,
-					'site_blog'    => null === $site ? 0 : (int) $site->blog_id(),
+					'method'     => $method,
+					'tool'       => $tool,
+					'status'     => (int) $response->get_status(),
+					'response'   => $kind,
+					'revoked'    => \XNetVN\AgentHubWP\Auth\FailureReason::Revoked === $request->failure,
+					'anonymous'  => null === $human && 0 === get_current_user_id(),
+					'human_user' => null === $human ? 0 : (int) $human->user_id,
 				);
 				$evidence = get_option( 'xnetvn_agent_hub_wp_http_client_denials', array() );
 				if ( ! is_array( $evidence ) || ( array() !== $evidence && ! xnetvn_agent_hub_wp_http_fixture_valid_denials( $evidence ) ) ) {
