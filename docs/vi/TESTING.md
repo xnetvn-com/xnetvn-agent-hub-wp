@@ -286,6 +286,20 @@ Bằng chứng của một lượt nằm ở `.local/remote-test/<dấu-thời-g
 
 Các biến thể gồm viewport tham chiếu, mức zoom 200 % và 400 %, locale Ả Rập kèm `dir="rtl"`, màu quản trị `fresh`, `light` và `midnight`, màu trình duyệt và `forced-colors: active`, và giảm chuyển động. Màu quản trị được mô phỏng bằng stylesheet của bộ chọn ở trang hồ sơ và body class tương ứng; stylesheet của màu quản trị được in sau stylesheet của plugin, nên một quy tắc của plugin phải thắng quy tắc của core thì cần độ đặc hiệu cao hơn quy tắc của core (`.wp-core-ui .button` là 0-2-0). Plugin khai báo màu của chính nó cho các nút của hub và nêu màu của bảng màu hệ thống trong khối `@media (forced-colors: active)`; nó không sửa tệp nào của core và không đặt `forced-color-adjust: none`.
 
+#### 4.4.2 Xóa dữ liệu plugin của một website thử nghiệm
+
+`tests/E2E/reset-plugin-data.php` xóa bảng, tùy chọn, sự kiện hẹn giờ và lựa chọn nhận thông báo của chính plugin trên một website thử nghiệm. Script chạy `uninstall.php` thật, rồi xóa bảng `site_keys` cũ và các bảng của plugin mà bộ integration của cùng website để lại. Script chỉ bắt đầu trên `wp69`, `wp71` và `wpnetwork` của lab, và chỉ khi plugin đang tắt (mã thoát 2). Script báo lỗi với mã thoát 1 khi còn sót dữ liệu plugin, hoặc khi một bài viết, tệp media, bình luận, tài khoản hay bảng plugin của website khác bị thay đổi.
+
+Trước tiên hãy sao lưu cơ sở dữ liệu dùng chung và kiểm tra rằng bản sao lưu khôi phục được. Sau đó chạy cho từng website:
+
+```bash
+bash /work/infra/remote/run-wp.sh wp69 plugin deactivate xnetvn-agent-hub-wp
+bash /work/infra/remote/run-wp.sh wp69 eval-file /work/tests/E2E/reset-plugin-data.php --use-include
+bash /work/infra/remote/run-wp.sh wp69 plugin activate xnetvn-agent-hub-wp
+```
+
+Các lệnh này chạy trong toolbox qua `rtl.py exec toolbox -- bash -c '…'`. Không chạy `rtl.py up` giữa chừng, vì lệnh đó bật lại plugin.
+
 ### 4.5 Chạy Chiến Dịch Nghiệm Thu MCP
 
 Chiến dịch chạy hai phase tuần tự của cùng namespace: `single` trước, rồi chuyển chế độ single sang network theo runbook nền đã duyệt, rồi `network`, rồi quay lui về `single` theo runbook. Runner không tự khởi động, dừng hay chuyển đổi stack, và hai phase không bao giờ chạy liền nhau.

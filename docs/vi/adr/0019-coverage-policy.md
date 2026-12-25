@@ -1,6 +1,6 @@
 # ADR-0019: Chính sách cổng độ bao phủ
 
-Trạng thái: Accepted (2026-10-31). Chủ dự án đã rà mô hình ngưỡng ngày 2026-10-31 và chọn chính sách 1.0 đã ghi trong tài liệu thay vì các con số chặt hơn mà cổng CI khai ngày 2026-10-28. Đã sửa đổi ngày 2026-11-05 (A1). Bản tiếng Anh (`docs/en/adr/0019-coverage-policy.md`) là nguồn chuẩn.
+Trạng thái: Accepted (2026-10-31). Chủ dự án đã rà mô hình ngưỡng ngày 2026-10-31 và chọn chính sách 1.0 đã ghi trong tài liệu thay vì các con số chặt hơn mà cổng CI khai ngày 2026-10-28. Đã sửa đổi ngày 2026-11-05 (A1), 2026-12-02 (A2) và 2026-12-25 (A3). Bản tiếng Anh (`docs/en/adr/0019-coverage-policy.md`) là nguồn chuẩn.
 
 ## Bối cảnh
 
@@ -24,17 +24,11 @@ Cổng độ bao phủ là tín hiệu chất lượng phát hành, không thay 
   - `unit.Domain >= 90`, `unit.PureAuth >= 90`
 - D2 (chủ dự án, 2026-10-31): bỏ sàn tuyệt đối `unit.overall >= 80`. Bộ unit giữ so sánh không giảm so với baseline `572/2794` thay vì một mục tiêu tuyệt đối mà bộ này chưa từng được thiết kế để đạt.
 - D3: giữ quy tắc không giảm cho mọi chỉ số có trong baseline: `combined.overall`, `combined.Domain`, `combined.Auth`, `combined.Policy`, `unit.Domain`, `unit.PureAuth` và `unit.overall`.
-- D4: giữ hợp đồng skip chấp nhận đúng 31 skip single-site và 12 skip multisite cho các ca không chạy được ở site
-  đó, và từ chối mọi con số skip khác. Con số single-site tăng từ 17 lên 31 vì gói sửa lỗi thêm 14 ca kiểm thử
-  không chạy được ở single-site. Mười bốn ca này chia theo cách bảo vệ: 3 ca được bảo vệ bởi một trong ba chỗ gọi
-  `skipWithoutMultisite()` mới, 1 ca được bảo vệ bởi chỗ gọi `skipWithoutMultisite()` đã có sẵn trong
-  `MultisiteTest::set_up()`, và 10 ca mang guard `! is_multisite()` trực tiếp. Vậy 4 ca dùng chỗ gọi helper
-  (3 mới, 1 đã có sẵn) và 10 ca nằm trên 6 vị trí guard trực tiếp phân biệt: năm guard inline cộng một guard
-  `set_up` của lớp dùng chung cho năm ca. Tổng cộng 10 vị trí guard phân biệt phủ 14 ca (4 helper, 6 trực tiếp);
-  số ca và số vị trí guard khác nhau, không được lẫn lộn. Con số này là con số cổng thực thi ép buộc trong
-  `.github/scripts/CoverageGate.php` (`SINGLE_EXPECTED_SKIPS = 31`); danh sách junit lịch sử
-  `Native coverage - WordPress 6.9 single` đã sinh ra nó lần đầu chưa được kiểm lại trong bản checkout này và
-  vẫn ghi là CHƯA XÁC MINH. Quyết định của chủ dự án 2026-12-02 (sửa đổi A2).
+- D4: giữ hợp đồng skip chấp nhận đúng 27 skip single-site và 12 skip multisite cho các ca không chạy được ở site
+  đó, và từ chối mọi số skip khác. 27 skip single-site gồm 15 ca chỉ dành cho multisite, 11 ca `RoleSeoStabilityTest`
+  chỉ chạy trên lab và 1 ca cần bảng nhật ký; lượt multisite chỉ bỏ qua 12 ca sau. Đây là các con số mà cổng thực thi
+  trong `.github/scripts/CoverageGate.php`. Sửa đổi A2 giải thích con số 31 trước đây, sửa đổi A3 giải thích con số
+  hiện tại.
 - D5: không hạ ngưỡng nào lần nữa nếu không có quyết định mới của chủ dự án và một ADR thay thế.
 
 ## Sửa đổi
@@ -49,3 +43,4 @@ Cổng độ bao phủ là tín hiệu chất lượng phát hành, không thay 
 - Nâng số về sau là bánh cóc bình thường: thêm test trước, rồi đổi ADR này và đổi cổng trong cùng một pull request đã review. Các con số 95/80 có thể trở lại làm cổng phát hành khi mã nguồn đạt tới chúng bằng bằng chứng đo được.
 - Cổng vẫn là kiểm tra số trên số dòng đo được. Nó không thay thế nghiệm thu integration, runtime, client hay production.
 - A2 (chủ dự án, 2026-12-02): chấp nhận 31 skip single-site thay cho 17, vì gói sửa lỗi thêm 14 ca kiểm thử thật sự không chạy được ở single-site: 3 ca được bảo vệ bởi ba chỗ gọi `skipWithoutMultisite()` mới, 1 ca được bảo vệ bởi chỗ gọi `skipWithoutMultisite()` đã có sẵn, và 10 ca mang guard `! is_multisite()` trực tiếp trên 6 vị trí guard trực tiếp phân biệt. Tổng cộng 10 vị trí guard phân biệt phủ 14 ca (4 helper, 6 trực tiếp), nên số ca và số vị trí guard khác nhau. Con số multisite giữ nguyên 12. Không hạ ngưỡng phần trăm coverage nào, và quy tắc không giảm vẫn giữ nguyên.
+- A3 (2026-12-25, cùng ADR-0021): chấp nhận 27 skip single-site thay cho 31. Việc bỏ khóa website bỏ sáu ca chỉ dành cho multisite, và hai ca trong đó được giữ tiếp dưới dạng ca cho khóa của tài khoản trong `AuditQueryTest` và `MultisiteTest`. Đo bằng toàn bộ bộ integration trên WordPress 6.9 với thư mục kiểm thử mà wp-env dùng: 454 test, 27 skip ở single-site và 12 skip ở multisite. Con số multisite giữ nguyên 12. Không hạ ngưỡng phần trăm coverage nào, và quy tắc không giảm vẫn giữ nguyên.
