@@ -31,9 +31,15 @@ use XNetVN\AgentHubWP\RateLimit\SlidingWindowLimiter;
 use XNetVN\AgentHubWP\RateLimit\WpBucketStore;
 use XNetVN\AgentHubWP\Tests\Support\FrozenClock;
 use XNetVN\AgentHubWP\Tests\Support\MemorySettings;
+use XNetVN\AgentHubWP\Tests\Support\OptionReadStates;
 
 /** Includes the actual PHP 7.2-safe entry point with its core-only guard. */
 final class UninstallTest extends WP_UnitTestCase {
+	use OptionReadStates;
+
+	/** Plugin-owned option used to prove uninstall effects. */
+	private const FIXTURE_OPTION = 'xnetvn_agent_hub_wp_rl_0000000002_sec02';
+
 	/** Deterministic clock.
 	 *
 	 * @var FrozenClock
@@ -332,6 +338,185 @@ final class UninstallTest extends WP_UnitTestCase {
 			delete_option( WpSiteSettings::OPTION );
 			( new Migrator( $wpdb, $this->clock ) )->migrate();
 			restore_current_blog();
+		}
+	}
+
+	/**
+	 * Option read states.
+	 *
+	 * @return array<string,array{string}>
+	 */
+	public function option_read_states(): array {
+		return array(
+			'first' => array( 'first' ),
+			'all'   => array( 'all' ),
+			'cache' => array( 'cache' ),
+		);
+	}
+
+	/**
+	 * An unconfirmed uninstall choice keeps tables, options and user preferences.
+	 *
+	 * @dataProvider option_read_states
+	 * @param string $state Read state.
+	 */
+	public function test_unconfirmed_choice_keeps_data( string $state ): void {
+		global $wpdb;
+		$user = self::factory()->user->create();
+		update_user_meta( $user, 'xnetvn_agent_hub_wp_notifications', '0' );
+		update_option( 'xnetvn_agent_hub_wp_rl_0000000001_fixture', '1', false );
+		update_option( self::FIXTURE_OPTION, '1', false );
+		$settings = array_merge(
+			WpSiteSettings::DEFAULTS,
+			array(
+				'tier_ceiling'             => 'read',
+				'max_keys_per_user'        => 3,
+				'delete_data_on_uninstall' => false,
+			)
+		);
+		self::assertNotSame( WpSiteSettings::DEFAULTS, $settings, 'the stored array differs from the defaults' );
+		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- Builds a raw stored row.
+		$raw = serialize( $settings );
+		self::assertSame(
+			1,
+			$wpdb->insert(
+				$wpdb->options,
+				array(
+					'option_name'  => WpSiteSettings::OPTION,
+					'option_value' => $raw,
+					'autoload'     => 'off',
+				)
+			)
+		);
+		try {
+			$this->with_option_read_state(
+				$state,
+				WpSiteSettings::OPTION,
+				function () {
+					$this->run_uninstall();
+				}
+			);
+			foreach ( array( 'keys', 'audit' ) as $suffix ) {
+				self::assertNotNull( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'xnetvn_agent_hub_wp_' . $suffix ) ) ) );
+			}
+			self::assertSame( $raw, $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, WpSiteSettings::OPTION ) ) );
+			self::assertSame( '1', get_option( 'xnetvn_agent_hub_wp_rl_0000000001_fixture' ) );
+			self::assertSame( '1', get_option( self::FIXTURE_OPTION ) );
+			self::assertSame( '0', get_user_meta( $user, 'xnetvn_agent_hub_wp_notifications', true ) );
+		} finally {
+			remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
+			( new Migrator( $wpdb, $this->clock ) )->migrate();
+			foreach ( array( 'xnetvn_agent_hub_wp_rl_0000000001_fixture', self::FIXTURE_OPTION ) as $option ) {
+				delete_option( $option );
+			}
+		}
+	}
+
+	/** Settings without the uninstall choice still delete tables and plugin options. */
+	public function test_settings_without_choice_delete_the_data(): void {
+		global $wpdb;
+		update_option( self::FIXTURE_OPTION, '1', false );
+		$raw = 'a:1:{s:7:"enabled";b:1;}';
+		self::assertSame(
+			1,
+			$wpdb->insert(
+				$wpdb->options,
+				array(
+					'option_name'  => WpSiteSettings::OPTION,
+					'option_value' => $raw,
+					'autoload'     => 'off',
+				)
+			)
+		);
+		foreach ( array( WpSiteSettings::OPTION, self::FIXTURE_OPTION, 'alloptions', 'notoptions' ) as $key ) {
+			wp_cache_delete( $key, 'options' );
+		}
+		try {
+			$this->run_uninstall();
+			foreach ( array( 'keys', 'audit' ) as $suffix ) {
+				self::assertNull( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'xnetvn_agent_hub_wp_' . $suffix ) ) ) );
+			}
+			self::assertNull( $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, WpSiteSettings::OPTION ) ) );
+			self::assertFalse( get_option( self::FIXTURE_OPTION ) );
+		} finally {
+			remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
+			( new Migrator( $wpdb, $this->clock ) )->migrate();
+			delete_option( self::FIXTURE_OPTION );
+		}
+	}
+
+	/**
+	 * In a network only the site with unreadable settings keeps its data and user preferences stay.
+	 */
+	public function test_network_uninstall_keeps_the_site_with_unreadable_settings(): void {
+		$this->skipWithoutMultisite();
+		global $wpdb;
+		$main   = max( 1, (int) get_current_blog_id() );
+		$second = self::factory()->blog->create();
+		$third  = self::factory()->blog->create();
+		$user   = self::factory()->user->create();
+		$sites  = array( $main, $second, $third );
+		update_user_meta( $user, 'xnetvn_agent_hub_wp_notifications', '0' );
+		try {
+			foreach ( $sites as $blog_id ) {
+				switch_to_blog( $blog_id );
+				try {
+					( new Migrator( $wpdb, $this->clock ) )->migrate();
+					delete_option( WpSiteSettings::OPTION );
+					update_option( self::FIXTURE_OPTION, '1', false );
+					if ( $blog_id === $second ) {
+						self::assertSame(
+							1,
+							$wpdb->insert(
+								$wpdb->options,
+								array(
+									'option_name'  => WpSiteSettings::OPTION,
+									'option_value' => 'b:0;',
+									'autoload'     => 'off',
+								)
+							)
+						);
+					}
+					foreach ( array( WpSiteSettings::OPTION, self::FIXTURE_OPTION, 'alloptions', 'notoptions' ) as $key ) {
+						wp_cache_delete( $key, 'options' );
+					}
+				} finally {
+					restore_current_blog();
+				}
+			}
+			$this->run_uninstall();
+			foreach ( $sites as $blog_id ) {
+				switch_to_blog( $blog_id );
+				try {
+					if ( $blog_id === $second ) {
+						foreach ( array( 'keys', 'audit' ) as $suffix ) {
+							self::assertNotNull( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'xnetvn_agent_hub_wp_' . $suffix ) ) ) );
+						}
+						self::assertSame( 'b:0;', $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, WpSiteSettings::OPTION ) ) );
+						self::assertSame( '1', get_option( self::FIXTURE_OPTION ) );
+					} else {
+						foreach ( array( 'keys', 'audit' ) as $suffix ) {
+							self::assertNull( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'xnetvn_agent_hub_wp_' . $suffix ) ) ) );
+						}
+						self::assertFalse( get_option( self::FIXTURE_OPTION ) );
+					}
+				} finally {
+					restore_current_blog();
+				}
+			}
+			self::assertSame( '0', get_user_meta( $user, 'xnetvn_agent_hub_wp_notifications', true ) );
+		} finally {
+			remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
+			foreach ( $sites as $blog_id ) {
+				switch_to_blog( $blog_id );
+				try {
+					delete_option( WpSiteSettings::OPTION );
+					delete_option( self::FIXTURE_OPTION );
+					( new Migrator( $wpdb, $this->clock ) )->migrate();
+				} finally {
+					restore_current_blog();
+				}
+			}
 		}
 	}
 
