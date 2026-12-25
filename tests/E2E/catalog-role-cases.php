@@ -1069,21 +1069,6 @@ function xnetvn_agent_hub_wp_catalog_role_data(): array {
 			'xnetvn/get-media-upload-limits' => xnetvn_agent_hub_wp_catalog_role_tool( 'media', 'read', 'upload_files', $media, 'none', 'media.limits' ),
 			'xnetvn/update-media'            => xnetvn_agent_hub_wp_catalog_role_tool( 'media', 'write', 'upload_files', $media, $media_upd, 'media.update_media' ),
 			'xnetvn/upload-media-from-data'  => xnetvn_agent_hub_wp_catalog_role_tool( 'media', 'write', 'upload_files', $media, 'none', 'media.upload_data' ),
-			'xnetvn/upload-media-from-url'   => xnetvn_agent_hub_wp_catalog_role_tool(
-				'media',
-				'write',
-				'upload_files',
-				array(),
-				'none',
-				'media.upload_url',
-				array(
-					'admin'       => 'remote_fetch_disabled',
-					'editor'      => 'remote_fetch_disabled',
-					'author'      => 'remote_fetch_disabled',
-					'contributor' => 'unavailable',
-					'super-admin' => 'remote_fetch_disabled',
-				)
-			),
 			'xnetvn/delete-media'            => xnetvn_agent_hub_wp_catalog_role_tool( 'media', 'destructive', 'upload_files', $media, $media_del, 'media.delete_media' ),
 			'xnetvn/list-taxonomies'         => xnetvn_agent_hub_wp_catalog_role_tool( 'taxonomy', 'read', 'read', $all_authed, 'none', 'taxonomy.list_taxonomies' ),
 			'xnetvn/list-terms'              => xnetvn_agent_hub_wp_catalog_role_tool( 'taxonomy', 'read', 'read', $all_authed, 'none', 'taxonomy.list_terms' ),
@@ -1444,24 +1429,7 @@ function xnetvn_agent_hub_wp_catalog_role_cases( array $data ): array {
 			$cases[ $case['id'] ] = $case;
 		}
 	}
-	$extras = array(
-		array(
-			'id'       => 'CAT-media-upload-media-from-url-admin-allowed-na',
-			'tool'     => 'xnetvn-upload-media-from-url',
-			'name'     => 'xnetvn/upload-media-from-url',
-			'pack'     => 'media',
-			// Protected Administrator substitution: the row keeps its remote-fetch
-			// not-applicable proof and runs it with the eligible editorial key.
-			'actor'    => 'editor',
-			'key'      => 'editor',
-			'expected' => 'na',
-			'reason'   => 'remote_fetch_disabled_default',
-			'layer'    => 'na',
-			'target'   => 'none',
-			'payload'  => 'media.upload_url',
-			'variant'  => 'na',
-		),
-	);
+	$extras = array();
 	foreach ( array( 'admin', 'editor', 'author', 'contributor' ) as $actor ) {
 		// No personal Administrator credential can authenticate, so the admin
 		// row keeps its identifier but runs with the eligible editorial key.
@@ -2103,8 +2071,6 @@ function xnetvn_agent_hub_wp_catalog_role_payload( array $case, array $ctx ): ar
 				'mime_type'   => 'image/png',
 				'data_base64' => 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF9sAAAAASUVORK5CYII=',
 			);
-		case 'media.upload_url':
-			return array( 'url' => 'https://example.test/catalog-role-' . $campaign . '.png' );
 		case 'media.delete_media':
 			return array( 'id' => $target );
 		case 'taxonomy.list_taxonomies':

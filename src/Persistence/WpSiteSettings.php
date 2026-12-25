@@ -51,10 +51,6 @@ final class WpSiteSettings implements SiteSettings {
 		'notify_key_expiring'             => true,
 		'notify_unusual_ip'               => true,
 		'delete_data_on_uninstall'        => true,
-		'media_remote_fetch_enabled'      => false,
-		'media_remote_max_bytes'          => 10485760,
-		'media_remote_timeout_seconds'    => 15,
-		'media_remote_max_redirects'      => 3,
 		'media_data_max_bytes'            => 1048576,
 		'media_pixels_max'                => 40000000,
 		'media_mime_denylist'             => array(),
@@ -67,10 +63,7 @@ final class WpSiteSettings implements SiteSettings {
 	 */
 	public static function numeric_range( string $name ): array {
 		return match ( $name ) {
-			'media_remote_max_bytes' => array( 1024, 67108864 ),
 			'media_data_max_bytes' => array( 1024, 8388608 ),
-			'media_remote_timeout_seconds' => array( 3, 30 ),
-			'media_remote_max_redirects' => array( 0, 5 ),
 			'media_pixels_max' => array( 1000000, 100000000 ),
 			default => array( 1, 4194304 ),
 		};

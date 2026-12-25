@@ -128,7 +128,6 @@ $xnetvn_agent_hub_wp_expected_tools = array(
 	'xnetvn-update-post',
 	'xnetvn-update-post-meta',
 	'xnetvn-upload-media-from-data',
-	'xnetvn-upload-media-from-url',
 );
 $xnetvn_agent_hub_wp_cases          = array();
 try {
@@ -138,7 +137,7 @@ try {
 	foreach ( $xnetvn_agent_hub_wp_tools as $xnetvn_agent_hub_wp_tool ) {
 		if ( str_starts_with( $xnetvn_agent_hub_wp_tool['name'], 'xnetvn-get-session' ) || in_array( $xnetvn_agent_hub_wp_tool['name'], array( 'xnetvn-get-site-info', 'xnetvn-discover-abilities', 'xnetvn-get-ability-info', 'xnetvn-execute-ability' ), true ) ) {
 			continue; }
-		xnetvn_agent_hub_wp_content_check( isset( $xnetvn_agent_hub_wp_tool['annotations']['openWorldHint'] ) && ( 'xnetvn-upload-media-from-url' === $xnetvn_agent_hub_wp_tool['name'] ) === $xnetvn_agent_hub_wp_tool['annotations']['openWorldHint'], 'annotations-' . $xnetvn_agent_hub_wp_tool['name'] );
+		xnetvn_agent_hub_wp_content_check( isset( $xnetvn_agent_hub_wp_tool['annotations']['openWorldHint'] ) && false === $xnetvn_agent_hub_wp_tool['annotations']['openWorldHint'], 'annotations-' . $xnetvn_agent_hub_wp_tool['name'] );
 	}
 	$xnetvn_agent_hub_wp_post = xnetvn_agent_hub_wp_content_call(
 		'content_editor',

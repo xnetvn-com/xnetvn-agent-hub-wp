@@ -82,7 +82,7 @@ final class MediaSchemas {
 			case 'delete-media':
 				return S::object( array( 'id' => C::integer() ), array( 'id' ) );
 			default:
-				$p = array_merge(
+				$p        = array_merge(
 					self::changes(),
 					array(
 						'filename' => array(
@@ -92,26 +92,18 @@ final class MediaSchemas {
 						),
 					)
 				);
-				if ( 'upload-media-from-data' === $name ) {
-					$p       += array(
-						'mime_type'   => array(
-							'type'      => 'string',
-							'maxLength' => 127,
-							'pattern'   => '^[a-z0-9.+-]+/[a-z0-9.+-]+$',
-						),
-						'data_base64' => array(
-							'type'      => 'string',
-							'maxLength' => 11184812,
-						),
-					);
-					$required = array( 'filename', 'mime_type', 'data_base64' );
-				} else {
-					$p['url'] = array(
+				$p       += array(
+					'mime_type'   => array(
 						'type'      => 'string',
-						'pattern'   => '^https://',
-						'maxLength' => 2048,
-					);
-					$required = array( 'url' ); }
+						'maxLength' => 127,
+						'pattern'   => '^[a-z0-9.+-]+/[a-z0-9.+-]+$',
+					),
+					'data_base64' => array(
+						'type'      => 'string',
+						'maxLength' => 11184812,
+					),
+				);
+				$required = array( 'filename', 'mime_type', 'data_base64' );
 				return S::object( $p, $required );
 		}
 	}
@@ -158,10 +150,9 @@ final class MediaSchemas {
 		if ( 'delete-media' === $name ) {
 			return C::output( 'delete-post' ); }
 		if ( 'get-media-upload-limits' === $name ) {
-			$p  = array_fill_keys( array( 'max_upload_bytes', 'data_upload_max_bytes', 'remote_fetch_max_bytes', 'pixels_max' ), C::integer( 0 ) );
+			$p  = array_fill_keys( array( 'max_upload_bytes', 'data_upload_max_bytes', 'pixels_max' ), C::integer( 0 ) );
 			$p += array(
-				'remote_fetch_enabled' => array( 'type' => 'boolean' ),
-				'allowed_mime_types'   => array(
+				'allowed_mime_types' => array(
 					'type'  => 'array',
 					'items' => C::text( 127 ),
 				),

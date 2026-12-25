@@ -399,31 +399,40 @@ final class OutboundRequestTest extends WP_UnitTestCase {
 			}
 			return str_starts_with( $file, $abspath . 'wp-includes/' ) && 1 === preg_match( '~/(?:http|class-wp-http[^/]*)\.php$~', $file );
 		};
-		$counter     = function () use ( $production, $http_api ): \WP_Error {
+		$counter     = function () use ( $production, $http_api, $plugin_root ): \WP_Error {
 			$plugin_any    = false;
 			$plugin_origin = false;
 			$seen_api      = false;
+			$origin_frame  = '';
+			$plugin_frames = array();
 			// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace -- The counter must attribute each HTTP attempt to the call stack that caused it.
 			foreach ( debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS ) as $frame ) {
 				$file = isset( $frame['file'] ) && is_string( $frame['file'] ) ? $frame['file'] : '';
 				if ( $production( $file ) ) {
-					$plugin_any = true;
-				}
-				if ( $http_api( $file ) ) {
-					$seen_api = true;
-					continue;
+					$plugin_any      = true;
+					$plugin_frames[] = ltrim( substr( $file, strlen( $plugin_root ) ), '/' ) . ':' . (int) ( $frame['line'] ?? 0 ) . ':' . (string) ( $frame['function'] ?? '' );
 				}
 				if ( ! $seen_api ) {
+					if ( $http_api( $file ) ) {
+						$seen_api = true;
+					}
 					continue;
 				}
-				$plugin_origin = $production( $file );
-				break;
+				if ( $http_api( $file ) ) {
+					continue;
+				}
+				if ( '' === $origin_frame ) {
+					$origin_frame  = (string) ( $frame['function'] ?? '' );
+					$plugin_origin = $production( $file );
+				}
 			}
 			$this->http_calls[] = array(
 				'phase'         => $this->phase,
 				'tool'          => $this->tool,
 				'plugin_any'    => $plugin_any,
 				'plugin_origin' => $plugin_origin,
+				'origin_frame'  => '' === $origin_frame ? 'wp-http-callback' : $origin_frame,
+				'plugin_frames' => array_values( array_unique( $plugin_frames ) ),
 			);
 			return new \WP_Error( 'xnetvn_outbound_blocked', 'Outbound HTTP is blocked in this test.' );
 		};
@@ -667,6 +676,13 @@ final class OutboundRequestTest extends WP_UnitTestCase {
 				remove_action( 'xnetvn_agent_hub_wp_tool_started', $listener, 10 );
 			}
 			self::assertSame( array(), array_values( array_diff( $names, array_unique( $started ) ) ), 'Every reviewed tool must reach dispatch.' );
+			$embed_attempts = array_filter(
+				$this->http_calls,
+				static function ( array $call ): bool {
+					return 'tools' === $call['phase'] && 'xnetvn/get-post' === $call['tool'];
+				}
+			);
+			self::assertNotEmpty( $embed_attempts, 'The published post with an embed URL must attempt an oEmbed HTTP request during get-post.' );
 			$plugin_any    = 0;
 			$plugin_origin = 0;
 			$offenders     = array();
@@ -679,15 +695,22 @@ final class OutboundRequestTest extends WP_UnitTestCase {
 					++$plugin_origin;
 				}
 			}
+			$stacks = array();
+			foreach ( $this->http_calls as $call ) {
+				if ( $call['plugin_any'] || $call['plugin_origin'] ) {
+					$stacks[] = $call['phase'] . ':' . ( $call['tool'] ?? '-' ) . ' origin=' . $call['origin_frame'] . ' plugin=' . implode( '|', $call['plugin_frames'] );
+				}
+			}
 			self::assertSame(
 				0,
 				$plugin_any,
 				sprintf(
-					'HTTP calls with plugin production code in the stack must be 0 (plugin_any=%d plugin_origin=%d total=%d offenders=%s).',
+					'HTTP calls with plugin production code in the stack must be 0 (plugin_any=%d plugin_origin=%d total=%d offenders=%s stacks=%s).',
 					$plugin_any,
 					$plugin_origin,
 					count( $this->http_calls ),
-					implode( ',', array_unique( $offenders ) )
+					implode( ',', array_unique( $offenders ) ),
+					implode( ';', $stacks )
 				)
 			);
 			self::assertSame( 0, $plugin_origin, 'HTTP calls started by plugin production code must be 0.' );

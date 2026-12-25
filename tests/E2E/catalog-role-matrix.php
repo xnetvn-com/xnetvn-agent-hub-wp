@@ -337,7 +337,7 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_reason( array $response ): stri
 	if ( str_starts_with( $text, 'The tool is unavailable.' ) ) {
 		return 'unavailable';
 	}
-	foreach ( array( 'invalid_params', 'forbidden', 'not_found', 'post_type_unavailable', 'invalid_state', 'unsupported_operation', 'conflict', 'partial_failure', 'restore_failed', 'payload_too_large', 'file_type_not_allowed', 'image_too_large', 'quota_exceeded', 'remote_fetch_disabled', 'remote_fetch_refused', 'remote_fetch_failed', 'rate_limited', 'duplicate_comment', 'comments_closed', 'taxonomy_unavailable', 'duplicate_term', 'tool_unavailable', 'internal_error' ) as $reason ) {
+	foreach ( array( 'invalid_params', 'forbidden', 'not_found', 'post_type_unavailable', 'invalid_state', 'unsupported_operation', 'conflict', 'partial_failure', 'restore_failed', 'payload_too_large', 'file_type_not_allowed', 'image_too_large', 'quota_exceeded', 'rate_limited', 'duplicate_comment', 'comments_closed', 'taxonomy_unavailable', 'duplicate_term', 'tool_unavailable', 'internal_error' ) as $reason ) {
 		if ( str_starts_with( $text, $reason . ': ' ) ) {
 			return $reason;
 		}
@@ -583,7 +583,7 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_probe( string $case_id, array $
  * @return string read, create, update, delete, purge or effect.
  */
 function xnetvn_agent_hub_wp_catalog_role_matrix_mutation( string $payload ): string {
-	if ( in_array( $payload, array( 'content.create_post', 'content.duplicate_post', 'media.upload_data', 'taxonomy.create_term', 'taxonomy.bulk_create_terms', 'comments.create_comment', 'comments.reply_comment', 'media.upload_url', 'invalid.unregistered_meta', 'system.execute_denied' ), true ) ) {
+	if ( in_array( $payload, array( 'content.create_post', 'content.duplicate_post', 'media.upload_data', 'taxonomy.create_term', 'taxonomy.bulk_create_terms', 'comments.create_comment', 'comments.reply_comment', 'invalid.unregistered_meta', 'system.execute_denied' ), true ) ) {
 		return 'create';
 	}
 	if ( in_array( $payload, array( 'content.delete_post', 'media.delete_media', 'comments.delete_comment' ), true ) ) {
@@ -1749,7 +1749,7 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_missing_sets( array $coverage )
 	$allowed = array();
 	$denied  = array();
 	foreach ( $coverage as $tool => $row ) {
-		if ( 0 === (int) $row['allowed_seen'] && 'xnetvn-upload-media-from-url' !== (string) $tool ) {
+		if ( 0 === (int) $row['allowed_seen'] ) {
 			$allowed[] = (string) $tool;
 		}
 		if ( 0 === (int) $row['denied_seen'] ) {
@@ -1830,7 +1830,7 @@ try {
 	if ( ! is_array( $state ) || 'catalog-role-fixture' !== ( $state['suite'] ?? '' ) || ( $state['target'] ?? '' ) !== $GLOBALS['xnetvn_catalog_role_matrix_target'] || ( $state['campaign'] ?? '' ) !== $GLOBALS['xnetvn_catalog_role_matrix_campaign'] || (int) ( $state['blog'] ?? 0 ) !== (int) $GLOBALS['xnetvn_catalog_role_matrix_blog'] ) {
 		throw new RuntimeException( 'Catalog role matrix state ownership mismatch.' );
 	}
-	if ( ! is_array( $catalog_rows ) || 51 !== count( $catalog_rows ) ) {
+	if ( ! is_array( $catalog_rows ) || 50 !== count( $catalog_rows ) ) {
 		throw new RuntimeException( 'Catalog role matrix catalog shape mismatch.' );
 	}
 	$catalog = array();
@@ -1839,7 +1839,7 @@ try {
 			$catalog[ $row['name'] ] = $row;
 		}
 	}
-	if ( 51 !== count( $catalog ) ) {
+	if ( 50 !== count( $catalog ) ) {
 		throw new RuntimeException( 'Catalog role matrix catalog shape mismatch.' );
 	}
 	$base_host      = (string) ( parse_url( $GLOBALS['xnetvn_catalog_role_matrix_base'], PHP_URL_HOST ) ?? '' );
@@ -1892,11 +1892,6 @@ try {
 	$foreign_purge = (int) ( $state_before['foreign_purge']['spam'] ?? 0 ) + (int) ( $state_before['foreign_purge']['trash'] ?? 0 );
 	$scope_gaps    = array(
 		array(
-			'tool'   => 'xnetvn-upload-media-from-url',
-			'reason' => 'remote_fetch_disabled_default',
-			'note'   => 'An allowed runtime path needs an approved public HTTPS origin and media_remote_fetch_enabled; neither belongs to the five-file safe fixture.',
-		),
-		array(
 			'tool'   => 'xnetvn/get-post',
 			'reason' => 'mcp_adapter_input_schema_not_enforced',
 			'note'   => 'Malformed tools/call params reached the tool instead of returning JSON-RPC invalid params; the static input-schema contract stays pinned by CatalogRoleMatrixTest.',
@@ -1938,7 +1933,7 @@ try {
 					'state_unchanged' => true,
 					'state_proof'     => 'n/a',
 					'observed_reason' => (string) $case['reason'],
-					'scope_gap'       => 'remote_fetch_disabled_default' === $case['reason'],
+					'scope_gap'       => false,
 				);
 				xnetvn_agent_hub_wp_catalog_role_matrix_record( $row, $coverage );
 				continue;

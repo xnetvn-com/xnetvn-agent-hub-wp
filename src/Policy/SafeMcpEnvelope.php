@@ -65,7 +65,6 @@ final class SafeMcpEnvelope {
 		'xnetvn/update-post-meta',
 		'xnetvn/update-term',
 		'xnetvn/upload-media-from-data',
-		'xnetvn/upload-media-from-url',
 	);
 
 	/** Operations on the profile of the key owner. */

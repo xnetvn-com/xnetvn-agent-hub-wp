@@ -872,10 +872,10 @@ function xnetvn_agent_hub_wp_catalog_role_catalog(): array {
 		$packs[ $descriptor->toolset ] = (int) ( $packs[ $descriptor->toolset ] ?? 0 ) + 1;
 	}
 	ksort( $packs );
-	if ( 51 !== count( $items ) || array(
+	if ( 50 !== count( $items ) || array(
 		'comments' => 10,
 		'content'  => 19,
-		'media'    => 7,
+		'media'    => 6,
 		'system'   => 5,
 		'taxonomy' => 9,
 		'users'    => 1,

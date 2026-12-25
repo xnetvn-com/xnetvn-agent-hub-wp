@@ -206,12 +206,10 @@ final class MediaAuthorContractTest extends WP_UnitTestCase {
 
 	/** No media write exposes an author field. */
 	public function test_media_definitions_expose_no_author(): void {
-		foreach ( array( 'upload-media-from-url', 'upload-media-from-data' ) as $name ) {
-			$schema = $this->tools[ 'xnetvn/' . $name ]->input_schema();
-			self::assertSame( 'object', $schema['type'], $name );
-			self::assertFalse( $schema['additionalProperties'], $name );
-			self::assertArrayNotHasKey( 'author', $schema['properties'], $name );
-		}
+		$schema = $this->tools['xnetvn/upload-media-from-data']->input_schema();
+		self::assertSame( 'object', $schema['type'], 'upload-media-from-data' );
+		self::assertFalse( $schema['additionalProperties'], 'upload-media-from-data' );
+		self::assertArrayNotHasKey( 'author', $schema['properties'], 'upload-media-from-data' );
 		$update = $this->tools['xnetvn/update-media']->input_schema();
 		self::assertSame( 'object', $update['type'] );
 		self::assertFalse( $update['additionalProperties'] );
@@ -231,7 +229,7 @@ final class MediaAuthorContractTest extends WP_UnitTestCase {
 		self::assertSame( $this->editor, $media['author'] );
 	}
 
-	/** An explicit author is refused before any fetch, decode or write. */
+	/** An explicit author is refused before any decode or write. */
 	public function test_explicit_author_is_refused_before_any_side_effect(): void {
 		$before = $this->attachment_count();
 		$other  = self::factory()->user->create( array( 'role' => 'author' ) );
@@ -241,15 +239,6 @@ final class MediaAuthorContractTest extends WP_UnitTestCase {
 		$pack_data = $this->call( 'upload-media-from-data', $data );
 		self::assertWPError( $pack_data );
 		self::assertSame( 'xnetvn_agent_hub_wp_invalid_params', $pack_data->get_error_code() );
-		self::assertSame( $before, $this->attachment_count() );
-		$remote = array(
-			'url'    => 'https://example.test/image.png',
-			'author' => $other,
-		);
-		$this->assert_raw_refusal( $this->operations->execute( 'upload-media-from-url', $remote ) );
-		$pack_remote = $this->call( 'upload-media-from-url', $remote );
-		self::assertWPError( $pack_remote );
-		self::assertSame( 'xnetvn_agent_hub_wp_invalid_params', $pack_remote->get_error_code() );
 		self::assertSame( $before, $this->attachment_count() );
 
 		$media = $this->call( 'upload-media-from-data', $this->fixture() );

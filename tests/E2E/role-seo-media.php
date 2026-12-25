@@ -110,7 +110,7 @@ function xnetvn_agent_hub_wp_role_seo_media_declare_cases(): array {
 			'owner'        => 'matrix',
 			'roles'        => array( 'administrator' ),
 			'scope_modes'  => array( 'write' ),
-			'variants'     => array( 'url' ),
+			'variants'     => array( 'absent' ),
 			'targets'      => array( 'wp69', 'wp71' ),
 			'expects_exit' => 0,
 		),
@@ -591,13 +591,10 @@ foreach ( array( 'admin', 'editor', 'author' ) as $xnetvn_agent_hub_wp_role ) {
 			if ( ! is_array( $data ) ) {
 				return false;
 			}
-			foreach ( array( 'max_upload_bytes', 'data_upload_max_bytes', 'remote_fetch_max_bytes', 'pixels_max', 'remote_fetch_enabled', 'allowed_mime_types' ) as $field ) {
+			foreach ( array( 'max_upload_bytes', 'data_upload_max_bytes', 'pixels_max', 'allowed_mime_types' ) as $field ) {
 				if ( ! array_key_exists( $field, $data ) ) {
 					return false;
 				}
-			}
-			if ( true === ( $data['remote_fetch_enabled'] ?? true ) ) {
-				return false;
 			}
 			if ( 1 > (int) ( $data['data_upload_max_bytes'] ?? 0 ) || 1 > (int) ( $data['pixels_max'] ?? 0 ) ) {
 				return false;
@@ -624,7 +621,7 @@ $xnetvn_agent_hub_wp_ok = $xnetvn_agent_hub_wp_time(
 		if ( ! is_array( $names ) ) {
 			return false;
 		}
-		foreach ( array( 'xnetvn-upload-media-from-data', 'xnetvn-upload-media-from-url', 'xnetvn-get-media', 'xnetvn-list-media', 'xnetvn-update-media', 'xnetvn-delete-media', 'xnetvn-get-media-upload-limits' ) as $hidden ) {
+		foreach ( array( 'xnetvn-upload-media-from-data', 'xnetvn-get-media', 'xnetvn-list-media', 'xnetvn-update-media', 'xnetvn-delete-media', 'xnetvn-get-media-upload-limits' ) as $hidden ) {
 			if ( in_array( $hidden, $names, true ) ) {
 				return false;
 			}
@@ -1508,23 +1505,18 @@ $xnetvn_agent_hub_wp_ok     = $xnetvn_agent_hub_wp_time(
 xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'IMG-08', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
 $xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 
-// IMG-09: remote fetching stays disabled by default; the URL tool is refused
-// before any DNS or download and no attachment appears.
+// IMG-09: the removed URL download tool does not exist for any role.
 $xnetvn_agent_hub_wp_counts_09_before = $xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'counts' );
 $xnetvn_agent_hub_wp_ok               = $xnetvn_agent_hub_wp_time(
 	$xnetvn_agent_hub_wp_timings,
-	'IMG-09-url-disabled',
-	static function () use ( $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_denied, $xnetvn_agent_hub_wp_protected_denied ): bool {
-		$args  = array( 'url' => 'https://example.test/image.png' );
-		$admin = xnetvn_agent_hub_wp_role_seo_media_call( $xnetvn_agent_hub_wp_harness, 'admin', 'upload-media-from-url', $args );
-		if ( ! $xnetvn_agent_hub_wp_protected_denied( $admin ) ) {
-			return false;
-		}
-		$response = xnetvn_agent_hub_wp_role_seo_media_call( $xnetvn_agent_hub_wp_harness, 'editor', 'upload-media-from-url', $args );
-		return $xnetvn_agent_hub_wp_denied( $response, 'remote_fetch_disabled' );
+	'IMG-09-tool-absent',
+	static function () use ( $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_hidden ): bool {
+		$args = array( 'url' => 'https://example.test/image.png' );
+		return $xnetvn_agent_hub_wp_hidden( xnetvn_agent_hub_wp_role_seo_media_call( $xnetvn_agent_hub_wp_harness, 'editor', 'upload-media-from-url', $args ) )
+			&& $xnetvn_agent_hub_wp_hidden( xnetvn_agent_hub_wp_role_seo_media_call( $xnetvn_agent_hub_wp_harness, 'author', 'upload-media-from-url', $args ) );
 	}
 );
-xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'IMG-09-url-disabled', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? $xnetvn_agent_hub_wp_protected_reason : 'internal_error' );
+xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'IMG-09-tool-absent', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
 $xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 $xnetvn_agent_hub_wp_ok     = $xnetvn_agent_hub_wp_time(
 	$xnetvn_agent_hub_wp_timings,

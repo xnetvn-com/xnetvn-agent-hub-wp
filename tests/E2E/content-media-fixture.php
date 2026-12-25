@@ -12,7 +12,6 @@ use XNetVN\AgentHubWP\Auth\PepperStore;
 use XNetVN\AgentHubWP\Domain\RiskTier;
 use XNetVN\AgentHubWP\Domain\Scope;
 use XNetVN\AgentHubWP\Persistence\WpdbKeyRepository;
-use XNetVN\AgentHubWP\Persistence\WpSiteSettings;
 use XNetVN\AgentHubWP\Support\SystemClock;
 
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || '1' !== getenv( 'XNETVN_RTL' ) || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) ) {
@@ -23,9 +22,6 @@ if ( ! is_file( $xnetvn_agent_hub_wp_file ) || is_link( $xnetvn_agent_hub_wp_fil
 	throw new RuntimeException( 'Owned HTTP fixture required.' ); }
 $xnetvn_agent_hub_wp_state  = json_decode( file_get_contents( $xnetvn_agent_hub_wp_file ), true, 64, JSON_THROW_ON_ERROR );
 $xnetvn_agent_hub_wp_action = $args[0] ?? 'setup';
-if ( 'enable-remote' === $xnetvn_agent_hub_wp_action ) {
-	( new WpSiteSettings() )->update( array( 'media_remote_fetch_enabled' => true ) );
-	return; }
 if ( 'setup' !== $xnetvn_agent_hub_wp_action || isset( $xnetvn_agent_hub_wp_state['keys']['content_editor'] ) ) {
 	throw new RuntimeException( 'Reconcile existing content fixture.' ); }
 foreach ( array(

@@ -659,8 +659,8 @@ final class Pages implements ServiceProvider {
 			),
 			'media'         => array(
 				'title'  => __( 'Media', 'xnetvn-agent-hub-wp' ),
-				'help'   => __( 'Bound remote downloads, uploads and image size for media tools.', 'xnetvn-agent-hub-wp' ),
-				'fields' => array( 'media_remote_fetch_enabled', 'media_remote_max_bytes', 'media_remote_timeout_seconds', 'media_remote_max_redirects', 'media_data_max_bytes', 'media_pixels_max', 'media_mime_denylist' ),
+				'help'   => __( 'Bound uploads and image size for media tools.', 'xnetvn-agent-hub-wp' ),
+				'fields' => array( 'media_data_max_bytes', 'media_pixels_max', 'media_mime_denylist' ),
 			),
 		);
 	}
@@ -693,10 +693,6 @@ final class Pages implements ServiceProvider {
 			'notify_key_revoked'              => __( 'Email the owner when an administrator revokes a key.', 'xnetvn-agent-hub-wp' ),
 			'notify_key_expiring'             => __( 'Email the owner before a key expires.', 'xnetvn-agent-hub-wp' ),
 			'notify_unusual_ip'               => __( 'Email the owner when a key is used from an unusual IP address.', 'xnetvn-agent-hub-wp' ),
-			'media_remote_fetch_enabled'      => __( 'Allow tools to download public HTTPS media URLs.', 'xnetvn-agent-hub-wp' ),
-			'media_remote_max_bytes'          => __( 'The largest remote media file accepted.', 'xnetvn-agent-hub-wp' ),
-			'media_remote_timeout_seconds'    => __( 'Seconds before a remote media request is abandoned.', 'xnetvn-agent-hub-wp' ),
-			'media_remote_max_redirects'      => __( 'Redirects followed during one remote media request.', 'xnetvn-agent-hub-wp' ),
 			'media_data_max_bytes'            => __( 'The largest uploaded media payload accepted.', 'xnetvn-agent-hub-wp' ),
 			'media_pixels_max'                => __( 'The largest image accepted, measured in pixels.', 'xnetvn-agent-hub-wp' ),
 			'media_mime_denylist'             => __( 'One MIME type per line, for example image/svg+xml, refused in addition to the built-in list.', 'xnetvn-agent-hub-wp' ),
@@ -746,10 +742,6 @@ final class Pages implements ServiceProvider {
 			'notify_key_revoked'              => __( 'Notify owners when an administrator revokes a key', 'xnetvn-agent-hub-wp' ),
 			'notify_key_expiring'             => __( 'Notify owners before keys expire', 'xnetvn-agent-hub-wp' ),
 			'notify_unusual_ip'               => __( 'Notify owners about unusual IP use', 'xnetvn-agent-hub-wp' ),
-			'media_remote_fetch_enabled'      => __( 'Enable public HTTPS media downloads', 'xnetvn-agent-hub-wp' ),
-			'media_remote_max_bytes'          => __( 'Remote media maximum bytes', 'xnetvn-agent-hub-wp' ),
-			'media_remote_timeout_seconds'    => __( 'Remote media timeout seconds', 'xnetvn-agent-hub-wp' ),
-			'media_remote_max_redirects'      => __( 'Remote media maximum redirects', 'xnetvn-agent-hub-wp' ),
 			'media_data_max_bytes'            => __( 'Data upload maximum bytes', 'xnetvn-agent-hub-wp' ),
 			'media_pixels_max'                => __( 'Maximum image pixels', 'xnetvn-agent-hub-wp' ),
 			'media_mime_denylist'             => __( 'Additional denied media MIME types', 'xnetvn-agent-hub-wp' ),

@@ -67,12 +67,12 @@ final class MediaPackTest extends WP_UnitTestCase {
 
 		return ( new OutputPipeline( $this->settings ) )->process( $result, $tool->output_schema() );
 	}
-	/** Seven strict contracts have schema-valid examples. */
+	/** Six strict contracts have schema-valid examples. */
 	public function test_contract(): void {
-		self::assertCount( 7, $this->tools );
+		self::assertCount( 6, $this->tools );
 		\XNetVN\AgentHubWP\Tests\Contract\PackContractTestCase::assert_pack_contract( new MediaPack( new DefinitionFactory(), $this->settings ) );
 	}
-	/** Exhausted network quota is reported before decoding or remote fetching. */
+	/** Exhausted network quota is reported before decoding. */
 	public function test_multisite_exhausted_quota_reason(): void {
 		if ( ! is_multisite() ) {
 			self::markTestSkipped( 'Multisite upload quota only.' ); }
@@ -81,7 +81,6 @@ final class MediaPackTest extends WP_UnitTestCase {
 		add_filter( 'site_option_upload_space_check_disabled', '__return_false' );
 		add_filter( 'pre_get_space_used', $used );
 		add_filter( 'get_space_allowed', $allowed );
-		$this->settings->update( array( 'media_remote_fetch_enabled' => true ) );
 		$count  = static fn(): int => (int) array_sum( (array) wp_count_attachments() );
 		$before = $count();
 		$files  = static fn(): array => glob( wp_upload_dir()['path'] . '/pixel*' );
@@ -91,14 +90,9 @@ final class MediaPackTest extends WP_UnitTestCase {
 			$broken = $this->call( 'upload-media-from-data', array_merge( $this->fixture(), array( 'data_base64' => '!!!' ) ) );
 			self::assertWPError( $broken );
 			self::assertSame( 'xnetvn_agent_hub_wp_quota_exceeded', $broken->get_error_code(), 'The quota is checked before the data is decoded.' );
-			foreach ( array(
-				'upload-media-from-data' => $this->fixture(),
-				'upload-media-from-url'  => array( 'url' => 'https://127.0.0.1/never' ),
-			) as $name => $args ) {
-				$result = $this->call( $name, $args );
-				self::assertWPError( $result );
-				self::assertSame( 'xnetvn_agent_hub_wp_quota_exceeded', $result->get_error_code() );
-			}
+			$result = $this->call( 'upload-media-from-data', $this->fixture() );
+			self::assertWPError( $result );
+			self::assertSame( 'xnetvn_agent_hub_wp_quota_exceeded', $result->get_error_code() );
 			self::assertSame( $before, $count(), 'A refused upload leaves no attachment.' );
 			self::assertSame( $stored, $files(), 'A refused upload leaves no file.' );
 		} finally {
@@ -226,13 +220,13 @@ final class MediaPackTest extends WP_UnitTestCase {
 		self::assertSame( 'xnetvn_agent_hub_wp_image_too_large', $result->get_error_code() );
 		self::assertSame( 0, (int) wp_count_posts( 'attachment' )->inherit );
 	}
-	/** Actor-specific limits and default disabled remote fetching are truthful. */
-	public function test_limits_and_remote_disabled(): void {
+	/** Actor-specific limits stay truthful and the reviewed media set is complete. */
+	public function test_limits_shape(): void {
 		$limits = $this->call( 'get-media-upload-limits' );
 		self::assertIsArray( $limits );
-		self::assertFalse( $limits['remote_fetch_enabled'] );
+		self::assertSame( array( 'max_upload_bytes', 'data_upload_max_bytes', 'pixels_max', 'allowed_mime_types' ), array_keys( $limits ) );
+		self::assertCount( 6, $this->tools );
 		self::assertSame( 1048576, $limits['data_upload_max_bytes'] );
-		self::assertSame( 'xnetvn_agent_hub_wp_remote_fetch_disabled', $this->call( 'upload-media-from-url', array( 'url' => 'https://example.test/image.png' ) )->get_error_code() );
 	}
 	/** Changing parents and cross-owner writes must pass object permission checks. */
 	public function test_object_and_parent_permissions(): void {
@@ -390,16 +384,14 @@ final class MediaPackTest extends WP_UnitTestCase {
 	/** E-04 numeric ranges include zero redirects and large byte/pixel limits. */
 	public function test_setting_ranges(): void {
 		$values   = array(
-			'media_remote_max_redirects' => 0,
-			'media_remote_max_bytes'     => 67108864,
-			'media_data_max_bytes'       => 8388608,
-			'media_pixels_max'           => 100000000,
+			'media_data_max_bytes' => 8388608,
+			'media_pixels_max'     => 100000000,
 		);
 		$settings = $this->settings->update( $values );
 		foreach ( $values as $key => $value ) {
 			self::assertSame( $value, $settings[ $key ] ); }
 		$this->expectException( \InvalidArgumentException::class );
-		$this->settings->update( array( 'media_remote_timeout_seconds' => 31 ) );
+		$this->settings->update( array( 'media_data_max_bytes' => 8388609 ) );
 	}
 	/** Unexpected projection exceptions after attachment insertion retain the real ID. */
 	public function test_upload_projection_exception_retains_receipt(): void {

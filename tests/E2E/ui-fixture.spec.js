@@ -94,7 +94,7 @@ test('UI-FX-01 fixture actors log in with separate ownership and quota', async (
 test('UI-FX-02 settings change restores the exact prior value', async ({ page }) => {
 	await loginAs(page, 'administrator');
 	const form = await hubFor(page, 'settings');
-	const field = form.locator('#xnetvn-setting-media_remote_timeout_seconds');
+	const field = form.locator('#xnetvn-setting-rate_limit_key_per_min');
 	const original = await field.inputValue();
 	const next = original === '29' ? '28' : '29';
 	await field.fill(next);
@@ -104,14 +104,14 @@ test('UI-FX-02 settings change restores the exact prior value', async ({ page })
 	await page.waitForURL(url => url.searchParams.get('settings-updated') === 'true');
 	await expect(field).toHaveValue(next);
 	await page.reload();
-	await expect(page.locator('#xnetvn-setting-media_remote_timeout_seconds')).toHaveValue(next);
+	await expect(page.locator('#xnetvn-setting-rate_limit_key_per_min')).toHaveValue(next);
 	// Reopen the clean settings URL so the second save has its own
 	// settings-updated=true navigation to wait for.
 	const restoredForm = await hubFor(page, 'settings');
-	await restoredForm.locator('#xnetvn-setting-media_remote_timeout_seconds').fill(original);
+	await restoredForm.locator('#xnetvn-setting-rate_limit_key_per_min').fill(original);
 	await restoredForm.getByRole('button', { name: 'Save settings' }).click();
 	await page.waitForURL(url => url.searchParams.get('settings-updated') === 'true');
-	await expect(page.locator('#xnetvn-setting-media_remote_timeout_seconds')).toHaveValue(original);
+	await expect(page.locator('#xnetvn-setting-rate_limit_key_per_min')).toHaveValue(original);
 
 	await loginFresh(page, 'subscriber');
 	await page.goto('/wp-admin/admin.php?page=xnetvn-agent-hub-wp-settings');
@@ -119,7 +119,7 @@ test('UI-FX-02 settings change restores the exact prior value', async ({ page })
 
 	await loginFresh(page, 'administrator');
 	const restored = await hubFor(page, 'settings');
-	await expect(restored.locator('#xnetvn-setting-media_remote_timeout_seconds')).toHaveValue(original);
+	await expect(restored.locator('#xnetvn-setting-rate_limit_key_per_min')).toHaveValue(original);
 });
 
 test.describe('UI-FX-03 hub views load on this lab site without console errors', () => {
