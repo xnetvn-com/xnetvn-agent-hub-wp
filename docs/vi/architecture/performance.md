@@ -57,11 +57,11 @@ Ma trận HTTPS đã liệt kê đúng 31 tool (5 System, 19 Content, 7 Media), 
 
 ## Descriptor Users thật — 2026-10-10
 
-Danh mục quản lý nay có năm mươi mốt tool (5 System, 19 Content, 7 Media, 10 Comments, 9 Taxonomy, 1 Users); số lượng từng pack được contract và inventory test khẳng định. Các công cụ quản trị người dùng đã gỡ, nên định nghĩa users còn lại duy nhất là `get-my-profile`; ước tính năm mươi tool ở trên cộng phần nhỏ đó vẫn là baseline lập kế hoạch cho tới khi UM-157 đo lại kích thước byte và p50/p95 trên HTTPS thật cho 51 tool. OpenWorldHint chỉ đúng cho `upload-media-from-url`.
+Danh mục quản lý nay có năm mươi tool (5 System, 19 Content, 6 Media, 10 Comments, 9 Taxonomy, 1 Users); số lượng từng pack được contract và inventory test khẳng định. Các công cụ quản trị người dùng đã gỡ, nên định nghĩa users còn lại duy nhất là `get-my-profile`; ước tính năm mươi tool ở trên vẫn là baseline lập kế hoạch cho tới khi UM-157 đo lại kích thước byte và p50/p95 trên HTTPS thật cho 50 tool. Không công cụ nào đã triển khai đặt OpenWorldHint true; công cụ tải từ xa đã gỡ là nơi duy nhất dùng trường này.
 
 ## Descriptor Taxonomy thật — 2026-10-09
 
-Danh mục quản lý hiện có 50 tool (5 System, 19 Content, 7 Media, 10 Comments, 9 Taxonomy); số lượng từng pack được contract và inventory test khẳng định. Chín định nghĩa taxonomy đóng góp 2.190 byte mô tả và 10.586 byte schema vào/ra (12.776 byte logic, tính từ định nghĩa đã đăng ký). Cộng với payload 53.515 byte đã đo cho 31 tool, danh sách 50 tool ước tính gần 66 kilobyte trước framing; byte không phải số token. Thời gian tools/list 50 tool trên HTTPS thật vẫn chờ đo và nằm trong các cổng còn lại.
+Danh mục quản lý hiện có 50 tool (5 System, 19 Content, 6 Media, 10 Comments, 9 Taxonomy, 1 Users); số lượng từng pack được contract và inventory test khẳng định. Chín định nghĩa taxonomy đóng góp 2.190 byte mô tả và 10.586 byte schema vào/ra (12.776 byte logic, tính từ định nghĩa đã đăng ký). Cộng với payload 53.515 byte đã đo cho 31 tool, danh sách 50 tool ước tính gần 66 kilobyte trước framing; byte không phải số token. Thời gian tools/list 50 tool trên HTTPS thật vẫn chờ đo và nằm trong các cổng còn lại.
 
 ## Vòng sản phẩm 2026-10-21 — đo tại revision `20874a3`
 

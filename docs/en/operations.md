@@ -1,6 +1,6 @@
 # Operations and verification boundaries
 
-The core implements six private ability packs (51 tools), scoped authentication, credential management, audit/privacy and profile/admin pages. Full runtime acceptance and later milestones remain open. Passing a subset does not establish production readiness.
+The core implements six private ability packs (50 tools), scoped authentication, credential management, audit/privacy and profile/admin pages. Full runtime acceptance and later milestones remain open. Passing a subset does not establish production readiness.
 
 ## Keys
 

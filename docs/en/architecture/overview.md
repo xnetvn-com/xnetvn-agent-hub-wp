@@ -17,7 +17,7 @@ The current core has requirement checks, provider kernel, per-site storage, dyna
 STDIO uses the explicitly selected WordPress user, skips HTTP guards and still enforces capabilities and site policy. Missing AuthContext is permitted only for STDIO, never HTTP.
 
 ## Effective permissions
-Every term must succeed: core capability/object permission; ability tier <= key and site ceilings; enabled toolset; explicit allow/deny constraints; authenticated HTTP context. Tiers: read < write < destructive. Default site ceiling is destructive. Only `get-my-profile` remains in the users pack; no MCP tool changes an account, a role, a session or a site setting. Capability rules are dynamic: `use_xnetvn_agent_hub_wp` follows edit_posts unless a role override exists; management follows manage_options or network management.
+Every term must succeed: core capability/object permission; ability tier <= key and site ceilings; enabled toolset; explicit allow/deny constraints; authenticated HTTP context. Tiers: read < write < destructive. A new install ships with the server disabled and the default site ceiling set to write. Only `get-my-profile` remains in the users pack; no MCP tool changes an account, a role, a session or a site setting. Capability rules are dynamic: `use_xnetvn_agent_hub_wp` follows edit_posts unless a role override exists; management follows manage_options or network management.
 
 An ability with a prefix other than `xnetvn/` is refused by `SafeMcpEnvelope` before any configurable term, so no third-party path bypasses the private registry. Missing annotations default to destructive. Tier filters can only raise risk; policy filters can only deny additional access. An invalid tier filter result fails closed to destructive.
 

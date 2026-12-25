@@ -1,6 +1,6 @@
 # Ability catalog and core REST coverage
 
-Six ability packs are implemented: system (5), content (19), taxonomy (9), media (7), comments (10) and users (1). Entries marked `Planned` require their milestone contracts and object-permission tests; implementation and runtime acceptance are tracked separately. The system execute-ability entry rechecks the target's full policy; its read entry tier grants no write/destructive authority on the target. The static allowlist in `SafeMcpEnvelope` admits 51 of the 51 abilities to an MCP key: 50 reviewed editorial and system abilities, plus `xnetvn/get-my-profile` for the owner's own profile. The removed user administration names are permanently forbidden and refused for every key.
+Six ability packs are implemented: system (5), content (19), taxonomy (9), media (6), comments (10) and users (1). Entries marked `Planned` require their milestone contracts and object-permission tests; implementation and runtime acceptance are tracked separately. The system execute-ability entry rechecks the target's full policy; its read entry tier grants no write/destructive authority on the target. The static allowlist in `SafeMcpEnvelope` admits 49 of the 50 abilities to an MCP key, plus `xnetvn/get-my-profile` for the owner's own profile. The removed user administration names are permanently forbidden and refused for every key; `xnetvn/upload-media-from-url` was removed and is not in the catalog.
 
 | Ability | Tier | Toolset | Proposed visibility capability | Backing | Milestone | Status |
 |---|---|---|---|---|---|---|
@@ -46,7 +46,6 @@ Six ability packs are implemented: system (5), content (19), taxonomy (9), media
 | xnetvn/list-media | read | media | upload_files | REST | M3 | Implemented; acceptance pending |
 | xnetvn/get-media | read | media | upload_files | REST | M3 | Implemented; acceptance pending |
 | xnetvn/update-media | write | media | upload_files | REST | M3 | Implemented; acceptance pending |
-| xnetvn/upload-media-from-url | write | media | upload_files | Direct + REST | M3 | Implemented; acceptance pending |
 | xnetvn/upload-media-from-data | write | media | upload_files | REST | M3 | Implemented; acceptance pending |
 | xnetvn/get-media-upload-limits | read | media | upload_files | Direct | M3 | Implemented; acceptance pending |
 | xnetvn/delete-media | destructive | media | upload_files | REST | M3 | Implemented; acceptance pending |

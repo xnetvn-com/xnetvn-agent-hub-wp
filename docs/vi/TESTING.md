@@ -103,13 +103,12 @@ Dự án áp dụng mô hình Kim Tự Tháp Kiểm Thử (Test Pyramid) nghiêm
   composer test:packaging
   ```
 
-### 2.6 Network and HTTP Matrix Tests (Kiểm Thử Mạng và Ma Trận HTTP)
+### 2.6 Ma Trận HTTP (HTTP Matrix Tests)
 
-- **Vị trí:** `bin/test-network.sh`, `infra/remote/run-network.sh`, `infra/remote/run-http-matrix.sh`, `tests/E2E/http-matrix.php`.
-- **Mục đích:** Chạy nhánh multisite/network và ma trận HTTP bảo mật (Origin, TLS, auth, rate limit) trên stack lab.
+- **Vị trí:** `infra/remote/run-http-matrix.sh`, `tests/E2E/http-matrix.php`.
+- **Mục đích:** Chạy ma trận HTTP bảo mật (Origin, TLS, auth, rate limit) trên stack lab. Bộ kiểm thử mạng riêng đã bị gỡ cùng công cụ tải từ xa; dùng bộ integration Multisite ở §2.2 cho hành vi mạng.
 - **Lệnh chạy (Remote Test Lab `toolbox`):**
   ```bash
-  composer test:network
   composer test:http
   ```
 
@@ -236,7 +235,7 @@ composer test:http
 RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test --config=tests/E2E/playwright.remote.config.js --grep UI-OV'
 ```
 
-Thay tag `--grep` bằng bộ ở §2.7 (`UI-FX`, `UI-COM`, `UI-OV`, `UI-TL`, `UI-KY`, `UI-AC`, `UI-ST`, `UI-HP`, `UI-NT`). Bộ integration và network dùng §2.2 và §2.6. Kiểm UI bao phủ viewport `390px`/`768px`/`1440px` và reflow `320px`, tiếng Anh và RTL, Unicode và tên dài, bàn phím, focus, nhãn, contrast, loading, empty, error, success và ca hết phiên hoặc mất quyền khi áp dụng.
+Thay tag `--grep` bằng bộ ở §2.7 (`UI-FX`, `UI-COM`, `UI-OV`, `UI-TL`, `UI-KY`, `UI-AC`, `UI-ST`, `UI-HP`, `UI-NT`). Bộ integration và HTTP dùng §2.2 và §2.6. Kiểm UI bao phủ viewport `390px`/`768px`/`1440px` và reflow `320px`, tiếng Anh và RTL, Unicode và tên dài, bàn phím, focus, nhãn, contrast, loading, empty, error, success và ca hết phiên hoặc mất quyền khi áp dụng.
 
 Bộ nghiệm thu P13 là `tests/E2E/admin.spec.js` cộng mọi file `tests/E2E/ui-*.spec.js`. Chạy không lọc tag, mỗi single-site một lượt:
 

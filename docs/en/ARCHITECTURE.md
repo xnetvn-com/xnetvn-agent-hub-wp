@@ -52,8 +52,8 @@
 ┌─────────────────────────────────────────────────────────────┐
 │ 4. ABILITY PACKS LAYER                                     │
 │    - SystemPack: 5 system tools (Discovery, Info, Exec)     │
-│    - ContentPack (20): posts, revisions, meta, media links  │
-│    - Taxonomy (9), Media (7), Comments (10), Users (12)     │
+│    - ContentPack (19): posts, revisions, meta, media links  │
+│    - Taxonomy (9), Media (6), Comments (10), Users (1)      │
 │    - OutputPipeline: Filter data, check Schema, Redaction   │
 └─────────────────────────────────────────────────────────────┘
                                ▲
@@ -115,7 +115,7 @@ Where:
   - `write` (Level 2): Create or update content.
   - `destructive` (Level 3): Permanently delete posts or delete categories.
 - **`KeyTierMax`:** The maximum risk tier specified when creating an API key.
-- **`SiteCeiling`:** The maximum site-wide risk limit set by the system administrator in Settings (default: `destructive`).
+- **`SiteCeiling`:** The maximum site-wide risk limit set by the system administrator in Settings (default: `write`).
 
 ---
 

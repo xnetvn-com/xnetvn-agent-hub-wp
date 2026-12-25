@@ -24,9 +24,9 @@ Lưu dưới dạng mảng JSON hoặc serialize với các trường khóa:
 
 | Cài đặt | Kiểu | Mặc định |
 |---|---|---|
-| `enabled` | `bool` | `true` |
+| `enabled` | `bool` | `false` |
 | `allowed_roles_override` | `null or array` | `null` |
-| `tier_ceiling` | `string` | `"destructive"` |
+| `tier_ceiling` | `string` | `"write"` |
 | `max_keys_per_user` | `int` | `10` |
 | `max_key_lifetime_days` | `int` | `365` |
 | `allowed_origins` | `array` | `[]` |
@@ -45,15 +45,11 @@ Lưu dưới dạng mảng JSON hoặc serialize với các trường khóa:
 | `notify_key_expiring` | `bool` | `true` |
 | `notify_unusual_ip` | `bool` | `true` |
 | `delete_data_on_uninstall` | `bool` | `true` |
-| `media_remote_fetch_enabled` | `bool` | `false` |
-| `media_remote_max_bytes` | `int` | `10485760` |
-| `media_remote_timeout_seconds` | `int` | `15` |
-| `media_remote_max_redirects` | `int` | `3` |
 | `media_data_max_bytes` | `int` | `1048576` |
 | `media_pixels_max` | `int` | `40000000` |
 | `media_mime_denylist` | `array` | `[]` |
 
-Option WordPress không autoload lưu mảng PHP. Các mặc định trên lấy từ WpSiteSettings::DEFAULTS. Toolset của khóa lấy từ registry; không có option enabled_toolsets. Khoảng media: byte từ xa 1024..67108864; byte base64 1024..8388608; timeout 3..30 giây; chuyển hướng 0..5; điểm ảnh 1000000..100000000. Danh sách MIME chỉ thu hẹp. Tải URL mặc định tắt. Đây là ngân sách đề xuất, không phải năng lực production đã đo.
+Option WordPress không autoload lưu mảng PHP. Các mặc định trên lấy từ WpSiteSettings::DEFAULTS. Bản cài mới không lưu option cài đặt và xuất bản với máy chủ tắt cùng trần `write`; quản trị viên bật máy chủ và chọn trần trong Agent Hub Settings. Toolset của khóa lấy từ registry; không có option enabled_toolsets. Khoảng media: byte base64 1024..8388608; điểm ảnh 1000000..100000000. Danh sách MIME chỉ thu hẹp. Plugin không tự gửi yêu cầu HTTP nào ra ngoài. Đây là ngân sách đề xuất, không phải năng lực production đã đo.
 
 ### 2.2 Khóa Bí Mật Pepper (`xnetvn_agent_hub_wp_pepper`)
 - **Giá Trị:** Chuỗi nhị phân 32 byte sinh ngẫu nhiên bằng `random_bytes(32)`.
@@ -76,6 +72,6 @@ Option WordPress không autoload lưu mảng PHP. Các mặc định trên lấy
 
 ### 3.3 Môi Trường Sản Xuất (Production)
 - Bắt buộc HTTPS/TLS với chứng chỉ hợp lệ.
-- Trần site tối đa giữ nguyên mức `destructive` và hạ xuống khi khóa không cần xóa vĩnh viễn.
+- Giữ trần site ở mặc định `write` đã xuất bản trừ khi quy trình đã duyệt cần xóa vĩnh viễn; chỉ nâng lên `destructive` khi thật cần.
 - Cấu hình dải IP Proxy/CDN chính xác để bảo vệ chống giả mạo IP (IP Spoofing).
 - Đảm bảo cơ sở dữ liệu MySQL sử dụng bộ máy InnoDB và đã cấu hình sao lưu định kỳ cho bảng `wp_xnetvn_agent_hub_wp_keys` và option Pepper.

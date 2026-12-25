@@ -1,6 +1,6 @@
 # ADR-0014: Bounded media and remote fetching
 
-- Trạng thái: Đã chấp thuận
+- Trạng thái: Đã chấp thuận; phần tải từ xa, cài đặt tải media từ xa và `upload-media-from-url` đã được [ADR-0022](0022-no-outbound-requests.md) thay thế.
 - Ngày: 2026-10-08
 - Thẩm quyền: chủ dự án duyệt rõ ràng E-01 đến E-08 và cho phép triển khai ngay.
 

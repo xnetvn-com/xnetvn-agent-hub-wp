@@ -57,11 +57,11 @@ The real HTTPS Content/Media matrix listed exactly 31 tools (5 System, 19 Conten
 
 ## Real Users descriptors — 2026-10-10
 
-The managed inventory is now fifty-one tools (5 System, 19 Content, 7 Media, 10 Comments, 9 Taxonomy, 1 Users); per-pack counts are asserted by contract and inventory tests. The user administration tools were removed, so the single remaining users definition is `get-my-profile`; the fifty-tool estimate above plus that small delta remain the planning baseline until UM-157 re-measures byte size and p50/p95 on real HTTPS for 51 tools. OpenWorldHint is true only for `upload-media-from-url`.
+The managed inventory is now fifty tools (5 System, 19 Content, 6 Media, 10 Comments, 9 Taxonomy, 1 Users); per-pack counts are asserted by contract and inventory tests. The user administration tools were removed, so the single remaining users definition is `get-my-profile`; the fifty-tool estimate above stays the planning baseline until UM-157 re-measures byte size and p50/p95 on real HTTPS for 50 tools. No implemented tool sets OpenWorldHint true; the removed remote download was its only user.
 
 ## Real Taxonomy descriptors — 2026-10-09
 
-The managed inventory is now fifty tools (5 System, 19 Content, 7 Media, 10 Comments, 9 Taxonomy); per-pack counts are asserted by contract and inventory tests. The nine canonical taxonomy definitions contribute 2,190 description bytes and 10,586 input/output schema bytes (12,776 logical bytes, computed locally from the registered definitions). Added to the previously measured 31-tool 53,515-byte payload, a fifty-tool list is estimated near 66 kilobytes before comments-payload delta and wire framing; bytes are not a tokenizer measurement. Full fifty-tool tools/list timing on real HTTPS remains pending and stays in the remaining gates below.
+The managed inventory is now fifty tools (5 System, 19 Content, 6 Media, 10 Comments, 9 Taxonomy, 1 Users); per-pack counts are asserted by contract and inventory tests. The nine canonical taxonomy definitions contribute 2,190 description bytes and 10,586 input/output schema bytes (12,776 logical bytes, computed locally from the registered definitions). Added to the previously measured 31-tool 53,515-byte payload, a fifty-tool list is estimated near 66 kilobytes before comments-payload delta and wire framing; bytes are not a tokenizer measurement. Full fifty-tool tools/list timing on real HTTPS remains pending and stays in the remaining gates below.
 
 ## Product round 2026-10-21 — measured at revision `20874a3`
 

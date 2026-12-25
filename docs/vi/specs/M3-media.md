@@ -1,12 +1,12 @@
 # M3 — Hợp đồng Media
 
-Thẩm quyền thiết kế: E-03 đến E-07 được duyệt ngày 2026-10-08. Mã đã hiện thực;
+Thẩm quyền thiết kế: E-03 đến E-07 được duyệt ngày 2026-10-08; phần tải từ xa đã được ADR-0022 thay thế ngày 2026-12-26. Mã đã hiện thực;
 nghiệm thu chạy thật đầy đủ và cổng bảo mật độc lập vẫn mở. Comments thuộc phần
 milestone riêng, nằm ngoài tính năng này. Bản tiếng Anh cùng đường dẫn là nguồn chuẩn.
 
 ## Ranh giới thực thi riêng tư
 
-Cả bảy ability dùng toolset `media`, quyền hiển thị `upload_files`. Quyền hiển thị
+Cả sáu ability dùng toolset `media`, quyền hiển thị `upload_files`. Quyền hiển thị
 không thay thế quyền theo đối tượng của core. HTTP bắt buộc có AuthContext của chủ
 khóa; tier của khóa/site và allow/deny vẫn giao với quyền hiện tại. Pack không đổi
 danh tính. Route attachment được core phân giải tại thời điểm gọi.
@@ -17,13 +17,13 @@ danh tính. Route attachment được core phân giải tại thời điểm g�
 | get-media | read | REST GET đối tượng | ID đúng attachment; raw cần edit_post |
 | update-media | write | REST POST đối tượng | Ít nhất một trường được duyệt; kiểm quyền cha |
 | upload-media-from-data | write | REST POST thân thô | Base64 chuẩn và giới hạn; nhận diện byte thật |
-| upload-media-from-url | write | Tải trực tiếp + REST POST thân thô | Mặc định tắt; HTTPS công khai; transport riêng ghim IP |
 | delete-media | destructive | REST DELETE force=true | Xóa vĩnh viễn cả kích thước phụ |
 | get-media-upload-limits | read | Trực tiếp | Giao giới hạn/MIME của core và plugin cho người hiện tại |
 
-Khai báo tường minh readonly/destructive/idempotent/openWorldHint. Chỉ tải URL có
-openWorldHint=true. Tool đọc và update-media có tính idempotent; upload và xóa không
-được khai là idempotent. Mô tả tool cố định bằng tiếng Anh, coi nội dung site là dữ liệu.
+Khai báo tường minh readonly/destructive/idempotent/openWorldHint. Không công cụ
+media nào đã triển khai đặt openWorldHint true. Tool đọc và update-media có tính
+idempotent; upload và xóa không được khai là idempotent. Mô tả tool cố định bằng
+tiếng Anh, coi nội dung site là dữ liệu.
 
 ## Đầu vào
 
@@ -47,13 +47,9 @@ Trần chuỗi tĩnh là 11184812 ký tự; giới hạn byte động được k
 strict. Từ chối padding không chuẩn, khoảng trắng và tiền tố data:. Metadata dùng
 cùng allowlist của update-media.
 
-Upload URL cần HTTPS dài<=2048; filename và metadata đã duyệt là tùy chọn. Khi thiếu
-tên tệp, lấy từ đường dẫn URL ban đầu, không tin Content-Disposition phía xa.
-MIME lấy từ byte tải về.
-
 get-media-upload-limits không nhận tham số; trả max_upload_bytes,
-data_upload_max_bytes, remote_fetch_enabled, remote_fetch_max_bytes, pixels_max
-và allowed_mime_types đã sắp xếp. Không trả đường dẫn hoặc thông tin xác thực.
+data_upload_max_bytes, pixels_max và allowed_mime_types đã sắp xếp. Không trả đường
+dẫn hoặc thông tin xác thực.
 
 ## Đầu ra và biên nhận mutation
 
@@ -92,53 +88,32 @@ Chỉ dùng tệp tạm do wp_tempnam tạo, xóa trong finally. Chỉ ghi bằn
 thân thô của core, không giả $_FILES/get_file_params. Giữ hạn mức, sanitization,
 quyền và hook core. Gỡ header attachment-ID khỏi phản hồi MCP bao ngoài.
 
-## An toàn tải từ xa
+## Không có yêu cầu ra ngoài
 
-Mặc định tắt. Cần cURL/Requests và hằng số ghim IP; thiếu thì từ chối. Chỉ HTTPS,
-không userinfo, chỉ cổng 443, chỉ tên miền; cấm nhãn đơn/local/internal/host chính
-site. IDN chỉ chuẩn hóa khi có intl. Kiểm mọi bản ghi A/AAAA theo dải IP cấm; từ
-chối tập rỗng/quá nhiều hoặc lẫn địa chỉ công khai và riêng. Kiểm URL của WordPress
-chỉ là lớp bổ sung, không được mở rộng chính sách riêng. `WP_HTTP_BLOCK_EXTERNAL` và
-`WP_ACCESSIBLE_HOSTS` của site được kiểm tra trước khi phân giải DNS và lặp lại trên
-mỗi bước chuyển hướng; host được phép không vượt qua chính sách địa chỉ riêng và
-kiểm DNS đầy đủ.
+Plugin không tự gửi yêu cầu HTTP ra ngoài. ADR-0022 đã gỡ công cụ tải URL, transport
+riêng theo request, các cài đặt từ xa và hook URL. Không còn đường tải từ xa nào để
+cấu hình hay lỗi. Upload media chỉ nhận đầu vào base64 có giới hạn. Plugin không
+khởi tạo yêu cầu oEmbed của lõi WordPress đi qua render REST khi lõi hiển thị nội
+dung bài viết.
 
-ADR-0014 thay cách hook HTTP toàn cục bằng Requests đi kèm core, chọn Curl và bộ
-Hooks riêng. Trước truyền: đặt URL đã duyệt, xóa CONNECT_TO/proxy, ghim IP đã kiểm,
-chỉ HTTPS, xác minh peer/host bằng CA core, đặt header cố định, tắt giải nén và giới
-hạn thời gian/byte stream. Không đăng ký hook HTTP toàn cục. Chuyển hướng thủ công;
-mỗi bước kiểm lại toàn bộ chính sách và ghim lại. Chỉ nhận 200, byte không rỗng/không
-quá trần, không Content-Encoding. Bỏ qua MIME/tên do server xa khai. Xóa tệp tạm
-trung gian/lỗi. Mọi từ chối chính sách cùng mã/thông điệp remote_fetch_refused.
+Trên multisite, upload kiểm tra is_upload_space_available trước khi giải mã. Hết hạn
+ngạch trả quota_exceeded, thay vì hiểu giới hạn upload bằng 0 của core thành dữ liệu
+sai hoặc payload quá lớn. Core vẫn kiểm tra lại hạn ngạch khi lưu attachment.
 
-Ngân sách tốn kém tiêu thụ costly() cho hai tool upload và bulk nội dung. Tối đa hai
-slot MySQL không chờ, thuộc connection, theo site/khóa; STDIO theo actor tường minh.
-Connection đóng sẽ nhả khóa worker chết; theo dõi cục bộ ngăn lấy lại cùng khóa
-trên một connection để vượt trần. Không có TTL hết hạn khi công việc còn chạy. Lỗi
-storage không bao giờ được hiểu là slot trống.
-
-Requests max_bytes chỉ giới hạn số byte lưu, không dừng đường truyền. Dùng cùng
-giới hạn cho lưu trữ và callback CURLOPT_XFERINFOFUNCTION trả 1 khi vượt trần;
-CURLE_ABORTED_BY_CALLBACK tránh nhánh thử lại của Requests khi lỗi ghi. Không dựa
-vào ngoại lệ trong request.progress: PHP/cURL đã cài trì hoãn ngoại lệ tới phần
-đuôi phản hồi. Hồi quy TLS thật kiểm tra dừng trước phần đuôi, giữ nguyên ngưỡng
-thời gian và kích thước fixture ban đầu.
-
-Trên multisite, cả hai đường upload kiểm tra is_upload_space_available trước khi
-giải mã hoặc tải mạng. Hết hạn ngạch trả quota_exceeded, thay vì hiểu giới hạn
-upload bằng 0 của core thành dữ liệu sai hoặc payload quá lớn. Core vẫn kiểm tra
-lại hạn ngạch khi lưu attachment.
+Ngân sách tốn kém tiêu thụ costly() cho upload và bulk nội dung. Tối đa hai slot
+MySQL không chờ, thuộc connection, theo site/khóa; STDIO theo actor tường minh.
+Connection đóng sẽ nhả khóa worker chết; theo dõi cục bộ ngăn lấy lại cùng khóa trên
+một connection để vượt trần. Không có TTL hết hạn khi công việc còn chạy. Lỗi storage
+không bao giờ được hiểu là slot trống.
 
 ## Cài đặt và nghiệm thu
 
-ENVIRONMENT.md là danh mục cài đặt chuẩn. Mặc định media: remote enabled=false;
-remote max 10485760 byte (1024..67108864), timeout 15 giây (3..30), redirects 3 (0..5),
-data max 1048576 byte (1024..8388608), pixels 40000000 (1000000..100000000), denylist
-MIME rỗng. Đây là ngân sách đề xuất, không phải năng lực production đã đo. Storage,
-REST quản lý và UI dùng chung khoảng; quản lý vẫn cần cookie+nonce+capability.
+ENVIRONMENT.md là danh mục cài đặt chuẩn. Mặc định media: data max 1048576 byte
+(1024..8388608), pixels 40000000 (1000000..100000000), denylist MIME rỗng. Đây là
+ngân sách đề xuất, không phải năng lực production đã đo. Storage, REST quản lý và UI
+dùng chung khoảng; quản lý vẫn cần cookie+nonce+capability.
 
-Nghiệm thu cần MD-01..35, SS-01..24; WordPress 6.9/7.1.2 và multisite; HTTP upload
-ngoài DIR_TESTDATA; N-01..35; ứng dụng MCP thật; accessibility trình duyệt; Plugin
-Check cho ZIP và review độc lập. Một mẫu HTTPS công khai thành công không chứng
-minh ma trận DNS rebinding, chuyển hướng, stream nén hoặc cleanup có kiểm soát.
-Các cổng chưa xác minh phải được ghi rõ trong báo cáo.
+Nghiệm thu cần các ca media đã duyệt, hai fixture WordPress 6.9/7.1.2 và multisite,
+HTTP upload ngoài DIR_TESTDATA, toàn bộ N-01..35, ứng dụng MCP thật, accessibility
+trình duyệt, Plugin Check cho ZIP và review bảo mật độc lập. Cổng nào chưa xác minh
+phải được ghi rõ trong báo cáo.

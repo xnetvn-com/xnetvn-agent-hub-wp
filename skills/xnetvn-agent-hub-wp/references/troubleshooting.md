@@ -27,8 +27,6 @@ Diagnose from evidence, then act — never guess a cause and never retry a mutat
 | `partial_failure` | Some objects in a bulk call changed and some did not. | Read the full set, list every changed and unchanged object, and report. | Resend the whole set or retry only the missing IDs. |
 | `internal_error` | The server failed after accepting the request; the outcome is unknown. | Read the target and the surrounding list, classify the outcome, then report. | Assume nothing happened or retry immediately. |
 | `rate_limited` | The per-key expensive-work budget is exhausted for one operation. | Read `rate_limit.remaining`, wait, then retry reads only. | Retry the expensive operation repeatedly. |
-| `remote_fetch_disabled` | The site disabled remote fetching on purpose. | Ask the human to upload the bytes directly or provide a local file. | Flip the site setting, bypass the policy or retry. |
-| `remote_fetch_refused` | The URL resolves to a private address, is not allowed, or redirects to one. | Report the refused URL; do not fetch it another way. | Try another scheme, a proxy or an IP literal. |
 | `payload_too_large` | The request or upload exceeds the documented size bound. | Reduce the payload or split it under the limit with the human's confirmation, then proceed. | Raise the limit yourself or resend the same bytes. |
 | `file_type_not_allowed` | The MIME type, extension or image dimensions are outside the accepted set. | Convert the file to an accepted type and confirm again. | Rename the extension or forge the MIME type. |
 | `duplicate_comment` | An identical comment already exists. | Read the existing comment and report it; treat the intent as already applied. | Create a near-duplicate to force a new row. |

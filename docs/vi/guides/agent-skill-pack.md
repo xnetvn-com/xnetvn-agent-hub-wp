@@ -15,12 +15,12 @@ Gói kỹ năng công khai của xNetVN Agent Hub WP: một thư mục Markdown 
 ## Nội dung bao gồm
 
 - Endpoint MCP, các header của yêu cầu và khối `_meta` trên mỗi yêu cầu. Giao thức chính là phiên bản không phiên 2026-07-28; giao thức cũ 2025-11-25 được mô tả riêng và hai dạng không bao giờ dùng lẫn.
-- Mô hình năng lực. Máy chủ công bố 51 năng lực riêng tư trong sáu nhóm: system (5), content (19), taxonomy (9), media (7), comments (10) và users (1). Ba mức cộng lại gồm read 23 (bao gồm `execute-ability` bị ràng buộc chính sách), write 23 và destructive 5; mỗi mức có quy tắc xác nhận riêng.
+- Mô hình năng lực. Máy chủ công bố 50 năng lực riêng tư trong sáu nhóm: system (5), content (19), taxonomy (9), media (6), comments (10) và users (1). Ba mức cộng lại gồm read 23 (bao gồm `execute-ability` bị ràng buộc chính sách), write 22 và destructive 5; mỗi mức có quy tắc xác nhận riêng.
 - Tên chuẩn và tên wire, cùng trình tự khám phá đọc phiên, danh sách công cụ hiển thị và schema đầu vào trước khi gọi.
 - Hợp đồng an toàn: xác nhận của người, nội dung site là dữ liệu không tin cậy, không in bí mật, không mở rộng phạm vi, đối soát trước khi thử lại và kiểm chứng bằng cách đọc lại đối tượng.
 - Quy tắc lỗi và đối soát cho 400, 401, 403, 429, lỗi ở mức công cụ và các thay đổi không chắc chắn.
 
-51 tên năng lực nằm trong [danh mục năng lực](../architecture/ability-catalog.md); trang này chỉ liên kết tới danh mục và không chép lại.
+50 tên năng lực nằm trong [danh mục năng lực](../architecture/ability-catalog.md); trang này chỉ liên kết tới danh mục và không chép lại.
 
 ## Trước khi bắt đầu
 

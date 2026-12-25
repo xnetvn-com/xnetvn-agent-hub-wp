@@ -103,13 +103,12 @@ The project applies a strict Test Pyramid model with the principle: **Testing is
   composer test:packaging
   ```
 
-### 2.6 Network and HTTP Matrix Tests
+### 2.6 HTTP Matrix Tests
 
-- **Location:** `bin/test-network.sh`, `infra/remote/run-network.sh`, `infra/remote/run-http-matrix.sh`, `tests/E2E/http-matrix.php`.
-- **Purpose:** Exercise the multisite/network path and the security HTTP matrix (Origin, TLS, auth, rate limits) on the lab stack.
+- **Location:** `infra/remote/run-http-matrix.sh`, `tests/E2E/http-matrix.php`.
+- **Purpose:** Exercise the security HTTP matrix (Origin, TLS, auth, rate limits) on the lab stack. The separate network test suite was removed with the remote download tool; use the Multisite integration suite in §2.2 for network behavior.
 - **Commands (Remote Test Lab `toolbox`):**
   ```bash
-  composer test:network
   composer test:http
   ```
 
@@ -236,7 +235,7 @@ composer test:http
 RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test --config=tests/E2E/playwright.remote.config.js --grep UI-OV'
 ```
 
-Replace the `--grep` tag with the suite from §2.7 (`UI-FX`, `UI-COM`, `UI-OV`, `UI-TL`, `UI-KY`, `UI-AC`, `UI-ST`, `UI-HP`, `UI-NT`). Integration and network suites use §2.2 and §2.6. UI checks cover viewports `390px`/`768px`/`1440px` and reflow `320px`, English plus RTL, Unicode and long names, keyboard, focus, labels, contrast, loading, empty, error, success, and expired-session or lost-permission cases where applicable.
+Replace the `--grep` tag with the suite from §2.7 (`UI-FX`, `UI-COM`, `UI-OV`, `UI-TL`, `UI-KY`, `UI-AC`, `UI-ST`, `UI-HP`, `UI-NT`). Integration and HTTP suites use §2.2 and §2.6. UI checks cover viewports `390px`/`768px`/`1440px` and reflow `320px`, English plus RTL, Unicode and long names, keyboard, focus, labels, contrast, loading, empty, error, success, and expired-session or lost-permission cases where applicable.
 
 The P13 acceptance suite is `tests/E2E/admin.spec.js` plus every `tests/E2E/ui-*.spec.js` file. Run it without a tag filter, once per single-site lab:
 

@@ -1,6 +1,6 @@
 # ADR-0014: Bounded media and remote fetching
 
-- Status: Accepted
+- Status: Accepted; the remote fetching, remote download settings and `upload-media-from-url` parts are superseded by [ADR-0022](0022-no-outbound-requests.md).
 - Date: 2026-10-08
 - Authority: explicit owner approval in the implementation session.
 

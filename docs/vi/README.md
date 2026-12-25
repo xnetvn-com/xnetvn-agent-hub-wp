@@ -47,7 +47,7 @@ Trong bối cảnh các mô hình AI Agent (như Claude Desktop, Cursor, OpenAI 
   - Secret chỉ xuất hiện duy nhất 1 lần khi cấp phát hoặc xoay vòng (rotation).
 - **Phân Quyền Giao Thoa (Capability Intersection):**
   - Quyền hạn thực tế của Agent là phép giao: $\text{Quyền User} \cap \text{Phạm vi Key} \cap \text{Trần Site} \cap \text{Toolset}$
-  - Các cấp độ rủi ro (Risk Tiers): `read` < `write` < `destructive` (mặc định trần site là `destructive`).
+  - Các cấp độ rủi ro (Risk Tiers): `read` < `write` < `destructive` (mặc định trần site là `write`, và bản cài mới xuất bản ở trạng thái tắt).
 - **Tách Biệt Tuyến Đường & Cơ Chế Xác Thực (Transport Separation):**
   - Tuyến MCP (`/wp-json/xnetvn-agent-hub-wp/mcp`): Chỉ chấp nhận Bearer Token, từ chối mọi Cookie.
   - Tuyến Quản trị REST (`/wp-json/xnetvn-agent-hub-wp/v1/*`): Chỉ chấp nhận Cookie đăng nhập hợp lệ + `wp_rest` nonce.
@@ -67,10 +67,10 @@ Trong bối cảnh các mô hình AI Agent (như Claude Desktop, Cursor, OpenAI 
   3. `xnetvn/discover-abilities`: Khám phá các công cụ được phép sử dụng.
   4. `xnetvn/get-ability-info`: Lấy chi tiết JSON Schema của một công cụ cụ thể.
   5. `xnetvn/execute-ability`: Ủy quyền thực thi công cụ được phép với schema nghiêm ngặt.
-- **Các Pack Nghiệp Vụ Đã Triển Khai (46 tool ngoài bộ hệ thống):**
+- **Các Pack Nghiệp Vụ Đã Triển Khai (45 tool ngoài bộ hệ thống):**
   - **Content (19):** bài viết, bản sửa đổi, metadata, ảnh đại diện, trạng thái ghim, cập nhật hàng loạt và tìm kiếm.
   - **Taxonomy (9):** phân loại, điều khoản, gán và thao tác hàng loạt có giới hạn.
-  - **Media (7):** liệt kê, đọc, cập nhật, tải lên từ URL/dữ liệu, giới hạn và xóa.
+  - **Media (6):** liệt kê, đọc, cập nhật, tải lên từ dữ liệu, giới hạn và xóa.
   - **Comments (10):** đọc, tạo, trả lời, sửa, kiểm duyệt, kiểm duyệt hàng loạt và xóa vĩnh viễn.
   - **Users (1):** đọc hồ sơ của chính chủ khóa.
 

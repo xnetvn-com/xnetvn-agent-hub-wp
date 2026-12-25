@@ -21,12 +21,15 @@ If the MCP Adapter is missing or outside 0.7.x, the plugin still activates, show
 
 ## First setup
 
-1. Go to **Agent Hub > Overview**. Copy the MCP endpoint shown there.
-2. Open your own **Profile** page and create a key with the lowest tier and toolsets the client needs.
-3. Copy the key once into the client's secret store. It cannot be recovered later.
-4. Configure the client with the endpoint and the key as a bearer token.
-5. Return to **Agent Hub > Overview** and use **Check Authorization header** to confirm the web server passes the header to PHP.
-6. Ask the client to call `xnetvn/get-session-info` to see the identity, scope and remaining budget it actually has.
+A new installation ships with the MCP server disabled and a `write` site ceiling, so it answers no MCP call until an administrator enables it.
+
+1. Go to **Agent Hub > Settings > Access**, turn on **Enable the MCP server**, choose the site ceiling, and save. Keep the shipped `write` ceiling unless a reviewed workflow needs permanent deletion.
+2. Go to **Agent Hub > Overview**. Copy the MCP endpoint shown there.
+3. Open your own **Profile** page and create a key with the lowest tier and toolsets the client needs.
+4. Copy the key once into the client's secret store. It cannot be recovered later.
+5. Configure the client with the endpoint and the key as a bearer token.
+6. Return to **Agent Hub > Overview** and use **Check Authorization header** to confirm the web server passes the header to PHP.
+7. Ask the client to call `xnetvn/get-session-info` to see the identity, scope and remaining budget it actually has.
 
 ![Overview screen with getting started steps and the MCP endpoint](../.wordpress-org/screenshot-1.png)
 
@@ -38,9 +41,9 @@ All settings live on **Agent Hub > Settings** and are stored per site. Only user
 
 | Setting | What it does | When to change it | Default |
 |---|---|---|---|
-| Enable the MCP server | Turns the whole endpoint off without deleting keys or settings | Maintenance, incident response, or when MCP is not in use | On |
+| Enable the MCP server | Turns the whole endpoint off without deleting keys or settings | First setup, maintenance, incident response, or when MCP is not in use | Off |
 | Custom allowed roles | One role per line; used only when the custom role list control is switched on | When key use must be limited to specific roles instead of everyone who can edit posts | Off (no role list) |
-| Maximum risk tier for this site | The highest tier any key on the site may request; higher-tier keys stop working | To cap the site at read or write work | Destructive |
+| Maximum risk tier for this site | The highest tier any key on the site may request; higher-tier keys stop working | To cap the site at read or write work, or to raise it for permanent deletion | Write |
 | Disable the adapter default server | Stops the MCP Adapter from registering its own default server; this plugin's endpoint keeps working | When the adapter's default server would expose a second surface | Off |
 
 ### Network
@@ -86,10 +89,6 @@ Each owner can also switch all key emails off on their own Profile page. That pr
 
 | Setting | What it does | When to change it | Default |
 |---|---|---|---|
-| Enable public HTTPS media downloads | Allows the `upload-media-from-url` ability to fetch a public HTTPS file | Only when a client must import media from a URL | Off |
-| Remote media maximum bytes | The largest remote file accepted | To cap bandwidth and storage per download | 10485760 (10 MB) |
-| Remote media timeout seconds | Seconds before a remote request is abandoned | On slow or unreliable sources | 15 |
-| Remote media maximum redirects | Redirects followed during one download | When a trusted source redirects often | 3 |
 | Data upload maximum bytes | The largest inline upload accepted | To cap request size | 1048576 (1 MB) |
 | Maximum image pixels | The largest image accepted, in pixels | To reject decompression bombs or huge images | 40000000 (40 MP) |
 | Additional denied media MIME types | One MIME type per line, for example `image/svg+xml`; refused in addition to the built-in list | When your site must refuse a type WordPress would accept | Empty |
@@ -146,16 +145,16 @@ Rotate a key when you want to replace it on a planned schedule: the old key keep
 
 The site administrator role still holds `manage_xnetvn_agent_hub_wp`; this setting controls delegated key use (`use_xnetvn_agent_hub_wp`).
 
-### Allow remote media download
+### Prepare media upload limits
 
-1. Open **Agent Hub > Settings > Media** and switch on **Enable public HTTPS media downloads**.
-2. Set byte, timeout, redirect and pixel limits for your site.
+1. Open **Agent Hub > Settings > Media**.
+2. Set the data upload byte limit and the pixel limit for your site.
 3. Optionally add MIME types to the denylist.
 4. Ask the client to call `get-media-upload-limits` before uploading, so it can respect the current limits.
 
-Only public HTTPS URLs are accepted, and every redirect is checked against the same policy. With the setting off, the ability returns a "remote fetch disabled" error and no request is made.
+The plugin makes no outbound HTTP request. Media upload accepts bounded base64 data only; there is no URL download tool.
 
-![Media settings with remote download and size limits](../.wordpress-org/screenshot-9.png)
+![Media settings with upload size and MIME limits](../.wordpress-org/screenshot-9.png)
 
 ## AI agent skill pack
 
@@ -174,7 +173,7 @@ If you let an AI agent work through the MCP server, the public [AI agent skill p
 | 429 Too many requests | The key or the IP address exceeded a per-minute limit | Wait for `Retry-After`, then retry reads only |
 | 503 Server configuration is unavailable | Stored settings are invalid or unreadable | Re-save Settings; check the database if it repeats |
 | Settings were not saved. Check the field types, roles, origins and CIDR ranges | A field failed server-side validation | Fix the field named in the message and save again |
-| remote fetch disabled | Remote media download is off, or the transport is unavailable | Enable it under Settings > Media, or upload inline instead |
+| 503 Access is unavailable | The MCP server is disabled or stored settings are unreadable | Check Settings > Access and enable the server, or re-save invalid stored settings |
 
 ## Uninstall and your data
 

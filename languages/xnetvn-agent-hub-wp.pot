@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-25T16:11:53+07:00\n"
+"POT-Creation-Date: 2026-12-26T03:10:41+07:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: xnetvn-agent-hub-wp\n"
@@ -731,7 +731,7 @@ msgid "Media"
 msgstr ""
 
 #: src/Admin/Pages.php:662
-msgid "Bound remote downloads, uploads and image size for media tools."
+msgid "Bound uploads and image size for media tools."
 msgstr ""
 
 #: src/Admin/Pages.php:675
@@ -819,158 +819,126 @@ msgid "Email the owner when a key is used from an unusual IP address."
 msgstr ""
 
 #: src/Admin/Pages.php:696
-msgid "Allow tools to download public HTTPS media URLs."
-msgstr ""
-
-#: src/Admin/Pages.php:697
-msgid "The largest remote media file accepted."
-msgstr ""
-
-#: src/Admin/Pages.php:698
-msgid "Seconds before a remote media request is abandoned."
-msgstr ""
-
-#: src/Admin/Pages.php:699
-msgid "Redirects followed during one remote media request."
-msgstr ""
-
-#: src/Admin/Pages.php:700
 msgid "The largest uploaded media payload accepted."
 msgstr ""
 
-#: src/Admin/Pages.php:701
+#: src/Admin/Pages.php:697
 msgid "The largest image accepted, measured in pixels."
 msgstr ""
 
-#: src/Admin/Pages.php:702
+#: src/Admin/Pages.php:698
 msgid "One MIME type per line, for example image/svg+xml, refused in addition to the built-in list."
 msgstr ""
 
-#: src/Admin/Pages.php:715
+#: src/Admin/Pages.php:711
 msgid "Trusting this header without a matching proxy network lets any client forge the client IP address."
 msgstr ""
 
-#: src/Admin/Pages.php:716
+#: src/Admin/Pages.php:712
 msgid "Add only networks you control. A wrong entry hides the real client IP address from rate limits and audit records."
 msgstr ""
 
-#: src/Admin/Pages.php:717
+#: src/Admin/Pages.php:713
 msgid "The fallback header is a second way to send a key. Some hosts forward or log it differently from Authorization."
 msgstr ""
 
-#: src/Admin/Pages.php:718
+#: src/Admin/Pages.php:714
 msgid "Deleting the plugin removes every key and audit record. Export what you need first."
 msgstr ""
 
-#: src/Admin/Pages.php:729
+#: src/Admin/Pages.php:725
 msgid "Enable the MCP server"
 msgstr ""
 
-#: src/Admin/Pages.php:730
+#: src/Admin/Pages.php:726
 msgid "Custom allowed roles"
 msgstr ""
 
-#: src/Admin/Pages.php:731
+#: src/Admin/Pages.php:727
 msgid "Maximum risk tier for this site"
 msgstr ""
 
-#: src/Admin/Pages.php:732
+#: src/Admin/Pages.php:728
 msgid "Maximum active keys per user"
 msgstr ""
 
-#: src/Admin/Pages.php:733
+#: src/Admin/Pages.php:729
 msgid "Maximum key lifetime in days"
 msgstr ""
 
-#: src/Admin/Pages.php:734
+#: src/Admin/Pages.php:730
 msgid "Additional allowed browser origins"
 msgstr ""
 
-#: src/Admin/Pages.php:735
+#: src/Admin/Pages.php:731
 msgid "Allowed IP networks for this site"
 msgstr ""
 
-#: src/Admin/Pages.php:736
+#: src/Admin/Pages.php:732
 msgid "Trusted TLS proxy header names"
 msgstr ""
 
-#: src/Admin/Pages.php:737
+#: src/Admin/Pages.php:733
 msgid "Trusted proxy IP networks"
 msgstr ""
 
-#: src/Admin/Pages.php:738
+#: src/Admin/Pages.php:734
 msgid "Accept the fallback API key header"
 msgstr ""
 
-#: src/Admin/Pages.php:739
+#: src/Admin/Pages.php:735
 msgid "Requests per key per minute"
 msgstr ""
 
-#: src/Admin/Pages.php:740
+#: src/Admin/Pages.php:736
 msgid "Failed authentication attempts per IP per minute"
 msgstr ""
 
-#: src/Admin/Pages.php:741
+#: src/Admin/Pages.php:737
 msgid "Maximum tool output in bytes"
 msgstr ""
 
-#: src/Admin/Pages.php:742
+#: src/Admin/Pages.php:738
 msgid "Audit retention in days"
 msgstr ""
 
-#: src/Admin/Pages.php:743
+#: src/Admin/Pages.php:739
 msgid "Mask IP addresses in audit and key metadata"
 msgstr ""
 
-#: src/Admin/Pages.php:744
+#: src/Admin/Pages.php:740
 msgid "Disable the adapter default server"
 msgstr ""
 
-#: src/Admin/Pages.php:745
+#: src/Admin/Pages.php:741
 msgid "Notify owners when keys are created"
 msgstr ""
 
-#: src/Admin/Pages.php:746
+#: src/Admin/Pages.php:742
 msgid "Notify owners when an administrator revokes a key"
 msgstr ""
 
-#: src/Admin/Pages.php:747
+#: src/Admin/Pages.php:743
 msgid "Notify owners before keys expire"
 msgstr ""
 
-#: src/Admin/Pages.php:748
+#: src/Admin/Pages.php:744
 msgid "Notify owners about unusual IP use"
 msgstr ""
 
-#: src/Admin/Pages.php:749
-msgid "Enable public HTTPS media downloads"
-msgstr ""
-
-#: src/Admin/Pages.php:750
-msgid "Remote media maximum bytes"
-msgstr ""
-
-#: src/Admin/Pages.php:751
-msgid "Remote media timeout seconds"
-msgstr ""
-
-#: src/Admin/Pages.php:752
-msgid "Remote media maximum redirects"
-msgstr ""
-
-#: src/Admin/Pages.php:753
+#: src/Admin/Pages.php:745
 msgid "Data upload maximum bytes"
 msgstr ""
 
-#: src/Admin/Pages.php:754
+#: src/Admin/Pages.php:746
 msgid "Maximum image pixels"
 msgstr ""
 
-#: src/Admin/Pages.php:755
+#: src/Admin/Pages.php:747
 msgid "Additional denied media MIME types"
 msgstr ""
 
-#: src/Admin/Pages.php:756
+#: src/Admin/Pages.php:748
 msgid "Delete plugin data when uninstalled"
 msgstr ""
 
