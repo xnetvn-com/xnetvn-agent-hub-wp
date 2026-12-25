@@ -117,8 +117,10 @@ docs/vi/
 - **[adr/0015-safe-tool-errors.md](adr/0015-safe-tool-errors.md):** Lý do thực thi trong allowlist.
 - **[adr/0016-comments-policy.md](adr/0016-comments-policy.md):** Chính sách bình luận và kiểm duyệt trực tiếp.
 - **[adr/0017-taxonomy-policy.md](adr/0017-taxonomy-policy.md):** Chính sách taxonomy.
-- **[adr/0018-users-policy.md](adr/0018-users-policy.md):** Chính sách người dùng.
+- **[adr/0018-users-policy.md](adr/0018-users-policy.md):** Chính sách người dùng (đã được ADR-0021 thay thế).
 - **[adr/0019-coverage-policy.md](adr/0019-coverage-policy.md):** Chính sách cưỡng chế độ bao phủ.
+- **[adr/0020-site-machine-principals.md](adr/0020-site-machine-principals.md):** Danh tính máy theo website (đã được ADR-0021 thay thế).
+- **[adr/0021-one-account-per-key.md](adr/0021-one-account-per-key.md):** Mỗi khóa thuộc về một tài khoản.
 
 **Đặc tả cột mốc:**
 - **[specs/M1-core.md](specs/M1-core.md):** M1 lõi xác thực, chính sách và facade MCP.

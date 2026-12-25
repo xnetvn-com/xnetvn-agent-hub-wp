@@ -14,7 +14,7 @@
    - AI Agent chỉ được cấp quyền tối thiểu cần thiết để hoàn thành nhiệm vụ.
    - Không cho phép thực thi mã nguồn tự do, truy vấn SQL trực tiếp hoặc chỉnh sửa cấu hình hệ thống máy chủ.
 3. **Phân Quyền Giao Thoa (Capability Intersection):**
-   - Khóa API cá nhân không bao giờ có thể cấp quyền vượt quá quyền hạn của chính người dùng sở hữu khóa đó. Khóa máy theo website không gắn với tài khoản WordPress; nó bị giới hạn bởi chính sách site và envelope máy tĩnh.
+   - Khóa API cá nhân không bao giờ có thể cấp quyền vượt quá quyền hạn của chính người dùng sở hữu khóa đó. Không có khóa nào không thuộc về một tài khoản.
 4. **Phòng Thủ Đa Tầng (Defense in Depth):**
    - Mỗi yêu cầu MCP phải vượt qua 7 vòng kiểm soát liên tiếp: Route Matcher -> Transport/TLS Guard -> Origin Guard -> Authenticator (Token Parsing & HMAC) -> Rate Limiter -> Capability/Policy Engine -> Object-level Authorization.
 
@@ -33,7 +33,7 @@
                                │
 ┌─────────────────────────────────────────────────────────────┐
 │ 2. TẦNG XÁC THỰC & GIỚI HẠN (AUTH & RATE LIMIT LAYER)       │
-│    - TokenParser: Phân tích cú pháp xnv_/xns_               │
+│    - TokenParser: Phân tích cú pháp xnv_                    │
 │    - KeyHasher & PepperStore: HMAC-SHA256, timing-safe      │
 │    - Authenticator: Sinh AuthContext request-local          │
 │    - SlidingWindowLimiter: 120 req/min/key, 10 fail/min/ip  │
@@ -75,7 +75,7 @@ Hệ thống cam kết duy trì tuyệt đối các ranh giới bảo mật sau 
 
 ### 3.1 Ranh Giới Xác Thực Tuyến Đường (Exact Route Matching)
 - **Tuyến MCP (`/wp-json/xnetvn-agent-hub-wp/mcp`):**
-  - Chỉ chấp nhận header `Authorization: Bearer`; token có dạng `xnv_<key_id>_<secret>` cho khóa cá nhân hoặc `xns_<key_id>_<secret>` cho khóa máy theo website.
+  - Chỉ chấp nhận header `Authorization: Bearer`; token có dạng `xnv_<key_id>_<secret>`.
   - Từ chối mọi yêu cầu sử dụng Cookie session, ngay cả khi có `wp_rest` nonce hợp lệ. Điều này ngăn chặn hoàn toàn tấn công CSRF thông qua trình duyệt người dùng.
 - **Tuyến Quản Trị REST (`/wp-json/xnetvn-agent-hub-wp/v1/*`):**
   - Chỉ chấp nhận Cookie phiên người dùng đăng nhập WordPress + `wp_rest` nonce hợp lệ.

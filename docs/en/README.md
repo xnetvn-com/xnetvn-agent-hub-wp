@@ -42,7 +42,7 @@ As AI Agent models (such as Claude Desktop, Cursor, OpenAI Agents, etc.) develop
 ## ✨ Key Features
 
 - **Personal and Site API Keys:**
-  - Personal API keys in `xnv_<key_id>_<secret>` format and accountless site keys in `xns_<key_id>_<secret>` format (60 characters, Base32 + Base64URL).
+  - API keys in `xnv_<key_id>_<secret>` format, each owned by one user account (60 characters, Base32 + Base64URL).
   - Hashing using `HMAC-SHA256` combined with an independent 32-byte Pepper for each website.
   - Secrets appear only 1 time when issued or rotated (rotation).
 - **Capability Intersection:**
@@ -68,8 +68,8 @@ As AI Agent models (such as Claude Desktop, Cursor, OpenAI Agents, etc.) develop
   3. `xnetvn/discover-abilities`: Discover available tools.
   4. `xnetvn/get-ability-info`: Retrieve the detailed JSON Schema of a specific tool.
   5. `xnetvn/execute-ability`: Delegate execution of an allowed tool with strict schema enforcement.
-- **Implemented business packs (58 tools beyond the system set):**
-  - **Content (20):** posts, revisions, metadata, featured media, sticky state, bulk updates, search and eligible-author lookup.
+- **Implemented business packs (57 tools beyond the system set):**
+  - **Content (19):** posts, revisions, metadata, featured media, sticky state, bulk updates and search.
   - **Taxonomy (9):** taxonomies, terms, assignment and bounded bulk operations.
   - **Media (7):** listing, reading, updating, URL/data upload, limits and deletion.
   - **Comments (10):** reading, creation, replies, editing, moderation, bulk moderation and permanent deletion.

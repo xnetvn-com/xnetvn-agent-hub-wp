@@ -27,7 +27,7 @@
 
 ### Step 2: Containment
 - For exposed or suspected stolen keys:
-  - Immediately revoke the key in **Agent Hub → Keys**. For a personal key send `DELETE /wp-json/xnetvn-agent-hub-wp/v1/keys/{id}`; for a site key send `DELETE /wp-json/xnetvn-agent-hub-wp/v1/site-keys/{id}`. Both require a cookie session and a valid `X-WP-Nonce`. No WP-CLI revocation command exists.
+  - Immediately revoke the key in **Agent Hub → Keys**. You can also send `DELETE /wp-json/xnetvn-agent-hub-wp/v1/keys/{id}`, which requires a cookie session and a valid `X-WP-Nonce`. No WP-CLI revocation command exists.
 - For Pepper secret leakage:
   - Generate a new Pepper and revoke all existing personal and site API keys to require new keys.
 - For DDoS / Brute-force attacks:

@@ -7,7 +7,7 @@
 ## 1. Log Data Safety Principles (Zero-Leakage Policy)
 
 - **Strictly Prohibit Logging Secrets:**
-  - Never record raw secret token strings (`xnv_..._secret` or `xns_..._secret`), HMAC hashes, Pepper keys, user passwords or application passwords in logs or audit tables.
+  - Never record raw secret token strings (`xnv_..._secret`, or `xns_..._secret` of the removed website keys), HMAC hashes, Pepper keys, user passwords or application passwords in logs or audit tables.
 - **No Request Argument Values (No Argument Values):**
   - Audit logs record only **Top-level argument names** in `arg_keys` (e.g. `["post_id", "status"]`).
   - Never record argument values (e.g. post content, emails, post titles) to prevent personal data (PII) or sensitive customer data leakage.
@@ -28,7 +28,7 @@ Every audit record created must include all of the following standard structured
 | `occurred_at` | `DATETIME` | UTC event time; indexed for retention and queries. |
 | `request_id` | `CHAR(16)` | Bounded per-request identifier for correlation. |
 | `key_id` | `CHAR(12)` | Public key identifier, or `null` when authentication fails before parsing. |
-| `user_id` | `BIGINT UNSIGNED` | WordPress user ID, or `null` for an accountless site principal. |
+| `user_id` | `BIGINT UNSIGNED` | WordPress user ID, or `null` when no key owner was identified. |
 | `transport` | `VARCHAR(8)` | Transport label recorded for the request. |
 | `protocol_version` | `VARCHAR(16)` | MCP protocol version when supplied. |
 | `mcp_method` | `VARCHAR(40)` | MCP method such as `tools/call`. |
@@ -39,9 +39,6 @@ Every audit record created must include all of the following standard structured
 | `ip` | `VARCHAR(45)` | Peer IP address, masked when the privacy setting is enabled. |
 | `ua_short` | `VARCHAR(120)` | Truncated User-Agent string. |
 | `arg_keys` | `TEXT` | JSON list of supplied top-level argument names only. |
-| `principal_type` | `VARCHAR(16)` | `user` or `site`. |
-| `credential_ref` | `VARCHAR(16)` | Bounded reference such as `xnv:<key_id>` for a user key or `xns:<key_id>` for a site key. |
-| `blog_id` | `BIGINT UNSIGNED` | Blog ID in a multisite network. |
 
 ---
 

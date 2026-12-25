@@ -1,7 +1,8 @@
 # ADR-0020: Site machine principals
 
-- Status: Accepted (design). Implementation is delivered by the 2026-11-17
-  ticket suite; runtime and shared-lab acceptance remain `NOT RUN`.
+- Status: Superseded by [ADR-0021](0021-one-account-per-key.md) (2026-12-24).
+  The website keys and the site-machine-keys specification were removed. The text
+  below is kept as the original record.
 - Date: 2026-11-17
 - Supersedes: none. It extends ADR-0005 and ADR-0018 without changing the
   personal-key contract.

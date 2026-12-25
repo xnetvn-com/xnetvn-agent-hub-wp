@@ -14,7 +14,7 @@ MigrationProvider -> DeactivationProvider -> Capabilities -> RouteGate
 -> AuditLogger -> Retention
 -> PrivacyExporter -> PrivacyEraser -> Notifications -> Authenticator
 -> Registry -> ServerGateway
--> ManagementGate -> KeysController -> SiteKeysController
+-> ManagementGate -> KeysController
 -> AuditController -> SettingsController -> Pages
 ```
 

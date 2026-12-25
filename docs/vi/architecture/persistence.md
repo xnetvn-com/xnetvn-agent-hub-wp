@@ -1,6 +1,6 @@
 # Triển khai lưu trữ theo site và các lớp bảo vệ
 
-Lõi chỉ tạo các bảng khóa, site_keys và kiểm toán đã ghi trong tài liệu cùng option phiên bản schema chỉ tiến về phía trước (phiên bản hiện tại 3). Migration dùng lease option được chiếm quyền nguyên tử thay vì đọc/sửa/ghi transient, và chỉ chủ sở hữu lease mới được giải phóng. Activation và plugins_loaded chạy cùng phép kiểm tra phiên bản nhẹ. Từ chối phiên bản schema tương lai; site vẫn tải với chẩn đoán an toàn được trì hoãn.
+Lõi chỉ tạo các bảng khóa và kiểm toán đã ghi trong tài liệu cùng option phiên bản schema chỉ tiến về phía trước (phiên bản hiện tại 4). Phiên bản 4 không tạo bảng `site_keys` và không tạo các cột kiểm toán `principal_type`, `credential_ref`, `blog_id`. Chưa bản phát hành nào tạo chúng, nên khi nâng từ phiên bản 3, bảng và cột đã có được để nguyên, không bị xóa. Migration dùng lease option được chiếm quyền nguyên tử thay vì đọc/sửa/ghi transient, và chỉ chủ sở hữu lease mới được giải phóng. Activation và plugins_loaded chạy cùng phép kiểm tra phiên bản nhẹ. Từ chối phiên bản schema tương lai; site vẫn tải với chẩn đoán an toàn được trì hoãn.
 
 Tra cứu khóa dùng lượt đọc cơ sở dữ liệu mới qua chỉ mục. Đối tượng metadata ApiKey an toàn không chứa bí mật, HMAC hay pepper. StoredKey giữ bộ xác minh mờ có HMAC nằm ngoài các thuộc tính đối tượng có thể xuất. Va chạm định danh bị từ chối khi chèn; cập nhật scope so sánh nguyên tử với bản chụp đã đọc và chỉ được thu hẹp. Thu hồi không có khoảng thời gian cache thông tin xác thực lỗi thời. Ghi lần dùng cuối tối đa một lần mỗi năm phút.
 

@@ -68,7 +68,6 @@ Mọi công cụ phải thuộc đúng 1 trong 4 cấp độ:
   - `POST /wp-json/xnetvn-agent-hub-wp/v1/keys`: Tạo khóa API mới.
   - `POST /wp-json/xnetvn-agent-hub-wp/v1/keys/{id}/rotate`: Xoay vòng khóa API nguyên tử.
   - `DELETE /wp-json/xnetvn-agent-hub-wp/v1/keys/{id}`: Thu hồi khóa API.
-  - `/wp-json/xnetvn-agent-hub-wp/v1/site-keys`: Liệt kê, tạo, xoay và thu hồi khóa site không gắn tài khoản (gương các tuyến khóa cá nhân).
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/audit`: Truy vấn nhật ký kiểm toán có phân trang.
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/settings`: Lấy cấu hình toàn site.
   - `PUT /wp-json/xnetvn-agent-hub-wp/v1/settings`: Cập nhật các trường cấu hình site; yêu cầu được trộn với cấu hình hiện tại.
