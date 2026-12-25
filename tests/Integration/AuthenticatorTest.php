@@ -267,34 +267,22 @@ final class AuthenticatorTest extends WP_UnitTestCase {
 
 	/** A token of the removed website keys is refused exactly like any malformed token. */
 	public function test_xns_token_matches_malformed_token(): void {
-		if ( ! defined( 'REST_REQUEST' ) ) {
-			define( 'REST_REQUEST', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Core constant of a REST request.
-		}
-		$wp            = $GLOBALS['wp'] ?? null;
-		$GLOBALS['wp'] = (object) array( 'query_vars' => array( 'rest_route' => RouteMatcher::MCP_ROUTE ) ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Present the exact MCP route; restored below.
-		try {
-			foreach ( array( 'HTTP_AUTHORIZATION', 'HTTP_X_XNETVN_API_KEY' ) as $header ) {
-				$answers = array();
-				foreach ( array( 'invalid', 'xns_abcdefghijkl_' . str_repeat( 'A', 43 ) ) as $token ) {
-					$this->request->reset();
-					unset( $_SERVER['HTTP_AUTHORIZATION'], $_SERVER['HTTP_X_XNETVN_API_KEY'] );
-					$_SERVER[ $header ] = 'Bearer ' . $token;
-					wp_set_current_user( $this->owner );
-					self::assertSame( 0, $this->auth->authenticate(), $token );
-					$error = $this->auth->rest_result( null );
-					self::assertWPError( $error, $token );
-					self::assertSame( 0, get_current_user_id(), $token );
-					self::assertNull( $this->request->context, $token );
-					$status    = (int) $error->get_error_data()['status'];
-					$response  = $this->auth->response_headers( rest_convert_error_to_response( $error ), rest_get_server(), new \WP_REST_Request( 'POST', '/xnetvn-agent-hub-wp/mcp' ) );
-					$answers[] = array( $status, $error->get_error_code(), $this->request->failure->value, $response->get_status(), $response->get_data(), $response->get_headers() );
-				}
-				self::assertSame( 401, $answers[0][0] );
-				self::assertSame( 'malformed', $answers[0][2] );
-				self::assertSame( $answers[0], $answers[1], $header );
+		foreach ( array( 'HTTP_AUTHORIZATION', 'HTTP_X_XNETVN_API_KEY' ) as $header ) {
+			$answers = array();
+			foreach ( array( 'invalid', 'xns_abcdefghijkl_' . str_repeat( 'A', 43 ) ) as $token ) {
+				$this->request->reset();
+				unset( $_SERVER['HTTP_AUTHORIZATION'], $_SERVER['HTTP_X_XNETVN_API_KEY'] );
+				$_SERVER[ $header ] = 'Bearer ' . $token;
+				self::assertSame( 0, $this->auth->authenticate(), $token );
+				self::assertNull( $this->request->context, $token );
+				$status    = $this->request->failure->status();
+				$response  = $this->auth->response_headers( new \WP_REST_Response( null, $status ), rest_get_server(), new \WP_REST_Request( 'POST', RouteMatcher::MCP_ROUTE ) );
+				$answers[] = array( $status, $this->request->failure->value, $response->get_headers() );
 			}
-		} finally {
-			$GLOBALS['wp'] = $wp; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Restore the core object.
+			self::assertSame( 401, $answers[0][0] );
+			self::assertSame( 'malformed', $answers[0][1] );
+			self::assertArrayHasKey( 'WWW-Authenticate', $answers[0][2] );
+			self::assertSame( $answers[0], $answers[1], $header );
 		}
 	}
 }

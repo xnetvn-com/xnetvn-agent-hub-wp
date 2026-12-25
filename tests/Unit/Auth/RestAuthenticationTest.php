@@ -247,6 +247,19 @@ final class RestAuthenticationTest extends TestCase {
 			self::assertNull( $this->request->context, $token );
 		}
 	}
+	/** A token of the removed website keys gets the same public answer as any malformed token. */
+	public function test_old_website_token_answers_like_a_malformed_token(): void {
+		$answers = array();
+		foreach ( array( 'invalid', 'xns_abcdefghijkl_' . str_repeat( 'A', 43 ) ) as $token ) {
+			$this->request->reset();
+			$_SERVER['HTTP_AUTHORIZATION'] = 'Bearer ' . $token;
+			$answers[]                     = $this->auth->rest_result( null );
+			self::assertSame( FailureReason::Malformed, $this->request->failure, $token );
+		}
+		self::assertInstanceOf( \WP_Error::class, $answers[0] );
+		self::assertSame( 401, $answers[0]->data['status'] );
+		self::assertEquals( $answers[0], $answers[1] );
+	}
 	/** Unavailable shared storage produces503, never an empty budget or success. */
 	public function test_unavailable_storage_is_not_a_zero_budget(): void {
 		$unavailable = $this->createMock( RateLimiter::class );
