@@ -23,8 +23,10 @@ the site still allowed every reviewed tool, including permanent deletion.
 
 ## Decision
 
-1. Remove `upload-media-from-url` and the thirteen supporting files: all nine
-   files of `src/Support/Http/` including `SiteHttpPolicy`, plus `DnsResolver`,
+1. Remove `upload-media-from-url` and its thirteen supporting classes:
+   `SiteHttpPolicy`, `DownloadBudget`, `FetchedFile`, `NativeDnsResolver`,
+   `PublicAddressGuard`, `RemoteRequestState`, `RemoteUrlPolicy`,
+   `RequestsDownloadTransport`, `SafeRemoteFetcher`, `DnsResolver`,
    `DownloadTransport`, `RemoteFetcher` and `DownloadReply`. No source under
    `src/`, `assets/` or `uninstall.php` calls cURL, `wp_remote_*`,
    `wp_safe_remote_*`, Requests, sockets or DNS helpers. Repository invariant
@@ -57,10 +59,11 @@ the site still allowed every reviewed tool, including permanent deletion.
    request reached through core REST rendering inside `rest_do_request`, which
    the plugin does not initiate. A temporary direct `wp_remote_get` call in a
    plugin source file must fail with `plugin_origin=1`.
-7. Remove the separate network test suite (`tests/Network`, `bin/test-network.sh`,
-   `infra/remote/run-network.sh`, `infra/remote/fetch-fixture.php` and
-   `phpunit.network.xml.dist`) and its image fixture. The HTTP matrix, the
-   Multisite integration suite and the role/SEO network lab matrices remain.
+7. Remove the separate network test suite (its `test:network` composer script,
+   its pinned-transport and remote-fetch cases, its network runner, its fetch
+   fixture and its dedicated PHPUnit configuration) and its image fixture. The
+   HTTP matrix, the Multisite integration suite and the role/SEO network lab
+   matrices remain.
 
 ## Contract and data changes
 

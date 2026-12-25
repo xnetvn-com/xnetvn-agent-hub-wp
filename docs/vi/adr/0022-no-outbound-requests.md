@@ -23,12 +23,13 @@ phép mọi công cụ đã duyệt, kể cả xóa vĩnh viễn.
 
 ## Quyết định
 
-1. Bỏ `upload-media-from-url` và mười ba tệp hỗ trợ: toàn bộ chín tệp trong
-   `src/Support/Http/` kể cả `SiteHttpPolicy`, cùng `DnsResolver`,
-   `DownloadTransport`, `RemoteFetcher` và `DownloadReply`. Không mã nguồn nào
-   trong `src/`, `assets/` hay `uninstall.php` gọi cURL, `wp_remote_*`,
-   `wp_safe_remote_*`, Requests, socket hay hàm DNS. Bất biến kho `INV-010` từ
-   chối từng nhóm.
+1. Bỏ `upload-media-from-url` và mười ba lớp hỗ trợ: `SiteHttpPolicy`,
+   `DownloadBudget`, `FetchedFile`, `NativeDnsResolver`, `PublicAddressGuard`,
+   `RemoteRequestState`, `RemoteUrlPolicy`, `RequestsDownloadTransport`,
+   `SafeRemoteFetcher`, `DnsResolver`, `DownloadTransport`, `RemoteFetcher` và
+   `DownloadReply`. Không mã nguồn nào trong `src/`, `assets/` hay
+   `uninstall.php` gọi cURL, `wp_remote_*`, `wp_safe_remote_*`, Requests, socket
+   hay hàm DNS. Bất biến kho `INV-010` từ chối từng nhóm.
 2. Bỏ bốn cài đặt `media_remote_*` (`media_remote_fetch_enabled`,
    `media_remote_max_bytes`, `media_remote_timeout_seconds`,
    `media_remote_max_redirects`) và hook
@@ -54,10 +55,10 @@ phép mọi công cụ đã duyệt, kể cả xóa vĩnh viễn.
    bên trong `rest_do_request`, do plugin không khởi tạo. Một lệnh
    `wp_remote_get` trực tiếp tạm thời trong mã plugin phải làm bài kiểm thử đỏ
    với `plugin_origin=1`.
-7. Bỏ bộ kiểm thử mạng riêng (`tests/Network`, `bin/test-network.sh`,
-   `infra/remote/run-network.sh`, `infra/remote/fetch-fixture.php` và
-   `phpunit.network.xml.dist`) cùng fixture ảnh của nó. Ma trận HTTP, bộ
-   integration Multisite và các ma trận lab role/SEO mạng vẫn giữ.
+7. Bỏ bộ kiểm thử mạng riêng (script composer `test:network`, các ca
+   pinned-transport và remote-fetch, runner mạng, fixture tải và cấu hình
+   PHPUnit riêng) cùng fixture ảnh của nó. Ma trận HTTP, bộ integration
+   Multisite và các ma trận lab role/SEO mạng vẫn giữ.
 
 ## Thay đổi hợp đồng và dữ liệu
 

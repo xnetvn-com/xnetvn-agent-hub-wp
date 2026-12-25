@@ -42,6 +42,7 @@ use XNetVN\AgentHubWP\Policy\SafeMcpEnvelope;
 use XNetVN\AgentHubWP\RateLimit\SlidingWindowLimiter;
 use XNetVN\AgentHubWP\RateLimit\WpBucketStore;
 use XNetVN\AgentHubWP\Support\SystemClock;
+use XNetVN\AgentHubWP\Tests\Support\OutboundStackFrame;
 
 /** Proves the plugin makes no outbound request and ships closed, bounded defaults. */
 final class OutboundRequestTest extends WP_UnitTestCase {
@@ -411,7 +412,7 @@ final class OutboundRequestTest extends WP_UnitTestCase {
 				$file = isset( $frame['file'] ) && is_string( $frame['file'] ) ? $frame['file'] : '';
 				if ( $production( $file ) ) {
 					$plugin_any      = true;
-					$plugin_frames[] = ltrim( substr( $file, strlen( $plugin_root ) ), '/' ) . ':' . (int) ( $frame['line'] ?? 0 ) . ':' . (string) ( $frame['function'] ?? '' );
+					$plugin_frames[] = ltrim( substr( $file, strlen( $plugin_root ) ), '/' ) . ':' . (int) ( $frame['line'] ?? 0 ) . ':' . OutboundStackFrame::function_token( $frame );
 				}
 				if ( ! $seen_api ) {
 					if ( $http_api( $file ) ) {
@@ -693,9 +694,9 @@ final class OutboundRequestTest extends WP_UnitTestCase {
 				'src/Abilities/RestBackedAbility.php:send',
 				'src/Abilities/Packs/Content/ContentOperations.php:dispatch',
 				'src/Abilities/Packs/Content/ContentPack.php:execute',
-				'src/Abilities/AbilityDefinition.php:XNetVN\AgentHubWP\Abilities\Packs\Content\{closure}',
+				'src/Abilities/AbilityDefinition.php:XNetVN\AgentHubWP\Abilities\Packs\Content\ContentPack::{closure}',
 				'src/Abilities/Registry.php:execute',
-				'src/Abilities/Registry.php:XNetVN\AgentHubWP\Abilities\{closure}',
+				'src/Abilities/Registry.php:XNetVN\AgentHubWP\Abilities\Registry::{closure}',
 				'src/Abilities/Registry.php:invoke',
 			);
 			$plugin_any       = 0;
