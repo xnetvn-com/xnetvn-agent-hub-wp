@@ -24,7 +24,6 @@ use XNetVN\AgentHubWP\Abilities\Packs\Content\ContentPack;
 use XNetVN\AgentHubWP\Abilities\Packs\Media\MediaPack;
 use XNetVN\AgentHubWP\Abilities\Packs\System\SystemPack;
 use XNetVN\AgentHubWP\Abilities\Packs\Taxonomy\TaxonomyPack;
-use XNetVN\AgentHubWP\Abilities\Packs\Users\RoleGuard;
 use XNetVN\AgentHubWP\Abilities\Packs\Users\UsersPack;
 use XNetVN\AgentHubWP\Abilities\Registry;
 use XNetVN\AgentHubWP\Abilities\SchemaBuilder;
@@ -37,8 +36,6 @@ use XNetVN\AgentHubWP\Http\RequestScope;
 use XNetVN\AgentHubWP\Persistence\WpdbKeyRepository;
 use XNetVN\AgentHubWP\Persistence\WpSiteSettings;
 use XNetVN\AgentHubWP\Policy\Policy;
-use XNetVN\AgentHubWP\RateLimit\SlidingWindowLimiter;
-use XNetVN\AgentHubWP\RateLimit\WpBucketStore;
 use XNetVN\AgentHubWP\Support\Json;
 use XNetVN\AgentHubWP\Support\SystemClock;
 
@@ -364,7 +361,6 @@ function xnetvn_agent_hub_wp_catalog_role_state_report( array $state ): array {
 		'foreign_purge'   => xnetvn_agent_hub_wp_catalog_role_foreign_purge( $state ),
 		'settings_digest' => xnetvn_agent_hub_wp_catalog_role_digest( $settings->all() ),
 		'cron_digest'     => xnetvn_agent_hub_wp_catalog_role_digest( get_option( 'cron', array() ) ),
-		'admin_tier'      => 'admin' === $settings->get( 'tier_ceiling' ) && true === $settings->get( 'allow_admin_tier' ),
 		'mail'            => $mail,
 		'state_digest'    => xnetvn_agent_hub_wp_catalog_role_state_digest( $state ),
 		'journal_entries' => xnetvn_agent_hub_wp_catalog_role_journal_count(),
@@ -410,7 +406,7 @@ function xnetvn_agent_hub_wp_catalog_role_user_state( array $state, string $scop
 	if ( ! is_array( $meta ) || array() === $meta ) {
 		throw new RuntimeException( 'Catalog role fixture user metadata unavailable.' );
 	}
-	// The profile row carries the password and reset digests; the metadata carries roles, sessions and the ban snapshot.
+	// The profile row and the user metadata together identify the account state, including roles and sessions.
 	return array(
 		'found'  => true,
 		'digest' => xnetvn_agent_hub_wp_catalog_role_digest( array( $row, $meta ) ),
@@ -842,7 +838,7 @@ function xnetvn_agent_hub_wp_catalog_role_catalog(): array {
 	$registry->add_pack( new MediaPack( new DefinitionFactory(), $settings ) );
 	$registry->add_pack( new CommentsPack( new DefinitionFactory() ) );
 	$registry->add_pack( new TaxonomyPack( new DefinitionFactory() ) );
-	$registry->add_pack( new UsersPack( new DefinitionFactory(), new SlidingWindowLimiter( new WpBucketStore( $wpdb ), new SystemClock() ) ) );
+	$registry->add_pack( new UsersPack( new DefinitionFactory() ) );
 	$registry->add_pack( new SystemPack( new DefinitionFactory(), $registry, $request, new SchemaBuilder() ) );
 	wp_get_ability_categories();
 	wp_get_abilities();
@@ -876,13 +872,13 @@ function xnetvn_agent_hub_wp_catalog_role_catalog(): array {
 		$packs[ $descriptor->toolset ] = (int) ( $packs[ $descriptor->toolset ] ?? 0 ) + 1;
 	}
 	ksort( $packs );
-	if ( 62 !== count( $items ) || array(
+	if ( 51 !== count( $items ) || array(
 		'comments' => 10,
 		'content'  => 19,
 		'media'    => 7,
 		'system'   => 5,
 		'taxonomy' => 9,
-		'users'    => 12,
+		'users'    => 1,
 	) !== $packs ) {
 		// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Fixed diagnostic with no secret or user value.
 		throw new RuntimeException( 'Catalog role fixture catalog shape mismatch: ' . count( $items ) . ' ' . Json::encode( $packs ) );
@@ -1272,21 +1268,14 @@ try {
 		$state = xnetvn_agent_hub_wp_catalog_role_require_state( $xnetvn_agent_hub_wp_catalog_role_state );
 		xnetvn_agent_hub_wp_catalog_role_marker_ok( $state );
 		$variant = (string) ( $args[1] ?? '' );
-		if ( ! in_array( $variant, array( 'ceiling-write', 'admin-off', 'restore' ), true ) ) {
+		if ( ! in_array( $variant, array( 'ceiling-write', 'restore' ), true ) ) {
 			exit( 2 );
 		}
 		$settings = new WpSiteSettings();
 		if ( 'ceiling-write' === $variant ) {
 			$settings->update( array( 'tier_ceiling' => 'write' ) );
-		} elseif ( 'admin-off' === $variant ) {
-			$settings->update( array( 'allow_admin_tier' => false ) );
 		} else {
-			$settings->update(
-				array(
-					'tier_ceiling'     => 'admin',
-					'allow_admin_tier' => true,
-				)
-			);
+			$settings->update( array( 'tier_ceiling' => 'destructive' ) );
 		}
 		xnetvn_agent_hub_wp_catalog_role_report(
 			array(
@@ -1440,10 +1429,6 @@ try {
 			),
 			false
 		);
-		$banned = RoleGuard::ensure_banned_role();
-		if ( 'banned' !== $banned ) {
-			throw new RuntimeException( 'Catalog role fixture banned role unavailable.' );
-		}
 		foreach ( $xnetvn_agent_hub_wp_catalog_role_declarations['users'] as $xnetvn_agent_hub_wp_catalog_role_alias => $xnetvn_agent_hub_wp_catalog_role_spec ) {
 			if ( true === ( $xnetvn_agent_hub_wp_catalog_role_spec['network'] ?? false ) && ! is_multisite() ) {
 				continue;
@@ -1483,12 +1468,7 @@ try {
 			),
 			false
 		);
-		( new WpSiteSettings() )->update(
-			array(
-				'tier_ceiling'     => 'admin',
-				'allow_admin_tier' => true,
-			)
-		);
+		( new WpSiteSettings() )->update( array( 'tier_ceiling' => 'destructive' ) );
 		xnetvn_agent_hub_wp_catalog_role_save( $xnetvn_agent_hub_wp_catalog_role_state_file, $xnetvn_agent_hub_wp_catalog_role_state );
 		xnetvn_agent_hub_wp_catalog_role_report(
 			array(
@@ -1514,7 +1494,7 @@ try {
 				throw new RuntimeException( 'Catalog role fixture actor mismatch.' );
 			}
 		}
-		foreach ( array( 'subscriber', 'banned' ) as $alias ) {
+		foreach ( array( 'subscriber' ) as $alias ) {
 			$user = get_userdata( (int) ( $state['users'][ $alias ] ?? 0 ) );
 			if ( $user instanceof WP_User && user_can( $user, Capabilities::USE ) ) {
 				throw new RuntimeException( 'Catalog role fixture delegation mismatch.' );
@@ -1533,7 +1513,7 @@ try {
 			}
 		}
 		$settings = new WpSiteSettings();
-		if ( 'admin' !== $settings->get( 'tier_ceiling' ) || true !== $settings->get( 'allow_admin_tier' ) ) {
+		if ( 'destructive' !== $settings->get( 'tier_ceiling' ) ) {
 			throw new RuntimeException( 'Catalog role fixture settings mismatch.' );
 		}
 		$count_before = (int) get_option( 'xnetvn_catalog_role_mail_count', 0 );

@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-25T08:22:35+07:00\n"
+"POT-Creation-Date: 2026-12-25T16:11:53+07:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: xnetvn-agent-hub-wp\n"
@@ -115,7 +115,7 @@ msgstr ""
 #: src/Admin/Pages.php:230
 #: src/Admin/Pages.php:298
 #: src/Admin/Pages.php:308
-#: src/Admin/Pages.php:618
+#: src/Admin/Pages.php:616
 msgid "Keys"
 msgstr ""
 
@@ -129,7 +129,7 @@ msgid "Configure your client with the endpoint below, then check the connection;
 msgstr ""
 
 #: src/Admin/Pages.php:231
-#: src/Admin/Pages.php:622
+#: src/Admin/Pages.php:620
 msgid "Help"
 msgstr ""
 
@@ -240,7 +240,7 @@ msgid "Check the connection from your client; when it is not ready, read the Con
 msgstr ""
 
 #: src/Admin/Pages.php:299
-#: src/Admin/Pages.php:617
+#: src/Admin/Pages.php:615
 msgid "Overview"
 msgstr ""
 
@@ -369,7 +369,7 @@ msgstr ""
 
 #: src/Admin/Pages.php:333
 #: src/Admin/Pages.php:411
-#: src/Admin/Pages.php:439
+#: src/Admin/Pages.php:438
 msgid "Risk tier"
 msgstr ""
 
@@ -442,7 +442,7 @@ msgstr ""
 
 #: src/Admin/Pages.php:365
 #: src/Admin/Pages.php:397
-#: src/Admin/Pages.php:423
+#: src/Admin/Pages.php:422
 msgid "Clear filters"
 msgstr ""
 
@@ -538,472 +538,439 @@ msgstr ""
 msgid "Destructive"
 msgstr ""
 
-#: src/Admin/Pages.php:417
-msgid "Admin"
-msgstr ""
-
-#: src/Admin/Pages.php:425
+#: src/Admin/Pages.php:424
 msgid "No matching tools. Clear the filters to see the full catalog."
 msgstr ""
 
-#: src/Admin/Pages.php:439
+#: src/Admin/Pages.php:438
 msgid "Create a key"
 msgstr ""
 
-#: src/Admin/Pages.php:439
+#: src/Admin/Pages.php:438
 msgid "Basic settings"
 msgstr ""
 
-#: src/Admin/Pages.php:439
+#: src/Admin/Pages.php:438
 msgid "Key name"
 msgstr ""
 
-#: src/Admin/Pages.php:439
+#: src/Admin/Pages.php:438
 msgid "Expires in days"
 msgstr ""
 
-#: src/Admin/Pages.php:441
+#: src/Admin/Pages.php:440
 #: assets/admin.js:840
 msgid "Read: view permitted data"
 msgstr ""
 
-#: src/Admin/Pages.php:442
+#: src/Admin/Pages.php:441
 #: assets/admin.js:841
 msgid "Write: create or change content"
 msgstr ""
 
-#: src/Admin/Pages.php:443
+#: src/Admin/Pages.php:442
 #: assets/admin.js:842
 msgid "Destructive: permanently delete permitted data"
 msgstr ""
 
-#: src/Admin/Pages.php:444
-#: assets/admin.js:843
-msgid "Admin: install software or manage site operations"
+#: src/Admin/Pages.php:451
+msgid "Choose the lowest tier needed. Your current WordPress permissions still apply. Destructive keys require your current password."
 msgstr ""
 
-#: src/Admin/Pages.php:453
-msgid "Choose the lowest tier needed. Your current WordPress permissions still apply. Destructive and Admin keys require your current password."
-msgstr ""
-
-#: src/Admin/Pages.php:453
-#: src/Admin/Pages.php:472
+#: src/Admin/Pages.php:451
+#: src/Admin/Pages.php:470
 msgid "Current password"
 msgstr ""
 
-#: src/Admin/Pages.php:453
+#: src/Admin/Pages.php:451
 msgid "Enabled toolsets"
 msgstr ""
 
-#: src/Admin/Pages.php:463
+#: src/Admin/Pages.php:461
 msgid "System is always enabled. Other toolsets limit which groups this key can use."
 msgstr ""
 
-#: src/Admin/Pages.php:463
+#: src/Admin/Pages.php:461
 msgid "Advanced settings"
 msgstr ""
 
-#: src/Admin/Pages.php:463
+#: src/Admin/Pages.php:461
 msgid "Allowed IP networks (optional)"
 msgstr ""
 
-#: src/Admin/Pages.php:463
+#: src/Admin/Pages.php:461
 msgid "One CIDR range per line, for example 203.0.113.0/24. Leave empty for no key-specific IP restriction."
 msgstr ""
 
-#: src/Admin/Pages.php:463
+#: src/Admin/Pages.php:461
 msgid "Blocked abilities"
 msgstr ""
 
-#: src/Admin/Pages.php:467
+#: src/Admin/Pages.php:465
 msgid "Create key"
 msgstr ""
 
-#: src/Admin/Pages.php:472
+#: src/Admin/Pages.php:470
 msgid "Save your new key now"
 msgstr ""
 
-#: src/Admin/Pages.php:472
+#: src/Admin/Pages.php:470
 msgid "This key is shown once. Closing this window clears it. Copy it now and store it securely."
 msgstr ""
 
-#: src/Admin/Pages.php:472
+#: src/Admin/Pages.php:470
 msgid "API key"
 msgstr ""
 
-#: src/Admin/Pages.php:472
+#: src/Admin/Pages.php:470
 msgid "Copy key"
 msgstr ""
 
-#: src/Admin/Pages.php:472
+#: src/Admin/Pages.php:470
 msgid "I have saved the key"
 msgstr ""
 
-#: src/Admin/Pages.php:472
+#: src/Admin/Pages.php:470
 msgid "Confirm key operation"
 msgstr ""
 
-#: src/Admin/Pages.php:472
+#: src/Admin/Pages.php:470
 msgid "Confirm"
 msgstr ""
 
-#: src/Admin/Pages.php:472
+#: src/Admin/Pages.php:470
 msgid "Cancel"
 msgstr ""
 
-#: src/Admin/Pages.php:477
+#: src/Admin/Pages.php:475
 msgid "Result pages"
 msgstr ""
 
-#: src/Admin/Pages.php:477
+#: src/Admin/Pages.php:475
 msgid "Previous page"
 msgstr ""
 
-#: src/Admin/Pages.php:477
+#: src/Admin/Pages.php:475
 msgid "Next page"
 msgstr ""
 
-#: src/Admin/Pages.php:504
+#: src/Admin/Pages.php:502
 msgid "Stored settings are unavailable, so this screen is read-only. Repair requires an explicit replacement of the invalid fields through the management API. No default value is written and no policy is changed for you."
 msgstr ""
 
-#: src/Admin/Pages.php:528
-msgid "List fields accept one value per line. Trusted proxy headers only work with an explicitly trusted proxy CIDR. Enabling Admin increases permitted risk but never bypasses WordPress permissions."
+#: src/Admin/Pages.php:526
+msgid "List fields accept one value per line. Trusted proxy headers only work with an explicitly trusted proxy CIDR. A higher ceiling increases permitted risk but never bypasses WordPress permissions."
 msgstr ""
 
-#: src/Admin/Pages.php:529
+#: src/Admin/Pages.php:527
 msgid "Save settings"
 msgstr ""
 
-#: src/Admin/Pages.php:583
+#: src/Admin/Pages.php:581
 msgid "Use this custom role list (empty denies all roles)"
 msgstr ""
 
-#: src/Admin/Pages.php:601
+#: src/Admin/Pages.php:599
 msgid "Off keeps the default WordPress roles. On with an empty list denies every role. On with a list allows only those roles."
 msgstr ""
 
-#: src/Admin/Pages.php:619
+#: src/Admin/Pages.php:617
 msgid "Activity"
 msgstr ""
 
-#: src/Admin/Pages.php:620
+#: src/Admin/Pages.php:618
 msgid "Tools"
 msgstr ""
 
-#: src/Admin/Pages.php:621
+#: src/Admin/Pages.php:619
 msgid "Settings"
 msgstr ""
 
-#: src/Admin/Pages.php:638
+#: src/Admin/Pages.php:636
 msgid "Access"
 msgstr ""
 
-#: src/Admin/Pages.php:639
+#: src/Admin/Pages.php:637
 msgid "Decide who may call the MCP endpoint and the highest risk a key can request."
 msgstr ""
 
-#: src/Admin/Pages.php:643
+#: src/Admin/Pages.php:641
 msgid "Network"
 msgstr ""
 
-#: src/Admin/Pages.php:644
+#: src/Admin/Pages.php:642
 msgid "Restrict where requests may come from and which proxy headers are believed."
 msgstr ""
 
-#: src/Admin/Pages.php:648
+#: src/Admin/Pages.php:646
 msgid "Limits"
 msgstr ""
 
-#: src/Admin/Pages.php:649
+#: src/Admin/Pages.php:647
 msgid "Bound key use and response size so one key cannot exhaust the site."
 msgstr ""
 
-#: src/Admin/Pages.php:653
+#: src/Admin/Pages.php:651
 msgid "Audit and data"
 msgstr ""
 
-#: src/Admin/Pages.php:654
+#: src/Admin/Pages.php:652
 msgid "Choose how long activity is kept and what happens to stored plugin data."
 msgstr ""
 
-#: src/Admin/Pages.php:658
+#: src/Admin/Pages.php:656
 msgid "Notifications"
 msgstr ""
 
-#: src/Admin/Pages.php:659
+#: src/Admin/Pages.php:657
 msgid "Choose the key events that email owners."
 msgstr ""
 
-#: src/Admin/Pages.php:663
+#: src/Admin/Pages.php:661
 msgid "Media"
 msgstr ""
 
-#: src/Admin/Pages.php:664
+#: src/Admin/Pages.php:662
 msgid "Bound remote downloads, uploads and image size for media tools."
 msgstr ""
 
-#: src/Admin/Pages.php:677
+#: src/Admin/Pages.php:675
 msgid "Turn the MCP endpoint off to stop every key without deleting keys or settings."
 msgstr ""
 
-#: src/Admin/Pages.php:678
+#: src/Admin/Pages.php:676
 msgid "One WordPress role per line. Used only when the custom role list control above is switched on."
 msgstr ""
 
-#: src/Admin/Pages.php:679
+#: src/Admin/Pages.php:677
 msgid "The highest risk tier any key on this site may request. Existing higher-tier keys stop working."
 msgstr ""
 
-#: src/Admin/Pages.php:680
-msgid "Allow the Admin tier to be selected when a key is created. WordPress permissions still apply."
-msgstr ""
-
-#: src/Admin/Pages.php:681
-msgid "One pack and ability name per line, for example content/read-post. Only names a registered pack declares are accepted."
-msgstr ""
-
-#: src/Admin/Pages.php:682
+#: src/Admin/Pages.php:678
 msgid "Stop the MCP adapter from registering its own default server. This plugin endpoint keeps working."
 msgstr ""
 
-#: src/Admin/Pages.php:683
+#: src/Admin/Pages.php:679
 msgid "One browser origin per line, for example https://app.example.com. Empty allows only this site."
 msgstr ""
 
-#: src/Admin/Pages.php:684
+#: src/Admin/Pages.php:680
 msgid "One CIDR range per line, for example 203.0.113.0/24. Empty allows every IP address."
 msgstr ""
 
-#: src/Admin/Pages.php:685
+#: src/Admin/Pages.php:681
 msgid "Only X-Forwarded-Proto is accepted, and only from a trusted proxy network."
 msgstr ""
 
-#: src/Admin/Pages.php:686
+#: src/Admin/Pages.php:682
 msgid "One CIDR range per line. Proxy headers are read only for these networks."
 msgstr ""
 
-#: src/Admin/Pages.php:687
+#: src/Admin/Pages.php:683
 msgid "Accept the X-XNETVN-API-KEY header when the Authorization header is missing."
 msgstr ""
 
-#: src/Admin/Pages.php:688
+#: src/Admin/Pages.php:684
 msgid "Active keys one user may hold. Creating one more is refused."
 msgstr ""
 
-#: src/Admin/Pages.php:689
+#: src/Admin/Pages.php:685
 msgid "The longest expiry a key can request."
 msgstr ""
 
-#: src/Admin/Pages.php:690
+#: src/Admin/Pages.php:686
 msgid "Requests one key may send per minute."
 msgstr ""
 
-#: src/Admin/Pages.php:691
+#: src/Admin/Pages.php:687
 msgid "Failed authentication attempts one IP address may make per minute before it is throttled."
 msgstr ""
 
-#: src/Admin/Pages.php:692
+#: src/Admin/Pages.php:688
 msgid "The largest tool response returned before it is truncated."
 msgstr ""
 
-#: src/Admin/Pages.php:693
+#: src/Admin/Pages.php:689
 msgid "Days audit records are kept before the scheduled cleanup removes them."
 msgstr ""
 
-#: src/Admin/Pages.php:694
+#: src/Admin/Pages.php:690
 msgid "Store masked IP addresses in audit records and key metadata."
 msgstr ""
 
-#: src/Admin/Pages.php:695
+#: src/Admin/Pages.php:691
 msgid "Remove keys, audit records and settings when the plugin is deleted."
 msgstr ""
 
-#: src/Admin/Pages.php:696
+#: src/Admin/Pages.php:692
 msgid "Email the owner when a key is created."
 msgstr ""
 
-#: src/Admin/Pages.php:697
+#: src/Admin/Pages.php:693
 msgid "Email the owner when an administrator revokes a key."
 msgstr ""
 
-#: src/Admin/Pages.php:698
+#: src/Admin/Pages.php:694
 msgid "Email the owner before a key expires."
 msgstr ""
 
-#: src/Admin/Pages.php:699
+#: src/Admin/Pages.php:695
 msgid "Email the owner when a key is used from an unusual IP address."
 msgstr ""
 
-#: src/Admin/Pages.php:700
+#: src/Admin/Pages.php:696
 msgid "Allow tools to download public HTTPS media URLs."
 msgstr ""
 
-#: src/Admin/Pages.php:701
+#: src/Admin/Pages.php:697
 msgid "The largest remote media file accepted."
 msgstr ""
 
-#: src/Admin/Pages.php:702
+#: src/Admin/Pages.php:698
 msgid "Seconds before a remote media request is abandoned."
 msgstr ""
 
-#: src/Admin/Pages.php:703
+#: src/Admin/Pages.php:699
 msgid "Redirects followed during one remote media request."
 msgstr ""
 
-#: src/Admin/Pages.php:704
+#: src/Admin/Pages.php:700
 msgid "The largest uploaded media payload accepted."
 msgstr ""
 
-#: src/Admin/Pages.php:705
+#: src/Admin/Pages.php:701
 msgid "The largest image accepted, measured in pixels."
 msgstr ""
 
-#: src/Admin/Pages.php:706
+#: src/Admin/Pages.php:702
 msgid "One MIME type per line, for example image/svg+xml, refused in addition to the built-in list."
 msgstr ""
 
-#: src/Admin/Pages.php:719
-msgid "Admin keys can run operations that change the whole site. Keep this off unless a key needs it."
-msgstr ""
-
-#: src/Admin/Pages.php:720
+#: src/Admin/Pages.php:715
 msgid "Trusting this header without a matching proxy network lets any client forge the client IP address."
 msgstr ""
 
-#: src/Admin/Pages.php:721
+#: src/Admin/Pages.php:716
 msgid "Add only networks you control. A wrong entry hides the real client IP address from rate limits and audit records."
 msgstr ""
 
-#: src/Admin/Pages.php:722
+#: src/Admin/Pages.php:717
 msgid "The fallback header is a second way to send a key. Some hosts forward or log it differently from Authorization."
 msgstr ""
 
-#: src/Admin/Pages.php:723
-msgid "Each name must belong to a registered pack. An unknown name is rejected on save and nothing is exposed."
-msgstr ""
-
-#: src/Admin/Pages.php:724
+#: src/Admin/Pages.php:718
 msgid "Deleting the plugin removes every key and audit record. Export what you need first."
 msgstr ""
 
-#: src/Admin/Pages.php:735
+#: src/Admin/Pages.php:729
 msgid "Enable the MCP server"
 msgstr ""
 
-#: src/Admin/Pages.php:736
+#: src/Admin/Pages.php:730
 msgid "Custom allowed roles"
 msgstr ""
 
-#: src/Admin/Pages.php:737
+#: src/Admin/Pages.php:731
 msgid "Maximum risk tier for this site"
 msgstr ""
 
-#: src/Admin/Pages.php:738
-msgid "Allow Admin tier"
-msgstr ""
-
-#: src/Admin/Pages.php:739
+#: src/Admin/Pages.php:732
 msgid "Maximum active keys per user"
 msgstr ""
 
-#: src/Admin/Pages.php:740
+#: src/Admin/Pages.php:733
 msgid "Maximum key lifetime in days"
 msgstr ""
 
-#: src/Admin/Pages.php:741
+#: src/Admin/Pages.php:734
 msgid "Additional allowed browser origins"
 msgstr ""
 
-#: src/Admin/Pages.php:742
+#: src/Admin/Pages.php:735
 msgid "Allowed IP networks for this site"
 msgstr ""
 
-#: src/Admin/Pages.php:743
+#: src/Admin/Pages.php:736
 msgid "Trusted TLS proxy header names"
 msgstr ""
 
-#: src/Admin/Pages.php:744
+#: src/Admin/Pages.php:737
 msgid "Trusted proxy IP networks"
 msgstr ""
 
-#: src/Admin/Pages.php:745
+#: src/Admin/Pages.php:738
 msgid "Accept the fallback API key header"
 msgstr ""
 
-#: src/Admin/Pages.php:746
+#: src/Admin/Pages.php:739
 msgid "Requests per key per minute"
 msgstr ""
 
-#: src/Admin/Pages.php:747
+#: src/Admin/Pages.php:740
 msgid "Failed authentication attempts per IP per minute"
 msgstr ""
 
-#: src/Admin/Pages.php:748
+#: src/Admin/Pages.php:741
 msgid "Maximum tool output in bytes"
 msgstr ""
 
-#: src/Admin/Pages.php:749
+#: src/Admin/Pages.php:742
 msgid "Audit retention in days"
 msgstr ""
 
-#: src/Admin/Pages.php:750
+#: src/Admin/Pages.php:743
 msgid "Mask IP addresses in audit and key metadata"
 msgstr ""
 
-#: src/Admin/Pages.php:751
-msgid "Approved third-party ability names"
-msgstr ""
-
-#: src/Admin/Pages.php:752
+#: src/Admin/Pages.php:744
 msgid "Disable the adapter default server"
 msgstr ""
 
-#: src/Admin/Pages.php:753
+#: src/Admin/Pages.php:745
 msgid "Notify owners when keys are created"
 msgstr ""
 
-#: src/Admin/Pages.php:754
+#: src/Admin/Pages.php:746
 msgid "Notify owners when an administrator revokes a key"
 msgstr ""
 
-#: src/Admin/Pages.php:755
+#: src/Admin/Pages.php:747
 msgid "Notify owners before keys expire"
 msgstr ""
 
-#: src/Admin/Pages.php:756
+#: src/Admin/Pages.php:748
 msgid "Notify owners about unusual IP use"
 msgstr ""
 
-#: src/Admin/Pages.php:757
+#: src/Admin/Pages.php:749
 msgid "Enable public HTTPS media downloads"
 msgstr ""
 
-#: src/Admin/Pages.php:758
+#: src/Admin/Pages.php:750
 msgid "Remote media maximum bytes"
 msgstr ""
 
-#: src/Admin/Pages.php:759
+#: src/Admin/Pages.php:751
 msgid "Remote media timeout seconds"
 msgstr ""
 
-#: src/Admin/Pages.php:760
+#: src/Admin/Pages.php:752
 msgid "Remote media maximum redirects"
 msgstr ""
 
-#: src/Admin/Pages.php:761
+#: src/Admin/Pages.php:753
 msgid "Data upload maximum bytes"
 msgstr ""
 
-#: src/Admin/Pages.php:762
+#: src/Admin/Pages.php:754
 msgid "Maximum image pixels"
 msgstr ""
 
-#: src/Admin/Pages.php:763
+#: src/Admin/Pages.php:755
 msgid "Additional denied media MIME types"
 msgstr ""
 
-#: src/Admin/Pages.php:764
+#: src/Admin/Pages.php:756
 msgid "Delete plugin data when uninstalled"
 msgstr ""
 
@@ -1261,29 +1228,29 @@ msgid "Authorization header was not received. Check your web server or proxy con
 msgstr ""
 
 #. translators: 1: risk tier explanation, 2: toolset name.
-#: assets/admin.js:885
+#: assets/admin.js:884
 #, js-format
 msgid "Risk tier: %1$s. Toolset: %2$s."
 msgstr ""
 
-#: assets/admin.js:887
+#: assets/admin.js:886
 msgid "Technical details"
 msgstr ""
 
 #. translators: %s: stable tool name.
-#: assets/admin.js:889
+#: assets/admin.js:888
 #, js-format
 msgid "Tool name: %s"
 msgstr ""
 
 #. translators: %s: required WordPress capability.
-#: assets/admin.js:891
+#: assets/admin.js:890
 #, js-format
 msgid "Required capability: %s"
 msgstr ""
 
 #. translators: 1: shown tools, 2: total tools.
-#: assets/admin.js:899
+#: assets/admin.js:898
 #, js-format
 msgid "%1$d of %2$d tools"
 msgstr ""

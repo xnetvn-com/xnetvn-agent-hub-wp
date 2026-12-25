@@ -14,10 +14,10 @@ use Closure;
 /** User names, bios, URLs and meta are untrusted data. */
 final readonly class UserProjection {
 	/** Reviewed logical user DTO fields in deterministic order. */
-	public const FIELDS = array( 'id', 'name', 'slug', 'link', 'status', 'roles', 'registered_date', 'protected', 'description', 'url', 'ban', 'username', 'email', 'first_name', 'last_name', 'nickname', 'locale', 'meta' );
+	public const FIELDS = array( 'id', 'name', 'slug', 'link', 'roles', 'registered_date', 'description', 'url', 'username', 'email', 'first_name', 'last_name', 'nickname', 'locale', 'meta' );
 
 	/** Group A fields visible with list_users. */
-	public const GROUP_A = array( 'id', 'name', 'slug', 'link', 'status', 'roles', 'registered_date', 'protected', 'description', 'url', 'ban' );
+	public const GROUP_A = array( 'id', 'name', 'slug', 'link', 'roles', 'registered_date', 'description', 'url' );
 
 	/** Group B fields requiring explicit request and edit_user. */
 	public const GROUP_B = array( 'username', 'email', 'first_name', 'last_name', 'nickname', 'locale', 'meta' );
@@ -53,7 +53,7 @@ final readonly class UserProjection {
 		if ( ! isset( $record['id'] ) || ! is_int( $record['id'] ) || $record['id'] < 1 ) {
 			throw new \UnexpectedValueException( 'User identity is unavailable.' );
 		}
-		$selected = $fields ? array_values( array_unique( array_merge( array( 'id' ), $fields ) ) ) : array( 'id', 'name', 'slug', 'status', 'roles', 'protected' );
+		$selected = $fields ? array_values( array_unique( array_merge( array( 'id' ), $fields ) ) ) : array( 'id', 'name', 'slug', 'roles' );
 		$needs_b  = array_intersect( $selected, self::GROUP_B );
 		if ( $needs_b ) {
 			$can = false;
@@ -75,9 +75,7 @@ final readonly class UserProjection {
 				case 'id':
 				case 'name':
 				case 'slug':
-				case 'status':
 				case 'roles':
-				case 'protected':
 				case 'description':
 				case 'url':
 				case 'username':
@@ -87,7 +85,6 @@ final readonly class UserProjection {
 				case 'nickname':
 				case 'locale':
 				case 'registered_date':
-				case 'ban':
 				case 'meta':
 					if ( array_key_exists( $field, $record ) ) {
 						$result[ $field ] = $record[ $field ];
@@ -113,18 +110,14 @@ final readonly class UserProjection {
 	 * Build a normalized record from a WP_User.
 	 *
 	 * @param \WP_User $user Core user.
-	 * @param bool     $is_protected Protection flag.
 	 * @return array<string,mixed>
 	 */
-	public static function record( \WP_User $user, bool $is_protected ): array {
-		$status = in_array( 'banned', (array) $user->roles, true ) ? 'banned' : 'active';
+	public static function record( \WP_User $user ): array {
 		$record = array(
 			'id'              => (int) $user->ID,
 			'name'            => (string) ( $user->display_name ?? '' ),
 			'slug'            => (string) ( $user->user_nicename ?? '' ),
-			'status'          => $status,
 			'roles'           => array_values( (array) $user->roles ),
-			'protected'       => $is_protected,
 			'description'     => (string) ( $user->description ?? '' ),
 			'url'             => (string) ( $user->user_url ?? '' ),
 			'username'        => (string) ( $user->user_login ?? '' ),

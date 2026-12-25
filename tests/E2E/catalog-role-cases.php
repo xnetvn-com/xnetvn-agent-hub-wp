@@ -58,13 +58,6 @@ function xnetvn_agent_hub_wp_catalog_role_capabilities(): array {
 			'moderate_comments' => false,
 			'list_users'        => false,
 		),
-		'banned'      => array(
-			'read'              => false,
-			'edit_posts'        => false,
-			'upload_files'      => false,
-			'moderate_comments' => false,
-			'list_users'        => false,
-		),
 		'anonymous'   => array(
 			'read'              => false,
 			'edit_posts'        => false,
@@ -291,7 +284,6 @@ function xnetvn_agent_hub_wp_catalog_role_data(): array {
 		'network_targets'    => array( 'network-main', 'network-child' ),
 		'a_h_linkage'        => array(
 			'AUTH-01' => 'CAT-system-get-session-info-subscriber-denied',
-			'AUTH-02' => 'CAT-system-get-session-info-banned-denied',
 			'AUTH-03' => 'CAT-system-get-session-info-anonymous-denied',
 			'FX-01'   => 'CAT-content-create-post-editor-allowed',
 			'LIFE-01' => 'CAT-content-create-post-editor-allowed',
@@ -302,9 +294,9 @@ function xnetvn_agent_hub_wp_catalog_role_data(): array {
 			'STAB-01' => 'CAT-rate-auth-burst-denied',
 			'STAB-02' => 'CAT-concurrency-content-update-post-admin-allowed',
 		),
-		'actors'             => array( 'admin', 'editor', 'author', 'contributor', 'subscriber', 'banned', 'anonymous', 'super-admin' ),
+		'actors'             => array( 'admin', 'editor', 'author', 'contributor', 'subscriber', 'anonymous', 'super-admin' ),
 		'authenticated'      => $all_authed,
-		'auth_denied'        => array( 'subscriber', 'banned', 'anonymous' ),
+		'auth_denied'        => array( 'subscriber', 'anonymous' ),
 		'packs'              => array( 'system', 'content', 'media', 'taxonomy', 'comments', 'users' ),
 		'toolsets'           => $toolsets,
 		'capabilities'       => xnetvn_agent_hub_wp_catalog_role_capabilities(),
@@ -317,28 +309,19 @@ function xnetvn_agent_hub_wp_catalog_role_data(): array {
 		'maintenance_option' => 'xnetvn_catalog_role_maintenance',
 		'mu_basename'        => 'xnetvn-catalog-role.php',
 		'users'              => array(
-			'admin'                 => array( 'role' => 'administrator' ),
-			'editor'                => array( 'role' => 'editor' ),
+			'admin'       => array( 'role' => 'administrator' ),
+			'editor'      => array( 'role' => 'editor' ),
 			// Dedicated non-administrator probe owner. The extra capability is
 			// applied after wp_insert_user() so the users read-back can see
 			// xnetvn-list-users while the owner stays delegation-eligible.
-			'probe_owner'           => array(
+			'probe_owner' => array(
 				'role' => 'editor',
 				'caps' => array( 'list_users' ),
 			),
-			'author'                => array( 'role' => 'author' ),
-			'contributor'           => array( 'role' => 'contributor' ),
-			'subscriber'            => array( 'role' => 'subscriber' ),
-			'banned'                => array( 'role' => 'banned' ),
-			'protected_admin'       => array( 'role' => 'administrator' ),
-			'user_target'           => array( 'role' => 'subscriber' ),
-			'user_role'             => array( 'role' => 'subscriber' ),
-			'user_ban'              => array( 'role' => 'subscriber' ),
-			'user_reset'            => array( 'role' => 'subscriber' ),
-			'user_sessions'         => array( 'role' => 'subscriber' ),
-			'user_role_super_admin' => array( 'role' => 'subscriber' ),
-			'user_ban_super_admin'  => array( 'role' => 'subscriber' ),
-			'super_admin'           => array(
+			'author'      => array( 'role' => 'author' ),
+			'contributor' => array( 'role' => 'contributor' ),
+			'subscriber'  => array( 'role' => 'subscriber' ),
+			'super_admin' => array(
 				'role'    => 'administrator',
 				'super'   => true,
 				'network' => true,
@@ -347,12 +330,12 @@ function xnetvn_agent_hub_wp_catalog_role_data(): array {
 		'keys'               => array(
 			'admin_core'   => array(
 				'actor'    => 'admin',
-				'tier'     => 'admin',
+				'tier'     => 'destructive',
 				'toolsets' => $toolsets,
 			),
 			'admin_users'  => array(
 				'actor'    => 'admin',
-				'tier'     => 'admin',
+				'tier'     => 'destructive',
 				'toolsets' => $toolsets,
 			),
 			'probe1'       => array(
@@ -395,14 +378,9 @@ function xnetvn_agent_hub_wp_catalog_role_data(): array {
 				'tier'     => 'read',
 				'toolsets' => $toolsets,
 			),
-			'banned'       => array(
-				'actor'    => 'banned',
-				'tier'     => 'read',
-				'toolsets' => $toolsets,
-			),
 			'super_admin'  => array(
 				'actor'    => 'super_admin',
-				'tier'     => 'admin',
+				'tier'     => 'destructive',
 				'toolsets' => $toolsets,
 				'network'  => true,
 			),
@@ -430,7 +408,7 @@ function xnetvn_agent_hub_wp_catalog_role_data(): array {
 			),
 		),
 		// Actors whose every tool row is refused before authentication ends.
-		'auth_denied_actors' => array( 'subscriber', 'banned', 'anonymous' ),
+		'auth_denied_actors' => array( 'subscriber', 'anonymous' ),
 		'revisions'          => array(
 			'admin'       => 5701,
 			'editor'      => 5702,
@@ -1223,38 +1201,7 @@ function xnetvn_agent_hub_wp_catalog_role_data(): array {
 				),
 				'comments.purge_comments'
 			),
-			'xnetvn/list-users'              => xnetvn_agent_hub_wp_catalog_role_tool( 'users', 'read', 'list_users', $admin, 'none', 'users.list_users' ),
-			'xnetvn/get-user'                => xnetvn_agent_hub_wp_catalog_role_tool( 'users', 'read', 'list_users', $admin, 'user:user_target', 'users.get_user' ),
-			'xnetvn/list-roles'              => xnetvn_agent_hub_wp_catalog_role_tool( 'users', 'read', 'list_users', $admin, 'none', 'users.list_roles' ),
-			'xnetvn/get-user-capabilities'   => xnetvn_agent_hub_wp_catalog_role_tool( 'users', 'read', 'list_users', $admin, 'user:user_target', 'users.get_caps', array(), array( 'network_denied' => array( 'admin' => 'forbidden' ) ) ),
 			'xnetvn/get-my-profile'          => xnetvn_agent_hub_wp_catalog_role_tool( 'users', 'read', 'read', $all_authed, 'none', 'users.my_profile' ),
-			'xnetvn/update-my-profile'       => xnetvn_agent_hub_wp_catalog_role_tool( 'users', 'write', 'read', $all_authed, 'none', 'users.update_profile' ),
-			'xnetvn/create-user'             => xnetvn_agent_hub_wp_catalog_role_tool( 'users', 'admin', 'list_users', $admin, 'none', 'users.create_user', array(), array( 'network_denied' => array( 'admin' => 'forbidden' ) ) ),
-			'xnetvn/update-user'             => xnetvn_agent_hub_wp_catalog_role_tool( 'users', 'admin', 'list_users', $admin, 'user:user_target', 'users.update_user', array(), array( 'network_denied' => array( 'admin' => 'forbidden' ) ) ),
-			'xnetvn/set-user-role'           => xnetvn_agent_hub_wp_catalog_role_tool(
-				'users',
-				'admin',
-				'list_users',
-				$admin,
-				array(
-					'admin'       => 'user:user_role',
-					'super-admin' => 'user:user_role_super_admin',
-				),
-				'users.set_role'
-			),
-			'xnetvn/set-user-status'         => xnetvn_agent_hub_wp_catalog_role_tool(
-				'users',
-				'admin',
-				'list_users',
-				$admin,
-				array(
-					'admin'       => 'user:user_ban',
-					'super-admin' => 'user:user_ban_super_admin',
-				),
-				'users.set_status'
-			),
-			'xnetvn/send-password-reset'     => xnetvn_agent_hub_wp_catalog_role_tool( 'users', 'admin', 'list_users', $admin, 'user:user_reset', 'users.reset', array(), array( 'network_denied' => array( 'admin' => 'forbidden' ) ) ),
-			'xnetvn/terminate-user-sessions' => xnetvn_agent_hub_wp_catalog_role_tool( 'users', 'admin', 'list_users', $admin, 'user:user_sessions', 'users.sessions', array(), array( 'network_denied' => array( 'admin' => 'forbidden' ) ) ),
 		),
 	);
 }
@@ -1331,7 +1278,6 @@ function xnetvn_agent_hub_wp_catalog_role_visible( array $data, string $tool, st
 		'read'        => 0,
 		'write'       => 1,
 		'destructive' => 2,
-		'admin'       => 3,
 	);
 	if ( $tier_order[ $declaration['tier'] ] > $tier_order[ $scope['tier'] ] ) {
 		return false;
@@ -1716,23 +1662,6 @@ function xnetvn_agent_hub_wp_catalog_role_cases( array $data ): array {
 				'variant_action' => 'ceiling-write',
 			),
 			array(
-				'id'             => 'CAT-scope-admin-off-users-create-user-admin-denied',
-				'tool'           => 'xnetvn-create-user',
-				'name'           => 'xnetvn/create-user',
-				'pack'           => 'users',
-				// Protected Administrator substitution; the admin-off variant
-				// still denies the eligible editorial principal.
-				'actor'          => 'editor',
-				'key'            => 'editor',
-				'expected'       => 'denied',
-				'reason'         => 'unavailable',
-				'layer'          => 'policy',
-				'target'         => 'none',
-				'payload'        => 'users.create_user',
-				'variant'        => 'denied',
-				'variant_action' => 'admin-off',
-			),
-			array(
 				'id'       => 'CAT-wrapper-system-execute-ability-editor-denied',
 				'tool'     => 'xnetvn-execute-ability',
 				'name'     => 'xnetvn/execute-ability',
@@ -2049,7 +1978,7 @@ function xnetvn_agent_hub_wp_catalog_role_payload( array $case, array $ctx ): ar
 				),
 			);
 		case 'system.info_hidden':
-			return array( 'name' => 'xnetvn/create-user' );
+			return array( 'name' => 'xnetvn/set-user-status' );
 		case 'catalog.tools_list':
 		case 'catalog.tools_list_other':
 			return array();
@@ -2279,45 +2208,8 @@ function xnetvn_agent_hub_wp_catalog_role_payload( array $case, array $ctx ): ar
 				'status' => 'spam',
 				'limit'  => 1,
 			);
-		case 'users.list_users':
-			return array( 'per_page' => 5 );
-		case 'users.get_user':
-		case 'users.get_caps':
-			return array( 'id' => $user );
-		case 'users.list_roles':
-			return array();
 		case 'users.my_profile':
 			return array();
-		case 'users.update_profile':
-			return array( 'name' => $canary . ' profile' );
-		case 'users.create_user':
-			$suffix = 'super-admin' === $actor ? 'sa' : 'createdadmin';
-			return array(
-				'username' => 'catalogrole' . str_replace( '-', '', strtolower( $campaign ) ) . $suffix,
-				'email'    => 'catalogrole' . $suffix . '-' . substr( hash( 'sha256', $campaign ), 0, 8 ) . '@example.test',
-				'role'     => 'subscriber',
-				'notify'   => 'none',
-			);
-		case 'users.update_user':
-			return array(
-				'id'          => $user,
-				'name'        => $canary . ' User',
-				'description' => $canary . ' description',
-			);
-		case 'users.set_role':
-			return array(
-				'id'   => $user,
-				'role' => 'author',
-			);
-		case 'users.set_status':
-			return array(
-				'id'          => $user,
-				'status'      => 'banned',
-				'reason_code' => 'policy',
-			);
-		case 'users.reset':
-		case 'users.sessions':
-			return array( 'id' => $user );
 		case 'invalid.unregistered_meta':
 			return array(
 				'title'   => $canary . ' invalid meta',

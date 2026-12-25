@@ -15,7 +15,6 @@
 ## 2. Các Biện Pháp Đáp Ứng Yêu Cầu PCI DSS v4.0
 
 ### Yêu Cầu 2: Áp Dụng Cấu Hình An Toàn Mặc Định (Secure Configurations)
-- Mặc định, plugin vô hiệu hóa hoàn toàn cấp độ rủi ro `admin`.
 - Mặc định từ chối các kết nối HTTP không mã hóa và từ chối các Origin không được liệt kê trong danh sách tin cậy.
 
 ### Yêu Cầu 3: Bảo Vệ Dữ Liệu Được Lưu Trữ (Protect Stored Account Data)

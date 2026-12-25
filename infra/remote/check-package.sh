@@ -57,15 +57,97 @@ if [[ "$plugin_check_version" != '2.2.0' ]]; then
   printf 'Unexpected Plugin Check version %s (expected 2.2.0); record the new version and rerun.\n' "$plugin_check_version" >&2
   exit 2
 fi
-# Overlay extraction retains files removed from a newer archive and tests stale code.
-# Remove only this disposable package fixture's previous plugin directory.
 package_plugin="$site_path/wp-content/plugins/xnetvn-agent-hub-wp"
 [[ ! -L "$package_plugin" ]] || { printf 'Unexpected package fixture symlink.\n' >&2; exit 2; }
+package_log="$site_path/debug.log"
+[[ ! -L "$package_log" ]] || { printf 'Unexpected package log symlink.\n' >&2; exit 2; }
+planted=0
+cleanup_package_fixture() {
+  if [[ "$planted" == '1' ]]; then
+    "${cli[@]}" option delete xnetvn_agent_hub_wp_planted_leftover >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup_package_fixture EXIT
+
+# Clean the previous install, its exact tables, its options and its log before
+# the first activation. An old stored settings row closes the next version,
+# and a stored "keep my data" choice would make uninstall keep the tables.
 if [[ -d "$package_plugin" ]]; then
   rm -r -- "$package_plugin"
 fi
-unzip -oq "$archive" -d "$site_path/wp-content/plugins"
-"${cli[@]}" plugin activate mcp-adapter xnetvn-agent-hub-wp plugin-check
-"${cli[@]}" eval 'if (!wp_get_ability("xnetvn/get-session-info")) { WP_CLI::error("Packaged system ability unavailable."); } WP_CLI::success("Packaged system ability registered.");'
+"${cli[@]}" eval '
+global $wpdb;
+foreach ( array( "xnetvn_agent_hub_wp_keys", "xnetvn_agent_hub_wp_audit" ) as $suffix ) {
+	$table = $wpdb->prefix . $suffix;
+	if ( false === $wpdb->query( $wpdb->prepare( "DROP TABLE IF EXISTS %i", $table ) ) ) {
+		WP_CLI::error( "Package fixture table cleanup failed." );
+	}
+}
+$like = $wpdb->esc_like( "xnetvn_agent_hub_wp_" ) . "%";
+foreach ( (array) $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM %i WHERE option_name LIKE %s", $wpdb->options, $like ) ) as $option ) {
+	delete_option( $option );
+}
+'
+rm -f -- "$package_log"
+
+install_package() {
+  [[ ! -e "$package_plugin" && ! -L "$package_plugin" ]] || { printf 'Package plugin directory exists before extraction.\n' >&2; exit 2; }
+  unzip -oq "$archive" -d "$site_path/wp-content/plugins"
+  [[ -d "$package_plugin" && ! -L "$package_plugin" ]] || { printf 'Packaged plugin directory unavailable.\n' >&2; exit 2; }
+  "${cli[@]}" plugin activate xnetvn-agent-hub-wp
+  "${cli[@]}" eval 'if (!wp_get_ability("xnetvn/get-session-info")) { WP_CLI::error("Packaged system ability unavailable."); } WP_CLI::success("Packaged system ability registered.");'
+}
+
+uninstall_package() {
+  # Only the unpacked copy inside this disposable package site is uninstalled.
+  "${cli[@]}" plugin uninstall xnetvn-agent-hub-wp --deactivate
+  [[ ! -e "$package_plugin" && ! -L "$package_plugin" ]] || { printf 'Package plugin directory remained after uninstall.\n' >&2; exit 1; }
+}
+
+check_leftovers() {
+  local tables options
+  tables="$("${cli[@]}" eval '
+global $wpdb;
+$names = array( $wpdb->prefix . "xnetvn_agent_hub_wp_keys", $wpdb->prefix . "xnetvn_agent_hub_wp_audit" );
+$placeholders = implode( ", ", array_fill( 0, count( $names ), "%s" ) );
+$found = $wpdb->get_col( $wpdb->prepare( "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ($placeholders)", $names ) );
+echo implode( ", ", (array) $found );
+')"
+  options="$("${cli[@]}" eval '
+global $wpdb;
+$like = $wpdb->esc_like( "xnetvn_agent_hub_wp_" ) . "%";
+echo implode( ", ", (array) $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM %i WHERE option_name LIKE %s", $wpdb->options, $like ) ) );
+')"
+  if [[ -n "$tables" ]]; then
+    printf 'Plugin table remains in the package site: %s\n' "$tables" >&2
+    exit 1
+  fi
+  if [[ -n "$options" ]]; then
+    printf 'Plugin option remains in the package site: %s\n' "$options" >&2
+    exit 1
+  fi
+  if [[ -f "$package_log" ]] && grep -qi 'xnetvn' "$package_log"; then
+    printf 'Plugin log line remains in %s.\n' "$package_log" >&2
+    exit 1
+  fi
+}
+
+"${cli[@]}" plugin activate mcp-adapter plugin-check
+install_package
 "${cli[@]}" plugin check xnetvn-agent-hub-wp --require="$site_path/wp-content/plugins/plugin-check/cli.php" --format=json
+# Uninstall and reinstall the unpacked archive twice. Each uninstall is checked
+# for leftover tables, options and plugin log lines; the final check follows a
+# last uninstall, where the planted leftover option must be reported.
+for round in 1 2; do
+  uninstall_package
+  check_leftovers
+  install_package
+done
+uninstall_package
+if [[ "${XNETVN_PACKAGE_PLANT_LEFTOVER:-0}" == '1' ]]; then
+  "${cli[@]}" option add xnetvn_agent_hub_wp_planted_leftover 1 >/dev/null
+  planted=1
+fi
+check_leftovers
+printf 'Package uninstall left no plugin table, option or log line.\n'
 sha256sum "$archive"

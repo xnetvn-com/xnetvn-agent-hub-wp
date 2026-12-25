@@ -37,6 +37,14 @@ action against a real account, and the audit log names it.
 4. The user abilities described in ADR-0018 keep the behavior recorded there for
    as long as they ship. Whether they ship is a separate decision.
 
+## Amendment — 2026-12-25: remove user administration tools and the Admin tier
+
+WordPress.org rejected the plugin because an outside service could administer the site. The owner decided on 2026-12-24 to remove the eleven user administration tools (`create-user`, `update-user`, `set-user-role`, `set-user-status`, `send-password-reset`, `terminate-user-sessions`, `update-my-profile`, `list-users`, `get-user`, `list-roles`, `get-user-capabilities`) and the `admin` risk tier. Point 4 of the decision above is superseded: only `get-my-profile` remains in the users pack, and no MCP tool changes an account, a role, a plugin, a theme or a site setting.
+
+`RiskTier::Admin`, `allow_admin_tier`, `exposed_third_party_abilities` and the `third_party` flag are gone, and an invalid tier filter result fails closed to `destructive`. The removed names are permanently forbidden in `HardDeny`, a stored key row whose tier is `admin` authenticates as `unavailable` (HTTP 503) without an authentication context, and `INV-009` rejects any new `src/` call or route that changes a user, a role, a plugin or a theme.
+
+No cleanup code is added for old ban snapshots or the reset timestamp: their only writers are removed, so a new installation never creates them. An older development site keeps them until someone removes them by hand.
+
 ## Data
 
 The schema version goes from 3 to 4, because a lower number would make an

@@ -11,7 +11,7 @@
 | **Abilities API** | WordPress Abilities API | Giao diện API mới của hệ sinh thái WordPress nhằm định nghĩa các khả năng tương tác của website theo dạng các hành động có cấu trúc dữ liệu đầu vào/đầu ra rõ ràng. |
 | **MCP Adapter** | `mcp-adapter` | Plugin adapter chính thức của WordPress, đóng vai trò cầu nối chuyển dịch giao thức mạng MCP sang hệ thống Abilities nội bộ của WordPress. |
 | **Khóa API (API Key)** | User-Owned API Key | Chuỗi chứng thực định danh kép gồm ID công khai và bí mật (`xnv_<key_id>_<secret>`), thuộc sở hữu của một người dùng cụ thể và bị ràng buộc bởi quyền của người dùng đó. |
-| **Cấp Độ Rủi Ro** | Risk Tier | Phân loại mức độ ảnh hưởng của hành động: `read` (chỉ đọc), `write` (tạo/sửa), `destructive` (xóa/hủy), `admin` (quản trị hệ thống). |
+| **Cấp Độ Rủi Ro** | Risk Tier | Phân loại mức độ ảnh hưởng của hành động: `read` (chỉ đọc), `write` (tạo/sửa), `destructive` (xóa/hủy). |
 | **Bộ Công Cụ** | Toolset | Nhóm các Abilities liên quan theo miền nghiệp vụ: `system` (hệ thống), `content` (nội dung bài viết), `taxonomy` (phân loại), `blocks` (khối Gutenberg), `media` (đa phương tiện), `comments` (bình luận), `users` (người dùng và vai trò), `appearance` (giao diện), `settings` (cài đặt), `plugins` (quản lý plugin), `maintenance` (bảo trì site). |
 | **Phân Quyền Giao Thoa** | Capability Intersection | Cơ chế tính toán quyền thực tế của Agent bằng cách lấy giao điểm toán học giữa quyền gốc của tài khoản người dùng, phạm vi khóa API và giới hạn trần của website. |
 | **Pepper** | Cryptographic Pepper | Chuỗi bí mật ngẫu nhiên 32-byte lưu trữ riêng biệt tại server, dùng kết hợp với Secret của khóa API trong hàm băm `HMAC-SHA256` để phòng chống tấn công bảng Rainbow khi cơ sở dữ liệu bị lộ. |

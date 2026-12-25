@@ -67,7 +67,7 @@ final class SystemPack implements AbilityPack {
 				'name'       => $string,
 				'tier_max'   => array(
 					'type' => 'string',
-					'enum' => array( 'read', 'write', 'destructive', 'admin' ),
+					'enum' => array( 'read', 'write', 'destructive' ),
 				),
 				'toolsets'   => array(
 					'type'  => 'array',

@@ -33,8 +33,6 @@ Diagnose from evidence, then act — never guess a cause and never retry a mutat
 | `file_type_not_allowed` | The MIME type, extension or image dimensions are outside the accepted set. | Convert the file to an accepted type and confirm again. | Rename the extension or forge the MIME type. |
 | `duplicate_comment` | An identical comment already exists. | Read the existing comment and report it; treat the intent as already applied. | Create a near-duplicate to force a new row. |
 | `duplicate_term` | The term name or slug already exists in the taxonomy. | Read the existing term and use its ID. | Force a new term with a fake slug. |
-| `duplicate_user` | The login, email or slug is already taken. | Read the existing user and report the collision. | Change the email to bypass the check. |
-| `protected_account` | The account is protected from changes through this interface. | Report the account and the requested action. | Retry with another account or a different tool. |
 
 ## 2. Diagnosis order
 

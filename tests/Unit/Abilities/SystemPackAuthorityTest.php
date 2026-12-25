@@ -91,12 +91,7 @@ final class SystemPackAuthorityTest extends TestCase {
 
 	/** Registered but ungranted targets answer like an unknown name; a granted target still runs. */
 	public function test_execute_ability_keeps_the_target_policy(): void {
-		$settings = new MemorySettings(
-			array(
-				'tier_ceiling'     => 'admin',
-				'allow_admin_tier' => true,
-			)
-		);
+		$settings = new MemorySettings( array( 'tier_ceiling' => 'destructive' ) );
 		$request  = new RequestScope();
 		$registry = new Registry( new Policy( $settings ), $request, new OutputPipeline( $settings ) );
 		$registry->add_pack( new SystemPack( new DefinitionFactory(), $registry, $request, new SchemaBuilder() ) );
@@ -130,7 +125,7 @@ final class SystemPackAuthorityTest extends TestCase {
 
 		$unknown = $execute( 'xnetvn/does-not-exist' );
 		self::assertInstanceOf( \WP_Error::class, $unknown );
-		foreach ( array( 'xnetvn/update-my-profile', 'xnetvn/create-user', 'xnetvn/set-user-status' ) as $target ) {
+		foreach ( array( 'xnetvn/get-my-profile' ) as $target ) {
 			self::assertArrayHasKey( $target, $abilities, 'The target is registered, so only the policy can refuse it.' );
 			self::assertEquals( $unknown, $execute( $target ), $target );
 		}

@@ -54,7 +54,37 @@ final class TierResolverTest extends TestCase {
 		$descriptor = new AbilityDescriptor( 'xnetvn/delete-post', RiskTier::Destructive, 'content', 'delete_posts' );
 		$resolver   = new TierResolver( static fn(): ?AbilityDescriptor => $descriptor, static fn(): RiskTier => RiskTier::Read );
 		self::assertSame( RiskTier::Destructive, $resolver->tier_for( 'xnetvn/delete-post' ) );
-		$raised = new TierResolver( static fn(): ?AbilityDescriptor => $descriptor, static fn(): RiskTier => RiskTier::Admin );
-		self::assertSame( RiskTier::Admin, $raised->tier_for( 'xnetvn/delete-post' ) );
+		$raised = new TierResolver( static fn(): ?AbilityDescriptor => $descriptor, static fn(): RiskTier => RiskTier::Destructive );
+		self::assertSame( RiskTier::Destructive, $raised->tier_for( 'xnetvn/delete-post' ) );
+		$descriptor_read = new AbilityDescriptor( 'xnetvn/get-post', RiskTier::Read, 'content', 'read' );
+		$higher          = new TierResolver( static fn(): ?AbilityDescriptor => $descriptor_read, static fn(): RiskTier => RiskTier::Destructive );
+		self::assertSame( RiskTier::Destructive, $higher->tier_for( 'xnetvn/get-post' ) );
+	}
+
+	/**
+	 * Every invalid filter result fails closed to destructive.
+	 *
+	 * @return array<string,array{mixed}>
+	 */
+	public function invalid_filter_results(): array {
+		return array(
+			'unknown string' => array( 'unexpected' ),
+			'admin'          => array( 'admin' ),
+			'null'           => array( null ),
+			'number'         => array( 3 ),
+			'WP_Error'       => array( new \WP_Error( 'filter_failed', 'Fixture failure.' ) ),
+		);
+	}
+
+	/**
+	 * An invalid filter result raises a read descriptor to destructive.
+	 *
+	 * @dataProvider invalid_filter_results
+	 * @param mixed $answer Filter result.
+	 */
+	public function test_invalid_filter_result_is_destructive( mixed $answer ): void {
+		$descriptor = new AbilityDescriptor( 'xnetvn/get-post', RiskTier::Read, 'content', 'read' );
+		$resolver   = new TierResolver( static fn(): ?AbilityDescriptor => $descriptor, static fn(): mixed => $answer );
+		self::assertSame( RiskTier::Destructive, $resolver->tier_for( 'xnetvn/get-post' ) );
 	}
 }

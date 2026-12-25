@@ -136,7 +136,7 @@ Mỗi hành vi UI trong [Tiêu Chuẩn UI/UX](standards/ui-ux-standards.md) ánh
 | UI-COM | `tests/E2E/ui-common.spec.js` | Điều hướng thống nhất, một heading, loading/error/retry, hướng dẫn phiên, reflow/`320px`, RTL, style có phạm vi, an toàn artifact. |
 | UI-OV | `tests/E2E/ui-overview.spec.js` | Bắt đầu, sao chép endpoint, field `Unavailable`, retry lỗi, chẩn đoán header (chỉ có/không), reflow/focus/contrast. |
 | UI-TL | `tests/E2E/ui-tools.spec.js` | Tìm catalog theo tên, lọc toolset/tier kết hợp AND, trạng thái rỗng, liệt kê metadata (không có hành động chạy). |
-| UI-KY | `tests/E2E/ui-keys.spec.js` | Lọc theo phạm vi, từ chối chéo chủ, chặn mutation trùng, xử lý kết quả chưa xác định, focus/xóa dialog bí mật, mật khẩu cho tier destructive/admin. |
+| UI-KY | `tests/E2E/ui-keys.spec.js` | Lọc theo phạm vi, từ chối chéo chủ, chặn mutation trùng, xử lý kết quả chưa xác định, focus/xóa dialog bí mật, mật khẩu cho tier destructive. |
 | UI-AC | `tests/E2E/ui-activity.spec.js` | Phạm vi owner/field, đổi giờ địa phương sang UTC, chặn khoảng ngược, phân trang, render text-only, từ chối quản trị. |
 | UI-ST | `tests/E2E/ui-settings.spec.js` | Field nhóm kèm biên, mode ghi đè role, chặn input sai, rejected-save vẫn đọc được, reflow/focus, từ chối quản trị. |
 | UI-HP | `tests/E2E/ui-help.spec.js` | Bốn bước hướng dẫn, sao chép endpoint, fallback khi clipboard bị từ chối, gỡ sự cố bằng bàn phím, reflow/focus/contrast. |
@@ -150,7 +150,7 @@ Hai file hỗ trợ `tests/E2E/admin.spec.js` (smoke admin và axe) và `tests/E
 - **Công cụ:** harness MCP bằng PHP do dự án sở hữu (`tests/E2E/RoleSeoHarness.php`, `tests/E2E/McpClient.php`) qua HTTPS thật với adapter đã cài. WP-CLI chỉ seed fixture, đo hậu điều kiện và dọn dẹp; nó không bao giờ thay một lệnh MCP end-to-end.
 - **Mục đích:** gom ca của mọi nhóm vai trò và SEO của một chiến dịch (fixture, permissions, content, media, lifecycle, stability, network) vào một report an toàn rồi đối chiếu với manifest kỳ vọng của chiến dịch đó.
 - **Chỉ MCP:** chiến dịch không điều khiển trình duyệt. Admin UI, theme frontend, indexing của Google và phát hành không bao giờ được đánh dấu hoàn thành nhờ nó, và một lượt chỉ pass integration không bao giờ được đọc là MCP end-to-end.
-- **Ngữ nghĩa vai trò:** các actor `administrator`, `editor`, `author`, `contributor`, `subscriber` và `banned` mang scope khoá read, write, destructive và admin. Scope chỉ thu hẹp quyền của user hiện tại, không bao giờ cấp quyền mới. Một lượt từ chối chỉ tính là pass khi lớp từ chối khớp kỳ vọng và không có ghi ngoài ý muốn; lỗi schema hoặc lỗi wire không bao giờ được đọc là từ chối phân quyền.
+- **Ngữ nghĩa vai trò:** các actor `administrator`, `editor`, `author`, `contributor` và `subscriber` mang scope khoá read, write và destructive. Scope chỉ thu hẹp quyền của user hiện tại, không bao giờ cấp quyền mới. Một lượt từ chối chỉ tính là pass khi lớp từ chối khớp kỳ vọng và không có ghi ngoài ý muốn; lỗi schema hoặc lỗi wire không bao giờ được đọc là từ chối phân quyền.
 - **Target:** `wp69` (WordPress 6.9), `wp71` (WordPress 7.2 theo manifest phiên bản core; nhãn `7.1.2` là tên fixture tương thích của thư viện kiểm thử) và multisite `network-main` cùng `network-child` (WordPress 7.1.2).
 - **URL network:** phase network dùng domain canonical của `rtl.py plan` và `rtl.py handoff` mới nhất (ví dụ `https://xnetvn-agent-hub-wp-wpnetwork.vm-2-215.local`). Alias `.sslip.io` không phải target: WordPress multisite chuyển hướng nó về home của mạng và làm mất path của blog, nên site con `/ui-second/` sẽ không tới được. Mọi lệnh network chạy bằng domain canonical.
 - **Khôi phục có số đo:** mọi report của nhóm mang bộ đếm của site thuộc sở hữu trước và sau lượt chạy, kèm băm settings và cron, để verifier phân biệt rò owned với lệch `cron_digest`. Report gộp của nhóm `network` mang bộ đếm của **cả hai blog** và **cả hai phần**; một khối counts rỗng sẽ để lại việc khôi phục owned của nhóm đó không có số đo.
@@ -256,14 +256,14 @@ Ma trận vai trò của catalog chạy theo phase, vì một lệnh `rtl.py exe
 
 ```bash
 CATALOG_CAMPAIGN="cat-$(date -u +%Y%m%dT%H%M%SZ)"
-for phase in main auth-subscriber-1 auth-subscriber-2 auth-banned-1 auth-banned-2 auth-anonymous-1 auth-anonymous-2 finish; do
+for phase in main auth-subscriber-1 auth-subscriber-2 auth-anonymous-1 auth-anonymous-2 finish; do
   RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" exec toolbox -- env XNETVN_CATALOG_PHASE="$phase" bash /work/infra/remote/run-catalog-role.sh wp69 "$CATALOG_CAMPAIGN" || break
 done
 ```
 
 Dừng ở phase đầu tiên bị lỗi. `main` tạo fixture mà các phase sau cần. Mỗi phase trước `finish` chỉ báo exit code ma trận của riêng nó; `finish` gộp các phase, dọn dẹp và đưa ra kết luận trong report và exit code. Khi không có biến này, runner làm tất cả trong một lượt (`all`).
 
-Benchmark (`infra/remote/run-benchmark.sh`) liệt kê 14 tool thật của khóa read mà nó dùng: năm tool system và chín tool content. Không bao giờ so số liệu của nó với các mốc 60 tool trước đây, chẳng hạn `docs/en/reports/M1-60-tools.json`.
+Benchmark (`infra/remote/run-benchmark.sh`) liệt kê 13 tool thật của khóa read mà nó dùng: năm tool system và tám tool content. Không bao giờ so số liệu của nó với các mốc 60 tool trước đây, chẳng hạn `docs/en/reports/M1-60-tools.json`.
 
 #### 4.4.1 Đo tương phản và chuyển động bằng máy (`UI-MANUAL`)
 

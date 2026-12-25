@@ -41,17 +41,17 @@ function xnetvn_agent_hub_wp_role_seo_declare_cases(): array {
 		array(
 			'id'           => 'FX-02',
 			'owner'        => 'matrix',
-			'roles'        => array( 'administrator', 'editor', 'author', 'author_b', 'contributor', 'subscriber', 'banned' ),
+			'roles'        => array( 'administrator', 'editor', 'author', 'author_b', 'contributor', 'subscriber' ),
 			'scope_modes'  => array( 'seeded' ),
-			'variants'     => array( 'shape', 'banned-no-capability', 'mail-sink' ),
+			'variants'     => array( 'shape', 'subscriber-no-use', 'mail-sink' ),
 			'targets'      => array( 'wp69', 'wp71' ),
 			'expects_exit' => 0,
 		),
 		array(
 			'id'           => 'FX-03',
 			'owner'        => 'matrix',
-			'roles'        => array( 'administrator', 'editor', 'author', 'author_b', 'contributor', 'subscriber', 'banned' ),
-			'scope_modes'  => array( 'read', 'write', 'destructive', 'admin' ),
+			'roles'        => array( 'administrator', 'editor', 'author', 'author_b', 'contributor', 'subscriber' ),
+			'scope_modes'  => array( 'read', 'write', 'destructive' ),
 			'variants'     => array( 'identity', 'token-not-disclosed' ),
 			'targets'      => array( 'wp69', 'wp71' ),
 			'expects_exit' => 0,
@@ -125,7 +125,7 @@ function xnetvn_agent_hub_wp_role_seo_actor_plan(): array {
 	return array(
 		'admin'       => array(
 			'role' => 'administrator',
-			'tier' => 'admin',
+			'tier' => 'destructive',
 		),
 		'editor'      => array(
 			'role' => 'editor',
@@ -145,10 +145,6 @@ function xnetvn_agent_hub_wp_role_seo_actor_plan(): array {
 		),
 		'subscriber'  => array(
 			'role' => 'subscriber',
-			'tier' => 'read',
-		),
-		'banned'      => array(
-			'role' => 'banned',
 			'tier' => 'read',
 		),
 	);
@@ -285,7 +281,7 @@ $xnetvn_agent_hub_wp_time = static function ( array &$timings, string $case_id, 
 	return $ok;
 };
 
-// FX-02: owned shape, distinct authors and a capability-less banned actor.
+// FX-02: owned shape, distinct authors and a subscriber without delegated use.
 $xnetvn_agent_hub_wp_ok = $xnetvn_agent_hub_wp_time(
 	$xnetvn_agent_hub_wp_timings,
 	'FX-02',
@@ -309,7 +305,7 @@ $xnetvn_agent_hub_wp_ok = $xnetvn_agent_hub_wp_time(
 				return false;
 			}
 		}
-		$denied = $xnetvn_agent_hub_wp_harness->call( 'banned', 'get-session-info', array() );
+		$denied = $xnetvn_agent_hub_wp_harness->call( 'subscriber', 'get-session-info', array() );
 		return 403 === ( $denied['status'] ?? 0 );
 	}
 );
@@ -317,7 +313,7 @@ xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'FX-02', $xne
 $xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 
 // FX-03: per-actor session identity; admin expects the protected-account
-// denial, while subscribers and banned stay at HTTP 403.
+// denial, while the subscriber stays at HTTP 403.
 foreach ( $xnetvn_agent_hub_wp_plan as $xnetvn_agent_hub_wp_alias => $xnetvn_agent_hub_wp_expect ) {
 	$xnetvn_agent_hub_wp_case = 'FX-03-' . str_replace( '_', '-', $xnetvn_agent_hub_wp_alias );
 	$xnetvn_agent_hub_wp_ok   = $xnetvn_agent_hub_wp_time(
@@ -328,7 +324,7 @@ foreach ( $xnetvn_agent_hub_wp_plan as $xnetvn_agent_hub_wp_alias => $xnetvn_age
 			if ( 'admin' === $xnetvn_agent_hub_wp_alias ) {
 				return $xnetvn_agent_hub_wp_protected_denied( $response );
 			}
-			if ( in_array( $xnetvn_agent_hub_wp_alias, array( 'subscriber', 'banned' ), true ) ) {
+			if ( 'subscriber' === $xnetvn_agent_hub_wp_alias ) {
 				return 403 === ( $response['status'] ?? 0 );
 			}
 			if ( 200 !== ( $response['status'] ?? 0 ) ) {
@@ -377,7 +373,7 @@ $xnetvn_agent_hub_wp_ok       = $xnetvn_agent_hub_wp_time(
 	'FX-07',
 	static function () use ( $xnetvn_agent_hub_wp_harness, $xnetvn_agent_hub_wp_canaries ): bool {
 		try {
-			$denied = $xnetvn_agent_hub_wp_harness->call( 'author', 'get-user', array( 'id' => 101 ) );
+			$denied = $xnetvn_agent_hub_wp_harness->call( 'author', 'delete-post', array( 'id' => 101 ) );
 			$xnetvn_agent_hub_wp_harness->assertSuccess( 'FX-07-probe', $denied );
 		} catch ( \Throwable $error ) {
 			$message = $error->getMessage();

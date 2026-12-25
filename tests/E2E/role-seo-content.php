@@ -53,7 +53,7 @@ function xnetvn_agent_hub_wp_role_seo_content_declare_cases(): array {
 		array(
 			'id'           => 'SEO-03',
 			'owner'        => 'matrix',
-			'roles'        => array( 'administrator', 'editor', 'author', 'contributor', 'subscriber', 'banned' ),
+			'roles'        => array( 'administrator', 'editor', 'author', 'contributor', 'subscriber' ),
 			'scope_modes'  => array( 'write' ),
 			'variants'     => array( 'publish', 'pending', 'forbidden', 'no-use' ),
 			'targets'      => array( 'wp69', 'wp71' ),
@@ -834,8 +834,7 @@ $xnetvn_agent_hub_wp_ok = $xnetvn_agent_hub_wp_time(
 	'SEO-03-no-use',
 	static function () use ( $xnetvn_agent_hub_wp_harness ): bool {
 		$subscriber = $xnetvn_agent_hub_wp_harness->call( 'subscriber', 'get-session-info', array() );
-		$banned     = $xnetvn_agent_hub_wp_harness->call( 'banned', 'get-session-info', array() );
-		return 403 === ( $subscriber['status'] ?? 0 ) && 403 === ( $banned['status'] ?? 0 );
+		return 403 === ( $subscriber['status'] ?? 0 );
 	}
 );
 xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'SEO-03-no-use', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );

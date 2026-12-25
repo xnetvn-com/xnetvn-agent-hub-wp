@@ -182,7 +182,7 @@ foreach ( xnetvn_agent_hub_wp_reset_blogs() as $xnetvn_agent_hub_wp_reset_blog )
 		xnetvn_agent_hub_wp_reset_stop( 1, 'the final check could not read the options' );
 	}
 }
-// Uninstall keeps ban snapshots and password reset times; the reset reports them as left data instead of deleting account records.
+// The plugin writes no account meta any more; the reset reports a leftover plugin meta row as left data instead of deleting accounts.
 $xnetvn_agent_hub_wp_reset_left += (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE meta_key LIKE %s', $wpdb->usermeta, '%' . $wpdb->esc_like( 'xnetvn_agent_hub_wp_' ) . '%' ) );
 if ( '' !== $wpdb->last_error || 0 !== $xnetvn_agent_hub_wp_reset_left ) {
 	xnetvn_agent_hub_wp_reset_stop( 1, 'plugin data is left' );

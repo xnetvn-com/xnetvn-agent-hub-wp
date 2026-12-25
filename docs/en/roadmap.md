@@ -9,7 +9,7 @@ The implementation is incremental. A milestone is complete only after its accept
 | M2 | Content, taxonomy and blocks | Strict pack contracts; real REST object authorization |
 | M3 | Media and comments | SSRF/DNS/MIME/base64 limits and moderation permission tests |
 | M4 | Appearance and settings | Allowlists, sensitive admin settings, documented editor-helper exclusions |
-| M5 | Users (12 tools implemented, ADR-0018), plugins and maintenance | Role ceiling (RoleGuard/UserTargetGuard), banned-role lifecycle, core upgrader restrictions, independent security review |
+| M5 | Users (1 profile-read tool implemented, ADR-0018 and ADR-0021), plugins and maintenance | Independent security review and core upgrader restrictions; no user, role, plugin, theme or settings writer is exposed |
 | M6 | Resources/prompts, CLI, network, confirmation, translation, accessibility | Transport parity, per-site isolation and browser accessibility evidence |
 | M7 | OAuth and optional integrations; release preparation | OAuth trust-boundary tests and integration-specific contracts |
 

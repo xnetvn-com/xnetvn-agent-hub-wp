@@ -13,30 +13,19 @@ use PHPUnit\Framework\TestCase;
 use XNetVN\AgentHubWP\Abilities\DefinitionFactory;
 use XNetVN\AgentHubWP\Abilities\Packs\Users\UsersPack;
 
-/** Twelve strict user tools with reviewed tiers and visibility. */
+/** One strict user tool with reviewed tier and visibility. */
 final class UsersPackContractTest extends TestCase {
-	/** Twelve tools with exact tiers and visibility. */
-	public function test_twelve_tools_with_contract(): void {
-		$pack = new UsersPack( new DefinitionFactory(), null );
+	/** One tool with exact tier and visibility. */
+	public function test_one_tool_with_contract(): void {
+		$pack = new UsersPack( new DefinitionFactory() );
 		$defs = iterator_to_array( $pack->definitions() );
-		self::assertCount( 12, $defs );
+		self::assertCount( 1, $defs );
 		$by_name = array();
 		foreach ( $defs as $def ) {
 			$by_name[ $def->descriptor()->name ] = $def;
 		}
 		$expected = array(
-			'xnetvn/list-users'              => array( 'read', 'list_users' ),
-			'xnetvn/get-user'                => array( 'read', 'list_users' ),
-			'xnetvn/list-roles'              => array( 'read', 'list_users' ),
-			'xnetvn/get-user-capabilities'   => array( 'read', 'list_users' ),
-			'xnetvn/get-my-profile'          => array( 'read', 'read' ),
-			'xnetvn/update-my-profile'       => array( 'write', 'read' ),
-			'xnetvn/create-user'             => array( 'admin', 'list_users' ),
-			'xnetvn/update-user'             => array( 'admin', 'list_users' ),
-			'xnetvn/set-user-role'           => array( 'admin', 'list_users' ),
-			'xnetvn/set-user-status'         => array( 'admin', 'list_users' ),
-			'xnetvn/send-password-reset'     => array( 'admin', 'list_users' ),
-			'xnetvn/terminate-user-sessions' => array( 'admin', 'list_users' ),
+			'xnetvn/get-my-profile' => array( 'read', 'read' ),
 		);
 		foreach ( $expected as $name => $pair ) {
 			self::assertArrayHasKey( $name, $by_name, $name );

@@ -15,7 +15,7 @@ The authors and **xNetVN Inc.** shall not be liable for any direct, indirect, in
 ## 2. Operator and Administrator Responsibilities
 
 1. **API Key Management:** Users and administrators are fully responsible for protecting the API key secret string (`secret`). All actions performed with a valid API key are considered officially authorized actions of the key owner.
-2. **Careful Risk Tier Configuration:** Administrators must carefully consider granting `destructive` or `admin` permissions to AI agents and should apply a regular monitoring process.
+2. **Careful Risk Tier Configuration:** Administrators must carefully consider granting `destructive` permissions to AI agents and should apply a regular monitoring process.
 3. **Compliance with Local Law:** Users undertake not to use the plugin for unlawful purposes, malware distribution, denial-of-service attacks, or unauthorized information collection.
 
 ---

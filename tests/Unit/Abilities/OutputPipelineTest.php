@@ -188,8 +188,7 @@ final class OutputPipelineTest extends TestCase {
 			new MemorySettings(
 				array(
 					'enabled'          => true,
-					'tier_ceiling'     => 'admin',
-					'allow_admin_tier' => true,
+					'tier_ceiling'     => 'destructive',
 					'output_max_bytes' => $limit,
 				)
 			)

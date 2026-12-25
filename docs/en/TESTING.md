@@ -136,7 +136,7 @@ Each UI behavior in [UI/UX Standards](standards/ui-ux-standards.md) maps to one 
 | UI-COM | `tests/E2E/ui-common.spec.js` | Unified navigation, one heading, loading/error/retry, session guidance, reflow/`320px`, RTL, scoped styles, artifact safety. |
 | UI-OV | `tests/E2E/ui-overview.spec.js` | Getting started, endpoint copy, `Unavailable` fields, error retry, header diagnostic (presence only), reflow/focus/contrast. |
 | UI-TL | `tests/E2E/ui-tools.spec.js` | Catalog search by name, toolset/tier filters with AND, empty state, metadata-only listing (no run action). |
-| UI-KY | `tests/E2E/ui-keys.spec.js` | Scoped filters, cross-owner denial, single-mutation guard, uncertain-result handling, secret dialog focus/clear, password for destructive/admin tiers. |
+| UI-KY | `tests/E2E/ui-keys.spec.js` | Scoped filters, cross-owner denial, single-mutation guard, uncertain-result handling, secret dialog focus/clear, password for the destructive tier. |
 | UI-AC | `tests/E2E/ui-activity.spec.js` | Owner/field scoping, UTC conversion, reversed-range guard, paging, text-only rendering, management denial. |
 | UI-ST | `tests/E2E/ui-settings.spec.js` | Grouped fields with bounds, role-override mode, invalid-input guard, rejected-save readability, reflow/focus, management denial. |
 | UI-HP | `tests/E2E/ui-help.spec.js` | Four guided steps, endpoint copy, clipboard-denial fallback, keyboard troubleshooting, reflow/focus/contrast. |
@@ -150,7 +150,7 @@ Supporting files `tests/E2E/admin.spec.js` (admin smoke plus axe) and `tests/E2E
 - **Tools:** the owned PHP MCP harness (`tests/E2E/RoleSeoHarness.php`, `tests/E2E/McpClient.php`) over real HTTPS against the installed adapter. WP-CLI only seeds the fixture, measures the after-condition and cleans up; it never replaces an MCP end-to-end call.
 - **Purpose:** collect the cases of every role and SEO group of one campaign (fixture, permissions, content, media, lifecycle, stability, network) into one sanitized report and compare them with the expected manifest of that campaign.
 - **MCP only:** the campaign never drives a browser. The admin UI, the frontend theme, Google indexing and the release are never marked complete by it, and an integration-only pass is never read as an MCP end-to-end pass.
-- **Role semantics:** the actors `administrator`, `editor`, `author`, `contributor`, `subscriber` and `banned` carry the read, write, destructive and admin key scopes. A scope only narrows the capabilities of the current user, it never grants one. A denial counts as a pass only when the refusal class matches the expectation and no unauthorized write happened; a schema or wire error is never read as a permission denial.
+- **Role semantics:** the actors `administrator`, `editor`, `author`, `contributor` and `subscriber` carry the read, write and destructive key scopes. A scope only narrows the capabilities of the current user, it never grants one. A denial counts as a pass only when the refusal class matches the expectation and no unauthorized write happened; a schema or wire error is never read as a permission denial.
 - **Targets:** `wp69` (WordPress 6.9), `wp71` (WordPress 7.2 per the core version manifest; the `7.1.2` label names the test-library compatibility fixture) and the multisite `network-main` and `network-child` (WordPress 7.1.2).
 - **Network URL:** the network phase uses the canonical network domain of the fresh `rtl.py plan` and `rtl.py handoff` (for example `https://xnetvn-agent-hub-wp-wpnetwork.vm-2-215.local`). The `.sslip.io` alias is not a target: WordPress multisite redirects it to the network home and drops the blog path, so the `/ui-second/` child would be unreachable. Every network command runs against the canonical domain.
 - **Measured restore:** every group report carries the counts of the owned site before and after its run, with the settings and cron digests, so the verifier can tell an owned leak from a cron digest drift. The merged report of the network group carries the counts of both blogs and both of its parts; an empty counts block would leave the owned restore of that group unmeasured.
@@ -256,14 +256,14 @@ The catalog role matrix runs in phases, because one `rtl.py exec` call is limite
 
 ```bash
 CATALOG_CAMPAIGN="cat-$(date -u +%Y%m%dT%H%M%SZ)"
-for phase in main auth-subscriber-1 auth-subscriber-2 auth-banned-1 auth-banned-2 auth-anonymous-1 auth-anonymous-2 finish; do
+for phase in main auth-subscriber-1 auth-subscriber-2 auth-anonymous-1 auth-anonymous-2 finish; do
   RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" exec toolbox -- env XNETVN_CATALOG_PHASE="$phase" bash /work/infra/remote/run-catalog-role.sh wp69 "$CATALOG_CAMPAIGN" || break
 done
 ```
 
 Stop at the first phase that fails. `main` creates the fixture that the later phases need. Each phase before `finish` reports only its own matrix exit code; `finish` merges the phases, cleans up and gives the verdict in its report and exit code. Without the variable the runner does everything in one pass (`all`).
 
-The benchmark (`infra/remote/run-benchmark.sh`) lists the 14 real tools of its read key: five system and nine content tools. Never compare its numbers with the earlier 60-tool checkpoints, such as `docs/en/reports/M1-60-tools.json`.
+The benchmark (`infra/remote/run-benchmark.sh`) lists the 13 real tools of its read key: five system and eight content tools. Never compare its numbers with the earlier 60-tool checkpoints, such as `docs/en/reports/M1-60-tools.json`.
 
 #### 4.4.1 Machine measurement of contrast and motion (`UI-MANUAL`)
 

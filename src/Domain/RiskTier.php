@@ -16,7 +16,6 @@ enum RiskTier: string {
 	case Read        = 'read';
 	case Write       = 'write';
 	case Destructive = 'destructive';
-	case Admin       = 'admin';
 
 	/**
 	 * Return the fixed ordering.
@@ -28,7 +27,6 @@ enum RiskTier: string {
 			self::Read => 0,
 			self::Write => 1,
 			self::Destructive => 2,
-			self::Admin => 3,
 		};
 	}
 

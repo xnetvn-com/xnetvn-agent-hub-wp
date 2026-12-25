@@ -127,7 +127,7 @@ final class Plugin {
 		$registry->add_pack( new \XNetVN\AgentHubWP\Abilities\Packs\Media\MediaPack( new DefinitionFactory(), $settings ) );
 		$registry->add_pack( new \XNetVN\AgentHubWP\Abilities\Packs\Comments\CommentsPack( new DefinitionFactory() ) );
 		$registry->add_pack( new \XNetVN\AgentHubWP\Abilities\Packs\Taxonomy\TaxonomyPack( new DefinitionFactory() ) );
-		$registry->add_pack( new \XNetVN\AgentHubWP\Abilities\Packs\Users\UsersPack( new DefinitionFactory(), $limits ) );
+		$registry->add_pack( new \XNetVN\AgentHubWP\Abilities\Packs\Users\UsersPack( new DefinitionFactory() ) );
 		$registry->add_pack( new SystemPack( new DefinitionFactory(), $registry, $request, new SchemaBuilder() ) );
 		// Register the abilities first, so that a name taken by another plugin is known before the server lists its tools.
 		add_action(

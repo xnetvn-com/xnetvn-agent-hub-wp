@@ -24,7 +24,7 @@
   1. **Lỗi TLS/HTTPS:** Yêu cầu được gửi qua kết nối HTTP không an toàn.
   2. **Lỗi Origin:** Header `Origin` gửi từ trình duyệt không nằm trong danh sách trắng `allowed_origins` hoặc gửi `null`.
   3. **Lỗi Quyền hạn (Capability):** Tài khoản sở hữu khóa không có quyền WordPress tương ứng (ví dụ: tài khoản chỉ có quyền `subscriber` nhưng gọi công cụ tạo bài viết yêu cầu `edit_posts`).
-  4. **Lỗi Cấp độ Rủi ro (Risk Tier):** Công cụ yêu cầu quyền `destructive` hoặc `admin` nhưng khóa API hoặc trần cấp rủi ro của site (`tier_ceiling`) chỉ cho phép mức `read` hoặc `write`.
+  4. **Lỗi Cấp độ Rủi ro (Risk Tier):** Công cụ yêu cầu quyền `destructive` nhưng khóa API hoặc trần cấp rủi ro của site (`tier_ceiling`) chỉ cho phép mức `read` hoặc `write`.
   5. **Lỗi Giới hạn IP:** Yêu cầu đến từ địa chỉ IP không nằm trong dải CIDR được chỉ định cho khóa API.
 - **Biện pháp xử lý:**
   - Đảm bảo client gửi yêu cầu qua giao thức HTTPS.

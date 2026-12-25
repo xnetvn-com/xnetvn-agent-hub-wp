@@ -324,7 +324,7 @@ final class Registry implements AbilityCatalog, ServiceProvider {
 			return false;
 		}
 		$declared  = $definition->descriptor();
-		$effective = new AbilityDescriptor( $declared->name, $this->tiers->tier_for( $declared->name ), $declared->toolset, $declared->visibility_cap, $declared->third_party );
+		$effective = new AbilityDescriptor( $declared->name, $this->tiers->tier_for( $declared->name ), $declared->toolset, $declared->visibility_cap );
 		return $this->policy->evaluate( $effective, $context, $transport, $memo )->allowed;
 	}
 	/**

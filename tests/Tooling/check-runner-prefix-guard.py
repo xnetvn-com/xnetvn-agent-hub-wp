@@ -101,7 +101,6 @@ def scrubbed_env(scratch: Path) -> dict[str, str]:
         "LC_ALL": "C",
         "TMPDIR": str(scratch / "tmp"),
         "XNETVN_RTL": "1",
-        "XNETVN_ROLE_SEO_RUN_ID": "synthetic-run",
     }
 
 
@@ -438,7 +437,7 @@ def check_php_outside_scrubbed_path(root: Path, results: Results) -> None:
         detail_bits.append("resolved php directory not first in child PATH")
     if "/usr/bin" not in path_entries or "/bin" not in path_entries:
         detail_bits.append("scrubbed base PATH entries lost")
-    if child_env_keys != {"PATH", "HOME", "LC_ALL", "TMPDIR", "XNETVN_RTL", "XNETVN_ROLE_SEO_RUN_ID"}:
+    if child_env_keys != {"PATH", "HOME", "LC_ALL", "TMPDIR", "XNETVN_RTL"}:
         detail_bits.append("child environment keys changed")
     if proc is None:
         detail_bits.append("helper subprocess timed out")
@@ -453,7 +452,12 @@ def check_php_outside_scrubbed_path(root: Path, results: Results) -> None:
     )
 
 
-def sentinel_line(scratch: Path, indent: str = "") -> str:
+def sentinel_line(scratch: Path, indent: str = "", coverage: bool = False) -> str:
+    if coverage:
+        return (
+            f"{indent}printf '%s;%s;%s\\n' \"$version\" "
+            f"\"${{XNETVN_MATRIX_SITE-}}\" \"${{XNETVN_ROLE_SEO_RUN_ID-}}\" >> \"{scratch}/sentinel.log\""
+        )
     return f"{indent}printf '%s\\n' \"$version\" >> \"{scratch}/sentinel.log\""
 
 
@@ -500,7 +504,7 @@ def transform_runner(
                 else stripped.startswith("exec ")
             )
             if expected_shape:
-                new = sentinel_line(scratch, indent)
+                new = sentinel_line(scratch, indent, coverage=(kind == "run-coverage"))
                 counts["sentinel"] += 1
             else:
                 errors.append(f"line {lineno}: unhandled phpunit invocation shape: {line!r}")
@@ -526,6 +530,7 @@ def changed_line_allowed(original: str, transformed: str, scratch: Path) -> bool
         rf'^\s*export WP_TESTS_CONFIG_FILE_PATH="{scratch_s}/divergent/wp-tests-config\.php"$',
         rf"^\s*cd {scratch_s}$",
         rf"^\s*printf '%s\\n' \"\$version\" >> \"{scratch_s}/sentinel\.log\"$",
+        rf"^\s*printf '%s;%s;%s\\n' \"\$version\" \"\$\{{XNETVN_MATRIX_SITE-\}}\" \"\$\{{XNETVN_ROLE_SEO_RUN_ID-\}}\" >> \"{scratch_s}/sentinel\.log\"$",
         r"^:$",
         rf'^\s*XNETVN_COVERAGE_DIR="\$\(mktemp -d {scratch_s}/coverage-XXXXXX\)"$',
     )
@@ -653,6 +658,20 @@ def guard_lines(output: str) -> list[str]:
     ]
 
 
+def coverage_sentinel_errors(lines: list[str], expected: list[tuple[str, str]]) -> list[str]:
+    """Check one logged line per coverage PHPUnit run: version, site and run id."""
+    if len(lines) != len(expected):
+        return [f"sentinel count {len(lines)} != expected {len(expected)}"]
+    errors: list[str] = []
+    for index, (line, (version, site)) in enumerate(zip(lines, expected), start=1):
+        parts = line.split(";")
+        if len(parts) != 3 or parts[0] != version or parts[1] != site:
+            errors.append(f"sentinel line {index} {line!r} != {version};{site};<run id>")
+        elif re.fullmatch(r"[a-z0-9-]{1,32}", parts[2]) is None:
+            errors.append(f"sentinel line {index} run id {parts[2]!r} is not bounded")
+    return errors
+
+
 def check_runner_cases(root: Path, results: Results) -> None:
     def live_source(kind: str) -> Path:
         return root / "infra" / "remote" / f"{kind}.sh"
@@ -671,6 +690,7 @@ def check_runner_cases(root: Path, results: Results) -> None:
         expected_sentinel: list[str],
         expected_guard_lines: list[str],
         divergent: bool = False,
+        sentinel_check=None,
     ) -> None:
         exit_code, output, sentinel, errors, blocked = run_runner_case(
             root, kind, source, live, configs, args, divergent=divergent
@@ -684,7 +704,9 @@ def check_runner_cases(root: Path, results: Results) -> None:
         detail_bits = []
         if exit_code != expected_exit:
             detail_bits.append(f"exit {exit_code} != {expected_exit}")
-        if sentinel != expected_sentinel:
+        if sentinel_check is not None:
+            detail_bits.extend(sentinel_check(sentinel))
+        elif sentinel != expected_sentinel:
             detail_bits.append(f"sentinel {sentinel!r} != {expected_sentinel!r}")
         observed_guards = guard_lines(output)
         for wanted in expected_guard_lines:
@@ -743,8 +765,12 @@ def check_runner_cases(root: Path, results: Results) -> None:
         dict(VERSION_PREFIXES),
         [],
         0,
-        ["6.9", "6.9", "7.1.2", "7.1.2"],
+        [],
         ["OK version=6.9 prefix=integration69_", "OK version=7.1.2 prefix=integration71_"],
+        sentinel_check=lambda lines: coverage_sentinel_errors(
+            lines,
+            [("6.9", "wp69"), ("6.9", "wp69"), ("7.1.2", "wp71"), ("7.1.2", "wp71")],
+        ),
     )
     expect(
         "run-coverage refusing 6.9 records nothing",
@@ -765,11 +791,14 @@ def check_runner_cases(root: Path, results: Results) -> None:
         {"6.9": "integration69_", "7.1.2": "site71_"},
         [],
         3,
-        ["6.9", "6.9"],
+        [],
         [
             "OK version=6.9 prefix=integration69_",
             "REFUSED version=7.1.2 read=site71_ expected=integration71_",
         ],
+        sentinel_check=lambda lines: coverage_sentinel_errors(
+            lines, [("6.9", "wp69"), ("6.9", "wp69")]
+        ),
     )
 
     # Negative controls: unfixed fixtures must reach the sentinel.
@@ -794,7 +823,7 @@ def check_runner_cases(root: Path, results: Results) -> None:
         {"6.9": "site69_", "7.1.2": "site71_"},
         [],
         0,
-        ["6.9", "6.9", "7.1.2", "7.1.2"],
+        ["6.9;;", "6.9;;", "7.1.2;;", "7.1.2;;"],
         [],
     )
 

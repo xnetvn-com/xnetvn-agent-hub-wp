@@ -24,7 +24,7 @@ const CATALOG = [
 	{ name: 'content/publish-post-with-a-very-long-stable-suffix-for-overflow', tool_name: 'publish_post', label: 'Xuất bản bài viết 日本語', description: 'Create or change content. Long description. Long description. Long description. Long description.', tier: 'write', toolset: 'content', visibility_cap: 'edit_posts' },
 	{ name: 'media/delete-asset', tool_name: 'delete_asset', label: 'Delete media', description: 'Permanently delete <img src="x" onerror="alert(1)"> permitted media.', tier: 'destructive', toolset: 'media', visibility_cap: 'delete_posts' },
 	{ name: 'system/site-info', tool_name: 'site_info', label: 'Site info', description: 'View site facts.', tier: 'read', toolset: 'system', visibility_cap: 'manage_options' },
-	{ name: 'users/suspend-user', tool_name: 'suspend_user', label: 'Suspend user', description: 'Manage site operations on accounts.', tier: 'admin', toolset: 'users', visibility_cap: 'manage_options' },
+	{ name: 'users/suspend-user', tool_name: 'suspend_user', label: 'Suspend user', description: 'Manage site operations on accounts.', tier: 'destructive', toolset: 'users', visibility_cap: 'manage_options' },
 ];
 
 /**
@@ -76,9 +76,10 @@ test('UI-TL-01 search narrows by name and two filters combine with AND', async (
 	for (const value of ['content', 'media', 'system', 'users']) {
 		expect(await toolset.locator(`option[value="${value}"]`).count(), `toolset option ${value}`).toBe(1);
 	}
-	for (const value of ['all', 'read', 'write', 'destructive', 'admin']) {
+	for (const value of ['all', 'read', 'write', 'destructive']) {
 		expect(await tier.locator(`option[value="${value}"]`).count(), `tier option ${value}`).toBe(1);
 	}
+	expect(await tier.locator('option[value="admin"]').count(), 'admin tier option is absent').toBe(0);
 	await expect(root.locator('[data-tools] article')).toHaveCount(5);
 	// A substring matches across name, label and description, case-insensitively.
 	await search.fill('POST');

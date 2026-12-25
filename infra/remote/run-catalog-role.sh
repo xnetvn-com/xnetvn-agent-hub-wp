@@ -18,7 +18,7 @@ case "$target" in
 esac
 [[ "$campaign" =~ ^cat-[0-9]{8}T[0-9]{6}Z$ ]] || { printf 'Select a cat-YYYYMMDDTHHMMSSZ campaign.\n' >&2; exit 2; }
 case "$phase" in
-  all|main|auth-subscriber-1|auth-subscriber-2|auth-banned-1|auth-banned-2|auth-anonymous-1|auth-anonymous-2|finish) ;;
+  all|main|auth-subscriber-1|auth-subscriber-2|auth-anonymous-1|auth-anonymous-2|finish) ;;
   *) printf 'Select a reviewed catalog phase.\n' >&2; exit 2;;
 esac
 

@@ -17,9 +17,9 @@ use XNetVN\AgentHubWP\Domain\RiskTier;
 /** Pins the ordered, restrictive domain contract. */
 final class RiskTierTest extends TestCase {
 
-	/** All sixteen tier comparisons follow the fixed ordering. */
+	/** All nine tier comparisons follow the fixed ordering. */
 	public function test_tier_order(): void {
-		$tiers = array( RiskTier::Read, RiskTier::Write, RiskTier::Destructive, RiskTier::Admin );
+		$tiers = array( RiskTier::Read, RiskTier::Write, RiskTier::Destructive );
 		foreach ( $tiers as $i => $tier ) {
 			self::assertSame( $i, $tier->rank() );
 			foreach ( $tiers as $j => $other ) {

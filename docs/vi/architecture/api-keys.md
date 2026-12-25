@@ -8,7 +8,7 @@ Khóa thuộc một người dùng trên một site. Quản trị viên, hoặc 
 
 Sử dụng bảng khóa và kiểm toán theo site, thao tác cơ sở dữ liệu có chuẩn bị, dấu thời gian UTC và chuỗi IP VARCHAR(45). Key ID có chỉ mục duy nhất, với tối đa ba lần thử lại việc sinh ID. Cập nhật lần dùng cuối tối đa một lần mỗi năm phút. Sửa scope chỉ được thu hẹp đặc quyền và thời hạn. Luân chuyển tạo khóa mới và giới hạn thời gian ân hạn của khóa cũ (mặc định 24 giờ).
 
-Quản lý khóa cần xác thực bằng cookie đăng nhập, nonce wp_rest hợp lệ và quyền sở hữu hoặc capability quản lý. Tạo khóa destructive/admin cần xác thực lại mật khẩu, thời hạn có giới hạn và giới hạn tần suất. Khóa bearer MCP không thể quản lý khóa hoặc xác thực vào các tuyến REST khác. Tuyệt đối không bật tham số token bearer trong truy vấn hoặc chuyển tiếp token.
+Quản lý khóa cần xác thực bằng cookie đăng nhập, nonce wp_rest hợp lệ và quyền sở hữu hoặc capability quản lý. Tạo khóa destructive cần xác thực lại mật khẩu, thời hạn có giới hạn và giới hạn tần suất. Khóa bearer MCP không thể quản lý khóa hoặc xác thực vào các tuyến REST khác. Tuyệt đối không bật tham số token bearer trong truy vấn hoặc chuyển tiếp token.
 
 Chính sách mặc định: 10 khóa hoạt động/người dùng; thời hạn tối đa 365 ngày; 120 yêu cầu/phút/khóa; 10 lần xác thực thất bại/phút/IP. Thu hồi vô hiệu hóa cache ngay lập tức. Thông báo quản lý và xuất/xóa dữ liệu cá nhân không bao giờ tiết lộ bí mật hoặc giá trị băm.
 

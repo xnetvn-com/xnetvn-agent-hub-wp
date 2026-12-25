@@ -42,4 +42,4 @@
 ## 3. Quy Tắc Giao Tiếp & Báo Cáo
 
 - **Trao đổi hàng ngày (Daily Sync):** Báo cáo 3 câu hỏi (Hôm qua làm gì? Hôm nay làm gì? Có vướng mắc gì không?) trên kênh Slack/Discord nội bộ.
-- **Rà soát kiến trúc (Architecture Review):** Bắt buộc tổ chức họp rà soát trước khi thêm bất kỳ Ability nào có cấp độ `destructive` hoặc `admin`.
+- **Rà soát kiến trúc (Architecture Review):** Bắt buộc tổ chức họp rà soát trước khi thêm bất kỳ Ability nào có cấp độ `destructive`.

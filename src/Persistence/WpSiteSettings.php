@@ -33,7 +33,6 @@ final class WpSiteSettings implements SiteSettings {
 		'enabled'                         => true,
 		'allowed_roles_override'          => null,
 		'tier_ceiling'                    => 'destructive',
-		'allow_admin_tier'                => false,
 		'max_keys_per_user'               => 10,
 		'max_key_lifetime_days'           => 365,
 		'allowed_origins'                 => array(),
@@ -46,7 +45,6 @@ final class WpSiteSettings implements SiteSettings {
 		'output_max_bytes'                => 262144,
 		'audit_retention_days'            => 90,
 		'anonymize_ip'                    => false,
-		'exposed_third_party_abilities'   => array(),
 		'disable_adapter_default_server'  => false,
 		'notify_key_created'              => true,
 		'notify_key_revoked'              => true,
@@ -217,9 +215,6 @@ final class WpSiteSettings implements SiteSettings {
 						throw new \InvalidArgumentException( 'Invalid MIME restriction.' ); }
 					if ( 'allowed_origins' === $name && null === OriginGuard::normalize( $item ) ) {
 						throw new \InvalidArgumentException( 'Invalid allowed origin.' );
-					}
-					if ( 'exposed_third_party_abilities' === $name && 1 !== preg_match( '/\A[a-z0-9-]+\/[a-z0-9-]+\z/', $item ) ) {
-						throw new \InvalidArgumentException( 'Invalid approved ability name.' );
 					}
 				}
 				$value = array_values( array_unique( $value ) );

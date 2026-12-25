@@ -31,7 +31,7 @@ Plugin định nghĩa hai quyền hạn động (Dynamic Meta Capabilities) dự
 - **Chủ sở hữu khóa (Key Owner):**
   - Chỉ có quyền xem danh sách khóa do chính mình tạo ra.
   - Chỉ có quyền thực hiện thao tác **Xoay vòng khóa (Rotate)** đối với khóa của mình. Quản trị viên không thể xoay vòng khóa thay cho chủ sở hữu để ngăn chặn việc chiếm đoạt khóa bí mật mới sinh ra.
-  - Khi tạo khóa có cấp độ `destructive` hoặc `admin`, chủ sở hữu bắt buộc phải nhập lại mật khẩu tài khoản WordPress hiện tại để xác thực lại danh tính.
+  - Khi tạo khóa có cấp độ `destructive`, chủ sở hữu bắt buộc phải nhập lại mật khẩu tài khoản WordPress hiện tại để xác thực lại danh tính.
 - **Quản trị viên (Site Administrator):**
   - Có quyền xem danh sách khóa toàn site (nhưng không thể xem secret).
   - Có quyền **Thu hồi (Revoke)** bất kỳ khóa nào của bất kỳ người dùng nào nếu nghi ngờ bị lộ hoặc vi phạm chính sách bảo mật.

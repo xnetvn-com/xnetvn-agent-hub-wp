@@ -31,7 +31,7 @@ The plugin defines two Dynamic Meta Capabilities based on WordPress core capabil
 - **Key Owner:**
   - May view only the list of keys they created.
   - May **Rotate** only their own keys. Administrators cannot rotate keys on behalf of their owners, preventing the takeover of newly generated secrets.
-  - When creating a key with the `destructive` or `admin` tier, the owner must re-enter their current WordPress account password to reauthenticate their identity.
+  - When creating a key with the `destructive` tier, the owner must re-enter their current WordPress account password to reauthenticate their identity.
 - **Site Administrator:**
   - May view the site-wide key list (but cannot view secrets).
   - May **Revoke** any key belonging to any user if exposure or a security policy violation is suspected.

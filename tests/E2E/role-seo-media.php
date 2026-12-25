@@ -72,7 +72,7 @@ function xnetvn_agent_hub_wp_role_seo_media_declare_cases(): array {
 		array(
 			'id'           => 'IMG-05',
 			'owner'        => 'matrix',
-			'roles'        => array( 'contributor', 'subscriber', 'banned' ),
+			'roles'        => array( 'contributor', 'subscriber' ),
 			'scope_modes'  => array( 'write', 'read' ),
 			'variants'     => array( 'upload', 'update', 'featured' ),
 			'targets'      => array( 'wp69', 'wp71' ),
@@ -1022,7 +1022,7 @@ xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'IMG-04', $xn
 $xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
 
 // IMG-05: narrowed scopes are refused before any file lands. The contributor
-// and read keys hide media tools; subscriber and banned stop at HTTP 403.
+// and read keys hide media tools; the subscriber stops at HTTP 403.
 // A positive control proves the sample and the fixture post are valid.
 $xnetvn_agent_hub_wp_counts_05_before = $xnetvn_agent_hub_wp_action( $xnetvn_agent_hub_wp_site, $xnetvn_agent_hub_wp_run_id, 'counts' );
 $xnetvn_agent_hub_wp_ok               = $xnetvn_agent_hub_wp_time(
@@ -1048,7 +1048,7 @@ $xnetvn_agent_hub_wp_ok               = $xnetvn_agent_hub_wp_time(
 );
 xnetvn_agent_hub_wp_role_seo_record( $xnetvn_agent_hub_wp_harness, 'IMG-05-upload-contributor', $xnetvn_agent_hub_wp_ok, $xnetvn_agent_hub_wp_ok ? 'unavailable' : 'internal_error' );
 $xnetvn_agent_hub_wp_failed = $xnetvn_agent_hub_wp_failed || ! $xnetvn_agent_hub_wp_ok;
-foreach ( array( 'subscriber', 'banned' ) as $xnetvn_agent_hub_wp_role ) {
+foreach ( array( 'subscriber' ) as $xnetvn_agent_hub_wp_role ) {
 	$xnetvn_agent_hub_wp_ok = $xnetvn_agent_hub_wp_time(
 		$xnetvn_agent_hub_wp_timings,
 		'IMG-05-upload-' . $xnetvn_agent_hub_wp_role,

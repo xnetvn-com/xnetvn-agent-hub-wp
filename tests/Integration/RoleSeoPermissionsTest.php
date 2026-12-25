@@ -120,19 +120,11 @@ final class RoleSeoPermissionsTest extends WP_UnitTestCase {
 		self::assertSame( 'key_tier', $decision->reason );
 	}
 
-	/** A write key cannot reach an admin tool. */
-	public function test_write_scope_denies_admin_tool(): void {
-		// The static envelope admits only reviewed names. No reviewed admin-tier user
-		// operation exists in the current envelope, so this fixture keeps the admin tier,
-		// users toolset and promote_users capability under a reviewed human name; the
-		// three assertions below still prove the site-tier, admin and key-tier gates.
+	/** A write key cannot reach a destructive tool. */
+	public function test_write_scope_denies_destructive_tool(): void {
 		$decision = self::decide(
-			new AbilityDescriptor( 'xnetvn/get-site-info', RiskTier::Admin, 'users', 'promote_users' ),
-			new Scope( RiskTier::Write, array( 'system', 'users' ) ),
-			array(
-				'tier_ceiling'     => 'admin',
-				'allow_admin_tier' => true,
-			)
+			new AbilityDescriptor( 'xnetvn/delete-post', RiskTier::Destructive, 'content', 'delete_posts' ),
+			new Scope( RiskTier::Write, array( 'system', 'content' ) )
 		);
 		self::assertFalse( $decision->allowed );
 		self::assertSame( 'key_tier', $decision->reason );
@@ -179,30 +171,13 @@ final class RoleSeoPermissionsTest extends WP_UnitTestCase {
 		self::assertSame( 'site_tier', $decision->reason );
 	}
 
-	/** A disabled admin tier denies admin tools. */
-	public function test_admin_off_denies_admin_tool(): void {
-		$decision = self::decide(
-			new AbilityDescriptor( 'xnetvn/get-site-info', RiskTier::Admin, 'users', 'promote_users' ),
-			new Scope( RiskTier::Admin, array( 'system', 'users' ) ),
-			array(
-				'tier_ceiling'     => 'admin',
-				'allow_admin_tier' => false,
-			)
-		);
-		self::assertFalse( $decision->allowed );
-		self::assertSame( 'admin_disabled', $decision->reason );
-	}
-
-	/** An enabled admin tier admits admin tools for an admin key. */
-	public function test_admin_on_admits_admin_tool(): void {
+	/** The highest remaining tier is admitted for a destructive key under the default ceiling. */
+	public function test_destructive_tier_admits_destructive_tool(): void {
 		$admin    = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		$decision = self::decide(
-			new AbilityDescriptor( 'xnetvn/get-site-info', RiskTier::Admin, 'users', 'promote_users' ),
-			new Scope( RiskTier::Admin, array( 'system', 'users' ) ),
-			array(
-				'allow_admin_tier' => true,
-				'tier_ceiling'     => 'admin',
-			),
+			new AbilityDescriptor( 'xnetvn/delete-post', RiskTier::Destructive, 'content', 'delete_posts' ),
+			new Scope( RiskTier::Destructive, array( 'system', 'content' ) ),
+			array(),
 			$admin
 		);
 		self::assertTrue( $decision->allowed );

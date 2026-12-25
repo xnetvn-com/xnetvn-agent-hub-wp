@@ -414,7 +414,6 @@ final class Pages implements ServiceProvider {
 			'read'        => __( 'Read', 'xnetvn-agent-hub-wp' ),
 			'write'       => __( 'Write', 'xnetvn-agent-hub-wp' ),
 			'destructive' => __( 'Destructive', 'xnetvn-agent-hub-wp' ),
-			'admin'       => __( 'Admin', 'xnetvn-agent-hub-wp' ),
 		);
 		foreach ( $tiers as $value => $label ) {
 			echo '<option value="' . esc_attr( $value ) . '"' . selected( 'all', $value, false ) . '>' . esc_html( $label ) . '</option>';
@@ -441,16 +440,15 @@ final class Pages implements ServiceProvider {
 			'read'        => __( 'Read: view permitted data', 'xnetvn-agent-hub-wp' ),
 			'write'       => __( 'Write: create or change content', 'xnetvn-agent-hub-wp' ),
 			'destructive' => __( 'Destructive: permanently delete permitted data', 'xnetvn-agent-hub-wp' ),
-			'admin'       => __( 'Admin: install software or manage site operations', 'xnetvn-agent-hub-wp' ),
 		);
 		foreach ( RiskTier::cases() as $tier ) {
 			$cap = match ( $tier ) {
-				RiskTier::Read => Capabilities::USE, RiskTier::Write => 'edit_posts', RiskTier::Destructive => 'delete_posts', RiskTier::Admin => Capabilities::MANAGE };
-			if ( $tier->atMost( RiskTier::from( (string) $settings['tier_ceiling'] ) ) && user_can( $user_id, $cap ) && ( RiskTier::Admin !== $tier || true === $settings['allow_admin_tier'] ) ) {
+				RiskTier::Read => Capabilities::USE, RiskTier::Write => 'edit_posts', RiskTier::Destructive => 'delete_posts' };
+			if ( $tier->atMost( RiskTier::from( (string) $settings['tier_ceiling'] ) ) && user_can( $user_id, $cap ) ) {
 				echo '<option value="' . esc_attr( $tier->value ) . '">' . esc_html( $labels[ $tier->value ] ) . '</option>';
 			}
 		}
-		echo '</select></p><p id="xnetvn-tier-help">' . esc_html__( 'Choose the lowest tier needed. Your current WordPress permissions still apply. Destructive and Admin keys require your current password.', 'xnetvn-agent-hub-wp' ) . '</p><p data-password-group hidden><label for="xnetvn-key-password">' . esc_html__( 'Current password', 'xnetvn-agent-hub-wp' ) . '</label><input id="xnetvn-key-password" data-field="current_password" type="password" autocomplete="current-password"></p><fieldset><legend>' . esc_html__( 'Enabled toolsets', 'xnetvn-agent-hub-wp' ) . '</legend>';
+		echo '</select></p><p id="xnetvn-tier-help">' . esc_html__( 'Choose the lowest tier needed. Your current WordPress permissions still apply. Destructive keys require your current password.', 'xnetvn-agent-hub-wp' ) . '</p><p data-password-group hidden><label for="xnetvn-key-password">' . esc_html__( 'Current password', 'xnetvn-agent-hub-wp' ) . '</label><input id="xnetvn-key-password" data-field="current_password" type="password" autocomplete="current-password"></p><fieldset><legend>' . esc_html__( 'Enabled toolsets', 'xnetvn-agent-hub-wp' ) . '</legend>';
 		$sets = array( 'system' => true );
 		foreach ( $this->catalog->all() as $definition ) {
 			if ( user_can( $user_id, $definition->descriptor()->visibility_cap ) ) {
@@ -525,7 +523,7 @@ final class Pages implements ServiceProvider {
 			}
 			echo '</fieldset>';
 		}
-		echo '<p>' . esc_html__( 'List fields accept one value per line. Trusted proxy headers only work with an explicitly trusted proxy CIDR. Enabling Admin increases permitted risk but never bypasses WordPress permissions.', 'xnetvn-agent-hub-wp' ) . '</p>';
+		echo '<p>' . esc_html__( 'List fields accept one value per line. Trusted proxy headers only work with an explicitly trusted proxy CIDR. A higher ceiling increases permitted risk but never bypasses WordPress permissions.', 'xnetvn-agent-hub-wp' ) . '</p>';
 		submit_button( __( 'Save settings', 'xnetvn-agent-hub-wp' ) );
 		echo '</form>';
 	}
@@ -590,7 +588,7 @@ final class Pages implements ServiceProvider {
 			echo '<input type="number" min="' . esc_attr( (string) $range[0] ) . '" max="' . esc_attr( (string) $range[1] ) . '" id="' . esc_attr( $id ) . '" name="' . esc_attr( $field ) . '" value="' . esc_attr( (string) $value ) . '" required aria-describedby="' . $described . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_attr() above.
 		} elseif ( 'tier_ceiling' === $name ) {
 			echo '<select id="' . esc_attr( $id ) . '" name="' . esc_attr( $field ) . '" aria-describedby="' . $described . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_attr() above.
-			foreach ( array( 'read', 'write', 'destructive', 'admin' ) as $tier ) {
+			foreach ( array( 'read', 'write', 'destructive' ) as $tier ) {
 				echo '<option value="' . esc_attr( $tier ) . '" ' . selected( $value, $tier, false ) . '>' . esc_html( $tier ) . '</option>';
 			}
 			echo '</select>';
@@ -637,7 +635,7 @@ final class Pages implements ServiceProvider {
 			'access'        => array(
 				'title'  => __( 'Access', 'xnetvn-agent-hub-wp' ),
 				'help'   => __( 'Decide who may call the MCP endpoint and the highest risk a key can request.', 'xnetvn-agent-hub-wp' ),
-				'fields' => array( 'enabled', 'allowed_roles_override', 'tier_ceiling', 'allow_admin_tier', 'exposed_third_party_abilities', 'disable_adapter_default_server' ),
+				'fields' => array( 'enabled', 'allowed_roles_override', 'tier_ceiling', 'disable_adapter_default_server' ),
 			),
 			'network'       => array(
 				'title'  => __( 'Network', 'xnetvn-agent-hub-wp' ),
@@ -677,8 +675,6 @@ final class Pages implements ServiceProvider {
 			'enabled'                         => __( 'Turn the MCP endpoint off to stop every key without deleting keys or settings.', 'xnetvn-agent-hub-wp' ),
 			'allowed_roles_override'          => __( 'One WordPress role per line. Used only when the custom role list control above is switched on.', 'xnetvn-agent-hub-wp' ),
 			'tier_ceiling'                    => __( 'The highest risk tier any key on this site may request. Existing higher-tier keys stop working.', 'xnetvn-agent-hub-wp' ),
-			'allow_admin_tier'                => __( 'Allow the Admin tier to be selected when a key is created. WordPress permissions still apply.', 'xnetvn-agent-hub-wp' ),
-			'exposed_third_party_abilities'   => __( 'One pack and ability name per line, for example content/read-post. Only names a registered pack declares are accepted.', 'xnetvn-agent-hub-wp' ),
 			'disable_adapter_default_server'  => __( 'Stop the MCP adapter from registering its own default server. This plugin endpoint keeps working.', 'xnetvn-agent-hub-wp' ),
 			'allowed_origins'                 => __( 'One browser origin per line, for example https://app.example.com. Empty allows only this site.', 'xnetvn-agent-hub-wp' ),
 			'site_ip_allowlist'               => __( 'One CIDR range per line, for example 203.0.113.0/24. Empty allows every IP address.', 'xnetvn-agent-hub-wp' ),
@@ -716,12 +712,10 @@ final class Pages implements ServiceProvider {
 	 */
 	private function setting_warnings(): array {
 		return array(
-			'allow_admin_tier'              => __( 'Admin keys can run operations that change the whole site. Keep this off unless a key needs it.', 'xnetvn-agent-hub-wp' ),
-			'trusted_proxy_headers'         => __( 'Trusting this header without a matching proxy network lets any client forge the client IP address.', 'xnetvn-agent-hub-wp' ),
-			'trusted_proxy_cidrs'           => __( 'Add only networks you control. A wrong entry hides the real client IP address from rate limits and audit records.', 'xnetvn-agent-hub-wp' ),
-			'fallback_header_enabled'       => __( 'The fallback header is a second way to send a key. Some hosts forward or log it differently from Authorization.', 'xnetvn-agent-hub-wp' ),
-			'exposed_third_party_abilities' => __( 'Each name must belong to a registered pack. An unknown name is rejected on save and nothing is exposed.', 'xnetvn-agent-hub-wp' ),
-			'delete_data_on_uninstall'      => __( 'Deleting the plugin removes every key and audit record. Export what you need first.', 'xnetvn-agent-hub-wp' ),
+			'trusted_proxy_headers'    => __( 'Trusting this header without a matching proxy network lets any client forge the client IP address.', 'xnetvn-agent-hub-wp' ),
+			'trusted_proxy_cidrs'      => __( 'Add only networks you control. A wrong entry hides the real client IP address from rate limits and audit records.', 'xnetvn-agent-hub-wp' ),
+			'fallback_header_enabled'  => __( 'The fallback header is a second way to send a key. Some hosts forward or log it differently from Authorization.', 'xnetvn-agent-hub-wp' ),
+			'delete_data_on_uninstall' => __( 'Deleting the plugin removes every key and audit record. Export what you need first.', 'xnetvn-agent-hub-wp' ),
 		);
 	}
 
@@ -735,7 +729,6 @@ final class Pages implements ServiceProvider {
 			'enabled'                         => __( 'Enable the MCP server', 'xnetvn-agent-hub-wp' ),
 			'allowed_roles_override'          => __( 'Custom allowed roles', 'xnetvn-agent-hub-wp' ),
 			'tier_ceiling'                    => __( 'Maximum risk tier for this site', 'xnetvn-agent-hub-wp' ),
-			'allow_admin_tier'                => __( 'Allow Admin tier', 'xnetvn-agent-hub-wp' ),
 			'max_keys_per_user'               => __( 'Maximum active keys per user', 'xnetvn-agent-hub-wp' ),
 			'max_key_lifetime_days'           => __( 'Maximum key lifetime in days', 'xnetvn-agent-hub-wp' ),
 			'allowed_origins'                 => __( 'Additional allowed browser origins', 'xnetvn-agent-hub-wp' ),
@@ -748,7 +741,6 @@ final class Pages implements ServiceProvider {
 			'output_max_bytes'                => __( 'Maximum tool output in bytes', 'xnetvn-agent-hub-wp' ),
 			'audit_retention_days'            => __( 'Audit retention in days', 'xnetvn-agent-hub-wp' ),
 			'anonymize_ip'                    => __( 'Mask IP addresses in audit and key metadata', 'xnetvn-agent-hub-wp' ),
-			'exposed_third_party_abilities'   => __( 'Approved third-party ability names', 'xnetvn-agent-hub-wp' ),
 			'disable_adapter_default_server'  => __( 'Disable the adapter default server', 'xnetvn-agent-hub-wp' ),
 			'notify_key_created'              => __( 'Notify owners when keys are created', 'xnetvn-agent-hub-wp' ),
 			'notify_key_revoked'              => __( 'Notify owners when an administrator revokes a key', 'xnetvn-agent-hub-wp' ),

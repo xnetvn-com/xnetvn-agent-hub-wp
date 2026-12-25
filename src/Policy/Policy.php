@@ -79,9 +79,6 @@ final class Policy {
 			if ( null === $tier || ! $ability->tier->atMost( $tier ) ) {
 				return Decision::deny( 'site_tier' );
 			}
-			if ( RiskTier::Admin === $ability->tier && true !== $this->site( 'allow_admin_tier' ) ) {
-				return Decision::deny( 'admin_disabled' );
-			}
 			if ( null !== $context ) {
 				$scope = $context->key->scope;
 				if ( ! $ability->tier->atMost( $scope->tier_max ) ) {
@@ -92,12 +89,6 @@ final class Policy {
 				}
 				if ( in_array( $ability->name, $scope->ability_deny, true ) || ( $scope->ability_allow && ! in_array( $ability->name, $scope->ability_allow, true ) ) ) {
 					return Decision::deny( 'ability_denied' );
-				}
-			}
-			if ( $ability->third_party ) {
-				$approved = $this->site( 'exposed_third_party_abilities' );
-				if ( ! is_array( $approved ) || ! in_array( $ability->name, $approved, true ) ) {
-					return Decision::deny( 'approval_required' );
 				}
 			}
 			if ( ! $this->permitted( $ability, $context, $memo ) ) {

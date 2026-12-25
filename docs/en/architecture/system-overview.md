@@ -49,7 +49,7 @@ The system is organized into independent business subsystems that communicate th
 - **`OutputPipeline`:** Output processing chain: remove fixed sensitive property names, bound the encoded output to the configured byte ceiling, and revalidate the result against its JSON Schema. Pack projections such as `PostProjection` produce `rendered` / `raw` text.
 
 ### 2.3 Policy and Permission Evaluation Subsystem (`src/Policy/`)
-- **`TierResolver`:** Resolve and compare risk tiers (`read` < `write` < `destructive` < `admin`).
+- **`TierResolver`:** Resolve and compare risk tiers (`read` < `write` < `destructive`).
 - **`Policy`:** Compute the intersection permission matrix: WordPress User Permissions $\cap$ API Key Scope $\cap$ Site Ceiling $\cap$ Toolset.
 - **`HardDeny`:** A hard-deny list that blocks dangerous tool calls.
 

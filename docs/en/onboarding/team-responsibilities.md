@@ -42,4 +42,4 @@
 ## 3. Communication & Reporting Rules
 
 - **Daily Sync:** Answer 3 questions (What did you do yesterday? What will you do today? Are there any blockers?) in the internal Slack/Discord channel.
-- **Architecture Review:** A review meeting is required before adding any Ability with a `destructive` or `admin` tier.
+- **Architecture Review:** A review meeting is required before adding any Ability with a `destructive` tier.

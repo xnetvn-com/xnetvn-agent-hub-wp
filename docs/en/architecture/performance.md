@@ -57,7 +57,7 @@ The real HTTPS Content/Media matrix listed exactly 31 tools (5 System, 19 Conten
 
 ## Real Users descriptors — 2026-10-10
 
-The managed inventory is now sixty-two tools (5 System, 19 Content, 7 Media, 10 Comments, 9 Taxonomy, 12 Users); per-pack counts are asserted by contract and inventory tests. The twelve canonical users definitions were added without a new full HTTPS tools/list timing run; the fifty-tool estimate above plus the users descriptor bytes remain the planning baseline until UM-157 re-measures byte size and p50/p95 on real HTTPS for 62 tools. OpenWorldHint is true only for create-user, update-user and send-password-reset (core emails leave the site).
+The managed inventory is now fifty-one tools (5 System, 19 Content, 7 Media, 10 Comments, 9 Taxonomy, 1 Users); per-pack counts are asserted by contract and inventory tests. The user administration tools were removed, so the single remaining users definition is `get-my-profile`; the fifty-tool estimate above plus that small delta remain the planning baseline until UM-157 re-measures byte size and p50/p95 on real HTTPS for 51 tools. OpenWorldHint is true only for `upload-media-from-url`.
 
 ## Real Taxonomy descriptors — 2026-10-09
 

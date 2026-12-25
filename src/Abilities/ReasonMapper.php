@@ -37,11 +37,7 @@ final class ReasonMapper {
 		'comments_closed'       => 'Comments are closed for this item.',
 		'taxonomy_unavailable'  => 'The taxonomy is unavailable.',
 		'duplicate_term'        => 'A term with this name or slug already exists.',
-		'duplicate_user'        => 'A user with this login, email or slug already exists.',
-		'protected_account'     => 'This account cannot be changed through this interface.',
-		'role_unavailable'      => 'The role is unavailable.',
 		'tool_unavailable'      => 'The tool is unavailable.',
-		'cooldown_active'       => 'A recent request for this account is still cooling down.',
 		'internal_error'        => 'The outcome could not be confirmed. Reconcile before retrying any mutation.',
 	);
 
@@ -117,12 +113,6 @@ final class ReasonMapper {
 		}
 		if ( in_array( $code, array( 'rest_user_cannot_view', 'rest_user_cannot_delete', 'rest_cannot_create_user', 'rest_cannot_edit', 'rest_cannot_edit_roles', 'rest_forbidden_context', 'rest_forbidden_orderby', 'rest_forbidden_who', 'no_password_reset' ), true ) ) {
 			return 'forbidden';
-		}
-		if ( 'rest_user_invalid_role' === $code ) {
-			return 'role_unavailable';
-		}
-		if ( in_array( $code, array( 'rest_user_invalid_email', 'rest_user_invalid_slug', 'existing_user_login', 'existing_user_email' ), true ) ) {
-			return 'duplicate_user';
 		}
 		if ( in_array( $code, array( 'rest_user_invalid_username', 'rest_user_invalid_argument', 'rest_user_invalid_password', 'rest_user_exists', 'empty_user_login', 'user_login_too_long', 'invalid_username', 'empty_user_nicename', 'user_nicename_too_long', 'user_url_too_long', 'invalid_email', 'empty_username' ), true ) ) {
 			return 'invalid_params';

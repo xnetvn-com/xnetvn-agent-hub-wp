@@ -34,9 +34,7 @@ final class AbilityLookupRegressionTest extends WP_UnitTestCase {
 			'xnetvn/delete-comment'        => array( 'comments', 'destructive' ),
 			'xnetvn/list-terms'            => array( 'taxonomy', 'read' ),
 			'xnetvn/delete-term'           => array( 'taxonomy', 'destructive' ),
-			'xnetvn/list-users'            => array( 'users', 'read' ),
-			'xnetvn/list-roles'            => array( 'users', 'read' ),
-			'xnetvn/create-user'           => array( 'users', 'admin' ),
+			'xnetvn/get-my-profile'        => array( 'users', 'read' ),
 		);
 	}
 
@@ -101,6 +99,6 @@ final class AbilityLookupRegressionTest extends WP_UnitTestCase {
 				++$ours;
 			}
 		}
-		self::assertSame( 62, $ours );
+		self::assertSame( 51, $ours );
 	}
 }

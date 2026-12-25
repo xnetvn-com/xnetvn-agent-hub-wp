@@ -261,7 +261,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		self::assertSame( $expected, $found, 'every stored setting is grouped exactly once' );
 		self::assertSame( 2, count( array_filter( $matches[1], static fn( $rendered_name ): bool => 'allowed_roles_override_mode' === $rendered_name ) ), 'the mode control renders once with its hidden zero' );
 
-		$warned = array( 'allow_admin_tier', 'trusted_proxy_headers', 'trusted_proxy_cidrs', 'fallback_header_enabled', 'exposed_third_party_abilities', 'delete_data_on_uninstall' );
+		$warned = array( 'trusted_proxy_headers', 'trusted_proxy_cidrs', 'fallback_header_enabled', 'delete_data_on_uninstall' );
 		foreach ( WpSiteSettings::DEFAULTS as $name => $default ) {
 			$occurrences = count( array_filter( $rendered, static fn( $rendered_name ): bool => $name === $rendered_name ) );
 			self::assertSame( is_bool( $default ) ? 2 : 1, $occurrences, "field {$name} renders once (a checkbox adds its hidden zero)" );
@@ -390,7 +390,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		$pages->render( 'settings' );
 		$html = ob_get_clean();
 		self::assertIsString( $html );
-		foreach ( array( 'allow_admin_tier', 'trusted_proxy_headers', 'trusted_proxy_cidrs', 'fallback_header_enabled', 'exposed_third_party_abilities', 'delete_data_on_uninstall' ) as $name ) {
+		foreach ( array( 'trusted_proxy_headers', 'trusted_proxy_cidrs', 'fallback_header_enabled', 'delete_data_on_uninstall' ) as $name ) {
 			self::assertStringContainsString( 'id="xnetvn-warning-' . $name . '"', $html, "field {$name} explains its risk" );
 			self::assertStringContainsString( 'aria-describedby="xnetvn-help-' . $name . ' xnetvn-warning-' . $name . '"', $html, "field {$name} references its risk" );
 		}
@@ -409,9 +409,10 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		self::assertStringContainsString( '<label for="xnetvn-tool-toolset">', $html );
 		self::assertStringContainsString( 'id="xnetvn-tool-toolset"', $html );
 		self::assertStringContainsString( '<label for="xnetvn-tool-tier">', $html );
-		foreach ( array( 'all', 'read', 'write', 'destructive', 'admin' ) as $tier ) {
+		foreach ( array( 'all', 'read', 'write', 'destructive' ) as $tier ) {
 			self::assertStringContainsString( 'value="' . $tier . '"', $html, "tier option {$tier}" );
 		}
+		self::assertStringNotContainsString( 'value="admin"', $html, 'the removed admin tier option is absent' );
 		self::assertStringContainsString( 'data-clear', $html );
 		self::assertStringContainsString( 'type="button"', $html );
 		self::assertStringContainsString( 'Clear filters', $html );

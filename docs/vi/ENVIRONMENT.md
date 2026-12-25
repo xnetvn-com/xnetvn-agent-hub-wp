@@ -27,7 +27,6 @@ Lưu dưới dạng mảng JSON hoặc serialize với các trường khóa:
 | `enabled` | `bool` | `true` |
 | `allowed_roles_override` | `null or array` | `null` |
 | `tier_ceiling` | `string` | `"destructive"` |
-| `allow_admin_tier` | `bool` | `false` |
 | `max_keys_per_user` | `int` | `10` |
 | `max_key_lifetime_days` | `int` | `365` |
 | `allowed_origins` | `array` | `[]` |
@@ -40,7 +39,6 @@ Lưu dưới dạng mảng JSON hoặc serialize với các trường khóa:
 | `output_max_bytes` | `int` | `262144` |
 | `audit_retention_days` | `int` | `90` |
 | `anonymize_ip` | `bool` | `false` |
-| `exposed_third_party_abilities` | `array` | `[]` |
 | `disable_adapter_default_server` | `bool` | `false` |
 | `notify_key_created` | `bool` | `true` |
 | `notify_key_revoked` | `bool` | `true` |
@@ -78,6 +76,6 @@ Option WordPress không autoload lưu mảng PHP. Các mặc định trên lấy
 
 ### 3.3 Môi Trường Sản Xuất (Production)
 - Bắt buộc HTTPS/TLS với chứng chỉ hợp lệ.
-- Trần site tối đa giữ nguyên mức `destructive` (không mở `admin` trừ khi thực sự cần thiết và có giám sát chặt chẽ).
+- Trần site tối đa giữ nguyên mức `destructive` và hạ xuống khi khóa không cần xóa vĩnh viễn.
 - Cấu hình dải IP Proxy/CDN chính xác để bảo vệ chống giả mạo IP (IP Spoofing).
 - Đảm bảo cơ sở dữ liệu MySQL sử dụng bộ máy InnoDB và đã cấu hình sao lưu định kỳ cho bảng `wp_xnetvn_agent_hub_wp_keys` và option Pepper.

@@ -1,6 +1,6 @@
 # Danh mục ability và phạm vi REST lõi
 
-Sáu pack ability đã được triển khai: system (5), content (19), taxonomy (9), media (7), comments (10) và users (12). Các mục ghi `Planned` cần hợp đồng cột mốc và kiểm thử quyền đối tượng; triển khai và nghiệm thu runtime được theo dõi riêng. Điểm vào execute-ability hệ thống kiểm tra lại toàn bộ chính sách của đích; cấp read của điểm vào không cấp quyền write/destructive/admin trên đích. Danh sách cho phép tĩnh trong `SafeMcpEnvelope` cho một khóa MCP dùng 52 trong 62 ability: 50 ability biên tập và hệ thống đã rà soát, cộng `xnetvn/get-my-profile` và `xnetvn/update-my-profile` cho hồ sơ của chính chủ khóa. Mười ability người dùng còn lại, `xnetvn/list-users`, `xnetvn/get-user`, `xnetvn/list-roles`, `xnetvn/get-user-capabilities`, `xnetvn/create-user`, `xnetvn/update-user`, `xnetvn/set-user-role`, `xnetvn/set-user-status`, `xnetvn/terminate-user-sessions` và `xnetvn/send-password-reset`, bị từ chối với mọi khóa.
+Sáu pack ability đã được triển khai: system (5), content (19), taxonomy (9), media (7), comments (10) và users (1). Các mục ghi `Planned` cần hợp đồng cột mốc và kiểm thử quyền đối tượng; triển khai và nghiệm thu runtime được theo dõi riêng. Điểm vào execute-ability hệ thống kiểm tra lại toàn bộ chính sách của đích; cấp read của điểm vào không cấp quyền write/destructive trên đích. Danh sách cho phép tĩnh trong `SafeMcpEnvelope` cho một khóa MCP dùng 51 trong 51 ability: 50 ability biên tập và hệ thống đã rà soát, cộng `xnetvn/get-my-profile` cho hồ sơ của chính chủ khóa. Các tên quản trị người dùng đã gỡ bị cấm vĩnh viễn và bị từ chối với mọi khóa.
 
 | Ability | Cấp độ | Toolset | Capability hiển thị đề xuất | Nền tảng | Cột mốc | Trạng thái |
 |---|---|---|---|---|---|---|
@@ -85,39 +85,15 @@ Sáu pack ability đã được triển khai: system (5), content (19), taxonomy
 | xnetvn/get-settings | read | settings | manage_options | REST | M4 | Đã lên kế hoạch |
 | xnetvn/update-settings | write | settings | manage_options | REST | M4 | Đã lên kế hoạch |
 | xnetvn/flush-rewrite-rules | write | settings | manage_options | Trực tiếp | M4 | Đã lên kế hoạch |
-| xnetvn/list-users | read | users | list_users | REST | M5 | Đã làm; chờ nghiệm thu |
-| xnetvn/get-user | read | users | list_users | REST | M5 | Đã làm; chờ nghiệm thu |
-| xnetvn/list-roles | read | users | list_users | Trực tiếp | M5 | Đã làm; chờ nghiệm thu |
-| xnetvn/get-user-capabilities | read | users | list_users | Trực tiếp | M5 | Đã làm; chờ nghiệm thu |
 | xnetvn/get-my-profile | read | users | read | REST | M5 | Đã làm; chờ nghiệm thu |
-| xnetvn/update-my-profile | write | users | read | REST | M5 | Đã làm; chờ nghiệm thu |
-| xnetvn/create-user | admin | users | list_users | REST | M5 | Đã làm; chờ nghiệm thu |
-| xnetvn/update-user | admin | users | list_users | REST | M5 | Đã làm; chờ nghiệm thu |
-| xnetvn/set-user-role | admin | users | list_users | Trực tiếp | M5 | Đã làm; chờ nghiệm thu |
-| xnetvn/set-user-status | admin | users | list_users | Trực tiếp | M5 | Đã làm; chờ nghiệm thu |
-| xnetvn/terminate-user-sessions | admin | users | list_users | Trực tiếp | M5 | Đã làm; chờ nghiệm thu |
-| xnetvn/delete-user | admin | users | list_users | REST | M5 | Đã lên kế hoạch (ngoài phạm vi _04, D4) |
-| xnetvn/send-password-reset | admin | users | list_users | Trực tiếp | M5 | Đã làm; chờ nghiệm thu |
 | xnetvn/list-plugins | read | plugins | activate_plugins | REST | M5 | Đã lên kế hoạch |
 | xnetvn/get-plugin | read | plugins | activate_plugins | REST | M5 | Đã lên kế hoạch |
 | xnetvn/search-plugin-directory | read | plugins | activate_plugins | Trực tiếp | M5 | Đã lên kế hoạch |
-| xnetvn/activate-plugin | admin | plugins | activate_plugins | REST | M5 | Đã lên kế hoạch |
-| xnetvn/deactivate-plugin | admin | plugins | activate_plugins | REST | M5 | Đã lên kế hoạch |
-| xnetvn/install-plugin | admin | plugins | activate_plugins | Trực tiếp | M5 | Đã lên kế hoạch |
-| xnetvn/update-plugin | admin | plugins | activate_plugins | Trực tiếp | M5 | Đã lên kế hoạch |
-| xnetvn/delete-plugin | admin | plugins | activate_plugins | Trực tiếp | M5 | Đã lên kế hoạch |
 | xnetvn/get-site-health | read | maintenance | manage_options | REST | M5 | Đã lên kế hoạch |
 | xnetvn/list-cron-events | read | maintenance | manage_options | Trực tiếp | M5 | Đã lên kế hoạch |
 | xnetvn/check-updates | read | maintenance | manage_options | Trực tiếp | M5 | Đã lên kế hoạch |
-| xnetvn/get-debug-log-tail | admin | maintenance | manage_options | Trực tiếp | M5 | Đã lên kế hoạch |
-| xnetvn/export-content | admin | maintenance | manage_options | Trực tiếp | M5 | Đã lên kế hoạch |
 | xnetvn/flush-cache | write | maintenance | manage_options | Trực tiếp | M5 | Đã lên kế hoạch |
 | xnetvn/run-cron-event | write | maintenance | manage_options | Trực tiếp | M5 | Đã lên kế hoạch |
-| xnetvn/update-core | admin | maintenance | manage_options | Trực tiếp | M5 | Đã lên kế hoạch |
-| xnetvn/update-theme | admin | maintenance | manage_options | Trực tiếp | M5 | Đã lên kế hoạch |
-| xnetvn/update-translations | admin | maintenance | manage_options | Trực tiếp | M5 | Đã lên kế hoạch |
-| xnetvn/list-privacy-requests | admin | maintenance | manage_options | Trực tiếp | M5 | Đã lên kế hoạch |
-| xnetvn/export-personal-data | admin | maintenance | manage_options | Trực tiếp | M5 | Đã lên kế hoạch |
 
 Ability network và tích hợp M7 tùy chọn cần đặc tả đầy đủ riêng; danh mục này không tự đặt ra hợp đồng cho các công cụ đó.
 

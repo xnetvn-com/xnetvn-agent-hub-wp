@@ -49,7 +49,7 @@ Hệ thống được tổ chức theo các phân hệ nghiệp vụ độc lậ
 - **`OutputPipeline`:** Chuỗi xử lý đầu ra: loại bỏ các tên thuộc tính nhạy cảm cố định, giới hạn đầu ra đã mã hóa theo trần byte đã cấu hình và xác thực lại kết quả với JSON Schema. Các projection của pack như `PostProjection` tạo text `rendered` / `raw`.
 
 ### 2.3 Phân Hệ Chính Sách & Đánh Giá Quyền (`src/Policy/`)
-- **`TierResolver`:** Phân giải và so sánh các cấp độ rủi ro (`read` < `write` < `destructive` < `admin`).
+- **`TierResolver`:** Phân giải và so sánh các cấp độ rủi ro (`read` < `write` < `destructive`).
 - **`Policy`:** Tính toán ma trận quyền giao thoa giữa Quyền User WordPress $\cap$ Scope Khóa API $\cap$ Trần Site $\cap$ Toolset.
 - **`HardDeny`:** Danh sách cấm cứng nhằm chặn đứng các hành vi gọi công cụ nguy hiểm.
 

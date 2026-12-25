@@ -1,6 +1,6 @@
 # Ability catalog and core REST coverage
 
-Six ability packs are implemented: system (5), content (19), taxonomy (9), media (7), comments (10) and users (12). Entries marked `Planned` require their milestone contracts and object-permission tests; implementation and runtime acceptance are tracked separately. The system execute-ability entry rechecks the target's full policy; its read entry tier grants no write/destructive/admin authority on the target. The static allowlist in `SafeMcpEnvelope` admits 52 of the 62 abilities to an MCP key: 50 reviewed editorial and system abilities, plus `xnetvn/get-my-profile` and `xnetvn/update-my-profile` for the owner's own profile. The other ten user abilities, `xnetvn/list-users`, `xnetvn/get-user`, `xnetvn/list-roles`, `xnetvn/get-user-capabilities`, `xnetvn/create-user`, `xnetvn/update-user`, `xnetvn/set-user-role`, `xnetvn/set-user-status`, `xnetvn/terminate-user-sessions` and `xnetvn/send-password-reset`, are refused for every key.
+Six ability packs are implemented: system (5), content (19), taxonomy (9), media (7), comments (10) and users (1). Entries marked `Planned` require their milestone contracts and object-permission tests; implementation and runtime acceptance are tracked separately. The system execute-ability entry rechecks the target's full policy; its read entry tier grants no write/destructive authority on the target. The static allowlist in `SafeMcpEnvelope` admits 51 of the 51 abilities to an MCP key: 50 reviewed editorial and system abilities, plus `xnetvn/get-my-profile` for the owner's own profile. The removed user administration names are permanently forbidden and refused for every key.
 
 | Ability | Tier | Toolset | Proposed visibility capability | Backing | Milestone | Status |
 |---|---|---|---|---|---|---|
@@ -85,39 +85,15 @@ Six ability packs are implemented: system (5), content (19), taxonomy (9), media
 | xnetvn/get-settings | read | settings | manage_options | REST | M4 | Planned |
 | xnetvn/update-settings | write | settings | manage_options | REST | M4 | Planned |
 | xnetvn/flush-rewrite-rules | write | settings | manage_options | Direct | M4 | Planned |
-| xnetvn/list-users | read | users | list_users | REST | M5 | Implemented; acceptance pending |
-| xnetvn/get-user | read | users | list_users | REST | M5 | Implemented; acceptance pending |
-| xnetvn/list-roles | read | users | list_users | Direct | M5 | Implemented; acceptance pending |
-| xnetvn/get-user-capabilities | read | users | list_users | Direct | M5 | Implemented; acceptance pending |
 | xnetvn/get-my-profile | read | users | read | REST | M5 | Implemented; acceptance pending |
-| xnetvn/update-my-profile | write | users | read | REST | M5 | Implemented; acceptance pending |
-| xnetvn/create-user | admin | users | list_users | REST | M5 | Implemented; acceptance pending |
-| xnetvn/update-user | admin | users | list_users | REST | M5 | Implemented; acceptance pending |
-| xnetvn/set-user-role | admin | users | list_users | Direct | M5 | Implemented; acceptance pending |
-| xnetvn/set-user-status | admin | users | list_users | Direct | M5 | Implemented; acceptance pending |
-| xnetvn/terminate-user-sessions | admin | users | list_users | Direct | M5 | Implemented; acceptance pending |
-| xnetvn/delete-user | admin | users | list_users | REST | M5 | Planned (out of scope for _04, D4) |
-| xnetvn/send-password-reset | admin | users | list_users | Direct | M5 | Implemented; acceptance pending |
 | xnetvn/list-plugins | read | plugins | activate_plugins | REST | M5 | Planned |
 | xnetvn/get-plugin | read | plugins | activate_plugins | REST | M5 | Planned |
 | xnetvn/search-plugin-directory | read | plugins | activate_plugins | Direct | M5 | Planned |
-| xnetvn/activate-plugin | admin | plugins | activate_plugins | REST | M5 | Planned |
-| xnetvn/deactivate-plugin | admin | plugins | activate_plugins | REST | M5 | Planned |
-| xnetvn/install-plugin | admin | plugins | activate_plugins | Direct | M5 | Planned |
-| xnetvn/update-plugin | admin | plugins | activate_plugins | Direct | M5 | Planned |
-| xnetvn/delete-plugin | admin | plugins | activate_plugins | Direct | M5 | Planned |
 | xnetvn/get-site-health | read | maintenance | manage_options | REST | M5 | Planned |
 | xnetvn/list-cron-events | read | maintenance | manage_options | Direct | M5 | Planned |
 | xnetvn/check-updates | read | maintenance | manage_options | Direct | M5 | Planned |
-| xnetvn/get-debug-log-tail | admin | maintenance | manage_options | Direct | M5 | Planned |
-| xnetvn/export-content | admin | maintenance | manage_options | Direct | M5 | Planned |
 | xnetvn/flush-cache | write | maintenance | manage_options | Direct | M5 | Planned |
 | xnetvn/run-cron-event | write | maintenance | manage_options | Direct | M5 | Planned |
-| xnetvn/update-core | admin | maintenance | manage_options | Direct | M5 | Planned |
-| xnetvn/update-theme | admin | maintenance | manage_options | Direct | M5 | Planned |
-| xnetvn/update-translations | admin | maintenance | manage_options | Direct | M5 | Planned |
-| xnetvn/list-privacy-requests | admin | maintenance | manage_options | Direct | M5 | Planned |
-| xnetvn/export-personal-data | admin | maintenance | manage_options | Direct | M5 | Planned |
 
 Network abilities and optional M7 integrations require separate complete specifications; this catalog does not invent those tool contracts.
 

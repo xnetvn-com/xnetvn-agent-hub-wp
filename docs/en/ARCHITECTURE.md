@@ -114,7 +114,6 @@ Where:
   - `read` (Level 1): Read non-sensitive data only.
   - `write` (Level 2): Create or update content.
   - `destructive` (Level 3): Permanently delete posts or delete categories.
-  - `admin` (Level 4): Change core configuration (locked at site level by default).
 - **`KeyTierMax`:** The maximum risk tier specified when creating an API key.
 - **`SiteCeiling`:** The maximum site-wide risk limit set by the system administrator in Settings (default: `destructive`).
 
@@ -131,4 +130,4 @@ Where:
 
 ## Authoritative security boundary
 
-The current authorization formula and permanent exclusions are maintained in [architecture/overview.md](architecture/overview.md). Every operation requires current core object permissions, key/site risk ceilings, enabled key toolset, allow/deny constraints, explicit admin opt-in when applicable, and a verified AuthContext on HTTP. Sanctioned uploads are through core APIs only. Do not interpret any abbreviated diagram above as permission to omit these terms.
+The current authorization formula and permanent exclusions are maintained in [architecture/overview.md](architecture/overview.md). Every operation requires current core object permissions, key/site risk ceilings, enabled key toolset, allow/deny constraints, and a verified AuthContext on HTTP. Sanctioned uploads are through core APIs only. Do not interpret any abbreviated diagram above as permission to omit these terms.

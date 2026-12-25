@@ -113,17 +113,28 @@ $xnetvn_agent_hub_wp_me = xnetvn_agent_hub_wp_users_call( 'users_contributor', '
 if ( ( $xnetvn_agent_hub_wp_me['id'] ?? null ) !== $xnetvn_agent_hub_wp_state['users']['users_contributor'] ) {
 	// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Fixed CLI-only message.
 	throw new RuntimeException( 'My profile contract failed.' ); }
-// SafeMcpEnvelope keeps user administration away from every personal key.
-$xnetvn_agent_hub_wp_hidden = xnetvn_agent_hub_wp_users_send(
-	'users_contributor',
-	'tools/call',
-	array(
-		'name'      => 'xnetvn-list-users',
-		'arguments' => (object) array(),
-	)
-);
+// SafeMcpEnvelope keeps user administration away from every personal key; a
+// removed name and an invented name give the same answer.
+$xnetvn_agent_hub_wp_answers = array();
+foreach ( array( 'xnetvn-list-users', 'xnetvn-list-roles', 'xnetvn-invented-removed-tool' ) as $xnetvn_agent_hub_wp_tool ) {
+	$xnetvn_agent_hub_wp_answers[ $xnetvn_agent_hub_wp_tool ] = xnetvn_agent_hub_wp_users_send(
+		'users_contributor',
+		'tools/call',
+		array(
+			'name'      => $xnetvn_agent_hub_wp_tool,
+			'arguments' => (object) array(),
+		)
+	);
+}
+$xnetvn_agent_hub_wp_hidden = $xnetvn_agent_hub_wp_answers['xnetvn-list-users'];
 if ( 200 !== $xnetvn_agent_hub_wp_hidden['status'] || true !== ( $xnetvn_agent_hub_wp_hidden['body']['result']['isError'] ?? false ) || 'The tool is unavailable.' !== ( $xnetvn_agent_hub_wp_hidden['body']['result']['content'][0]['text'] ?? null ) ) {
 	// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Fixed CLI-only message.
 	throw new RuntimeException( 'Users administration must stay unavailable.' ); }
+foreach ( array( 'xnetvn-list-roles', 'xnetvn-invented-removed-tool' ) as $xnetvn_agent_hub_wp_tool ) {
+	$xnetvn_agent_hub_wp_answer = $xnetvn_agent_hub_wp_answers[ $xnetvn_agent_hub_wp_tool ];
+	if ( $xnetvn_agent_hub_wp_answer['status'] !== $xnetvn_agent_hub_wp_hidden['status'] || $xnetvn_agent_hub_wp_answer['body'] !== $xnetvn_agent_hub_wp_hidden['body'] ) {
+		// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Fixed CLI-only message.
+		throw new RuntimeException( 'A removed user tool must answer like an invented name.' ); }
+}
 // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CLI-only success marker.
 echo "users-matrix ok\n";

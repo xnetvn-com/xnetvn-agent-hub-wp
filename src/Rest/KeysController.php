@@ -279,7 +279,7 @@ final class KeysController extends ManagementController {
 			),
 			'tier_max'        => array(
 				'type' => 'string',
-				'enum' => array( 'read', 'write', 'destructive', 'admin' ),
+				'enum' => array( 'read', 'write', 'destructive' ),
 			),
 			'expires_in_days' => array(
 				'type'    => array( 'integer', 'null' ),

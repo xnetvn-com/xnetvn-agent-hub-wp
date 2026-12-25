@@ -36,7 +36,7 @@ $GLOBALS['xnetvn_catalog_role_matrix_private']  = (string) getenv( 'XNETVN_MATRI
 $GLOBALS['xnetvn_catalog_role_matrix_revision'] = (string) getenv( 'XNETVN_MATRIX_REVISION' );
 $xnetvn_catalog_role_matrix_phase_env           = getenv( 'XNETVN_MATRIX_PHASE' );
 $GLOBALS['xnetvn_catalog_role_matrix_phase']    = is_string( $xnetvn_catalog_role_matrix_phase_env ) && '' !== $xnetvn_catalog_role_matrix_phase_env ? $xnetvn_catalog_role_matrix_phase_env : 'all';
-if ( ! in_array( $GLOBALS['xnetvn_catalog_role_matrix_phase'], array( 'all', 'main', 'auth-subscriber-1', 'auth-subscriber-2', 'auth-banned-1', 'auth-banned-2', 'auth-anonymous-1', 'auth-anonymous-2', 'finish' ), true ) ) {
+if ( ! in_array( $GLOBALS['xnetvn_catalog_role_matrix_phase'], array( 'all', 'main', 'auth-subscriber-1', 'auth-subscriber-2', 'auth-anonymous-1', 'auth-anonymous-2', 'finish' ), true ) ) {
 	exit( 2 );
 }
 
@@ -337,7 +337,7 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_reason( array $response ): stri
 	if ( str_starts_with( $text, 'The tool is unavailable.' ) ) {
 		return 'unavailable';
 	}
-	foreach ( array( 'invalid_params', 'forbidden', 'not_found', 'post_type_unavailable', 'invalid_state', 'unsupported_operation', 'conflict', 'partial_failure', 'restore_failed', 'payload_too_large', 'file_type_not_allowed', 'image_too_large', 'quota_exceeded', 'remote_fetch_disabled', 'remote_fetch_refused', 'remote_fetch_failed', 'rate_limited', 'duplicate_comment', 'comments_closed', 'taxonomy_unavailable', 'duplicate_term', 'duplicate_user', 'protected_account', 'role_unavailable', 'cooldown_active', 'tool_unavailable', 'internal_error' ) as $reason ) {
+	foreach ( array( 'invalid_params', 'forbidden', 'not_found', 'post_type_unavailable', 'invalid_state', 'unsupported_operation', 'conflict', 'partial_failure', 'restore_failed', 'payload_too_large', 'file_type_not_allowed', 'image_too_large', 'quota_exceeded', 'remote_fetch_disabled', 'remote_fetch_refused', 'remote_fetch_failed', 'rate_limited', 'duplicate_comment', 'comments_closed', 'taxonomy_unavailable', 'duplicate_term', 'tool_unavailable', 'internal_error' ) as $reason ) {
 		if ( str_starts_with( $text, $reason . ': ' ) ) {
 			return $reason;
 		}
@@ -583,16 +583,16 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_probe( string $case_id, array $
  * @return string read, create, update, delete, purge or effect.
  */
 function xnetvn_agent_hub_wp_catalog_role_matrix_mutation( string $payload ): string {
-	if ( in_array( $payload, array( 'content.create_post', 'content.duplicate_post', 'media.upload_data', 'taxonomy.create_term', 'taxonomy.bulk_create_terms', 'comments.create_comment', 'comments.reply_comment', 'users.create_user', 'media.upload_url', 'invalid.unregistered_meta', 'system.execute_denied' ), true ) ) {
+	if ( in_array( $payload, array( 'content.create_post', 'content.duplicate_post', 'media.upload_data', 'taxonomy.create_term', 'taxonomy.bulk_create_terms', 'comments.create_comment', 'comments.reply_comment', 'media.upload_url', 'invalid.unregistered_meta', 'system.execute_denied' ), true ) ) {
 		return 'create';
 	}
 	if ( in_array( $payload, array( 'content.delete_post', 'media.delete_media', 'comments.delete_comment' ), true ) ) {
 		return 'delete';
 	}
-	if ( in_array( $payload, array( 'content.update_post', 'content.trash_post', 'content.restore_post', 'content.bulk_update_posts', 'content.restore_revision', 'content.set_featured_media', 'content.stick_post', 'content.update_post_meta', 'media.update_media', 'taxonomy.update_term', 'taxonomy.assign_post_terms', 'taxonomy.bulk_assign_post_terms', 'comments.update_comment', 'comments.moderate_comment', 'comments.bulk_moderate', 'users.update_user', 'users.update_profile', 'users.set_role', 'users.set_status', 'invalid.unregistered_meta_update' ), true ) ) {
+	if ( in_array( $payload, array( 'content.update_post', 'content.trash_post', 'content.restore_post', 'content.bulk_update_posts', 'content.restore_revision', 'content.set_featured_media', 'content.stick_post', 'content.update_post_meta', 'media.update_media', 'taxonomy.update_term', 'taxonomy.assign_post_terms', 'taxonomy.bulk_assign_post_terms', 'comments.update_comment', 'comments.moderate_comment', 'comments.bulk_moderate', 'invalid.unregistered_meta_update' ), true ) ) {
 		return 'update';
 	}
-	if ( in_array( $payload, array( 'taxonomy.delete_term', 'users.reset', 'users.sessions' ), true ) ) {
+	if ( 'taxonomy.delete_term' === $payload ) {
 		return 'effect';
 	}
 	if ( 'comments.purge_comments' === $payload ) {
@@ -621,9 +621,6 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_read_target( McpClient $client,
 			'digest' => '',
 			'reason' => 'created_id_missing',
 		);
-	}
-	if ( 'user' === $kind ) {
-		return xnetvn_agent_hub_wp_catalog_role_matrix_read_user_state( 'target', $id );
 	}
 	$tool = '';
 	$args = array();
@@ -697,9 +694,6 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_read_target( McpClient $client,
  * @return array<string,mixed>
  */
 function xnetvn_agent_hub_wp_catalog_role_matrix_read_total( McpClient $client, string $token, string $pack, int &$request_id ): array {
-	if ( 'users' === $pack ) {
-		return xnetvn_agent_hub_wp_catalog_role_matrix_read_user_state( 'total' );
-	}
 	$tools = array(
 		'content'  => array( 'xnetvn-list-posts', array( 'per_page' => 1 ) ),
 		'media'    => array( 'xnetvn-list-media', array( 'per_page' => 1 ) ),
@@ -787,12 +781,6 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_read_created( McpClient $client
 	} elseif ( in_array( $payload, array( 'comments.create_comment', 'comments.reply_comment' ), true ) ) {
 		$reads[] = array(
 			'kind'     => 'comment',
-			'id'       => (int) ( $structured['id'] ?? 0 ),
-			'taxonomy' => '',
-		);
-	} elseif ( 'users.create_user' === $payload ) {
-		$reads[] = array(
-			'kind'     => 'user',
 			'id'       => (int) ( $structured['id'] ?? 0 ),
 			'taxonomy' => '',
 		);
@@ -920,10 +908,6 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_read_plan( array $case, array $
 	$id   = (int) ( $context['target'] ?? 0 );
 	if ( 'content.update_post_meta' === $case['payload'] ) {
 		$kind = 'post_meta';
-	}
-	if ( 'users.update_profile' === $case['payload'] ) {
-		$kind = 'user';
-		$id   = (int) ( $context['actor_user'] ?? 0 );
 	}
 	return array(
 		'needed'         => true,
@@ -1751,8 +1735,6 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_created( string $payload, array
 		}
 	} elseif ( in_array( $payload, array( 'comments.create_comment', 'comments.reply_comment' ), true ) ) {
 		$add( 'comment', (int) ( $structured['id'] ?? 0 ) );
-	} elseif ( 'users.create_user' === $payload ) {
-		$add( 'user', (int) ( $structured['id'] ?? 0 ) );
 	}
 	return $entries;
 }
@@ -1787,18 +1769,7 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_missing_sets( array $coverage )
  * @return array<int,string>
  */
 function xnetvn_agent_hub_wp_catalog_role_matrix_missing_allowed_expected( int $foreign_purge ): array {
-	$expected = array(
-		'xnetvn-create-user',
-		'xnetvn-get-user',
-		'xnetvn-get-user-capabilities',
-		'xnetvn-list-roles',
-		'xnetvn-list-users',
-		'xnetvn-send-password-reset',
-		'xnetvn-set-user-role',
-		'xnetvn-set-user-status',
-		'xnetvn-terminate-user-sessions',
-		'xnetvn-update-user',
-	);
+	$expected = array();
 	if ( 0 < $foreign_purge ) {
 		$expected[] = 'xnetvn-purge-comments';
 	}
@@ -1859,7 +1830,7 @@ try {
 	if ( ! is_array( $state ) || 'catalog-role-fixture' !== ( $state['suite'] ?? '' ) || ( $state['target'] ?? '' ) !== $GLOBALS['xnetvn_catalog_role_matrix_target'] || ( $state['campaign'] ?? '' ) !== $GLOBALS['xnetvn_catalog_role_matrix_campaign'] || (int) ( $state['blog'] ?? 0 ) !== (int) $GLOBALS['xnetvn_catalog_role_matrix_blog'] ) {
 		throw new RuntimeException( 'Catalog role matrix state ownership mismatch.' );
 	}
-	if ( ! is_array( $catalog_rows ) || 62 !== count( $catalog_rows ) ) {
+	if ( ! is_array( $catalog_rows ) || 51 !== count( $catalog_rows ) ) {
 		throw new RuntimeException( 'Catalog role matrix catalog shape mismatch.' );
 	}
 	$catalog = array();
@@ -1868,7 +1839,7 @@ try {
 			$catalog[ $row['name'] ] = $row;
 		}
 	}
-	if ( 62 !== count( $catalog ) ) {
+	if ( 51 !== count( $catalog ) ) {
 		throw new RuntimeException( 'Catalog role matrix catalog shape mismatch.' );
 	}
 	$base_host      = (string) ( parse_url( $GLOBALS['xnetvn_catalog_role_matrix_base'], PHP_URL_HOST ) ?? '' );
@@ -1887,7 +1858,7 @@ try {
 		}
 	}
 	$auth_cases_phase = array();
-	if ( str_starts_with( $phase, 'auth-' ) && 1 === preg_match( '/\Aauth-(subscriber|banned|anonymous)-([12])\z/', $phase, $phase_match ) ) {
+	if ( str_starts_with( $phase, 'auth-' ) && 1 === preg_match( '/\Aauth-(subscriber|anonymous)-([12])\z/', $phase, $phase_match ) ) {
 		$actor_cases      = array_values(
 			array_filter(
 				$auth_cases_all,

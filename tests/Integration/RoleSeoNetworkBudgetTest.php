@@ -64,7 +64,7 @@ final class RoleSeoNetworkBudgetTest extends TestCase {
 	/** The two failing case ids stay declared once and keep their expectations. */
 	public function test_policy_case_ids_are_unchanged(): void {
 		$matrix = $this->read( 'tests/E2E/role-seo-network.php' );
-		self::assertSame( 1, substr_count( $matrix, "'NET-03-ban-main-child'" ) );
+		self::assertStringNotContainsString( "'NET-03-ban-main-child'", $matrix );
 		self::assertSame( 1, substr_count( $matrix, "'NET-04-collision-main-child'" ) );
 		self::assertSame( 1, substr_count( $matrix, "'NET-03-token-main-child'" ) );
 		self::assertStringNotContainsString( "'skip'", $matrix );

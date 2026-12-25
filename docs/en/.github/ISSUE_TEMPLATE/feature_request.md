@@ -60,7 +60,6 @@
   - [ ] `read` (Read only)
   - [ ] `write` (Create or update)
   - [ ] `destructive` (Delete or cancel)
-  - [ ] `admin` (Change system configuration)
 
 - **Minimum WordPress Capability Required:**  
   _(Example: `read`, `edit_posts`, `upload_files`, `manage_options`)_

@@ -318,7 +318,7 @@ function xnetvn_agent_hub_wp_seo_review_keys( Campaign $campaign, array $credent
 			$generated->id,
 			$config['owner'],
 			'SEO review ' . $actor . ' ' . $campaign->campaign_tag(),
-			new Scope( RiskTier::Write, $config['toolsets'], array(), array( 'xnetvn/delete-post', 'xnetvn/trash-post', 'xnetvn/delete-media', 'xnetvn/delete-term', 'xnetvn/delete-user', 'xnetvn/update-user' ), array(), new DateTimeImmutable( '+1 day' ) ),
+			new Scope( RiskTier::Write, $config['toolsets'], array(), array( 'xnetvn/delete-post', 'xnetvn/trash-post', 'xnetvn/delete-media', 'xnetvn/delete-term' ), array(), new DateTimeImmutable( '+1 day' ) ),
 			$generated->hash_with( $pepper ),
 			$pepper->id
 		);

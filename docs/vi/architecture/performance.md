@@ -57,7 +57,7 @@ Ma trận HTTPS đã liệt kê đúng 31 tool (5 System, 19 Content, 7 Media), 
 
 ## Descriptor Users thật — 2026-10-10
 
-Danh mục quản lý nay có sáu mươi hai tool (5 System, 19 Content, 7 Media, 10 Comments, 9 Taxonomy, 12 Users); số lượng từng pack được contract và inventory test khẳng định. Mười hai định nghĩa users chuẩn đã được thêm mà không chạy lại phép đo HTTPS tools/list đầy đủ; ước tính năm mươi tool ở trên cộng byte descriptor users vẫn là baseline lập kế hoạch cho tới khi UM-157 đo lại kích thước byte và p50/p95 trên HTTPS thật cho 62 tool. OpenWorldHint chỉ đúng cho create-user, update-user và send-password-reset (email của lõi rời khỏi site).
+Danh mục quản lý nay có năm mươi mốt tool (5 System, 19 Content, 7 Media, 10 Comments, 9 Taxonomy, 1 Users); số lượng từng pack được contract và inventory test khẳng định. Các công cụ quản trị người dùng đã gỡ, nên định nghĩa users còn lại duy nhất là `get-my-profile`; ước tính năm mươi tool ở trên cộng phần nhỏ đó vẫn là baseline lập kế hoạch cho tới khi UM-157 đo lại kích thước byte và p50/p95 trên HTTPS thật cho 51 tool. OpenWorldHint chỉ đúng cho `upload-media-from-url`.
 
 ## Descriptor Taxonomy thật — 2026-10-09
 

@@ -88,7 +88,6 @@ Ví dụ: FR_v1.2_2026-01-31_01_xuat-bao-cao-pdf
   - [ ] `read` (Chỉ đọc)
   - [ ] `write` (Tạo hoặc cập nhật)
   - [ ] `destructive` (Xóa hoặc hủy)
-  - [ ] `admin` (Thay đổi cấu hình hệ thống)
 
 - **Quyền hạn WordPress tối thiểu cần có (Capability):**
   _(Ví dụ: `read`, `edit_posts`, `upload_files`, `manage_options`)_

@@ -46,11 +46,10 @@ Hệ thống cung cấp hai bề mặt API hoàn toàn độc lập với các m
   - Các mảng dữ liệu (collections) phải được bọc trong object có phân trang: `{ items: [...], total: int, page: int, total_pages: int }`.
 
 ### 2.3 Quản Lý Cấp Độ Rủi Ro (Risk Tiers)
-Mọi công cụ phải thuộc đúng 1 trong 4 cấp độ:
+Mọi công cụ phải thuộc đúng 1 trong 3 cấp độ:
 - `read`: Chỉ đọc dữ liệu không nhạy cảm (idempotent, an toàn).
 - `write`: Tạo hoặc cập nhật nội dung (có side-effect nhưng có thể khôi phục).
 - `destructive`: Xóa vĩnh viễn dữ liệu (không thể hoàn tác).
-- `admin`: Thao tác thay đổi cấu hình hoặc can thiệp sâu hệ thống.
 
 ---
 
@@ -86,4 +85,4 @@ Mọi công cụ phải thuộc đúng 1 trong 4 cấp độ:
 
 ## MCP tool execution errors
 
-Tools use isError=true with fixed English reason/message text. Reviewed reasons: invalid_params, forbidden, not_found, post_type_unavailable, taxonomy_unavailable, duplicate_term, duplicate_user, protected_account, role_unavailable, cooldown_active, invalid_state, unsupported_operation, conflict, partial_failure, restore_failed, payload_too_large, file_type_not_allowed, image_too_large, quota_exceeded, remote_fetch_disabled, remote_fetch_refused, remote_fetch_failed, rate_limited, duplicate_comment, comments_closed, tool_unavailable, internal_error. Provider messages/data never pass through. Hidden tools retain the uniform tool_unavailable response. The reason word is bare (for example `tool_unavailable`), while the `WP_Error` code keeps the `xnetvn_agent_hub_wp_` prefix. Unknown mutation outcomes require reconciliation before retrying. See ADR-0015, ADR-0017 and ADR-0018.
+Tools use isError=true with fixed English reason/message text. Reviewed reasons: invalid_params, forbidden, not_found, post_type_unavailable, taxonomy_unavailable, duplicate_term, invalid_state, unsupported_operation, conflict, partial_failure, restore_failed, payload_too_large, file_type_not_allowed, image_too_large, quota_exceeded, remote_fetch_disabled, remote_fetch_refused, remote_fetch_failed, rate_limited, duplicate_comment, comments_closed, tool_unavailable, internal_error. Provider messages/data never pass through. Hidden tools retain the uniform tool_unavailable response. The reason word is bare (for example `tool_unavailable`), while the `WP_Error` code keeps the `xnetvn_agent_hub_wp_` prefix. Unknown mutation outcomes require reconciliation before retrying. See ADR-0015, ADR-0017 and ADR-0018.

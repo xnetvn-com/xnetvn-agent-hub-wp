@@ -88,7 +88,6 @@ Example: FR_v1.2_2026-01-31_01_pdf-report-export
   - [ ] `read` (Read only)
   - [ ] `write` (Create or update)
   - [ ] `destructive` (Delete or purge)
-  - [ ] `admin` (Change system configuration)
 
 - **Minimum WordPress capability:**
   _(For example: `read`, `edit_posts`, `upload_files`, `manage_options`)_

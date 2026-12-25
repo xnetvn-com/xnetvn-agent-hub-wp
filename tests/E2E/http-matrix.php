@@ -261,7 +261,7 @@ xnetvn_agent_hub_wp_http_case(
 		$names = array_column( $r['body']['result']['tools'] ?? array(), 'name' );
 		return 200 === $r['status'] && ! array_diff( array( 'xnetvn-get-site-info', 'xnetvn-list-posts' ), $names )
 			// Synthetic tools stay registered but outside the reviewed envelope; the real write tools exceed the tier of the key.
-			&& ! array_intersect( array( 'xnetvn-fixture-read', 'xnetvn-fixture-write', 'xnetvn-fixture-bulk', 'xnetvn-delete-user', 'xnetvn-create-post', 'xnetvn-bulk-update-posts', 'xnetvn-delete-post' ), $names );
+			&& ! array_intersect( array( 'xnetvn-fixture-read', 'xnetvn-fixture-write', 'xnetvn-fixture-bulk', 'xnetvn-fixture-delete', 'xnetvn-create-post', 'xnetvn-bulk-update-posts', 'xnetvn-delete-post' ), $names );
 	}
 );
 xnetvn_agent_hub_wp_http_case(
@@ -414,7 +414,7 @@ xnetvn_agent_hub_wp_http_case(
  * @throws RuntimeException For failed fixture control.
  */
 function xnetvn_agent_hub_wp_http_action( string $action ): ?array {
-	if ( ! in_array( $action, array( 'delete-owner', 'demote', 'restore-role', 'admin-disabled', 'key-rate', 'restore-rate', 'seed-bulk', 'status' ), true ) ) {
+	if ( ! in_array( $action, array( 'delete-owner', 'demote', 'restore-role', 'ceiling-write', 'ceiling-destructive', 'key-rate', 'restore-rate', 'seed-bulk', 'status' ), true ) ) {
 		throw new RuntimeException( 'Invalid fixture action.' );
 	}
 	exec( 'bash /work/infra/remote/run-wp.sh wp69 eval-file /work/tests/E2E/http-fixture.php ' . $action . ' --use-include', $output, $status ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- Fixed owned toolbox actions with no credential arguments.
@@ -456,35 +456,41 @@ xnetvn_agent_hub_wp_http_case(
 	static function () use ( $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_succeeded ): bool {
 		global $xnetvn_agent_hub_wp_diagnostics;
 		// DelegationEligibility refuses every key of an administrator before a tool is resolved, whatever the
-		// site settings say; the same request with the key of an editor is the positive control.
+		// site ceiling says; the same request with the key of an editor is the positive control.
 		$session = array(
 			'name'      => 'xnetvn-get-session-info',
 			'arguments' => (object) array(),
 		);
-		$enabled = $xnetvn_agent_hub_wp_send( 'admin', 'tools/call', $session );
-		xnetvn_agent_hub_wp_http_action( 'admin-disabled' );
-		$disabled                                = $xnetvn_agent_hub_wp_send( 'admin', 'tools/call', $session );
-		$listing                                 = $xnetvn_agent_hub_wp_send( 'admin' );
-		$delete                                  = $xnetvn_agent_hub_wp_send(
-			'admin',
-			'tools/call',
-			array(
-				'name'      => 'xnetvn-delete-user',
-				'arguments' => (object) array(),
-			)
+		$delete  = array(
+			'name'      => 'xnetvn-fixture-delete',
+			'arguments' => (object) array(),
 		);
+		$groups  = array();
+		foreach ( array( 'ceiling-write', 'ceiling-destructive' ) as $ceiling ) {
+			xnetvn_agent_hub_wp_http_action( $ceiling );
+			$groups[ $ceiling ] = array(
+				$xnetvn_agent_hub_wp_send( 'admin', 'tools/call', $session ),
+				$xnetvn_agent_hub_wp_send( 'admin' ),
+				$xnetvn_agent_hub_wp_send( 'admin', 'tools/call', $delete ),
+			);
+		}
 		$control                                 = $xnetvn_agent_hub_wp_send( 'read', 'tools/call', $session );
 		$executions                              = xnetvn_agent_hub_wp_http_action( 'status' )['executions'];
 		$xnetvn_agent_hub_wp_diagnostics['N-24'] = array(
-			'admin_statuses' => array( $enabled['status'], $disabled['status'], $listing['status'], $delete['status'] ),
+			'admin_statuses' => array_map(
+				static fn( array $group ): array => array_map( static fn( array $response ): int => (int) $response['status'], $group ),
+				$groups
+			),
 			'control_status' => $control['status'],
 		);
-		foreach ( array( $enabled, $disabled, $listing, $delete ) as $response ) {
-			if ( 403 !== $response['status'] || isset( $response['body']['result'] ) ) {
-				return false;
+		foreach ( $groups as $group ) {
+			foreach ( $group as $response ) {
+				if ( 403 !== $response['status'] || isset( $response['body']['result'] ) ) {
+					return false;
+				}
 			}
 		}
-		return $xnetvn_agent_hub_wp_succeeded( $control ) && 0 === (int) ( $executions['delete-user'] ?? 0 );
+		return $xnetvn_agent_hub_wp_succeeded( $control ) && 0 === (int) ( $executions['fixture-delete'] ?? 0 );
 	}
 );
 xnetvn_agent_hub_wp_http_case(

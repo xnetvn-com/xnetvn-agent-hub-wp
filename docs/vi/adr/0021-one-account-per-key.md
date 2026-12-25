@@ -38,6 +38,14 @@ theo một tài khoản thật, và nhật ký ghi rõ tài khoản đó.
 4. Các ability về người dùng mô tả trong ADR-0018 giữ đúng hành vi ghi ở đó chừng
    nào chúng còn được phát hành. Có phát hành hay không là một quyết định riêng.
 
+## Sửa đổi — 2026-12-25: bỏ công cụ quản trị người dùng và mức Admin
+
+WordPress.org từ chối plugin vì một dịch vụ bên ngoài quản trị được site. Chủ dự án đã quyết định ngày 2026-12-24 bỏ mười một công cụ quản trị người dùng (`create-user`, `update-user`, `set-user-role`, `set-user-status`, `send-password-reset`, `terminate-user-sessions`, `update-my-profile`, `list-users`, `get-user`, `list-roles`, `get-user-capabilities`) và mức rủi ro `admin`. Điểm 4 của quyết định trên được thay thế: pack users chỉ còn `get-my-profile`, và không công cụ MCP nào đổi tài khoản, vai trò, plugin, theme hay cài đặt site.
+
+`RiskTier::Admin`, `allow_admin_tier`, `exposed_third_party_abilities` và cờ `third_party` đã bị bỏ, và kết quả bộ lọc cấp độ không hợp lệ bị đóng an toàn thành `destructive`. Các tên đã gỡ bị cấm vĩnh viễn trong `HardDeny`, dòng khóa đã lưu mang cấp `admin` xác thực thành `unavailable` (HTTP 503) không có ngữ cảnh xác thực, và `INV-009` từ chối mọi lệnh gọi hoặc tuyến mới trong `src/` đổi người dùng, vai trò, plugin hay theme.
+
+Không thêm mã dọn dẹp cho bản chụp cấm cũ hay mốc thời gian đặt lại: các hàm ghi duy nhất của chúng đã bị gỡ, nên bản cài mới không bao giờ tạo chúng. Site phát triển cũ giữ chúng tới khi có người xóa tay.
+
 ## Dữ liệu
 
 Phiên bản schema tăng từ 3 lên 4, vì hạ số sẽ khiến cơ sở dữ liệu phát triển đang

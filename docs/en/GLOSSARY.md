@@ -11,7 +11,7 @@
 | **Abilities API** | WordPress Abilities API | A new API interface in the WordPress ecosystem for defining website interaction capabilities as actions with explicit input/output data structures. |
 | **MCP Adapter** | `mcp-adapter` | The official WordPress adapter plugin, bridging the MCP network protocol and WordPress's internal Abilities system. |
 | **API Key** | User-Owned API Key | A dual-identifier credential string comprising a public ID and a secret (`xnv_<key_id>_<secret>`), owned by a specific user and constrained by that user's permissions. |
-| **Risk Tier** | Risk Tier | Action impact classification: `read` (read only), `write` (create/edit), `destructive` (delete/destroy), `admin` (system administration). |
+| **Risk Tier** | Risk Tier | Action impact classification: `read` (read only), `write` (create/edit), `destructive` (delete/destroy). |
 | **Toolset** | Toolset | A group of related Abilities by business domain: `system` (system), `content` (post content), `taxonomy` (classification), `blocks` (Gutenberg blocks), `media` (multimedia), `comments` (comments), `users` (users and roles), `appearance` (appearance), `settings` (settings), `plugins` (plugin management), `maintenance` (site maintenance). |
 | **Capability Intersection** | Capability Intersection | A mechanism calculating actual Agent permissions as the mathematical intersection of the user account's original permissions, API key scope and website ceiling. |
 | **Pepper** | Cryptographic Pepper | A random 32-byte secret stored separately on the server, combined with the API key Secret in `HMAC-SHA256` hashing to protect against Rainbow table attacks when a database is exposed. |

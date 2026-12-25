@@ -71,7 +71,6 @@ final class SafeMcpEnvelope {
 	/** Operations on the profile of the key owner. */
 	public const OWN_PROFILE_OPERATIONS = array(
 		'xnetvn/get-my-profile',
-		'xnetvn/update-my-profile',
 	);
 
 	/**

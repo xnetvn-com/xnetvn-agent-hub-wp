@@ -50,7 +50,7 @@ global $wpdb;
 $xnetvn_agent_hub_wp_repository = new WpdbKeyRepository( $wpdb, new SystemClock() );
 $xnetvn_agent_hub_wp_pepper     = ( new PepperStore() )->current();
 foreach ( array(
-	'users_admin'       => array( 'users_owner', 'admin', array( 'users' ) ),
+	'users_admin'       => array( 'users_owner', 'destructive', array( 'users' ) ),
 	'users_contributor' => array( 'users_contributor', 'write', array( 'users' ) ),
 ) as $xnetvn_agent_hub_wp_kind => $xnetvn_agent_hub_wp_config ) {
 	$xnetvn_agent_hub_wp_key                                        = ( new KeyGenerator() )->generate();

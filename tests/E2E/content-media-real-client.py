@@ -41,6 +41,21 @@ def call(kind, name, arguments):
     return data
 
 
+def refuse(kind, name):
+    """Run one call that the published client must refuse for an unknown tool."""
+    global phase
+    phase = "unknown-" + name
+    result = subprocess.run([str(TOOLS / "python/bin/fastmcp"), "call", str(RUN / (kind + ".json")), "xnetvn-" + name, "--input-json", "{}", "--json", "--timeout", "15", "--auth", "none"], env=env, capture_output=True, text=True, timeout=40)
+    if len(result.stdout) > 1048576 or len(result.stderr) > 1048576:
+        raise RuntimeError("Unbounded client output")
+    return result
+
+
+def refusal_signature(result, name):
+    """Compare the full error answer while masking only the requested tool name."""
+    return result.returncode, result.stderr, result.stdout.replace("xnetvn-" + name, "xnetvn-<name>")
+
+
 try:
     require_plain_path(RUN)
     require_plain_path(TOOLS)
@@ -75,7 +90,15 @@ try:
     for kind, name, identity in [("content_author", "delete-media", media["id"]), ("content_author", "delete-post", own["id"]), ("content_editor", "delete-post", other["id"])]:
         if call(kind, name, {"id": identity}).get("deleted") is not True:
             raise RuntimeError("Deletion unconfirmed")
-    report = {"client": "published FastMCP CLI", "create_update": True, "cross_owner_denied": True, "upload_featured_delete": True, "tls_verified": True, "scope": "Owned-container TLS fixture on the remote lab; no desktop or production claim."}
+    # A removed tool and an invented name must produce the same client error.
+    # The invented spelling keeps the client's local suggestion list identical,
+    # so only the requested name differs in the two answers.
+    removed_error = refuse("content_editor", "create-user")
+    invented_error = refuse("content_editor", "create-usex")
+    removed_tool_unknown = refusal_signature(removed_error, "create-user") == refusal_signature(invented_error, "create-usex") and removed_error.returncode != 0
+    if not removed_tool_unknown:
+        raise RuntimeError("Removed tool error differs from an invented name")
+    report = {"client": "published FastMCP CLI", "create_update": True, "cross_owner_denied": True, "upload_featured_delete": True, "removed_tool_unknown": True, "tls_verified": True, "scope": "Owned-container TLS fixture on the remote lab; no desktop or production claim."}
     Path("/work/.local/http-matrix/real-content-media-results.json").write_text(json.dumps(report, indent=2))
     print(json.dumps(report))
 except Exception as error:

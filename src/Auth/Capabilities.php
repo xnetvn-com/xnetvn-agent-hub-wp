@@ -44,10 +44,7 @@ final class Capabilities implements ServiceProvider {
 			return $caps;
 		}
 		try {
-			$user = get_userdata( $user_id );
-			if ( false !== $user && in_array( 'banned', (array) $user->roles, true ) ) {
-				return array( 'do_not_allow' );
-			}
+			$user     = get_userdata( $user_id );
 			$override = $this->settings->get( 'allowed_roles_override' );
 			if ( null === $override ) {
 				return $caps;
@@ -68,11 +65,6 @@ final class Capabilities implements ServiceProvider {
 	 */
 	public function filter( array $allcaps, array $caps, array $args, \WP_User $user ): array {
 		if ( ! in_array( self::USE, $caps, true ) && ! in_array( self::MANAGE, $caps, true ) ) {
-			return $allcaps;
-		}
-		if ( in_array( 'banned', (array) $user->roles, true ) ) {
-			$allcaps[ self::USE ]    = false;
-			$allcaps[ self::MANAGE ] = false;
 			return $allcaps;
 		}
 		$allcaps[ self::MANAGE ] = ! empty( $allcaps[ is_network_admin() ? 'manage_network_options' : 'manage_options' ] );

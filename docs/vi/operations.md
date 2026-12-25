@@ -1,12 +1,12 @@
 # Vận hành và ranh giới xác minh
 
-Lõi triển khai sáu pack ability riêng tư (62 tool), xác thực có scope, quản lý thông tin xác thực, kiểm toán/quyền riêng tư và trang hồ sơ/quản trị. Nghiệm thu runtime đầy đủ và các cột mốc sau vẫn còn mở. Một phần kiểm tra đạt không xác lập mức sẵn sàng production.
+Lõi triển khai sáu pack ability riêng tư (51 tool), xác thực có scope, quản lý thông tin xác thực, kiểm toán/quyền riêng tư và trang hồ sơ/quản trị. Nghiệm thu runtime đầy đủ và các cột mốc sau vẫn còn mở. Một phần kiểm tra đạt không xác lập mức sẵn sàng production.
 
 ## Khóa
 
 Tạo khóa trên trang Profile của chủ sở hữu. Tạo/luân chuyển trả token một lần; xác nhận hoặc Escape xóa hộp thoại và tải lại không bao giờ khôi phục được token. Lưu trong kho bí mật của client. Khóa hiện có chỉ có thể bị hạn chế hơn; tạo khóa mới khi thêm quyền.
 
-Quản lý cần cookie WordPress đã đăng nhập và nonce `wp_rest` tương ứng. Chỉ khóa bearer hoặc danh tính Application Password không thể thay thế. Người quản lý có thể liệt kê/thu hồi khóa của chủ sở hữu khác; luân chuyển thuộc chủ sở hữu. Cấp Destructive/Admin kiểm tra mật khẩu hiện tại với ngân sách năm lần thử mỗi phút. Thao tác ghi nhạy cảm với quota dùng khóa cơ sở dữ liệu không chặn, ràng buộc kết nối. Khóa API và named lock cần một database primary có thẩm quyền; hành vi multi-primary/NDB chưa được xác minh.
+Quản lý cần cookie WordPress đã đăng nhập và nonce `wp_rest` tương ứng. Chỉ khóa bearer hoặc danh tính Application Password không thể thay thế. Người quản lý có thể liệt kê/thu hồi khóa của chủ sở hữu khác; luân chuyển thuộc chủ sở hữu. Cấp Destructive kiểm tra mật khẩu hiện tại với ngân sách năm lần thử mỗi phút. Thao tác ghi nhạy cảm với quota dùng khóa cơ sở dữ liệu không chặn, ràng buộc kết nối. Khóa API và named lock cần một database primary có thẩm quyền; hành vi multi-primary/NDB chưa được xác minh.
 
 Luân chuyển còn cần InnoDB và kết nối mysqli không có giao dịch bao ngoài. Chèn khóa mới và cập nhật ân hạn khóa cũ commit cùng nhau; không thử lại ghi trên kết nối thay thế. Nếu mất phản hồi commit, kiểm tra danh sách khóa được làm mới và thu hồi mọi khóa thay thế chưa được hiển thị trước khi thử lại. Chỉ lỗi phản hồi không xác lập cơ sở dữ liệu đã commit hay chưa.
 
@@ -42,9 +42,7 @@ Bật `show_in_rest` cho taxonomy cũ cũng mở route đọc term công khai ch
 
 ## Vận hành người dùng
 
-Cấp khóa với toolset `users`. Tra cứu hằng ngày dùng tier `read`; sửa hồ sơ chính chủ dùng tier `write`; quản trị tài khoản cần tier `admin` kèm `allow_admin_tier` của site (mặc định tắt, chỉ cho người có `manage_options` kèm nhập lại mật khẩu). Mặc định chỉ Administrator thấy 10 công cụ tra cứu/quản trị; Contributor trở lên thấy 2 công cụ hồ sơ chính chủ khi được dùng plugin.
-
-Vùng bảo vệ Admin không có ngoại lệ: administrator, super admin và người/vai trò mang quyền đặc quyền không sửa, đổi vai trò, cấm, đặt lại hay hủy phiên qua MCP được, kể cả bằng chính khóa của họ; chính chủ chỉ sửa trường hồ sơ không nhạy cảm. Không nhận/trả mật khẩu; tài khoản mới nhận mật khẩu ngẫu nhiên của server kèm email core để tự đặt; đặt lại chỉ gửi email cho chính chủ tài khoản kèm cooldown và ngân sách. Cấm chuyển tài khoản sang vai trò `banned` không quyền, gỡ cap trực tiếp và hủy phiên cookie; mở cấm khôi phục bản chụp sau khi kiểm lại. Khóa của người bị cấm dừng ngay ở xác thực mà không bị thu hồi. Đổi email giữ nguyên thư báo địa chỉ cũ của core; phiên tồn tại sau đổi email trừ khi hủy. Editor mặc định có `unfiltered_html` và vẫn gán được; mở rộng bảo vệ bằng `xnetvn_agent_hub_wp_user_privileged_caps` khi cần. Loại thân request `/wp/v2/users` khỏi plugin ghi nhật ký vì `create-user` truyền mật khẩu ngẫu nhiên một lần.
+Toolset `users` có một ability duy nhất, `get-my-profile`, đọc hồ sơ của chính chủ khóa ở tier `read`. Contributor trở lên thấy nó khi được dùng plugin; nó trả các trường hồ sơ công khai, không có trạng thái, vùng bảo vệ hay dữ liệu cấm. Không công cụ MCP nào tạo, sửa, đổi vai trò, cấm, đặt lại hay hủy phiên tài khoản, và không cài đặt nào của plugin đổi qua MCP. Administrator, super admin và người/vai trò mang quyền đặc quyền vẫn được bảo vệ bởi kiểm tra điều kiện ủy quyền, vốn từ chối mọi khóa của họ; mở rộng tập capability đặc quyền bằng `xnetvn_agent_hub_wp_user_privileged_caps` khi cần. Pack users không ghi user meta.
 
 ## Lab từ xa
 
