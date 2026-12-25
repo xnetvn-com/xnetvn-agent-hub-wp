@@ -9,7 +9,7 @@
 ### 1.1 Lỗi 401 Unauthorized (Xác thực không thành công)
 - **Triệu chứng:** Client nhận phản hồi HTTP `401 Unauthorized` kèm thông báo chung `Authentication required.`
 - **Nguyên nhân tiềm ẩn:**
-  1. Header `Authorization` bị thiếu hoặc không đúng định dạng `Bearer xnv_<key_id>_<secret>` cho khóa cá nhân hoặc `Bearer xns_<key_id>_<secret>` cho khóa máy theo website.
+  1. Header `Authorization` bị thiếu hoặc không đúng định dạng `Bearer xnv_<key_id>_<secret>`.
   2. Web server (Nginx/Apache) tự ý lọc bỏ tiêu đề `Authorization` trước khi chuyển tiếp tới PHP-FPM.
   3. Khóa API đã hết hạn (`expires_at`), bị thu hồi (`revoked_at`), hoặc người dùng sở hữu khóa đã bị xóa.
   4. Khóa bí mật Pepper trên website bị thay đổi hoặc mất.

@@ -11,7 +11,9 @@ namespace XNetVN\AgentHubWP\Tests\Unit\Abilities;
 
 use Brain\Monkey;
 use Brain\Monkey\Actions;
+use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
+use DateTimeImmutable;
 use PHPUnit\Framework\TestCase;
 use XNetVN\AgentHubWP\Abilities\DefinitionFactory;
 use XNetVN\AgentHubWP\Abilities\OutputPipeline;
@@ -19,6 +21,9 @@ use XNetVN\AgentHubWP\Abilities\Registry;
 use XNetVN\AgentHubWP\Contracts\AbilityPack;
 use XNetVN\AgentHubWP\Contracts\AbilitySpec;
 use XNetVN\AgentHubWP\Contracts\RequestContext;
+use XNetVN\AgentHubWP\Domain\ApiKey;
+use XNetVN\AgentHubWP\Domain\AuthContext;
+use XNetVN\AgentHubWP\Domain\KeyId;
 use XNetVN\AgentHubWP\Domain\RiskTier;
 use XNetVN\AgentHubWP\Domain\Scope;
 use XNetVN\AgentHubWP\Policy\Policy;
@@ -421,6 +426,21 @@ final class RegistryTest extends TestCase {
 
 		$allow = new Scope( RiskTier::Read, array( 'system' ), array( 'xnetvn/get-post' ) );
 		self::assertSame( array( 'xnetvn/get-post' ), $registry->names_for_scope( $allow ) );
+	}
+
+	/** An extension that raises the tier of a tool removes it from a key with a lower ceiling. */
+	public function test_raised_tier_is_enforced(): void {
+		$scope      = new Scope( RiskTier::Write, array( 'system' ) );
+		$context    = new AuthContext( new ApiKey( 1, new KeyId( 'abcdefghijkl' ), 7, 'Fixture', $scope, new DateTimeImmutable() ), '0123456789abcdef' );
+		$registry   = $this->registry( 'http', $context );
+		$definition = $this->definition( 'xnetvn/get-post' );
+		$registry->add( $definition );
+		Functions\when( 'get_current_user_id' )->justReturn( 7 );
+		self::assertTrue( $registry->allowed( $definition ) );
+		self::assertCount( 1, $registry->visible() );
+		Filters\expectApplied( 'xnetvn_agent_hub_wp_ability_tier' )->twice()->with( RiskTier::Read, 'xnetvn/get-post' )->andReturn( RiskTier::Destructive );
+		self::assertFalse( $registry->allowed( $definition ) );
+		self::assertSame( array(), $registry->visible() );
 	}
 
 	/**

@@ -41,13 +41,12 @@ Trong bối cảnh các mô hình AI Agent (như Claude Desktop, Cursor, OpenAI 
 
 ## ✨ Tính Năng Nổi Bật
 
-- **Khóa API Cá Nhân và Khóa Site:**
-  - Khóa API cá nhân dạng `xnv_<key_id>_<secret>` và khóa máy theo website dạng `xns_<key_id>_<secret>` (độ dài 60 ký tự, Base32 + Base64URL).
+- **Khóa API:**
+  - Khóa API dạng `xnv_<key_id>_<secret>`, mỗi khóa thuộc về một tài khoản (độ dài 60 ký tự, Base32 + Base64URL).
   - Băm bằng thuật toán `HMAC-SHA256` kết hợp Pepper 32-byte độc lập của từng website.
   - Secret chỉ xuất hiện duy nhất 1 lần khi cấp phát hoặc xoay vòng (rotation).
 - **Phân Quyền Giao Thoa (Capability Intersection):**
-  - Với khóa cá nhân, quyền hạn thực tế của Agent là phép giao: $\text{Quyền User} \cap \text{Phạm vi Key} \cap \text{Trần Site} \cap \text{Toolset}$
-  - Khóa site bỏ thành phần người dùng và bị giới hạn bởi trần site, phạm vi khóa và envelope máy tĩnh.
+  - Quyền hạn thực tế của Agent là phép giao: $\text{Quyền User} \cap \text{Phạm vi Key} \cap \text{Trần Site} \cap \text{Toolset}$
   - Các cấp độ rủi ro (Risk Tiers): `read` < `write` < `destructive` < `admin` (mặc định trần site là `destructive`, `admin` bị vô hiệu hóa mặc định).
 - **Tách Biệt Tuyến Đường & Cơ Chế Xác Thực (Transport Separation):**
   - Tuyến MCP (`/wp-json/xnetvn-agent-hub-wp/mcp`): Chỉ chấp nhận Bearer Token, từ chối mọi Cookie.
@@ -68,8 +67,8 @@ Trong bối cảnh các mô hình AI Agent (như Claude Desktop, Cursor, OpenAI 
   3. `xnetvn/discover-abilities`: Khám phá các công cụ được phép sử dụng.
   4. `xnetvn/get-ability-info`: Lấy chi tiết JSON Schema của một công cụ cụ thể.
   5. `xnetvn/execute-ability`: Ủy quyền thực thi công cụ được phép với schema nghiêm ngặt.
-- **Các Pack Nghiệp Vụ Đã Triển Khai (58 tool ngoài bộ hệ thống):**
-  - **Content (20):** bài viết, bản sửa đổi, metadata, ảnh đại diện, trạng thái ghim, cập nhật hàng loạt, tìm kiếm và tra cứu tác giả đủ điều kiện.
+- **Các Pack Nghiệp Vụ Đã Triển Khai (57 tool ngoài bộ hệ thống):**
+  - **Content (19):** bài viết, bản sửa đổi, metadata, ảnh đại diện, trạng thái ghim, cập nhật hàng loạt và tìm kiếm.
   - **Taxonomy (9):** phân loại, điều khoản, gán và thao tác hàng loạt có giới hạn.
   - **Media (7):** liệt kê, đọc, cập nhật, tải lên từ URL/dữ liệu, giới hạn và xóa.
   - **Comments (10):** đọc, tạo, trả lời, sửa, kiểm duyệt, kiểm duyệt hàng loạt và xóa vĩnh viễn.

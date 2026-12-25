@@ -47,5 +47,4 @@ Dự án tích hợp sâu vào giao diện Quản lý Quyền riêng tư của W
   - Xóa toàn bộ các khóa API của người dùng đó khỏi cơ sở dữ liệu.
   - Xóa thông tin tùy chọn nhận email thông báo của người dùng.
   - Ẩn danh hóa các bản ghi kiểm toán bằng cách đặt `user_id = NULL`, đảm bảo xóa sạch mối liên hệ cá nhân trong khi giữ lại số liệu thống kê kỹ thuật tổng quát.
-  - Xóa tham chiếu `created_by` và `revoked_by` trên khóa site mà không xóa khóa của site.
   - Nếu người dùng từng đóng vai trò thu hồi khóa của người khác, trường tham chiếu `revoked_by` sẽ được xóa bỏ an toàn mà không làm ảnh hưởng đến khóa của chủ sở hữu khác.

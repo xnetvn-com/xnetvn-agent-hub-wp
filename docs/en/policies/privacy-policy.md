@@ -33,7 +33,6 @@ xNetVN Agent Hub WP integrates directly with WordPress core Privacy Management t
   - The system permanently deletes all API keys owned by that account.
   - It deletes related key lifecycle notification preferences.
   - It anonymizes audit records: sets `user_id` to `NULL` to preserve the integrity of system statistics without linking them to a personal identity.
-  - It clears `created_by` and `revoked_by` references to that user on accountless site keys without deleting the site's keys.
   - If this user previously revoked another user's key, the `revoked_by` field on the other user's key is cleared without deleting the remaining owner's key.
 
 ---

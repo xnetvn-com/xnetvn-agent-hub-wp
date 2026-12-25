@@ -1,6 +1,6 @@
 # ADR-0019: Coverage enforcement policy
 
-Status: Accepted (2026-10-31). Owner reviewed the threshold model on 2026-10-31 and chose the documented 1.0 policy instead of the stricter numbers that the CI gate declared on 2026-10-28. Amended on 2026-11-05 (A1).
+Status: Accepted (2026-10-31). Owner reviewed the threshold model on 2026-10-31 and chose the documented 1.0 policy instead of the stricter numbers that the CI gate declared on 2026-10-28. Amended on 2026-11-05 (A1), 2026-12-02 (A2) and 2026-12-25 (A3).
 
 ## Context
 
@@ -24,18 +24,11 @@ The coverage gate is a release-quality signal, not a substitute for behaviour te
   - `unit.Domain >= 90`, `unit.PureAuth >= 90`
 - D2 (owner, 2026-10-31): remove the absolute `unit.overall >= 80` floor. The unit suite keeps the no-regression comparison (`572/2794` baseline) instead of an absolute target that the suite was never designed to meet.
 - D3: keep the no-regression rule for every measure recorded in the baseline: `combined.overall`, `combined.Domain`, `combined.Auth`, `combined.Policy`, `unit.Domain`, `unit.PureAuth`, and `unit.overall`.
-- D4: keep the skip contract that accepts exactly 31 single-site and 12 multisite skips for cases that cannot run on
-  that site, and rejects every other skip count. The single-site figure moved from 17 to 31 because the remediation
-  added 14 test cases that cannot run single-site. Those 14 cases split by how they are guarded: 3 cases are guarded
-  by one of the three new `skipWithoutMultisite()` call sites, 1 case is guarded by the pre-existing
-  `skipWithoutMultisite()` call site in `MultisiteTest::set_up()`, and 10 cases carry a direct `! is_multisite()`
-  guard. So 4 cases use a helper call site (3 new, 1 pre-existing) and 10 cases sit on 6 distinct direct guard
-  sites: five inline guards plus one class `set_up` guard shared by five cases. Ten distinct guard sites reach the
-  14 cases in total (4 helper, 6 direct); the case count and the guard-site count differ and must not be conflated.
-  The figure is the one the executable gate enforces in `.github/scripts/CoverageGate.php`
-  (`SINGLE_EXPECTED_SKIPS = 31`); the historical `Native coverage - WordPress 6.9 single` junit roster that first
-  produced it was not re-verified in this checkout and stays UNVERIFIED here. Owner decision 2026-12-02
-  (amendment A2).
+- D4: keep the skip contract that accepts exactly 27 single-site and 12 multisite skips for cases that cannot run on
+  that site, and rejects every other skip count. The 27 single-site skips are 15 multisite-only cases, 11 lab-only
+  `RoleSeoStabilityTest` cases and 1 case that needs the audit table; the multisite run skips only the last 12. The
+  figures are the ones the executable gate enforces in `.github/scripts/CoverageGate.php`. Amendment A2 explains the
+  earlier figure of 31, and amendment A3 the current one.
 - D5: do not lower any threshold again without a new owner decision and a superseding ADR.
 
 ## Amendments
@@ -50,3 +43,4 @@ The coverage gate is a release-quality signal, not a substitute for behaviour te
 - Raising the numbers later is a normal ratchet: add tests first, then change this ADR and the gate in the same reviewed pull request. The 95/80 numbers may return as release gates once the source reaches them with measured evidence.
 - The gate remains a numeric check on measured lines. It does not replace integration, runtime, client or production acceptance.
 - A2 (owner, 2026-12-02): accept 31 single-site skips in place of 17, because the remediation added 14 test cases that genuinely cannot run single-site: 3 cases are guarded by the three new `skipWithoutMultisite()` call sites, 1 case is guarded by the pre-existing `skipWithoutMultisite()` call site, and 10 cases carry a direct `! is_multisite()` guard on 6 distinct direct guard sites. Ten distinct guard sites reach the 14 cases in total (4 helper, 6 direct), so the case count and the guard-site count differ. The multisite figure stays 12. No coverage percentage threshold is lowered, and the no-regression rule is unchanged.
+- A3 (2026-12-25, with ADR-0021): accept 27 single-site skips in place of 31. Removing the website keys removed six multisite-only cases, and two of them continue as cases for account keys in `AuditQueryTest` and `MultisiteTest`. Measured with the whole integration suite on WordPress 6.9 and the test directory that wp-env uses: 454 tests with 27 skips single-site and 12 skips multisite. The multisite figure stays 12. No coverage percentage threshold is lowered, and the no-regression rule is unchanged.

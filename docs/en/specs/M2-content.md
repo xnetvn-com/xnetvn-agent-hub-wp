@@ -1,6 +1,6 @@
 # M2 — Content, taxonomy and blocks
 
-Status: Content implementation is present under the approved 2026-10-08 amendment and now carries 20 tools after FR_13 added `list-content-authors`; complete runtime acceptance and independent M1 security review remain open. Taxonomy is implemented under ADR-0017; Blocks remains planned. The original 32-tool milestone roster is retained.
+Status: Content implementation is present under the approved 2026-10-08 amendment and carries 19 tools; complete runtime acceptance and independent M1 security review remain open. Taxonomy is implemented under ADR-0017; Blocks remains planned. The original 32-tool milestone roster is retained.
 
 ## Authority and boundaries
 

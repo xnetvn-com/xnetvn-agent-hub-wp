@@ -446,3 +446,50 @@ test('UI-KY-04 destructive tiers require the current password and strangers are 
 	await page.goto('/wp-admin/profile.php');
 	await expect(page.locator('.xnetvn-agent-hub')).toHaveCount(0);
 });
+
+test('UI-KY-05 markup in a key name stays text and a refused creation clears the password', async ({ page }) => {
+	const markup = '<img src="x" onerror="window.__uiKeyMarkup = 1"><b>UI-KY markup</b>';
+	let posts = 0;
+	await loginAs(page, 'editor');
+	await page.goto('/wp-admin/profile.php');
+	const ownerId = await myId(page);
+	await page.route('**/xnetvn-agent-hub-wp/v1/keys**', async route => {
+		if (route.request().method() === 'GET') {
+			const rows = syntheticRows('UI-KY markup', 1, ownerId);
+			rows[0].name = markup;
+			await route.fulfill({
+				status: 200,
+				headers: { 'Content-Type': 'application/json', 'X-WP-Total': '1' },
+				body: JSON.stringify(rows),
+			});
+			return;
+		}
+		posts += 1;
+		await route.fulfill({
+			status: 403,
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ code: 'xnetvn_agent_hub_wp_reauthentication_required', message: 'Refused', data: { status: 403 } }),
+		});
+	});
+	await page.goto('/wp-admin/profile.php');
+	const root = page.locator('.xnetvn-agent-hub[data-view="keys"]');
+	const row = root.locator('[data-keys] tr').first();
+	await expect(row).toContainText(markup);
+	await row.getByRole('button', { name: 'Revoke key' }).click();
+	const message = root.locator('[data-action-message]');
+	await expect(message).toContainText(markup);
+	expect(await root.locator('[data-keys] img, [data-keys] b, [data-action-message] img, [data-action-message] b').count()).toBe(0);
+	expect(await page.evaluate(() => window.__uiKeyMarkup)).toBeUndefined();
+	await page.keyboard.press('Escape');
+
+	const password = root.locator('[data-field="current_password"]');
+	await root.locator('[data-field="tier_max"]').selectOption('destructive');
+	await root.locator('[data-field="name"]').fill('UI-KY refused');
+	await password.fill('UI-KY-unused-password');
+	await root.locator('[data-create]').click();
+	await expect.poll(() => posts).toBe(1);
+	await expect.poll(() => password.evaluate(node => node.value.length)).toBe(0);
+	await expect(root.locator('[data-secret-dialog]')).not.toBeVisible();
+	expect(posts).toBe(1);
+	await page.unroute('**/xnetvn-agent-hub-wp/v1/keys**');
+});

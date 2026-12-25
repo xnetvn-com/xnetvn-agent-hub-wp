@@ -9,7 +9,7 @@
 ### 1.1 401 Unauthorized (Authentication failed)
 - **Symptoms:** The client receives HTTP `401 Unauthorized` with the generic message `Authentication required.`
 - **Potential causes:**
-  1. The `Authorization` header is missing or does not match the `Bearer xnv_<key_id>_<secret>` personal format or the `Bearer xns_<key_id>_<secret>` site format.
+  1. The `Authorization` header is missing or does not match the `Bearer xnv_<key_id>_<secret>` format.
   2. The web server (Nginx/Apache) strips `Authorization` before forwarding to PHP-FPM.
   3. The API key has expired (`expires_at`), been revoked (`revoked_at`) or its owner has been deleted.
   4. The website's secret Pepper has been changed or lost.

@@ -117,8 +117,10 @@ docs/en/
 - **[adr/0015-safe-tool-errors.md](adr/0015-safe-tool-errors.md):** Allowlisted execution reasons.
 - **[adr/0016-comments-policy.md](adr/0016-comments-policy.md):** Comments policy and direct moderation.
 - **[adr/0017-taxonomy-policy.md](adr/0017-taxonomy-policy.md):** Taxonomy policy.
-- **[adr/0018-users-policy.md](adr/0018-users-policy.md):** Users policy.
+- **[adr/0018-users-policy.md](adr/0018-users-policy.md):** Users policy (superseded by ADR-0021).
 - **[adr/0019-coverage-policy.md](adr/0019-coverage-policy.md):** Coverage enforcement policy.
+- **[adr/0020-site-machine-principals.md](adr/0020-site-machine-principals.md):** Site machine principals (superseded by ADR-0021).
+- **[adr/0021-one-account-per-key.md](adr/0021-one-account-per-key.md):** Every key belongs to one account.
 
 **Milestone specifications:**
 - **[specs/M1-core.md](specs/M1-core.md):** M1 core authentication, policy and MCP facade.

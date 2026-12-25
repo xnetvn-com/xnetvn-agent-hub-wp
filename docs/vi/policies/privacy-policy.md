@@ -33,7 +33,6 @@ xNetVN Agent Hub WP tích hợp trực tiếp vào công cụ Quản lý Quyền
   - Hệ thống sẽ xóa vĩnh viễn toàn bộ các khóa API thuộc quyền sở hữu của tài khoản đó.
   - Xóa bỏ các tùy chọn thông báo vòng đời khóa liên quan.
   - Ẩn danh hóa (anonymize) các bản ghi trong nhật ký kiểm toán: đặt `user_id` thành `NULL` để duy trì tính toàn vẹn số liệu thống kê hệ thống mà không còn liên kết đến danh tính cá nhân.
-  - Xóa tham chiếu `created_by` và `revoked_by` tới người dùng đó trên khóa máy theo website mà không xóa khóa của site.
   - Nếu người dùng này từng thu hồi khóa của người dùng khác, trường `revoked_by` trên khóa của người khác sẽ được xóa mà không làm mất khóa của chủ sở hữu còn lại.
 
 ---

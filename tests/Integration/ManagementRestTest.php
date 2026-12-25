@@ -93,6 +93,51 @@ final class ManagementRestTest extends WP_UnitTestCase {
 		self::assertContains( $this->call( 'GET', '/keys' )->get_status(), array( 401, 403 ) );
 	}
 
+	/** No Authorization header replaces the cookie, and no neighbour of the MCP route accepts a key. */
+	public function test_authorization_headers_never_open_management(): void {
+		$before  = $this->key_count();
+		$sent    = fn( \WP_REST_Response $response ): \WP_REST_Response => apply_filters( 'rest_post_dispatch', $response, rest_get_server(), $this->request( 'GET', '/keys' ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Run the core filter that a served response passes.
+		$missing = $sent( $this->call( 'GET', '/keys', array(), false ) );
+		self::assertSame( 403, $missing->get_status() );
+		self::assertSame( 'no-store', $missing->get_headers()['Cache-Control'] );
+		unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
+		wp_set_current_user( 0 );
+		foreach ( array( 'Bearer xnv_abcdefghijkl_' . str_repeat( 'C', 43 ), 'Bearer xns_abcdefghijkl_' . str_repeat( 'A', 43 ), 'Basic Zml4dHVyZTphcHBsaWNhdGlvbi1wYXNzd29yZA==' ) as $header ) {
+			$_SERVER['HTTP_AUTHORIZATION'] = $header;
+			$refused                       = $sent( $this->call( 'GET', '/keys' ) );
+			self::assertSame( 401, $refused->get_status(), $header );
+			self::assertSame( 'no-store', $refused->get_headers()['Cache-Control'], $header );
+			self::assertSame( 401, $this->call( 'POST', '/keys', array( 'name' => 'Header' ) )->get_status(), $header );
+			self::assertSame( 404, rest_do_request( new WP_REST_Request( 'POST', '/xnetvn-agent-hub-wp/mcp/extra' ) )->get_status(), $header );
+		}
+		self::assertSame( $before, $this->key_count() );
+	}
+
+	/** A body that is not one JSON object never creates or changes a key. */
+	public function test_raw_body_must_be_one_json_object(): void {
+		$created = $this->call( 'POST', '/keys', array( 'name' => 'Shape fixture' ) );
+		self::assertSame( 201, $created->get_status() );
+		$id     = (int) $created->get_data()['key']['id'];
+		$before = $this->call( 'GET', '/keys' )->get_data();
+		foreach ( array( '[]', '[{}]', '{', '', '   ', '5', '"text"', 'true', 'null' ) as $raw ) {
+			$request = $this->request( 'POST', '/keys' );
+			$request->set_header( 'content-type', 'application/json' );
+			$request->set_body( $raw );
+			self::assertSame( 400, rest_do_request( $request )->get_status(), 'POST ' . $raw );
+			self::assertSame( $before, $this->call( 'GET', '/keys' )->get_data(), 'POST ' . $raw );
+		}
+		foreach ( array( '[{"name":"Changed"}]', '[{}]', '', 'null', '{' ) as $raw ) {
+			$request = $this->request( 'PATCH', '/keys/' . $id );
+			$request->set_header( 'content-type', 'application/json' );
+			$request->set_body( $raw );
+			$refused = rest_do_request( $request );
+			self::assertSame( 400, $refused->get_status(), 'PATCH ' . $raw );
+			// PATCH has no required field, so only the body check of the controller can refuse these values.
+			self::assertSame( '{' === $raw ? 'rest_invalid_json' : 'xnetvn_agent_hub_wp_management_unavailable', $refused->get_data()['code'], 'PATCH ' . $raw );
+			self::assertSame( $before, $this->call( 'GET', '/keys' )->get_data(), 'PATCH ' . $raw );
+		}
+	}
+
 	/** Another editor cannot see or revoke the first editor's key. */
 	public function test_owner_isolation_and_manager_listing(): void {
 		$data = $this->call( 'POST', '/keys', array( 'name' => 'Owner' ) )->get_data();

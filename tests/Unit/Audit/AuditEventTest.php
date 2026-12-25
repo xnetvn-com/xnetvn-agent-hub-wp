@@ -18,7 +18,7 @@ final class AuditEventTest extends TestCase {
 	/** Argument names are bounded identifiers; no nested data or values survive. */
 	public function test_metadata_is_bounded_and_contains_no_argument_values(): void {
 		$event = new AuditEvent( '2026-10-05 00:00:00', '0123456789abcdef', 'http', 'success' );
-		$row   = $event->row( array( 'title', 'Authorization', 'id', 'title', 'xnv_abcdefghijkl_CANARY', 'nested.secret', str_repeat( 'z', 101 ) ), '203.0.113.79', str_repeat( 'agent', 50 ), true );
+		$row   = $event->row( array( 'title', 'Authorization', 'id', 'title', 'xnv_abcdefghijkl_CANARY', 'xns_abcdefghijkl_CANARY', 'nested.secret', str_repeat( 'z', 101 ) ), '203.0.113.79', str_repeat( 'agent', 50 ), true );
 		self::assertSame( array( 'id', 'title' ), $row['arg_keys'] );
 		self::assertSame( '203.0.113.0', $row['ip'] );
 		self::assertSame( 120, strlen( $row['ua_short'] ) );
@@ -36,9 +36,10 @@ final class AuditEventTest extends TestCase {
 	/** Bearer-shaped credential fragments cannot survive user-agent metadata. */
 	public function test_user_agent_redacts_credentials(): void {
 		$event = new AuditEvent( '2026-10-05 00:00:00', '0123456789abcdef', 'http', 'auth_failed' );
-		$row   = $event->row( array(), null, 'Client xnv_abcdefghijkl_' . str_repeat( 'C', 43 ) . ' Bearer CANARY', false );
+		$row   = $event->row( array(), null, 'Client xnv_abcdefghijkl_' . str_repeat( 'C', 43 ) . ' xns_bcdefghijklm_CANARY Bearer CANARY', false );
 		self::assertStringNotContainsString( 'CANARY', $row['ua_short'] );
 		self::assertStringNotContainsString( str_repeat( 'C', 43 ), $row['ua_short'] );
+		self::assertSame( 3, substr_count( $row['ua_short'], '[redacted]' ), 'Both token prefixes and the bearer value are redacted.' );
 	}
 
 	/** Unknown outcomes cannot bypass the fixed event vocabulary. */

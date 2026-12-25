@@ -174,16 +174,7 @@ final class ContentSchemas {
 				$p = array_merge( $id, self::read() );
 				break;
 			case 'create-post':
-				$p        = array_merge(
-					$type,
-					self::changes(),
-					array(
-						'author' => array_merge(
-							self::integer(),
-							array( 'description' => 'Machine attribution only; never an execution identity.' )
-						),
-					)
-				);
+				$p        = array_merge( $type, self::changes() );
 				$required = array();
 				break;
 			case 'update-post':
@@ -193,16 +184,7 @@ final class ContentSchemas {
 				$p = array_merge( $id, array( 'status' => self::choices( array( 'draft', 'publish' ) ) ) );
 				break;
 			case 'duplicate-post':
-				$p = array_merge(
-					$id,
-					array(
-						'status' => self::choices( array( 'draft', 'pending' ) ),
-						'author' => array_merge(
-							self::integer(),
-							array( 'description' => 'Machine attribution only; never an execution identity.' )
-						),
-					)
-				);
+				$p = array_merge( $id, array( 'status' => self::choices( array( 'draft', 'pending' ) ) ) );
 				break;
 			case 'bulk-update-posts':
 				$changes           = array_intersect_key( self::changes(), array_flip( array( 'status', 'categories', 'tags', 'sticky' ) ) );

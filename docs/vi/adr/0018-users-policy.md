@@ -1,6 +1,6 @@
 # ADR-0018: Chính sách users
 
-Trạng thái: Accepted (2026-10-10). Chủ dự án đã chốt D1..D4 ngày 2026-10-09; duyệt EU-01..EU-08 và EU-10..EU-20 để triển khai trên nhánh làm việc cho tác vụ này (EU-09 hoãn). Bản tiếng Anh (`docs/en/adr/0018-users-policy.md`) là nguồn chuẩn.
+Trạng thái: Được thay bởi [ADR-0021](0021-one-account-per-key.md) (2026-12-24); nội dung này còn là bản ghi về các ability người dùng chừng nào chúng còn được phát hành. Accepted 2026-10-10. Chủ dự án đã chốt D1..D4 ngày 2026-10-09; duyệt EU-01..EU-08 và EU-10..EU-20 để triển khai trên nhánh làm việc cho tác vụ này (EU-09 hoãn). Bản tiếng Anh (`docs/en/adr/0018-users-policy.md`) là nguồn chuẩn.
 
 ## Bối cảnh
 

@@ -1,6 +1,6 @@
 <?php
 /**
- * Machine content-author schema and human guard contracts.
+ * Content author schema and write guard contracts.
  *
  * @package XNetVN\AgentHubWP
  */
@@ -15,11 +15,8 @@ use PHPUnit\Framework\TestCase;
 use XNetVN\AgentHubWP\Abilities\Packs\Content\ContentOperations;
 use XNetVN\AgentHubWP\Abilities\Packs\Content\ContentSchemas;
 
-/** Declares machine attribution without widening human authority. */
+/** No write tool lets a caller choose another author on creation. */
 final class ContentAuthorSchemaTest extends TestCase {
-
-	/** Reviewed property description shared by create and duplicate. */
-	private const DESCRIPTION = 'Machine attribution only; never an execution identity.';
 
 	/** Install isolated WordPress substitutes. */
 	protected function setUp(): void {
@@ -35,33 +32,18 @@ final class ContentAuthorSchemaTest extends TestCase {
 		parent::tearDown();
 	}
 
-	/**
-	 * Reviewed machine attribution property.
-	 *
-	 * @return array<string,mixed>
-	 */
-	private static function attribution(): array {
-		return array(
-			'type'        => 'integer',
-			'minimum'     => 1,
-			'description' => self::DESCRIPTION,
-		);
-	}
-
-	/** Create and duplicate declare the optional author only. */
-	public function test_create_and_duplicate_declare_optional_author(): void {
+	/** Create and duplicate stay strict and declare no author. */
+	public function test_create_and_duplicate_declare_no_author(): void {
 		foreach ( array( 'create-post', 'duplicate-post' ) as $name ) {
 			$schema = ContentSchemas::input( $name );
 			self::assertFalse( $schema['additionalProperties'], $name );
-			self::assertArrayHasKey( 'author', $schema['properties'], $name );
-			self::assertSame( self::attribution(), $schema['properties']['author'], $name );
-			self::assertNotContains( 'author', $schema['required'] ?? array(), $name );
+			self::assertArrayNotHasKey( 'author', $schema['properties'], $name );
 		}
 		self::assertArrayNotHasKey( 'required', ContentSchemas::input( 'create-post' ) );
 		self::assertSame( array( 'id' ), ContentSchemas::input( 'duplicate-post' )['required'] );
 	}
 
-	/** The shared restore branch is split so restore never gains attribution. */
+	/** Restore and duplicate keep their own status lists. */
 	public function test_restore_post_has_no_author_and_keeps_its_statuses(): void {
 		$restore = ContentSchemas::input( 'restore-post' );
 		self::assertArrayNotHasKey( 'author', $restore['properties'] );
@@ -93,8 +75,8 @@ final class ContentAuthorSchemaTest extends TestCase {
 		self::assertSame( 20, $list['properties']['author']['maxItems'] );
 	}
 
-	/** An explicit human author is refused before any lookup or dispatch. */
-	public function test_human_guard_rejects_explicit_author_before_any_lookup(): void {
+	/** An explicit author is refused before any lookup or dispatch. */
+	public function test_guard_rejects_explicit_author_before_any_lookup(): void {
 		Functions\expect( 'get_post_type_object' )->never();
 		Functions\expect( 'rest_get_route_for_post_type_items' )->never();
 		Functions\expect( 'get_post' )->never();
@@ -105,7 +87,7 @@ final class ContentAuthorSchemaTest extends TestCase {
 			array(
 				'create-post',
 				array(
-					'title'  => 'Machine author',
+					'title'  => 'Unknown author',
 					'author' => 99,
 				),
 			),

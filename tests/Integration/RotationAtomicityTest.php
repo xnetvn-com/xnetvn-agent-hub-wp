@@ -86,7 +86,7 @@ final class RotationAtomicityTest extends WP_UnitTestCase {
 		$this->db->query( 'ROLLBACK' );
 		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
 		try {
-			foreach ( array( 'keys', 'audit', 'site_keys' ) as $suffix ) {
+			foreach ( array( 'keys', 'audit' ) as $suffix ) {
 				$this->db->query( $this->db->prepare( 'DROP TABLE IF EXISTS %i', $this->db->prefix . 'xnetvn_agent_hub_wp_' . $suffix ) );
 			}
 		} finally {
@@ -94,6 +94,21 @@ final class RotationAtomicityTest extends WP_UnitTestCase {
 			$this->db->close();
 			parent::tear_down();
 		}
+	}
+
+	/** While another connection holds the owner lock, a creation fails as unavailable and stores nothing. */
+	public function test_creation_under_lock_contention_stores_nothing(): void {
+		$other = new \wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
+		$other->set_prefix( $this->db->prefix );
+		$other->set_blog_id( 1 );
+		self::assertSame( $this->db->prefix, $other->prefix, 'Both connections must use the same lock name.' );
+		$refused = ( new WpOwnerLock( $other ) )->run( $this->owner, fn(): mixed => $this->service->create( $this->owner, array( 'name' => 'Contended' ) ) );
+		$other->close();
+		self::assertWPError( $refused );
+		self::assertSame( 'xnetvn_agent_hub_wp_unavailable', $refused->get_error_code() );
+		self::assertSame( 503, $refused->get_error_data()['status'] );
+		self::assertSame( 0, $this->keys->count_active_for_user( $this->owner ) );
+		self::assertNotWPError( $this->service->create( $this->owner, array( 'name' => 'Released' ) ) );
 	}
 
 	/** A failed grace write and failed compensating revoke cannot leave a second key. */

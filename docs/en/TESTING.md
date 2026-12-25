@@ -286,6 +286,20 @@ The evidence of a run lands in `.local/remote-test/<timestamp>/`: `ui-manual-equ
 
 The variants are the reference viewport, the zoom levels 200 % and 400 %, the Arabic locale with `dir="rtl"`, the admin colour schemes `fresh`, `light` and `midnight`, the colour schemes of the browser and `forced-colors: active`, and the reduced motion. The admin colour schemes are emulated with the stylesheet of the picker of the profile page and the matching body class; the stylesheet of a scheme is printed after the stylesheet of the plugin, so a rule of the plugin that must win over the core needs a higher specificity than the rule of the core (`.wp-core-ui .button` is 0-2-0). The plugin states its own colours for the buttons of the hub and names the colours of the system palette in the block `@media (forced-colors: active)`; it never changes a file of the core and never sets `forced-color-adjust: none`.
 
+#### 4.4.2 Remove the plugin data of one test site
+
+`tests/E2E/reset-plugin-data.php` removes the plugin's own tables, options, scheduled events and notification preferences from one test site. It runs the real `uninstall.php`, then drops the old `site_keys` table and the plugin tables left by the integration tests of the same site. It starts only on `wp69`, `wp71` and `wpnetwork` of the lab and only while the plugin is inactive (exit code 2). It fails with exit code 1 when plugin data is left, including a ban snapshot or a password reset time that uninstall keeps on an account, or when a post, a media file, a comment, an account or a plugin table of another site changed.
+
+Back up the shared database and check that the backup can be restored first. Then run, for each site:
+
+```bash
+bash /work/infra/remote/run-wp.sh wp69 plugin deactivate xnetvn-agent-hub-wp
+bash /work/infra/remote/run-wp.sh wp69 eval-file /work/tests/E2E/reset-plugin-data.php --use-include
+bash /work/infra/remote/run-wp.sh wp69 plugin activate xnetvn-agent-hub-wp
+```
+
+These commands run inside the toolbox through `rtl.py exec toolbox -- bash -c '…'`. Do not run `rtl.py up` between them, because it activates the plugin again.
+
 ### 4.5 Run the MCP Acceptance Campaign
 
 The campaign runs two sequential phases of the same namespace: `single` first, then the reviewed single-to-network transition of the base runbook, then `network`, then the reviewed rollback to `single`. The runner never starts, stops or converts a stack by itself, and the two phases never run back to back.

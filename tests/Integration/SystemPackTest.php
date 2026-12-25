@@ -14,6 +14,7 @@ use XNetVN\AgentHubWP\Abilities\DefinitionFactory;
 use XNetVN\AgentHubWP\Abilities\OutputPipeline;
 use XNetVN\AgentHubWP\Abilities\Registry;
 use XNetVN\AgentHubWP\Abilities\Packs\System\SystemPack;
+use XNetVN\AgentHubWP\Abilities\Packs\Users\UsersPack;
 use XNetVN\AgentHubWP\Domain\ApiKey;
 use XNetVN\AgentHubWP\Domain\AuthContext;
 use XNetVN\AgentHubWP\Domain\KeyId;
@@ -41,12 +42,16 @@ final class SystemPackTest extends WP_UnitTestCase {
 			self::assertTrue( $validator->validate( json_decode( wp_json_encode( $definition->example() ) ), json_decode( wp_json_encode( $definition->output_schema() ) ) )->isValid(), $definition->descriptor()->name );
 			$registry->add( $definition );
 		}
+		foreach ( ( new UsersPack( new DefinitionFactory() ) )->definitions() as $definition ) {
+			$registry->add( $definition );
+		}
 		$owner = self::factory()->user->create( array( 'role' => 'editor' ) );
 		wp_set_current_user( $owner );
 		$request->context = new AuthContext( new ApiKey( 1, new KeyId( 'abcdefghijkl' ), $owner, 'Fixture', new Scope( RiskTier::Read ), new \DateTimeImmutable() ), '0123456789abcdef' );
 		$session          = $registry->get( 'xnetvn/get-session-info' )->execute( array() );
 		self::assertSame( $owner, $session['user']['id'] );
 		self::assertSame( 'abcdefghijkl', $session['key']['key_id'] );
+		self::assertSame( array( 'user', 'key', 'site', 'rate_limit' ), array_keys( $session ) );
 		$discover = $registry->get( 'xnetvn/discover-abilities' )->execute( array() );
 		$names    = array_column( $discover['items'], 'name' );
 		$sorted   = $names;
@@ -68,5 +73,21 @@ final class SystemPackTest extends WP_UnitTestCase {
 				)
 			)
 		);
+		self::assertNull( $registry->get( 'xnetvn/does-not-exist' ) );
+		// A registered tool outside the envelope or the scope answers exactly like a name that does not exist.
+		foreach ( array( 'get-ability-info', 'execute-ability' ) as $wrapper ) {
+			$errors = array();
+			foreach ( array( 'xnetvn/does-not-exist', 'xnetvn/create-user', 'xnetvn/set-user-status', 'xnetvn/update-my-profile' ) as $hidden ) {
+				self::assertSame( 'xnetvn/does-not-exist' !== $hidden, null !== $registry->get( $hidden ), 'Hidden tools must be registered: ' . $hidden );
+				$arguments = 'execute-ability' === $wrapper ? array(
+					'name'      => $hidden,
+					'arguments' => array( 'user_id' => 9 ),
+				) : array( 'name' => $hidden );
+				$error     = $registry->get( 'xnetvn/' . $wrapper )->execute( $arguments );
+				self::assertWPError( $error, $wrapper . ' ' . $hidden );
+				$errors[] = array( $error->get_error_code(), $error->get_error_message() );
+			}
+			self::assertCount( 1, array_unique( $errors, SORT_REGULAR ), $wrapper );
+		}
 	}
 }

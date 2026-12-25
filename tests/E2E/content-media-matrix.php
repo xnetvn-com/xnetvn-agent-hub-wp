@@ -113,7 +113,6 @@ $xnetvn_agent_hub_wp_expected_tools = array(
 	'xnetvn-get-revision',
 	'xnetvn-get-session-info',
 	'xnetvn-get-site-info',
-	'xnetvn-list-content-authors',
 	'xnetvn-list-media',
 	'xnetvn-list-post-statuses',
 	'xnetvn-list-post-types',

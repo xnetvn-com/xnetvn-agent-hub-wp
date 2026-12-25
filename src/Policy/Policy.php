@@ -67,7 +67,7 @@ final class Policy {
 			if ( ! in_array( $transport, array( 'http', 'stdio' ), true ) || ( 'http' === $transport && null === $context ) ) {
 				return Decision::deny( 'identity_required' );
 			}
-			$safe = $this->envelope->evaluate( $ability->name, SafeMcpEnvelope::PRINCIPAL_USER );
+			$safe = $this->envelope->evaluate( $ability->name );
 			if ( ! $safe->allowed ) {
 				return $safe;
 			}

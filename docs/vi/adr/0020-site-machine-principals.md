@@ -1,7 +1,8 @@
 # ADR-0020: Danh tính máy theo website
 
-- Trạng thái: Accepted (thiết kế). Việc triển khai do bộ 47 phiếu ngày
-  2026-11-17 đảm nhiệm; kiểm chứng runtime và lab dùng chung vẫn `NOT RUN`.
+- Trạng thái: Được thay bởi [ADR-0021](0021-one-account-per-key.md) (2026-12-24).
+  Khóa website và đặc tả site-machine-keys đã bị gỡ bỏ. Phần dưới được giữ làm bản
+  ghi gốc.
 - Ngày: 2026-11-17
 - Thay thế: không. Tài liệu mở rộng ADR-0005 và ADR-0018 mà không đổi hợp
   đồng của khóa cá nhân.

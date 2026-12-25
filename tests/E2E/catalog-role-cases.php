@@ -429,51 +429,8 @@ function xnetvn_agent_hub_wp_catalog_role_data(): array {
 				'deny'     => array( 'xnetvn/get-post' ),
 			),
 		),
-		'site_keys'          => array(
-			// Granted policy envelope row: 52 reviewed names plus the single
-			// moderation operation. It is never seeded; the integration envelope
-			// matrix uses it as the 52/11 site-principal assertion only.
-			'site_editorial'       => array(
-				'tier'            => 'admin',
-				'toolsets'        => $toolsets,
-				'allow'           => array_merge(
-					\XNetVN\AgentHubWP\Policy\SafeMcpEnvelope::REVIEWED_EDITORIAL_SYSTEM_OPERATIONS,
-					\XNetVN\AgentHubWP\Policy\SafeMcpEnvelope::SITE_MODERATION_OPERATIONS
-				),
-				'deny'            => array(),
-				'permissions'     => array( 'ban-users' ),
-				'ip_allowlist'    => array(),
-				'expires_in_days' => 1,
-				'created_by'      => 'admin',
-				'seeded'          => false,
-			),
-			// Read-only accountless row the E2E fixture seeds. Its allow list
-			// stays at the full 51 reviewed names; the visible set is the
-			// 41-name handler intersection after the site-scope filter.
-			'site_editorial_plain' => array(
-				'tier'            => 'destructive',
-				'toolsets'        => $toolsets,
-				'allow'           => \XNetVN\AgentHubWP\Policy\SafeMcpEnvelope::REVIEWED_EDITORIAL_SYSTEM_OPERATIONS,
-				'deny'            => array(),
-				'permissions'     => array(),
-				'ip_allowlist'    => array(),
-				'expires_in_days' => 1,
-				'created_by'      => 'admin',
-				'seeded'          => true,
-			),
-		),
-		// 42 canonical names with a fixed machine handler, matching the four
-		// NAMES constants, the editorial-author lookup and the moderation
-		// handler. Registry::names_for_site_scope() narrows them at runtime;
-		// the 52-name envelope is asserted elsewhere.
-		'machine_handlers'   => array_merge(
-			\XNetVN\AgentHubWP\Abilities\Packs\Content\SiteContentOperations::NAMES,
-			array( 'xnetvn/list-content-authors' ),
-			\XNetVN\AgentHubWP\Abilities\Packs\Taxonomy\SiteTaxonomyOperations::NAMES,
-			\XNetVN\AgentHubWP\Abilities\Packs\Media\SiteMediaOperations::NAMES,
-			\XNetVN\AgentHubWP\Abilities\Packs\System\SystemPack::NAMES,
-			array( 'xnetvn/set-user-status' )
-		),
+		// Actors whose every tool row is refused before authentication ends.
+		'auth_denied_actors' => array( 'subscriber', 'banned', 'anonymous' ),
 		'revisions'          => array(
 			'admin'       => 5701,
 			'editor'      => 5702,
@@ -1102,7 +1059,6 @@ function xnetvn_agent_hub_wp_catalog_role_data(): array {
 			'xnetvn/list-post-types'         => xnetvn_agent_hub_wp_catalog_role_tool( 'content', 'read', 'edit_posts', $all_authed, 'none', 'content.list_post_types' ),
 			'xnetvn/list-post-statuses'      => xnetvn_agent_hub_wp_catalog_role_tool( 'content', 'read', 'edit_posts', $all_authed, 'none', 'content.list_post_statuses' ),
 			'xnetvn/list-posts'              => xnetvn_agent_hub_wp_catalog_role_tool( 'content', 'read', 'edit_posts', $all_authed, 'none', 'content.list_posts' ),
-			'xnetvn/list-content-authors'    => xnetvn_agent_hub_wp_catalog_role_tool( 'content', 'read', 'edit_posts', $all_authed, 'none', 'content.list_authors' ),
 			'xnetvn/get-post'                => xnetvn_agent_hub_wp_catalog_role_tool( 'content', 'read', 'edit_posts', $all_authed, $posts, 'content.get_post' ),
 			'xnetvn/create-post'             => xnetvn_agent_hub_wp_catalog_role_tool( 'content', 'write', 'edit_posts', $all_authed, 'none', 'content.create_post' ),
 			'xnetvn/update-post'             => xnetvn_agent_hub_wp_catalog_role_tool( 'content', 'write', 'edit_posts', $all_authed, $posts, 'content.update_post' ),
@@ -1399,42 +1355,6 @@ function xnetvn_agent_hub_wp_catalog_role_visible( array $data, string $tool, st
  */
 function xnetvn_agent_hub_wp_catalog_role_visible_tools( array $data, string $actor ): array {
 	$names = array();
-	if ( isset( $data['site_keys'][ $actor ] ) ) {
-		// A site principal has no WordPress user and sees only the
-		// machine-handler names its own scope admits: allow list, toolsets,
-		// tier ceiling, and the ban-users grant for the moderation handler.
-		$scope = $data['site_keys'][ $actor ];
-		$order = array(
-			'read'        => 0,
-			'write'       => 1,
-			'destructive' => 2,
-			'admin'       => 3,
-		);
-		foreach ( (array) $data['machine_handlers'] as $name ) {
-			$tool = $data['tools'][ $name ] ?? null;
-			if ( ! is_array( $tool ) ) {
-				continue;
-			}
-			if ( $order[ $tool['tier'] ] > $order[ $scope['tier'] ] ) {
-				continue;
-			}
-			if ( ! in_array( $tool['pack'], (array) $scope['toolsets'], true ) ) {
-				continue;
-			}
-			if ( isset( $scope['allow'] ) && ! in_array( $name, (array) $scope['allow'], true ) ) {
-				continue;
-			}
-			if ( isset( $scope['deny'] ) && in_array( $name, (array) $scope['deny'], true ) ) {
-				continue;
-			}
-			if ( 'xnetvn/set-user-status' === $name && ! in_array( 'ban-users', (array) ( $scope['permissions'] ?? array() ), true ) ) {
-				continue;
-			}
-			$names[] = str_replace( '/', '-', (string) $name );
-		}
-		sort( $names, SORT_STRING );
-		return $names;
-	}
 	foreach ( array_keys( $data['tools'] ) as $tool ) {
 		if ( xnetvn_agent_hub_wp_catalog_role_visible( $data, $tool, $actor ) ) {
 			$names[] = str_replace( '/', '-', $tool );
@@ -2071,60 +1991,6 @@ function xnetvn_agent_hub_wp_catalog_role_cases( array $data ): array {
 			),
 		)
 	);
-	// Accountless site-principal rows. A site key has no WordPress user and the
-	// dispatcher exposes only the machine-handler names its scope admits, so
-	// the plain key's machine catalog is the 41-name subset and every other
-	// reviewed ability is refused as unavailable before any handler can run.
-	$cases['CAT-site-catalog-tools-list-site-editorial-plain-allowed']   = array(
-		'id'       => 'CAT-site-catalog-tools-list-site-editorial-plain-allowed',
-		'tool'     => 'xnetvn-discover-abilities',
-		'name'     => 'xnetvn/discover-abilities',
-		'pack'     => 'system',
-		'actor'    => 'site_editorial_plain',
-		'key'      => 'site_editorial_plain',
-		'expected' => 'allowed',
-		'reason'   => 'unavailable',
-		'layer'    => 'tool',
-		'target'   => 'none',
-		'payload'  => 'catalog.tools_list',
-		'variant'  => 'allowed',
-	);
-	$cases['CAT-site-list-content-authors-site-editorial-plain-allowed'] = array(
-		'id'       => 'CAT-site-list-content-authors-site-editorial-plain-allowed',
-		'tool'     => 'xnetvn-list-content-authors',
-		'name'     => 'xnetvn/list-content-authors',
-		'pack'     => 'content',
-		'actor'    => 'site_editorial_plain',
-		'key'      => 'site_editorial_plain',
-		'expected' => 'allowed',
-		'reason'   => 'unavailable',
-		'layer'    => 'tool',
-		'target'   => 'none',
-		'payload'  => 'content.list_authors',
-		'variant'  => 'allowed',
-	);
-	foreach ( array( 'get-my-profile', 'update-my-profile', 'list-users', 'create-user' ) as $machine_unavailable ) {
-		$machine_name         = 'xnetvn/' . $machine_unavailable;
-		$machine_tool         = $data['tools'][ $machine_name ];
-		$machine_id           = 'CAT-site-' . $machine_unavailable . '-site-editorial-plain-denied';
-		$cases[ $machine_id ] = array(
-			'id'       => $machine_id,
-			'tool'     => str_replace( '/', '-', $machine_name ),
-			'name'     => $machine_name,
-			// The declared pack, target and payload keep the intent schema-valid
-			// so the refusal is observed at the policy layer, not at input
-			// validation.
-			'pack'     => (string) $machine_tool['pack'],
-			'actor'    => 'site_editorial_plain',
-			'key'      => 'site_editorial_plain',
-			'expected' => 'denied',
-			'reason'   => 'unavailable',
-			'layer'    => 'policy',
-			'target'   => (string) $machine_tool['target'],
-			'payload'  => (string) $machine_tool['payload'],
-			'variant'  => 'denied',
-		);
-	}
 	foreach ( $extras as $extra ) {
 		$cases[ $extra['id'] ] = $extra;
 	}
@@ -2204,11 +2070,6 @@ function xnetvn_agent_hub_wp_catalog_role_payload( array $case, array $ctx ): ar
 			);
 		case 'content.get_post':
 			return array( 'id' => $target );
-		case 'content.list_authors':
-			return array(
-				'page'     => 1,
-				'per_page' => 20,
-			);
 		case 'content.list_posts_page2':
 			return array(
 				'per_page' => 1,

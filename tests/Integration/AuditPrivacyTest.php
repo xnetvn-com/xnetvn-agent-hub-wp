@@ -15,12 +15,11 @@ use XNetVN\AgentHubWP\Audit\AuditLogger;
 use XNetVN\AgentHubWP\Audit\PrivacyExporter;
 use XNetVN\AgentHubWP\Audit\PrivacyEraser;
 use XNetVN\AgentHubWP\Audit\Retention;
+use XNetVN\AgentHubWP\Domain\ApiKey;
+use XNetVN\AgentHubWP\Domain\AuthContext;
 use XNetVN\AgentHubWP\Domain\KeyId;
 use XNetVN\AgentHubWP\Domain\RiskTier;
 use XNetVN\AgentHubWP\Domain\Scope;
-use XNetVN\AgentHubWP\Domain\SiteAuthContext;
-use XNetVN\AgentHubWP\Domain\SiteCredential;
-use XNetVN\AgentHubWP\Domain\SiteScope;
 use XNetVN\AgentHubWP\Http\RequestScope;
 use XNetVN\AgentHubWP\Persistence\Migrator;
 use XNetVN\AgentHubWP\Persistence\WpdbAuditRepository;
@@ -170,17 +169,10 @@ final class AuditPrivacyTest extends WP_UnitTestCase {
 		add_option( 'xnetvn_agent_hub_wp_notice_ip_bcdefghijklm_20261005', 1791244800, '', false );
 		$this->audit->insert_batch(
 			array(
-				array_merge( $this->event( $user ), array( 'credential_ref' => 'xnv:abcdefghijkl' ) ),
-				array_merge( $this->event( $user ), array( 'credential_ref' => 'xnv:abcdefghijkl' ) ),
+				$this->event( $user ),
+				$this->event( $user ),
 				$this->event( $other ),
-				array_merge(
-					$this->event( 0 ),
-					array(
-						'principal_type' => 'site',
-						'credential_ref' => 'xns:abcdefghijkl',
-						'blog_id'        => max( 1, (int) get_current_blog_id() ),
-					)
-				),
+				$this->event( 0 ),
 			)
 		);
 		$store = new WpPrivacyStore( $wpdb );
@@ -196,29 +188,29 @@ final class AuditPrivacyTest extends WP_UnitTestCase {
 		self::assertSame( 1, $this->audit->query( array( 'user_id' => $other ) )['total'] );
 		$rows = $this->audit->query()['items'];
 		self::assertSame( 4, count( $rows ) );
-		$stored = $wpdb->get_row( $wpdb->prepare( 'SELECT key_id,credential_ref,ip,ua_short,arg_keys FROM %i ORDER BY id ASC LIMIT %d OFFSET %d', $wpdb->prefix . 'xnetvn_agent_hub_wp_audit', 1, 1 ), ARRAY_A );
+		$stored = $wpdb->get_row( $wpdb->prepare( 'SELECT user_id,key_id,request_id,ip,ua_short,arg_keys FROM %i ORDER BY id ASC LIMIT %d OFFSET %d', $wpdb->prefix . 'xnetvn_agent_hub_wp_audit', 1, 1 ), ARRAY_A );
 		self::assertNotNull( $stored );
 		self::assertNull( $stored['key_id'] );
-		self::assertNull( $stored['credential_ref'] );
+		self::assertNull( $stored['user_id'] );
+		self::assertSame( '0000000000000000', $stored['request_id'] );
 		self::assertNull( $stored['ip'] );
 		self::assertNull( $stored['ua_short'] );
 		self::assertNull( $stored['arg_keys'] );
-		$site_row = $wpdb->get_row( $wpdb->prepare( 'SELECT user_id,credential_ref FROM %i WHERE principal_type = %s', $wpdb->prefix . 'xnetvn_agent_hub_wp_audit', 'site' ), ARRAY_A );
-		self::assertNotNull( $site_row );
-		self::assertNull( $site_row['user_id'] );
-		self::assertSame( 'xns:abcdefghijkl', $site_row['credential_ref'] );
-		self::assertSame( 1, $this->audit->query( array( 'principal_type' => 'site' ) )['total'] );
+		$kept = $wpdb->get_results( $wpdb->prepare( 'SELECT user_id,key_id,ip,arg_keys FROM %i ORDER BY id ASC LIMIT %d OFFSET %d', $wpdb->prefix . 'xnetvn_agent_hub_wp_audit', 2, 2 ), ARRAY_A );
+		self::assertSame( array( (string) $other, null ), array_column( $kept, 'user_id' ) );
+		self::assertSame( array( '203.0.113.12', '203.0.113.12' ), array_column( $kept, 'ip' ) );
+		self::assertSame( array( '["id"]', '["id"]' ), array_column( $kept, 'arg_keys' ) );
 		self::assertTrue( ( new PrivacyEraser( $store ) )->erase( 'erase@example.test', 9 )['done'] );
 	}
 
-	/** Listing carries only the eight columns the activity listing exposes; storage-only columns never reach the response. */
+	/** Listing carries only the five columns the activity listing exposes; storage-only columns never reach the response. */
 	public function test_query_items_expose_only_the_ui_whitelist(): void {
 		self::assertSame( array(), $this->audit->query()['items'] );
 		$this->audit->insert_batch( array( $this->event( 0 ) ) );
 		$rows = $this->audit->query()['items'];
 		self::assertCount( 1, $rows );
 		self::assertSame(
-			array( 'occurred_at', 'user_id', 'ability', 'outcome', 'transport', 'principal_type', 'blog_id', 'credential_ref' ),
+			array( 'occurred_at', 'user_id', 'ability', 'outcome', 'transport' ),
 			array_keys( $rows[0] )
 		);
 		foreach ( array( 'id', 'request_id', 'key_id', 'protocol_version', 'mcp_method', 'error_code', 'duration_ms', 'ip', 'ua_short', 'arg_keys' ) as $column ) {
@@ -242,7 +234,7 @@ final class AuditPrivacyTest extends WP_UnitTestCase {
 		self::assertCount( 1, $scoped['items'] );
 		self::assertSame( $owner, (int) $scoped['items'][0]['user_id'] );
 		self::assertSame(
-			array( 'occurred_at', 'user_id', 'ability', 'outcome', 'transport', 'principal_type', 'blog_id', 'credential_ref' ),
+			array( 'occurred_at', 'user_id', 'ability', 'outcome', 'transport' ),
 			array_keys( $scoped['items'][0] )
 		);
 		$combined = $this->audit->query(
@@ -261,153 +253,81 @@ final class AuditPrivacyTest extends WP_UnitTestCase {
 		self::assertStringNotContainsString( '203.0.113', $json );
 	}
 
-	/** The audit table stores exactly the allowlisted columns and one composite principal index. */
+	/** The audit table stores exactly the allowlisted columns and reviewed indexes. */
 	public function test_audit_table_exposes_only_the_allowlisted_columns(): void {
 		global $wpdb;
 		$table = $wpdb->prefix . 'xnetvn_agent_hub_wp_audit';
 		self::assertSame(
-			array( 'id', 'occurred_at', 'request_id', 'key_id', 'user_id', 'transport', 'protocol_version', 'mcp_method', 'ability', 'outcome', 'error_code', 'duration_ms', 'ip', 'ua_short', 'arg_keys', 'principal_type', 'credential_ref', 'blog_id' ),
+			array( 'id', 'occurred_at', 'request_id', 'key_id', 'user_id', 'transport', 'protocol_version', 'mcp_method', 'ability', 'outcome', 'error_code', 'duration_ms', 'ip', 'ua_short', 'arg_keys' ),
 			$wpdb->get_col( $wpdb->prepare( 'SHOW COLUMNS FROM %i', $table ) )
 		);
-		$index = $wpdb->get_results( $wpdb->prepare( 'SHOW INDEX FROM %i WHERE Key_name = %s', $table, 'blog_principal_cred_time' ), ARRAY_A );
-		self::assertIsArray( $index );
-		usort( $index, static fn( array $left, array $right ): int => (int) $left['Seq_in_index'] <=> (int) $right['Seq_in_index'] );
-		self::assertSame( array( 'blog_id', 'principal_type', 'credential_ref', 'occurred_at' ), array_column( $index, 'Column_name' ) );
+		self::assertEqualsCanonicalizing(
+			array( 'PRIMARY', 'occurred_at', 'key_time', 'user_time', 'ability_time' ),
+			array_values( array_unique( $wpdb->get_col( $wpdb->prepare( 'SHOW INDEX FROM %i', $table ), 2 ) ) )
+		);
 	}
 
-	/** The write boundary refuses a malformed or misbound principal without writing any row. */
-	public function test_audit_write_boundary_rejects_misbound_principals(): void {
+	/** The write boundary refuses an unknown column without writing any row. */
+	public function test_audit_write_boundary_rejects_unknown_columns(): void {
 		global $wpdb;
 		$table = $wpdb->prefix . 'xnetvn_agent_hub_wp_audit';
-		$base  = $this->event( 0 );
-		$rows  = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $table ) );
-		$cases = array(
-			'human user on a site row'   => array(
-				array_merge(
-					$base,
-					array(
-						'principal_type' => 'site',
-						'user_id'        => 7,
-						'credential_ref' => 'xns:abcdefghijkl',
-					)
-				),
-				'Invalid audit principal.',
-			),
-			'personal reference on site' => array(
-				array_merge(
-					$base,
-					array(
-						'principal_type' => 'site',
-						'credential_ref' => 'xnv:abcdefghijkl',
-					)
-				),
-				'Invalid audit principal.',
-			),
-			'unknown principal kind'     => array( array_merge( $base, array( 'principal_type' => 'anonymous' ) ), 'Invalid audit principal.' ),
-			'malformed reference'        => array( array_merge( $base, array( 'credential_ref' => 'xns:ABCDEFGHIJKL' ) ), 'Invalid audit principal.' ),
-			'site row on another blog'   => array(
-				array_merge(
-					$base,
-					array(
-						'principal_type' => 'site',
-						'credential_ref' => 'xns:abcdefghijkl',
-						'blog_id'        => 2,
-					)
-				),
-				'Invalid audit blog.',
-			),
-		);
-		foreach ( $cases as $label => $case ) {
+		foreach ( array( 'principal_type', 'credential_ref', 'blog_id', 'arguments' ) as $column ) {
 			try {
-				$this->audit->insert_batch( array( $case[0] ) );
-				self::fail( 'Expected a refused audit row: ' . $label );
+				$this->audit->insert_batch( array( array_merge( $this->event( 0 ), array( $column => 'x' ) ) ) );
+				self::fail( 'Expected a refused audit row: ' . $column );
 			} catch ( \InvalidArgumentException $error ) {
-				self::assertSame( $case[1], $error->getMessage(), $label );
+				self::assertSame( 'Invalid audit fields.', $error->getMessage(), $column );
 			}
-			self::assertSame( $rows, (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $table ) ), $label );
+			self::assertSame( '0', $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $table ) ), $column );
 		}
 	}
 
-	/** Namespaced and legacy filters stay separated and no caller filter widens the current site. */
-	public function test_legacy_and_namespaced_filters_stay_separated(): void {
-		global $wpdb;
-		$owner                   = self::factory()->user->create();
-		$legacy                  = $this->event( 0 );
-		$human                   = $this->event( $owner );
-		$human['credential_ref'] = 'xnv:abcdefghijkl';
-		$site                    = array_merge(
-			$this->event( 0 ),
-			array(
-				'principal_type' => 'site',
-				'credential_ref' => 'xns:abcdefghijkl',
-				'blog_id'        => max( 1, (int) get_current_blog_id() ),
-			)
-		);
-		$other_blog              = array_merge( $this->event( $owner ), array( 'blog_id' => 2 ) );
-		$this->audit->insert_batch( array( $legacy, $human, $site, $other_blog ) );
-		$legacy_row = $wpdb->get_row( $wpdb->prepare( 'SELECT principal_type,blog_id FROM %i ORDER BY id ASC LIMIT %d', $wpdb->prefix . 'xnetvn_agent_hub_wp_audit', 1 ), ARRAY_A );
-		self::assertNotNull( $legacy_row );
-		self::assertSame( 'user', $legacy_row['principal_type'] );
-		self::assertSame( 1, (int) $legacy_row['blog_id'] );
-		$other_row = $wpdb->get_row( $wpdb->prepare( 'SELECT blog_id FROM %i ORDER BY id DESC LIMIT %d', $wpdb->prefix . 'xnetvn_agent_hub_wp_audit', 1 ), ARRAY_A );
-		self::assertNotNull( $other_row );
-		self::assertSame( 2, (int) $other_row['blog_id'] );
+	/** Key and owner filters narrow the listing, and an unknown filter changes nothing. */
+	public function test_key_and_owner_filters_narrow_the_listing(): void {
+		$owner = self::factory()->user->create();
+		$other = array_merge( $this->event( self::factory()->user->create() ), array( 'key_id' => 'bcdefghijklm' ) );
+		$this->audit->insert_batch( array( $this->event( 0 ), $this->event( $owner ), $other ) );
 		$cases = array(
-			array( array(), 3, array( 'xns:abcdefghijkl', 'xnv:abcdefghijkl', null ) ),
-			array( array( 'key_id' => 'abcdefghijkl' ), 1, array( 'xnv:abcdefghijkl' ) ),
-			array( array( 'user_id' => $owner ), 1, array( 'xnv:abcdefghijkl' ) ),
-			array( array( 'principal_type' => 'user' ), 2, array( 'xnv:abcdefghijkl', null ) ),
-			array( array( 'principal_type' => 'site' ), 1, array( 'xns:abcdefghijkl' ) ),
-			array( array( 'credential_ref' => 'xnv:abcdefghijkl' ), 1, array( 'xnv:abcdefghijkl' ) ),
-			array( array( 'credential_ref' => 'xns:abcdefghijkl' ), 1, array( 'xns:abcdefghijkl' ) ),
-			array( array( 'blog_id' => 2 ), 3, array( 'xns:abcdefghijkl', 'xnv:abcdefghijkl', null ) ),
+			array( array(), 3 ),
+			array( array( 'key_id' => 'abcdefghijkl' ), 1 ),
+			array( array( 'user_id' => $owner ), 1 ),
+			array(
+				array(
+					'key_id'  => 'bcdefghijklm',
+					'user_id' => $owner,
+				),
+				0,
+			),
+			array( array( 'blog_id' => 2 ), 3 ),
 		);
-		foreach ( $cases as $case ) {
+		foreach ( $cases as $index => $case ) {
 			$page = $this->audit->query( $case[0] );
-			self::assertSame( $case[1], $page['total'] );
-			self::assertSame( $case[2], array_column( $page['items'], 'credential_ref' ) );
+			self::assertSame( $case[1], $page['total'], (string) $index );
+			self::assertCount( $case[1], $page['items'], (string) $index );
 		}
 	}
 
 	/**
-	 * A verified site scope stores the typed machine principal without any credential material.
+	 * A verified key stores its owner and public key ID without any credential material.
 	 *
 	 * This asserts the logger-to-database boundary; it is not a real authenticated MCP call.
 	 */
-	public function test_machine_events_store_the_website_principal_without_credentials(): void {
+	public function test_key_events_store_owner_and_public_key_id_without_credentials(): void {
 		global $wpdb;
-		$context = new SiteAuthContext(
-			new SiteCredential(
-				1,
-				new KeyId( 'abcdefghijkl' ),
-				1,
-				'Site fixture',
-				new SiteScope( RiskTier::Read, array( 'content' ), array( 'xnetvn/get-post' ), expires_at: new DateTimeImmutable( '2027-01-01T00:00:00Z' ) ),
-				new DateTimeImmutable( '2026-11-17T00:00:00Z' )
-			),
-			'0123456789abcdef',
-			'203.0.113.9'
-		);
-		$scope   = new RequestScope();
-		$scope->bind_site( $context );
-		$logger = new AuditLogger( $this->audit, $scope, new MemorySettings(), $this->clock );
+		$owner          = self::factory()->user->create( array( 'role' => 'editor' ) );
+		$scope          = new RequestScope();
+		$scope->context = new AuthContext( new ApiKey( 1, new KeyId( 'abcdefghijkl' ), $owner, 'Fixture', new Scope( RiskTier::Read ), new DateTimeImmutable( '2026-11-17T00:00:00Z' ) ), '0123456789abcdef' );
+		$logger         = new AuditLogger( $this->audit, $scope, new MemorySettings(), $this->clock );
 		$logger->started( 'xnetvn/bulk-moderate-comments', array( 'ids', 'status', 'xns_abcdefghijkl_CANARY', 'xnv_abcdefghijkl_CANARY' ) );
 		$logger->finished( 'xnetvn/bulk-moderate-comments', 'success' );
 		$logger->flush();
-		$stored = $wpdb->get_row( $wpdb->prepare( 'SELECT request_id,key_id,user_id,principal_type,credential_ref,blog_id,arg_keys FROM %i ORDER BY id DESC LIMIT %d', $wpdb->prefix . 'xnetvn_agent_hub_wp_audit', 1 ), ARRAY_A );
+		$stored = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i ORDER BY id DESC LIMIT %d', $wpdb->prefix . 'xnetvn_agent_hub_wp_audit', 1 ), ARRAY_A );
 		self::assertNotNull( $stored );
-		self::assertSame( 'site', $stored['principal_type'] );
-		self::assertNull( $stored['key_id'] );
-		self::assertNull( $stored['user_id'] );
-		self::assertSame( 'xns:abcdefghijkl', $stored['credential_ref'] );
+		self::assertSame( 'abcdefghijkl', $stored['key_id'] );
+		self::assertSame( $owner, (int) $stored['user_id'] );
 		self::assertSame( '0123456789abcdef', $stored['request_id'] );
-		self::assertSame( 1, (int) $stored['blog_id'] );
 		self::assertSame( '["ids","status"]', $stored['arg_keys'] );
-		$page = $this->audit->query( array( 'principal_type' => 'site' ) );
-		self::assertSame( 1, $page['total'] );
-		self::assertSame( 'site', $page['items'][0]['principal_type'] );
-		self::assertSame( 'xns:abcdefghijkl', $page['items'][0]['credential_ref'] );
-		self::assertStringNotContainsString( 'CANARY', (string) wp_json_encode( $page['items'] ) );
+		self::assertStringNotContainsString( 'CANARY', (string) wp_json_encode( $stored ) );
 	}
 
 	/**

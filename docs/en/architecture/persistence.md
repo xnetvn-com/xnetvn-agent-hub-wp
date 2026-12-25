@@ -1,6 +1,6 @@
 # Per-site persistence and guard implementation
 
-The core creates only the documented keys, site_keys and audit tables and a forward-only schema-version option (current version 3). Migration uses an atomically claimed option lease rather than transient read/modify/write, with ownership-bound release. Activation and plugins_loaded run the same cheap version check. Future schema versions are refused; the site still loads with a deferred safe diagnostic.
+The core creates only the documented keys and audit tables and a forward-only schema-version option (current version 4). Version 4 creates no `site_keys` table and no `principal_type`, `credential_ref` or `blog_id` audit column. No published release created them, so the upgrade from version 3 leaves an existing table and existing columns in place and drops nothing. Migration uses an atomically claimed option lease rather than transient read/modify/write, with ownership-bound release. Activation and plugins_loaded run the same cheap version check. Future schema versions are refused; the site still loads with a deferred safe diagnostic.
 
 Key lookups use fresh indexed database reads. The safe ApiKey metadata object contains no secret, HMAC or pepper. StoredKey holds an opaque verifier whose HMAC is outside exportable object properties. Identifier collisions reject inserts; scope updates compare against the read snapshot atomically and can only narrow. Revocation has no stale credential-cache interval. Last-used writes occur at most once per five minutes.
 

@@ -1,6 +1,6 @@
 <?php
 /**
- * Accountless site key mode rendering on the Keys page.
+ * Keys page and profile rendering.
  *
  * @package XNetVN\AgentHubWP
  */
@@ -20,7 +20,7 @@ use XNetVN\AgentHubWP\Contracts\AbilityCatalog;
 use XNetVN\AgentHubWP\Persistence\WpSiteSettings;
 
 /** Minimal user double for the standalone page render. */
-final class PageUser {
+final class KeysPageUser {
 	/** User identity.
 	 *
 	 * @var int
@@ -52,7 +52,7 @@ final class PageUser {
 }
 
 /** Minimal role registry double. */
-final class PageRoles {
+final class KeysPageRoles {
 	/** Role definitions.
 	 *
 	 * @var array<string,mixed>
@@ -69,8 +69,8 @@ final class PageRoles {
 	}
 }
 
-/** Verifies the manager-only site mode without a live WordPress installation. */
-final class SiteKeysPageTest extends TestCase {
+/** Verifies the Keys page, the profile and the script payload without a live WordPress installation. */
+final class KeysPageTest extends TestCase {
 
 	/** Current user identity.
 	 *
@@ -79,7 +79,7 @@ final class SiteKeysPageTest extends TestCase {
 	private int $current = 1;
 	/** User fixtures keyed by identity.
 	 *
-	 * @var array<int,PageUser>
+	 * @var array<int,KeysPageUser>
 	 */
 	private array $users = array();
 	/** Effective capabilities keyed by identity.
@@ -89,9 +89,9 @@ final class SiteKeysPageTest extends TestCase {
 	private array $effective = array();
 	/** Role registry returned by wp_roles().
 	 *
-	 * @var PageRoles
+	 * @var KeysPageRoles
 	 */
-	private PageRoles $roles;
+	private KeysPageRoles $roles;
 	/** Stored option array returned by get_option().
 	 *
 	 * @var array<string,mixed>
@@ -125,16 +125,16 @@ final class SiteKeysPageTest extends TestCase {
 			define( 'HOUR_IN_SECONDS', 3600 ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Core time constant in a standalone test.
 		}
 		if ( ! class_exists( 'WP_User', false ) ) {
-			class_alias( PageUser::class, 'WP_User' );
+			class_alias( KeysPageUser::class, 'WP_User' );
 		}
 		if ( ! class_exists( 'WP_Roles', false ) ) {
-			class_alias( PageRoles::class, 'WP_Roles' );
+			class_alias( KeysPageRoles::class, 'WP_Roles' );
 		}
 		$this->localized    = array();
 		$this->nonce_fields = array();
 		$this->nonce_action = '';
 		$this->settings     = WpSiteSettings::DEFAULTS;
-		$this->roles        = new PageRoles(
+		$this->roles        = new KeysPageRoles(
 			array(
 				'administrator' => array(
 					'capabilities' => array(
@@ -153,9 +153,9 @@ final class SiteKeysPageTest extends TestCase {
 			)
 		);
 		$this->users        = array(
-			1 => new PageUser( 1, array( 'administrator' ), array( 'manage_options' => true ) ),
-			9 => new PageUser( 9, array( 'editor' ), array() ),
-			5 => new PageUser( 5, array( 'subscriber' ), array() ),
+			1 => new KeysPageUser( 1, array( 'administrator' ), array( 'manage_options' => true ) ),
+			9 => new KeysPageUser( 9, array( 'editor' ), array() ),
+			5 => new KeysPageUser( 5, array( 'subscriber' ), array() ),
 		);
 		$this->effective    = array(
 			1 => array( Capabilities::MANAGE, Capabilities::USE, 'delete_posts', 'edit_posts' ),
@@ -172,84 +172,21 @@ final class SiteKeysPageTest extends TestCase {
 	}
 
 	/**
-	 * The Keys page keeps one heading and navigation and adds exactly two modes.
+	 * The Keys page keeps one heading, one navigation and unique element ids.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
-	public function test_keys_page_renders_site_mode_without_account_controls(): void {
+	public function test_keys_page_structure_and_protected_notice(): void {
 		$html = $this->render_keys();
 		self::assertSame( 1, substr_count( $html, '<h1>' ), 'one page heading' );
 		self::assertSame( 6, substr_count( $html, '<li><a ' ), 'six navigation links' );
 		self::assertSame( 1, substr_count( $html, 'aria-current="page"' ), 'one current link' );
-		self::assertSame( 1, substr_count( $html, 'role="tablist"' ), 'one tablist' );
-		self::assertSame( 2, substr_count( $html, 'role="tab"' ), 'two tabs' );
-		self::assertSame( 1, substr_count( $html, 'aria-selected="true"' ), 'one selected tab' );
-		self::assertSame( 1, substr_count( $html, 'aria-selected="false"' ), 'one unselected tab' );
-		self::assertSame( 2, substr_count( $html, 'role="tabpanel"' ), 'two panels' );
-		self::assertMatchesRegularExpression( '/id="xnetvn-panel-site"[^>]*\shidden/', $html, 'the site panel starts hidden' );
-		self::assertDoesNotMatchRegularExpression( '/id="xnetvn-panel-personal"[^>]*\shidden/', $html, 'the personal panel starts visible' );
-		self::assertMatchesRegularExpression( '/id="xnetvn-tab-personal"[^>]*aria-selected="true"[^>]*tabindex="0"/', $html, 'the personal tab is selected first' );
-		self::assertMatchesRegularExpression( '/id="xnetvn-tab-site"[^>]*aria-selected="false"[^>]*tabindex="-1"/', $html, 'the site tab uses a roving tabindex' );
-		self::assertStringContainsString( 'data-protected-personal-notice', $html, 'the protected manager sees the fail-closed notice' );
-		self::assertStringContainsString( 'data-view="site-keys"', $html, 'the site panel renders' );
-
-		$site = $this->site_panel( $html );
-		self::assertSame( 0, substr_count( $site, '<select' ), 'no select control in the site panel' );
-		self::assertSame( 0, substr_count( $site, '<textarea' ), 'no textarea in the site panel' );
-		self::assertSame( 0, substr_count( $site, 'data-filter' ), 'no listing filter in the site panel' );
-		self::assertSame( 0, substr_count( $site, 'xnetvn-key-owner' ), 'no owner input in the site panel' );
-		foreach ( array( 'tier_max', 'toolsets', 'ability_allow', 'ability_deny', 'ip_allowlist', 'grace_hours', 'user_id', 'owner_user_id', 'blog_id', 'principal_type' ) as $field ) {
-			self::assertSame( 0, substr_count( $site, 'data-field="' . $field . '"' ), "no personal field {$field}" );
-			self::assertSame( 0, substr_count( $site, 'data-site-field="' . $field . '"' ), "no site field {$field}" );
-		}
-		self::assertStringContainsString( 'id="xnetvn-site-heading" tabindex="-1"', $site, 'the focus fallback heading renders' );
-		foreach ( array( 'scope', 'html', 'risk', 'expiry', 'authors', 'logout' ) as $item ) {
-			self::assertStringContainsString( 'data-site-help="' . $item . '"', $site, "the help item {$item} renders" );
-		}
-		self::assertSame( 10, substr_count( $site, '<th scope="col">' ), 'ten site table columns' );
-		self::assertStringContainsString( '<caption>', $site, 'the site table has a caption' );
-		self::assertStringContainsString( 'data-site-keys', $site, 'the site table body renders' );
-		self::assertStringContainsString( 'data-prev', $site, 'the site pager renders previous' );
-		self::assertStringContainsString( 'data-next', $site, 'the site pager renders next' );
-
-		$ban   = $this->input( $site, 'xnetvn-site-permission-ban' );
-		$unban = $this->input( $site, 'xnetvn-site-permission-unban' );
-		self::assertStringContainsString( 'value="ban-users"', $ban );
-		self::assertStringContainsString( 'value="unban-users"', $unban );
-		self::assertStringContainsString( 'disabled', $ban, 'ban is disabled under the default policy' );
-		self::assertStringContainsString( 'disabled', $unban, 'unban is disabled under the default policy' );
-		self::assertStringContainsString( 'aria-describedby="xnetvn-site-risk-help"', $ban );
-		self::assertStringNotContainsString( 'checked', $ban, 'ban starts unchecked' );
-		self::assertStringNotContainsString( 'checked', $unban, 'unban starts unchecked' );
-		self::assertStringContainsString( 'id="xnetvn-site-risk-help"', $site, 'the disabled reason renders' );
-		self::assertStringContainsString( 'Allow Admin tier', $site, 'the reason names the site setting' );
-
-		$password = $this->input( $site, 'xnetvn-site-password' );
-		self::assertStringContainsString( 'type="password"', $password );
-		self::assertStringContainsString( 'data-site-field="current_password"', $password );
-		self::assertStringContainsString( 'required', $password );
-		self::assertStringContainsString( 'autocomplete="current-password"', $password );
-
+		self::assertSame( 1, substr_count( $html, 'data-protected-personal-notice' ), 'the protected manager sees the fail-closed notice' );
+		self::assertSame( 0, substr_count( $html, 'role="tab"' ), 'one kind of key needs no tabs' );
 		preg_match_all( '/\sid="([^"]+)"/', $html, $ids );
+		self::assertNotEmpty( $ids[1] );
 		self::assertSame( count( $ids[1] ), count( array_unique( $ids[1] ) ), 'every element id is unique on the page' );
-	}
-
-	/**
-	 * The moderation boxes enable only when the site policy permits the admin tier.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 */
-	public function test_moderation_boxes_enable_under_an_admin_ceiling(): void {
-		$this->settings = array(
-			'tier_ceiling'     => 'admin',
-			'allow_admin_tier' => true,
-		);
-		$site           = $this->site_panel( $this->render_keys() );
-		self::assertStringNotContainsString( 'disabled', $this->input( $site, 'xnetvn-site-permission-ban' ), 'ban enables under an admin ceiling' );
-		self::assertStringNotContainsString( 'disabled', $this->input( $site, 'xnetvn-site-permission-unban' ), 'unban enables under an admin ceiling' );
-		self::assertStringContainsString( 'Allow Admin tier is on', $site, 'the reason states why the boxes are available' );
 	}
 
 	/**
@@ -285,34 +222,22 @@ final class SiteKeysPageTest extends TestCase {
 	}
 
 	/**
-	 * The localized site flags stay typed and carry no credential.
+	 * The localized script payload carries no credential.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
-	public function test_localized_config_keeps_typed_site_flags_without_secrets(): void {
+	public function test_localized_config_has_no_secrets(): void {
 		$this->pages()->assets( 'toplevel_page_xnetvn-agent-hub-wp' );
 		self::assertArrayHasKey( 'xnetvnAgentHubConfig', $this->localized );
 		$config = $this->localized['xnetvnAgentHubConfig'];
 		self::assertSame( 'wp_rest', $this->nonce_action, 'the script keeps the wp_rest nonce' );
 		self::assertSame( 'test-nonce', $config['nonce'] );
-		self::assertSame( array( 'namespace', 'nonce', 'site', 'userId' ), $this->sorted_keys( $config ) );
-		self::assertIsArray( $config['site'] );
-		self::assertIsBool( $config['site']['moderationAllowed'], 'moderationAllowed stays a boolean' );
-		self::assertFalse( $config['site']['moderationAllowed'] );
-		self::assertIsInt( $config['site']['maxDays'], 'maxDays stays a number' );
-		self::assertSame( 365, $config['site']['maxDays'] );
-		self::assertSame( 90, $config['site']['defaultDays'] );
-		self::assertSame( 'destructive', $config['site']['ceiling'] );
-		self::assertIsBool( $config['site']['personalProtected'] );
-		self::assertTrue( $config['site']['personalProtected'] );
-		self::assertStringEndsWith( '/xnetvn-agent-hub-wp/v1/site-keys', (string) $config['site']['endpoint'] );
-
+		self::assertSame( array( 'namespace', 'nonce', 'userId' ), $this->sorted_keys( $config ) );
 		$flat = strtolower( (string) json_encode( $config ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Localized script payload under test.
 		foreach ( array( 'bearer', 'secret', 'password', 'xnv_', 'xns_' ) as $needle ) {
 			self::assertStringNotContainsString( $needle, $flat, "the localized config never carries {$needle}" );
 		}
-		self::assertArrayNotHasKey( 'secret', $config );
 	}
 
 	/**
@@ -354,29 +279,6 @@ final class SiteKeysPageTest extends TestCase {
 	}
 
 	/**
-	 * Extract the site panel markup from a rendered page.
-	 *
-	 * @param string $html Full page.
-	 * @return string Site panel.
-	 */
-	private function site_panel( string $html ): string {
-		self::assertSame( 1, preg_match( '/<section class="xnetvn-agent-hub-site" data-view="site-keys".*?<\/section>/s', $html, $match ), 'one site panel' );
-		return $match[0];
-	}
-
-	/**
-	 * Read one input tag by its id.
-	 *
-	 * @param string $html Site markup.
-	 * @param string $id Input id.
-	 * @return string Input tag.
-	 */
-	private function input( string $html, string $id ): string {
-		self::assertSame( 1, preg_match( '/<input id="' . preg_quote( $id, '/' ) . '"[^>]*>/', $html, $match ), "one input {$id}" );
-		return $match[0];
-	}
-
-	/**
 	 * Sort associative keys for stable comparison.
 	 *
 	 * @param array<string,mixed> $value Associative array.
@@ -392,7 +294,7 @@ final class SiteKeysPageTest extends TestCase {
 	private function stub_wordpress(): void {
 		Functions\when( 'get_option' )->alias( fn(): array => $this->settings );
 		Functions\when( 'get_userdata' )->alias( fn( int $id ): mixed => $this->users[ $id ] ?? false );
-		Functions\when( 'wp_roles' )->alias( fn(): PageRoles => $this->roles );
+		Functions\when( 'wp_roles' )->alias( fn(): KeysPageRoles => $this->roles );
 		Functions\when( 'is_multisite' )->justReturn( false );
 		Functions\when( 'is_super_admin' )->justReturn( false );
 		Functions\when( 'apply_filters' )->alias( static fn( string $tag, mixed $value ): mixed => $value );

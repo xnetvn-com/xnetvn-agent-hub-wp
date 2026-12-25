@@ -158,6 +158,25 @@ final class NotificationsTest extends WP_UnitTestCase {
 		wp_clear_scheduled_hook( Notifications::HOOK );
 	}
 
+	/** A full page of expiring keys schedules exactly one continuation. */
+	public function test_full_expiry_page_schedules_the_next_batch(): void {
+		$expiry   = new Scope( RiskTier::Read, array(), array(), array(), array(), new \DateTimeImmutable( '@' . ( $this->clock->now() + 6 * DAY_IN_SECONDS ) ) );
+		$alphabet = 'abcdefghijklmnopqrstuvwxyz234567';
+		for ( $i = 0; $i < 101; ++$i ) {
+			$this->keys->insert( new KeyId( 'batchfixtr' . $alphabet[ intdiv( $i, 32 ) ] . $alphabet[ $i % 32 ] ), $this->owner, 'Batch ' . $i, $expiry, str_repeat( 'c', 64 ), 1 );
+		}
+		$notifications = new Notifications( $this->keys, new MemorySettings(), $this->clock );
+		$notifications->expiring();
+		self::assertNotFalse( wp_next_scheduled( Notifications::BATCH_HOOK, array( 2 ) ) );
+		$notifications->flush();
+		self::assertCount( 100, $this->messages );
+		$notifications->expiring( 2 );
+		self::assertFalse( wp_next_scheduled( Notifications::BATCH_HOOK, array( 3 ) ) );
+		$notifications->flush();
+		self::assertCount( 101, $this->messages );
+		wp_clear_scheduled_hook( Notifications::BATCH_HOOK, array( 2 ) );
+	}
+
 	/** An unsent expiry notice releases its marker so a later successful attempt may retry. */
 	public function test_failed_delivery_releases_expiry_marker(): void {
 		$expiry        = $this->clock->now() + 6 * DAY_IN_SECONDS;
@@ -165,12 +184,14 @@ final class NotificationsTest extends WP_UnitTestCase {
 		$marker        = 'xnetvn_agent_hub_wp_notice_expiry_' . $key->key_id->value . '_' . $expiry;
 		$notifications = new Notifications( $this->keys, new MemorySettings(), $this->clock );
 		$reject        = static fn(): bool => false;
+		$announced     = did_action( 'xnetvn_agent_hub_wp_notification_unavailable' );
 		remove_filter( 'pre_wp_mail', '__return_true', PHP_INT_MAX );
 		add_filter( 'pre_wp_mail', $reject, PHP_INT_MAX );
 		try {
 			$notifications->expiring();
 			self::assertNotFalse( get_option( $marker ) );
 			$notifications->flush();
+			self::assertSame( $announced + 1, did_action( 'xnetvn_agent_hub_wp_notification_unavailable' ) );
 			self::assertFalse( get_option( $marker ) );
 			self::assertCount( 1, $this->messages );
 		} finally {

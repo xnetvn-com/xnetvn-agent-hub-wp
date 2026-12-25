@@ -34,10 +34,10 @@ SKILL_MAX_LINES = 500
 REFERENCE_MIN_LINES = 80
 REFERENCE_MAX_LINES = 400
 
-IMPLEMENTED_TOTAL = 63
+IMPLEMENTED_TOTAL = 62
 GROUP_COUNTS = (
     ("system", 5),
-    ("content", 20),
+    ("content", 19),
     ("taxonomy", 9),
     ("media", 7),
     ("comments", 10),
@@ -88,7 +88,7 @@ REQUIRED_FACTS = (
     ("request metadata", "io.modelcontextprotocol/protocolVersion"),
     ("ability catalog", "docs/en/architecture/ability-catalog.md"),
     ("system group", "system (5)"),
-    ("content group", "content (20)"),
+    ("content group", "content (19)"),
     ("taxonomy group", "taxonomy (9)"),
     ("media group", "media (7)"),
     ("comments group", "comments (10)"),
@@ -827,7 +827,7 @@ def run(root):
 
 
 def fixture_catalog_text():
-    """Build the synthetic catalog: 63 implemented rows and one planned row."""
+    """Build the synthetic catalog: 62 implemented rows and one planned row."""
     lines = [
         "# Ability catalog",
         "",
@@ -880,7 +880,7 @@ def fixture_skill_lines():
         "- Request metadata: `io.modelcontextprotocol/protocolVersion` in `params._meta`.",
         "- Ability catalog: `docs/en/architecture/ability-catalog.md`.",
         "",
-        "Groups: system (5), content (20), taxonomy (9), media (7), comments (10) and users (12).",
+        "Groups: system (5), content (19), taxonomy (9), media (7), comments (10) and users (12).",
         "",
         "## Naming",
         "",
@@ -1171,9 +1171,9 @@ def self_test_cases():
         append(skill(root), "A key must never look like " + token + " here.\n")
         return {"token": token}
 
-    def concrete_site_token(root):
+    def concrete_old_website_token(root):
         token = "xns_" + "a" * 12 + "_" + "A" * 43
-        append(skill(root), "A website key must never look like " + token + " here.\n")
+        append(skill(root), "An old website key must never look like " + token + " here.\n")
         return {"token": token}
 
     def machine_path(root):
@@ -1255,7 +1255,7 @@ def self_test_cases():
             "legacy notification outside legacy sequence",
         ),
         ("concrete token rejected", concrete_token, "concrete token rejected"),
-        ("concrete site token rejected", concrete_site_token, "concrete token rejected"),
+        ("old website token rejected", concrete_old_website_token, "concrete token rejected"),
         ("machine path rejected", machine_path, "machine path"),
         ("plain HTTP rejected", plain_http, "plain HTTP"),
         ("catalog table copy rejected", catalog_copy, "catalog table copy"),

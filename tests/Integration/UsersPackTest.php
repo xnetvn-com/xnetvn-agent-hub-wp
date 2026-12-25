@@ -662,6 +662,49 @@ final class UsersPackTest extends WP_UnitTestCase {
 		self::assertArrayNotHasKey( 'xnetvn_demo_cap', (array) get_userdata( $uid )->caps );
 	}
 
+	/** A failed session sweep after the ban is reported as an error and keeps the recovery snapshot. */
+	public function test_ban_session_sweep_failure_keeps_snapshot(): void {
+		$uid     = self::factory()->user->create( array( 'role' => 'author' ) );
+		$manager = new class( $uid ) extends \WP_User_Meta_Session_Tokens {
+			/**
+			 * Open the constructor for the class name lookup.
+			 *
+			 * @param int $user_id User.
+			 */
+			public function __construct( $user_id ) { // phpcs:ignore Generic.CodeAnalysis.UselessOverridingMethod.Found -- The parent constructor is protected.
+				parent::__construct( $user_id );
+			}
+
+			/**
+			 * Refuse the sweep.
+			 *
+			 * @param array<string,mixed> $sessions Session rows.
+			 * @throws \RuntimeException Always.
+			 */
+			protected function update_sessions( $sessions ) {
+				throw new \RuntimeException( 'Fixture session store failure.' );
+			}
+		};
+		$class   = static fn(): string => $manager::class;
+		add_filter( 'session_token_manager', $class );
+		try {
+			$res = $this->call(
+				'set-user-status',
+				array(
+					'id'          => $uid,
+					'status'      => 'banned',
+					'reason_code' => 'spam',
+				)
+			);
+		} finally {
+			remove_filter( 'session_token_manager', $class );
+		}
+		self::assertWPError( $res );
+		self::assertSame( 'xnetvn_agent_hub_wp_internal_error', $res->get_error_code() );
+		self::assertIsArray( BanSnapshot::load( $uid ) );
+		self::assertSame( array( 'banned' ), array_values( (array) get_userdata( $uid )->roles ) );
+	}
+
 	/** A write failure in the middle of the restore keeps the recovery snapshot. */
 	public function test_unban_keeps_snapshot_when_restore_write_fails(): void {
 		$uid  = self::factory()->user->create( array( 'role' => 'author' ) );

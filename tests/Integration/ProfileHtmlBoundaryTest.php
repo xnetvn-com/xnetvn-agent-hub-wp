@@ -283,11 +283,12 @@ final class ProfileHtmlBoundaryTest extends WP_UnitTestCase {
 		self::assertSame( $before, $this->hook_state() );
 	}
 
-	/** The site principal cannot call the human-only profile operation. */
-	public function test_machine_principal_is_refused(): void {
+	/** The envelope admits the own-profile write and no administration of other users. */
+	public function test_envelope_admits_only_the_own_profile_write(): void {
 		$envelope = new SafeMcpEnvelope();
-		self::assertFalse( $envelope->evaluate( 'xnetvn/update-my-profile', SafeMcpEnvelope::PRINCIPAL_SITE )->allowed );
-		self::assertFalse( $envelope->evaluate( 'xnetvn/create-user', SafeMcpEnvelope::PRINCIPAL_SITE )->allowed );
+		self::assertTrue( $envelope->evaluate( 'xnetvn/update-my-profile' )->allowed );
+		self::assertFalse( $envelope->evaluate( 'xnetvn/update-user' )->allowed );
+		self::assertFalse( $envelope->evaluate( 'xnetvn/create-user' )->allowed );
 	}
 
 	/**

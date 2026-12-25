@@ -9,14 +9,8 @@ declare(strict_types=1);
 
 namespace XNetVN\AgentHubWP\Tests\Integration;
 
-use DateTimeImmutable;
 use WP_UnitTestCase;
 use XNetVN\AgentHubWP\Abilities\Packs\Users\BanSnapshot;
-use XNetVN\AgentHubWP\Domain\KeyId;
-use XNetVN\AgentHubWP\Domain\RiskTier;
-use XNetVN\AgentHubWP\Domain\SiteAuthContext;
-use XNetVN\AgentHubWP\Domain\SiteCredential;
-use XNetVN\AgentHubWP\Domain\SiteScope;
 
 /** Exercises insert-once storage, actor attribution and corrupt-record refusal. */
 final class BanSnapshotActorTest extends WP_UnitTestCase {
@@ -49,24 +43,23 @@ final class BanSnapshotActorTest extends WP_UnitTestCase {
 		self::assertNull( BanSnapshot::load( $user ) );
 	}
 
-	/** A v2 site snapshot stores only the website and public key identity. */
-	public function test_v2_site_snapshot_round_trips(): void {
-		$user   = self::factory()->user->create( array( 'role' => 'author' ) );
-		$target = get_userdata( $user );
-		self::assertInstanceOf( \WP_User::class, $target );
-		$snapshot = BanSnapshot::build_for_site( $target, $this->context(), 'security' );
+	/** A v2 snapshot stores the typed actor; a record of any other actor kind is not usable. */
+	public function test_v2_snapshot_round_trips_and_other_actor_kinds_are_refused(): void {
+		$user     = self::factory()->user->create( array( 'role' => 'author' ) );
+		$snapshot = BanSnapshot::build_for_user( array( 'author' ), array( 'edit_posts' => true ), 7, 'security' );
 		$created  = false;
 
 		self::assertTrue( BanSnapshot::save( $user, $snapshot, $created ) );
 		self::assertTrue( $created );
-		$loaded = BanSnapshot::load( $user );
-		self::assertIsArray( $loaded );
-		self::assertSame( 2, $loaded['v'] );
-		self::assertSame( 'site', $loaded['actor']['type'] );
-		self::assertSame( 3, $loaded['actor']['blog_id'] );
-		self::assertSame( 'abcdefghijkl', $loaded['actor']['key_id'] );
-		self::assertArrayNotHasKey( 'user_id', $loaded['actor'] );
-		self::assertArrayNotHasKey( 'by', $loaded );
+		self::assertSame( $snapshot, BanSnapshot::load( $user ) );
+
+		$snapshot['actor'] = array(
+			'type'    => 'site',
+			'blog_id' => 3,
+			'key_id'  => 'abcdefghijkl',
+		);
+		update_user_option( $user, BanSnapshot::KEY, wp_json_encode( $snapshot ), false );
+		self::assertNull( BanSnapshot::load( $user ) );
 	}
 
 	/** Reusing an existing valid record never replaces its recovery point. */
@@ -102,24 +95,5 @@ final class BanSnapshotActorTest extends WP_UnitTestCase {
 		self::assertFalse( BanSnapshot::save( $user, $snapshot, $created ) );
 		self::assertFalse( $created );
 		self::assertFalse( get_user_option( BanSnapshot::KEY, $user ) );
-	}
-
-	/**
-	 * Build a verified machine identity.
-	 *
-	 * @return SiteAuthContext
-	 */
-	private function context(): SiteAuthContext {
-		$scope      = new SiteScope( RiskTier::Read, array( 'content' ), array( 'xnetvn/get-post' ), expires_at: new DateTimeImmutable( '2027-01-01T00:00:00Z' ) );
-		$credential = new SiteCredential(
-			1,
-			new KeyId( 'abcdefghijkl' ),
-			3,
-			'Site fixture',
-			$scope,
-			new DateTimeImmutable( '2026-11-17T00:00:00Z' )
-		);
-
-		return new SiteAuthContext( $credential, '0fa0fa0fa0fa0fa0', '203.0.113.9' );
 	}
 }

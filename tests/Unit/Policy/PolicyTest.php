@@ -88,25 +88,19 @@ final class PolicyTest extends TestCase {
 		$denied = new Policy( new MemorySettings(), $pass, static fn(): Decision => Decision::deny( 'extension_denied' ) );
 		self::assertSame( 'extension_denied', $denied->evaluate( $ability, $this->context( new Scope( RiskTier::Read, array( 'content' ) ) ), 'http' )->reason );
 	}
-	/** The static envelope admits only reviewed names per principal kind. */
+	/** The static envelope admits only reviewed names. */
 	public function test_safe_envelope_truth_table(): void {
 		$envelope = new SafeMcpEnvelope();
 
-		foreach ( array( 'xnetvn/get-post', 'xnetvn/discover-abilities', 'xnetvn/list-content-authors' ) as $name ) {
-			self::assertTrue( $envelope->evaluate( $name, SafeMcpEnvelope::PRINCIPAL_USER )->allowed );
-			self::assertTrue( $envelope->evaluate( $name, SafeMcpEnvelope::PRINCIPAL_SITE )->allowed );
+		foreach ( array( 'xnetvn/get-post', 'xnetvn/discover-abilities', 'xnetvn/get-my-profile', 'xnetvn/update-my-profile' ) as $name ) {
+			self::assertTrue( $envelope->evaluate( $name )->allowed, $name );
 		}
-		self::assertTrue( $envelope->evaluate( 'xnetvn/get-my-profile', SafeMcpEnvelope::PRINCIPAL_USER )->allowed );
-		self::assertFalse( $envelope->evaluate( 'xnetvn/get-my-profile', SafeMcpEnvelope::PRINCIPAL_SITE )->allowed );
-		self::assertTrue( $envelope->evaluate( 'xnetvn/set-user-status', SafeMcpEnvelope::PRINCIPAL_SITE )->allowed );
-		self::assertFalse( $envelope->evaluate( 'xnetvn/set-user-status', SafeMcpEnvelope::PRINCIPAL_USER )->allowed );
 
-		foreach ( array( 'xnetvn/create-user', 'xnetvn/list-users', 'xnetvn/fixture-read', 'other/get-data' ) as $name ) {
-			$decision = $envelope->evaluate( $name, SafeMcpEnvelope::PRINCIPAL_SITE );
-			self::assertFalse( $decision->allowed );
-			self::assertSame( 'operation_outside_safe_envelope', $decision->reason );
+		foreach ( array( 'xnetvn/set-user-status', 'xnetvn/create-user', 'xnetvn/list-users', 'xnetvn/fixture-read', 'other/get-data', 'xnetvn/list-content-authors' ) as $name ) {
+			$decision = $envelope->evaluate( $name );
+			self::assertFalse( $decision->allowed, $name );
+			self::assertSame( 'operation_outside_safe_envelope', $decision->reason, $name );
 		}
-		self::assertFalse( $envelope->evaluate( 'xnetvn/get-post', 'unknown' )->allowed );
 	}
 
 	/** Envelope refusal precedes every configurable policy term. */
@@ -131,6 +125,21 @@ final class PolicyTest extends TestCase {
 		self::assertTrue( $policy->evaluate( $reviewed, $this->context( new Scope( RiskTier::Read, array( 'content' ) ) ), 'http' )->allowed );
 		$profile = new AbilityDescriptor( 'xnetvn/update-my-profile', RiskTier::Read, 'users', 'read' );
 		self::assertTrue( $policy->evaluate( $profile, $this->context( new Scope( RiskTier::Admin, array( 'users' ) ) ), 'http' )->allowed );
+	}
+
+	/** A boolean answer of an extension can deny a permitted tool and never widens the key scope. */
+	public function test_boolean_extension_only_denies(): void {
+		$ability = new AbilityDescriptor( 'xnetvn/get-post', RiskTier::Read, 'content', 'read' );
+		$granted = $this->context( new Scope( RiskTier::Read, array( 'content' ) ) );
+		$other   = $this->context( new Scope( RiskTier::Read, array( 'media' ) ) );
+		$policy  = static fn( mixed $answer ): Policy => new Policy( new MemorySettings(), static fn(): bool => true, static fn(): mixed => $answer );
+		self::assertTrue( $policy( true )->evaluate( $ability, $granted, 'http' )->allowed );
+		foreach ( array( false, null, 1, 'yes' ) as $answer ) {
+			self::assertSame( 'extension_denied', $policy( $answer )->evaluate( $ability, $granted, 'http' )->reason );
+		}
+		foreach ( array( true, Decision::permit() ) as $answer ) {
+			self::assertSame( 'toolset_denied', $policy( $answer )->evaluate( $ability, $other, 'http' )->reason );
+		}
 	}
 
 	/** A third-party definition must be explicitly approved. */

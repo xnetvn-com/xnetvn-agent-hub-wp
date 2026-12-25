@@ -7,7 +7,7 @@
 ## 1. Nguyên Tắc An Toàn Dữ Liệu Trong Nhật Ký (Zero-Leakage Policy)
 
 - **Cấm Tuyệt Đối Ghi Secrets:**
-  - Không bao giờ ghi vào log hoặc audit bảng các chuỗi token bí mật thô (`xnv_..._secret` hoặc `xns_..._secret`), chuỗi băm HMAC, khóa Pepper, mật khẩu người dùng hoặc application passwords.
+  - Không bao giờ ghi vào log hoặc audit bảng các chuỗi token bí mật thô (`xnv_..._secret`, hoặc `xns_..._secret` của khóa website đã bỏ), chuỗi băm HMAC, khóa Pepper, mật khẩu người dùng hoặc application passwords.
 - **Không Ghi Giá Trị Tham Số Yêu Cầu (No Argument Values):**
   - Nhật ký kiểm toán chỉ ghi nhận **Tên của các tham số cấp cao nhất** (Top-level argument names) trong trường `arg_keys` (ví dụ: `["post_id", "status"]`).
   - Tuyệt đối không ghi giá trị tham số (ví dụ: nội dung bài viết, email, tiêu đề bài viết) để phòng tránh rò rỉ dữ liệu cá nhân (PII) hoặc dữ liệu nhạy cảm của khách hàng.
@@ -28,7 +28,7 @@ Mỗi bản ghi kiểm toán được tạo ra phải chứa đầy đủ các t
 | `occurred_at` | `DATETIME` | Thời điểm sự kiện theo UTC; có chỉ mục cho lưu trữ và truy vấn. |
 | `request_id` | `CHAR(16)` | Định danh yêu cầu có giới hạn để tương quan. |
 | `key_id` | `CHAR(12)` | Định danh công khai của khóa, hoặc `null` khi xác thực thất bại trước khi phân tích. |
-| `user_id` | `BIGINT UNSIGNED` | ID người dùng WordPress, hoặc `null` cho principal site không gắn tài khoản. |
+| `user_id` | `BIGINT UNSIGNED` | ID người dùng WordPress, hoặc `null` khi chưa xác định được chủ khóa. |
 | `transport` | `VARCHAR(8)` | Nhãn transport ghi cho yêu cầu. |
 | `protocol_version` | `VARCHAR(16)` | Phiên bản giao thức MCP khi có. |
 | `mcp_method` | `VARCHAR(40)` | Phương thức MCP như `tools/call`. |
@@ -39,9 +39,6 @@ Mỗi bản ghi kiểm toán được tạo ra phải chứa đầy đủ các t
 | `ip` | `VARCHAR(45)` | IP peer, được che khi bật cấu hình quyền riêng tư. |
 | `ua_short` | `VARCHAR(120)` | Chuỗi User-Agent đã cắt gọn. |
 | `arg_keys` | `TEXT` | Danh sách JSON chỉ gồm tên tham số cấp cao nhất. |
-| `principal_type` | `VARCHAR(16)` | `user` hoặc `site`. |
-| `credential_ref` | `VARCHAR(16)` | Tham chiếu có giới hạn như `xnv:<key_id>` cho khóa người dùng hoặc `xns:<key_id>` cho khóa site. |
-| `blog_id` | `BIGINT UNSIGNED` | ID blog trong mạng multisite. |
 
 ---
 

@@ -1,6 +1,6 @@
 # ADR-0018: Users policy
 
-Status: Accepted (2026-10-10). Owner decided D1..D4 on 2026-10-09; owner approved EU-01..EU-08 and EU-10..EU-20 for implementation on the working branch for this task (EU-09 deferred).
+Status: Superseded by [ADR-0021](0021-one-account-per-key.md) (2026-12-24), which keeps this text as the record of the user abilities while they ship. Accepted 2026-10-10. Owner decided D1..D4 on 2026-10-09; owner approved EU-01..EU-08 and EU-10..EU-20 for implementation on the working branch for this task (EU-09 deferred).
 
 ## Context
 

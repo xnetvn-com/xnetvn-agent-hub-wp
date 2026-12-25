@@ -1393,7 +1393,7 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_merge( string $private, array $
 		),
 	);
 	foreach ( $cases as $case ) {
-		if ( 'auth' !== ( $case['layer'] ?? '' ) || ! in_array( (string) ( $case['actor'] ?? '' ), array( 'subscriber', 'banned', 'anonymous' ), true ) ) {
+		if ( 'auth' !== ( $case['layer'] ?? '' ) || ! in_array( (string) ( $case['actor'] ?? '' ), $data['auth_denied_actors'], true ) ) {
 			continue;
 		}
 		++$auth['attempts'];
@@ -1438,7 +1438,7 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_merge( string $private, array $
 	$missing                         = xnetvn_agent_hub_wp_catalog_role_matrix_missing_sets( $coverage );
 	$report['tools_missing_allowed'] = $missing['allowed'];
 	$report['tools_missing_denied']  = $missing['denied'];
-	$report['gate']                  = 0 === $failed && $a_h_ok && 0 === $auth['http'][429] && 189 === $auth['attempts'] && true === ( $rate['ok'] ?? false ) && xnetvn_agent_hub_wp_catalog_role_matrix_missing_ok( $missing['allowed'], $missing['denied'], (int) ( $main['foreign_purge'] ?? 0 ) );
+	$report['gate']                  = 0 === $failed && $a_h_ok && 0 === $auth['http'][429] && count( $data['tools'] ) * count( $data['auth_denied_actors'] ) === $auth['attempts'] && true === ( $rate['ok'] ?? false ) && xnetvn_agent_hub_wp_catalog_role_matrix_missing_ok( $missing['allowed'], $missing['denied'], (int) ( $main['foreign_purge'] ?? 0 ) );
 	return $report;
 }
 
@@ -1859,7 +1859,7 @@ try {
 	if ( ! is_array( $state ) || 'catalog-role-fixture' !== ( $state['suite'] ?? '' ) || ( $state['target'] ?? '' ) !== $GLOBALS['xnetvn_catalog_role_matrix_target'] || ( $state['campaign'] ?? '' ) !== $GLOBALS['xnetvn_catalog_role_matrix_campaign'] || (int) ( $state['blog'] ?? 0 ) !== (int) $GLOBALS['xnetvn_catalog_role_matrix_blog'] ) {
 		throw new RuntimeException( 'Catalog role matrix state ownership mismatch.' );
 	}
-	if ( ! is_array( $catalog_rows ) || 63 !== count( $catalog_rows ) ) {
+	if ( ! is_array( $catalog_rows ) || 62 !== count( $catalog_rows ) ) {
 		throw new RuntimeException( 'Catalog role matrix catalog shape mismatch.' );
 	}
 	$catalog = array();
@@ -1868,7 +1868,7 @@ try {
 			$catalog[ $row['name'] ] = $row;
 		}
 	}
-	if ( 63 !== count( $catalog ) ) {
+	if ( 62 !== count( $catalog ) ) {
 		throw new RuntimeException( 'Catalog role matrix catalog shape mismatch.' );
 	}
 	$base_host      = (string) ( parse_url( $GLOBALS['xnetvn_catalog_role_matrix_base'], PHP_URL_HOST ) ?? '' );
@@ -1882,7 +1882,7 @@ try {
 	$pacing         = $GLOBALS['xnetvn_catalog_role_matrix_private'] . '/auth-pacing.json';
 	$auth_cases_all = array();
 	foreach ( $cases as $case ) {
-		if ( 'auth' === ( $case['layer'] ?? '' ) && 'catalog.tools_list_other' !== ( $case['payload'] ?? '' ) && in_array( (string) ( $case['actor'] ?? '' ), array( 'subscriber', 'banned', 'anonymous' ), true ) ) {
+		if ( 'auth' === ( $case['layer'] ?? '' ) && 'catalog.tools_list_other' !== ( $case['payload'] ?? '' ) && in_array( (string) ( $case['actor'] ?? '' ), $data['auth_denied_actors'], true ) ) {
 			$auth_cases_all[] = $case;
 		}
 	}
