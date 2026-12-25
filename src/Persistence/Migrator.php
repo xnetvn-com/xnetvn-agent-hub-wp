@@ -30,7 +30,7 @@ final class Migrator {
 	 * @throws StorageException For unsupported versions or failed storage operations.
 	 */
 	public function migrate(): bool {
-		$current = get_option( self::VERSION_OPTION, 0 );
+		$current = StoredOption::read( self::VERSION_OPTION, 0 );
 		if ( ! is_scalar( $current ) || 1 !== preg_match( '/\A[0-9]+\z/', (string) $current ) || Schema::VERSION < (int) $current ) {
 			throw new StorageException( 'The database version is unsupported.' );
 		}

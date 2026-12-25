@@ -23,6 +23,22 @@ if ( ! function_exists( 'xnetvn_agent_hub_wp_uninstall_site' ) ) {
 		// Delete only without a stored choice or with an explicit one; a choice that cannot be read keeps the data.
 		$xnetvn_agent_hub_wp_missing  = new stdClass();
 		$xnetvn_agent_hub_wp_settings = get_option( 'xnetvn_agent_hub_wp_settings', $xnetvn_agent_hub_wp_missing );
+		if ( $xnetvn_agent_hub_wp_settings === $xnetvn_agent_hub_wp_missing ) {
+			$xnetvn_agent_hub_wp_suppress = $wpdb->suppress_errors( true );
+			try {
+				$xnetvn_agent_hub_wp_sql = $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE option_name = %s', $wpdb->options, 'xnetvn_agent_hub_wp_settings' );
+				if ( ! is_string( $xnetvn_agent_hub_wp_sql ) || '' === $xnetvn_agent_hub_wp_sql ) {
+					return false;
+				}
+				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- The statement above came from $wpdb->prepare().
+				$xnetvn_agent_hub_wp_count = $wpdb->get_var( $xnetvn_agent_hub_wp_sql );
+			} finally {
+				$wpdb->suppress_errors( $xnetvn_agent_hub_wp_suppress );
+			}
+			if ( '0' !== $xnetvn_agent_hub_wp_count || '' !== $wpdb->last_error ) {
+				return false;
+			}
+		}
 		if ( $xnetvn_agent_hub_wp_settings !== $xnetvn_agent_hub_wp_missing && ( ! is_array( $xnetvn_agent_hub_wp_settings ) || ( array_key_exists( 'delete_data_on_uninstall', $xnetvn_agent_hub_wp_settings ) && true !== $xnetvn_agent_hub_wp_settings['delete_data_on_uninstall'] ) ) ) {
 			return false;
 		}

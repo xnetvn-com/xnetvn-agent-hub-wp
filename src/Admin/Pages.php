@@ -16,6 +16,7 @@ use XNetVN\AgentHubWP\Contracts\AbilityCatalog;
 use XNetVN\AgentHubWP\Contracts\ServiceProvider;
 use XNetVN\AgentHubWP\Domain\RiskTier;
 use XNetVN\AgentHubWP\Persistence\StorageException;
+use XNetVN\AgentHubWP\Persistence\StoredOption;
 use XNetVN\AgentHubWP\Persistence\WpSiteSettings;
 use XNetVN\AgentHubWP\Rest\ManagementGate;
 
@@ -143,10 +144,13 @@ final class Pages implements ServiceProvider {
 
 	/** Register non-autoloaded settings with a server-side sanitizer. */
 	public function settings_api(): void {
-		// Seed the defaults only when no row exists; a stored row that cannot be read is kept.
+		// Seed the defaults only when the database confirms no row exists; a stored row that cannot be read is kept.
 		$missing = new \stdClass();
-		if ( get_option( WpSiteSettings::OPTION, $missing ) === $missing ) {
-			add_option( WpSiteSettings::OPTION, WpSiteSettings::DEFAULTS, '', false );
+		try {
+			if ( StoredOption::read( WpSiteSettings::OPTION, $missing ) === $missing ) {
+				add_option( WpSiteSettings::OPTION, WpSiteSettings::DEFAULTS, '', false );
+			}
+		} catch ( StorageException ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- An unconfirmed stored row is kept; register the settings without writing defaults.
 		}
 		register_setting(
 			self::SETTINGS_GROUP,
@@ -200,7 +204,18 @@ final class Pages implements ServiceProvider {
 			return $this->settings->prepare_update( $changes );
 		} catch ( \Throwable ) {
 			add_settings_error( WpSiteSettings::OPTION, 'xnetvn_agent_hub_wp_invalid_settings', __( 'Settings were not saved. Check the field types, roles, origins and CIDR ranges.', 'xnetvn-agent-hub-wp' ) );
-			return get_option( WpSiteSettings::OPTION, WpSiteSettings::DEFAULTS );
+			try {
+				return StoredOption::read( WpSiteSettings::OPTION, WpSiteSettings::DEFAULTS );
+			} catch ( StorageException ) {
+				wp_die(
+					esc_html__( 'Agent Hub settings could not be read, so nothing was saved. Go back and try again.', 'xnetvn-agent-hub-wp' ),
+					'',
+					array(
+						'response'  => 503,
+						'back_link' => true,
+					)
+				);
+			}
 		}
 	}
 
