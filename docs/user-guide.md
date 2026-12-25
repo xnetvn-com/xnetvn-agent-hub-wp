@@ -41,8 +41,6 @@ All settings live on **Agent Hub > Settings** and are stored per site. Only user
 | Enable the MCP server | Turns the whole endpoint off without deleting keys or settings | Maintenance, incident response, or when MCP is not in use | On |
 | Custom allowed roles | One role per line; used only when the custom role list control is switched on | When key use must be limited to specific roles instead of everyone who can edit posts | Off (no role list) |
 | Maximum risk tier for this site | The highest tier any key on the site may request; higher-tier keys stop working | To cap the site at read or write work | Destructive |
-| Allow Admin tier | Lets a key request the admin tier at creation; WordPress permissions still apply | Only when a key genuinely needs site-wide operations | Off |
-| Approved third-party ability names | One pack and ability name per line, for example `content/read-post`; unknown names are rejected on save | When another registered pack should be reachable through this server | Empty |
 | Disable the adapter default server | Stops the MCP Adapter from registering its own default server; this plugin's endpoint keeps working | When the adapter's default server would expose a second surface | Off |
 
 ### Network
@@ -108,7 +106,7 @@ Each owner can also switch all key emails off on their own Profile page. That pr
 4. Optionally open **Advanced settings** to add allowed IP networks and blocked abilities.
 5. Select **Create key**, then copy the value into the client's secret store.
 
-Destructive and admin keys require your current password at creation.
+Destructive keys require your current password at creation.
 
 ![Profile page with the create-key form and toolset choices](../.wordpress-org/screenshot-2.png)
 
