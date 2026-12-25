@@ -6,14 +6,18 @@ cd /work
 test ! -e /sites/wp69/wp-content/object-cache.php
 test ! -e /sites/wp71/wp-content/object-cache.php
 php -r 'if (!extension_loaded("xdebug") || "3.5.3" !== phpversion("xdebug") || array() !== xdebug_info("mode")) { fwrite(STDERR, "Unsupported coverage driver configuration.\n"); exit(2); }'
-# The coverage directory is created with mode 0700 by mktemp; keep the normal
-# umask so the lab mu-plugin copied by the integration fixture stays readable
+# The coverage directory is created with mode 0700 by mktemp and each
+# artifact is restricted to 0600 after its run. Keep the normal umask while
+# running so the lab mu-plugin copied by the integration fixture stays readable
 # to the web server.
 umask 022
 export XNETVN_COVERAGE_DIR
 XNETVN_COVERAGE_DIR="$(mktemp -d /work/.local/coverage-XXXXXX)"
 export XDEBUG_MODE=coverage
 php -d memory_limit=768M vendor/bin/phpunit -c phpunit.xml.dist --coverage-php "$XNETVN_COVERAGE_DIR/unit.php" > "$XNETVN_COVERAGE_DIR/unit.log" 2>&1
+if [ -f "$XNETVN_COVERAGE_DIR/unit.php" ]; then
+  chmod 600 "$XNETVN_COVERAGE_DIR/unit.php" "$XNETVN_COVERAGE_DIR/unit.log"
+fi
 coverage_run=0
 for version in 6.9 7.1.2; do
   case "$version" in
@@ -37,6 +41,9 @@ for version in 6.9 7.1.2; do
     bash infra/remote/assert-disposable-prefix.sh --version "$version" --config "$WP_TESTS_DIR/wp-tests-config.php"
     if [[ "$mode" == 'multisite' ]]; then export WP_MULTISITE=1; else export WP_MULTISITE=0; fi
     php -d memory_limit=768M vendor/bin/phpunit -c phpunit.integration.xml.dist --coverage-php "$XNETVN_COVERAGE_DIR/$mode-$version.php" > "$XNETVN_COVERAGE_DIR/$mode-$version.log" 2>&1
+    if [ -f "$XNETVN_COVERAGE_DIR/$mode-$version.php" ]; then
+      chmod 600 "$XNETVN_COVERAGE_DIR/$mode-$version.php" "$XNETVN_COVERAGE_DIR/$mode-$version.log"
+    fi
   done
 done
 XDEBUG_MODE=off php -d memory_limit=768M tests/Support/coverage-report.php
