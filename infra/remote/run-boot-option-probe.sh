@@ -239,7 +239,7 @@ done
 savequeries_after="$(read_savequeries_state)" || { printf 'Could not re-read the SAVEQUERIES state.\n' >&2; exit 2; }
 [[ "$savequeries_after" == 'disabled' ]] || { printf 'SAVEQUERIES was left enabled by the probe.\n' >&2; exit 2; }
 
-plugin_enabled="$(bash /work/infra/remote/run-wp.sh "$site" --url="https://$site_alias" eval 'try { echo class_exists( "\\XNetVN\\AgentHubWP\\Persistence\\WpSiteSettings" ) ? ( ( new \\XNetVN\\AgentHubWP\\Persistence\\WpSiteSettings() )->get( "enabled" ) ? "true" : "false" ) : "unavailable"; } catch ( \\Throwable $e ) { echo "unreadable"; }')" || { printf 'Could not read the plugin enabled setting.\n' >&2; exit 2; }
+plugin_enabled="$(bash /work/infra/remote/run-wp.sh "$site" --url="https://$site_alias" eval 'try { echo class_exists( "\\XNetVN\\AgentHubWP\\Persistence\\WpSiteSettings" ) ? ( ( new \XNetVN\AgentHubWP\Persistence\WpSiteSettings() )->get( "enabled" ) ? "true" : "false" ) : "unavailable"; } catch ( \Throwable $e ) { echo "unreadable"; }')" || { printf 'Could not read the plugin enabled setting.\n' >&2; exit 2; }
 
 revision="${XNETVN_REVISION:-unavailable}"
 if [[ "$revision" == 'unavailable' ]] && git -C /work rev-parse HEAD >/dev/null 2>&1; then
