@@ -135,9 +135,9 @@ Mỗi hành vi UI trong [Tiêu Chuẩn UI/UX](standards/ui-ux-standards.md) ánh
 | UI-COM | `tests/E2E/ui-common.spec.js` | Điều hướng thống nhất, một heading, loading/error/retry, hướng dẫn phiên, reflow/`320px`, RTL, style có phạm vi, an toàn artifact. |
 | UI-OV | `tests/E2E/ui-overview.spec.js` | Bắt đầu, sao chép endpoint, field `Unavailable`, retry lỗi, chẩn đoán header (chỉ có/không), reflow/focus/contrast. |
 | UI-TL | `tests/E2E/ui-tools.spec.js` | Tìm catalog theo tên, lọc toolset/tier kết hợp AND, trạng thái rỗng, liệt kê metadata (không có hành động chạy). |
-| UI-KY | `tests/E2E/ui-keys.spec.js` | Lọc theo phạm vi, từ chối chéo chủ, chặn mutation trùng, xử lý kết quả chưa xác định, focus/xóa dialog bí mật, mật khẩu cho tier destructive. |
-| UI-AC | `tests/E2E/ui-activity.spec.js` | Phạm vi owner/field, đổi giờ địa phương sang UTC, chặn khoảng ngược, phân trang, render text-only, từ chối quản trị. |
-| UI-ST | `tests/E2E/ui-settings.spec.js` | Field nhóm kèm biên, mode ghi đè role, chặn input sai, rejected-save vẫn đọc được, reflow/focus, từ chối quản trị. |
+| UI-KY | `tests/E2E/ui-keys.spec.js` | Lọc theo phạm vi, từ chối chéo chủ, chặn mutation trùng, đúng câu kết quả chưa xác định không gửi request thứ hai, dialog khóa một lần (chỉ "I have saved the key" đóng; Escape và bấm ra ngoài không đóng), xóa khi đóng/`pagehide`/lỗi, mật khẩu cho tier destructive, Enter ở hồ sơ không gửi form và liên kết tạo tài khoản cho quản trị. |
+| UI-AC | `tests/E2E/ui-activity.spec.js` | Phạm vi owner/field gọn, đổi giờ địa phương sang UTC kèm ghi chú múi giờ, chặn khoảng ngược, phân trang, render text-only, từ chối quản trị. |
+| UI-ST | `tests/E2E/ui-settings.spec.js` | Field nhóm kèm biên, mode ghi đè role, lỗi theo field từ `data.params` giữ giá trị đã nhập, không lặp giá trị, câu thùng rác, cảnh báo thay đổi chưa lưu, reflow/focus, từ chối quản trị. |
 | UI-HP | `tests/E2E/ui-help.spec.js` | Bốn bước hướng dẫn, sao chép endpoint, fallback khi clipboard bị từ chối, gỡ sự cố bằng bàn phím, reflow/focus/contrast. |
 | UI-NT | `tests/E2E/ui-notices.spec.js` | Thông báo môi trường kèm nguyên nhân và bước tiếp theo, chặn theo capability, reflow/focus/contrast. |
 

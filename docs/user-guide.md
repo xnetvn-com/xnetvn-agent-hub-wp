@@ -39,6 +39,8 @@ The Agent Hub screens share one horizontal section navigation bar: Overview, Key
 
 All settings live on **Agent Hub > Settings** and are stored per site. Only users with `manage_xnetvn_agent_hub_wp` (by default, administrators) can change them.
 
+Settings are grouped into cards with help text and numeric bounds. **Save settings** sends the changes through the plugin REST route, never through the old WordPress Settings form. When a value is rejected, the message appears beside that field, the typed value stays in the field, and nothing is saved; the message never repeats the submitted value. Leaving the page with unsaved changes warns you first. The site risk ceiling of `write` includes moving posts to the trash; choose `destructive` only for permanent deletion.
+
 ### Access
 
 | Setting | What it does | When to change it | Default |
@@ -102,12 +104,14 @@ Each owner can also switch all key emails off on their own Profile page. That pr
 ### Create a key
 
 1. Go to your **Profile** page (or, as a manager, **Agent Hub > Keys**).
-2. Enter a name, an expiry in days, and the lowest risk tier the client needs.
+2. Enter a name, an expiry in days, and the lowest risk tier the client needs. The form shows the default expiry `min(90, max_key_lifetime_days)` and keeps it as the starting value.
 3. Select the toolsets the client needs. System is always enabled; the others are opt-in.
 4. Optionally open **Advanced settings** to add allowed IP networks and blocked abilities.
-5. Select **Create key**, then copy the value into the client's secret store.
+5. Select **Create key**. The key appears once in a dialog that closes only with **I have saved the key**; Escape and clicking outside do not close it. Copy the value into the client's secret store before closing, because the key is never shown again after the dialog closes. Closing the dialog, leaving the page or a failed request clears the key and any password.
 
-Destructive keys require your current password at creation.
+Destructive keys require your current password at creation; the field appears only for that tier. If a create or rotate answer is lost, the screen sends no second request and shows: "The result is uncertain: the request may have completed. Reload the list, and if the new key appears, revoke it. Do not create a replacement before checking."
+
+Administrators cannot hold a personal key. The profile explains why and, when you can create users, links to create a new account.
 
 ![Profile page with the create-key form and toolset choices](../.wordpress-org/screenshot-2.png)
 
@@ -131,8 +135,8 @@ Tools only lists the catalog: nothing runs and no MCP request is sent from that 
 ### Review activity
 
 1. Open **Agent Hub > Activity**.
-2. Filter by owner, key, ability, outcome or date range.
-3. Read the outcome column: `success`, `denied`, `error`, `invalid_input`, `rate_limited` or `auth_failed`.
+2. Filter by owner, key, ability, outcome or date range with the compact filter row, then choose **Apply filters** or **Clear filters**. The screen states the timezone; typed local range values are converted to UTC before the request.
+3. Read the outcome column: `success`, `denied`, `error`, `invalid_input`, `rate_limited` or `auth_failed`, and page through the table.
 4. Use the result to decide whether a key needs a narrower scope or revocation.
 
 Activity rows never contain argument values, bearer tokens, passwords, hashes or cookies. They do contain the names of top-level arguments, so you can see which fields a request used without seeing their content.
@@ -182,7 +186,7 @@ If you let an AI agent work through the MCP server, the public [AI agent skill p
 | 403 forbidden (from a tool) | The key owner lacks the WordPress capability, or the tier or scope is too low | Lower the request scope or grant the capability the owner actually needs |
 | 429 Too many requests | The key or the IP address exceeded a per-minute limit | Wait for `Retry-After`, then retry reads only |
 | 503 Server configuration is unavailable | Stored settings are invalid or unreadable | Re-save Settings; check the database if it repeats |
-| Settings were not saved. Check the field types, roles, origins and CIDR ranges | A field failed server-side validation | Fix the field named in the message and save again |
+| The settings were not saved. Check the highlighted fields and try again | A field failed server-side validation | Fix the field that shows the error and save again; the message never repeats your value |
 | 503 Access is unavailable | The MCP server is disabled or stored settings are unreadable | Check Settings > Access and enable the server, or re-save invalid stored settings |
 
 ## Uninstall and your data

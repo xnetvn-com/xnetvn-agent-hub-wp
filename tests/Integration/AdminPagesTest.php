@@ -26,8 +26,6 @@ final class AdminPagesTest extends WP_UnitTestCase {
 	/** Text that names the cause in the shared read-only notice. */
 	private const CORRUPT_NOTICE = 'Stored settings are unavailable, so this screen is read-only.';
 
-	/** Script and style handle of the legacy administration screens. */
-	private const ASSET_HANDLE = 'xnetvn-agent-hub-wp-admin';
 	/** Script and style handle of the built React admin shell. */
 	private const APP_HANDLE = Pages::APP_HANDLE;
 
@@ -69,19 +67,15 @@ final class AdminPagesTest extends WP_UnitTestCase {
 	/** Scripts are absent from unrelated administration pages and profiles use the built bundle. */
 	public function test_assets_are_scoped_and_use_wordpress_dependencies(): void {
 		$pages = $this->pages();
-		foreach ( array( self::ASSET_HANDLE, self::APP_HANDLE ) as $handle ) {
-			wp_dequeue_script( $handle );
-			wp_deregister_script( $handle );
-			wp_dequeue_style( $handle );
-			wp_deregister_style( $handle );
-		}
+		wp_dequeue_script( self::APP_HANDLE );
+		wp_deregister_script( self::APP_HANDLE );
+		wp_dequeue_style( self::APP_HANDLE );
+		wp_deregister_style( self::APP_HANDLE );
 		$pages->assets( 'edit.php' );
 		self::assertFalse( wp_script_is( self::APP_HANDLE, 'enqueued' ) );
-		self::assertFalse( wp_script_is( self::ASSET_HANDLE, 'enqueued' ) );
 		$pages->assets( 'profile.php' );
 		self::assertTrue( wp_script_is( self::APP_HANDLE, 'enqueued' ) );
 		self::assertTrue( wp_style_is( self::APP_HANDLE, 'enqueued' ) );
-		self::assertFalse( wp_script_is( self::ASSET_HANDLE, 'enqueued' ), 'the legacy script stays off the profile' );
 		self::assertSame( array( 'wp-components' ), wp_styles()->registered[ self::APP_HANDLE ]->deps );
 		self::assertStringEndsWith( '/assets/admin/index.js', wp_scripts()->registered[ self::APP_HANDLE ]->src );
 		self::assertStringEndsWith( '/assets/admin/index.css', wp_styles()->registered[ self::APP_HANDLE ]->src );
@@ -96,12 +90,10 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		wp_deregister_script( self::APP_HANDLE );
 		wp_dequeue_style( self::APP_HANDLE );
 		wp_deregister_style( self::APP_HANDLE );
-		wp_dequeue_script( self::ASSET_HANDLE );
 		$pages->assets( 'edit.php' );
 		self::assertFalse( wp_script_is( self::APP_HANDLE, 'enqueued' ) );
 		$pages->assets( 'toplevel_page_xnetvn-agent-hub-wp' );
 		self::assertTrue( wp_script_is( self::APP_HANDLE, 'enqueued' ) );
-		self::assertFalse( wp_script_is( self::ASSET_HANDLE, 'enqueued' ), 'the legacy script stays off the React shell' );
 		self::assertTrue( wp_style_is( self::APP_HANDLE, 'enqueued' ) );
 		$asset = include dirname( __DIR__, 2 ) . '/assets/admin/index.asset.php';
 		self::assertSame( $asset['dependencies'], wp_scripts()->registered[ self::APP_HANDLE ]->deps );
@@ -274,7 +266,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 
 	/** Plugin styles never target core markup or remote resources. */
 	public function test_admin_css_is_scoped_to_plugin_selectors(): void {
-		foreach ( array( 'assets/admin.css', 'resources/admin/index.css', 'assets/admin/index.css' ) as $file ) {
+		foreach ( array( 'resources/admin/index.css', 'assets/admin/index.css' ) as $file ) {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned plugin stylesheet.
 			$css = file_get_contents( dirname( __DIR__, 2 ) . '/' . $file );
 			self::assertIsString( $css, $file . ' is readable' );
@@ -303,16 +295,21 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		}
 	}
 
-	/** Readonly copy helper exists and the secret dialog copy path is untouched. */
+	/** Readonly copy helper exists and the built bundle keeps its copy and retry markers. */
 	public function test_admin_js_exposes_readonly_copy_helper(): void {
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned plugin script.
-		$js = file_get_contents( dirname( __DIR__, 2 ) . '/assets/admin.js' );
-		self::assertIsString( $js );
-		self::assertStringContainsString( 'copyReadonlyValue', $js );
-		self::assertStringContainsString( 'data-copy-endpoint', $js );
-		self::assertStringContainsString( '[data-copy]', $js );
-		self::assertStringContainsString( 'aria-busy', $js );
-		self::assertStringContainsString( 'data-retry', $js );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned React source file.
+		$client = file_get_contents( dirname( __DIR__, 2 ) . '/resources/admin/client.js' );
+		self::assertIsString( $client );
+		self::assertStringContainsString( 'export function copyReadonlyValue', $client );
+		self::assertStringContainsString( 'data-secret', $client );
+		self::assertStringContainsString( 'navigator.clipboard', $client );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned built bundle.
+		$bundle = file_get_contents( dirname( __DIR__, 2 ) . '/assets/admin/index.js' );
+		self::assertIsString( $bundle );
+		self::assertStringContainsString( 'data-copy-endpoint', $bundle );
+		self::assertStringContainsString( 'data-copy', $bundle );
+		self::assertStringContainsString( 'aria-busy', $bundle );
+		self::assertStringContainsString( 'data-retry', $bundle );
 	}
 
 	/** Settings API sanitization preserves unknown-policy boundaries and the React screen has no legacy form. */
@@ -566,21 +563,22 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		self::assertStringNotContainsString( "value: 'admin'", $tools, 'the removed admin tier option is absent' );
 	}
 
-	/** Legacy Tools filtering in assets/admin.js stays unused but intact until P09 removes the old assets. */
+	/** The React catalog source and built bundle filter in memory without a new request. */
 	public function test_admin_js_filters_tools_without_new_requests(): void {
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned plugin script.
-		$js = file_get_contents( dirname( __DIR__, 2 ) . '/assets/admin.js' );
-		self::assertIsString( $js );
-		self::assertStringContainsString( '[data-filter="search"]', $js );
-		self::assertStringContainsString( '[data-filter="toolset"]', $js );
-		self::assertStringContainsString( '[data-filter="tier"]', $js );
-		self::assertStringContainsString( 'toLowerCase', $js );
-		self::assertStringContainsString( 'localeCompare', $js );
-		self::assertStringContainsString( 'Technical details', $js );
-		self::assertStringContainsString( 'data-tools-count', $js );
-		self::assertStringContainsString( 'data-tools-no-results', $js );
-		self::assertSame( 1, substr_count( $js, "'/tools'" ), 'one catalog GET feeds the in-memory copy' );
-		self::assertStringNotContainsString( '/mcp', $js, 'filtering never calls MCP' );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned React source and bundle.
+		$tools = file_get_contents( dirname( __DIR__, 2 ) . '/resources/admin/tools.js' );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned React source and bundle.
+		$bundle = file_get_contents( dirname( __DIR__, 2 ) . '/assets/admin/index.js' );
+		self::assertIsString( $tools );
+		self::assertIsString( $bundle );
+		foreach ( array( 'xnetvn-tool-search', 'xnetvn-tool-toolset', 'xnetvn-tool-tier', 'data-tools-count', 'data-tools-no-results', 'Technical details' ) as $marker ) {
+			self::assertStringContainsString( $marker, $tools, "the Tools source keeps {$marker}" );
+		}
+		self::assertSame( 1, substr_count( $tools, "'/tools'" ), 'one catalog GET feeds the in-memory copy' );
+		self::assertStringNotContainsString( '/mcp', $tools, 'filtering never calls MCP' );
+		foreach ( array( 'data-tools-count', 'data-tools-no-results', 'xnetvn-tool-search', 'Technical details' ) as $marker ) {
+			self::assertStringContainsString( $marker, $bundle, "the built bundle keeps {$marker}" );
+		}
 	}
 
 	/** Overview swaps the legacy PHP markup for one React mount and the committed bundle. */
@@ -679,12 +677,21 @@ final class AdminPagesTest extends WP_UnitTestCase {
 
 	/** Help copy reuses the readonly helper without a second clipboard path. */
 	public function test_admin_js_wires_help_copy_through_readonly_helper(): void {
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned plugin script.
-		$js = file_get_contents( dirname( __DIR__, 2 ) . '/assets/admin.js' );
-		self::assertIsString( $js );
-		self::assertStringContainsString( 'xnetvn-help-endpoint', $js );
-		self::assertSame( 1, substr_count( $js, 'const copyReadonlyValue' ), 'one copy helper definition' );
-		self::assertStringContainsString( "view === 'help'", $js );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned React source files.
+		$help    = file_get_contents( dirname( __DIR__, 2 ) . '/resources/admin/help.js' );
+		$sources = '';
+		foreach ( (array) glob( dirname( __DIR__, 2 ) . '/resources/admin/*.js' ) as $file ) {
+			if ( str_ends_with( (string) $file, '.test.js' ) ) {
+				continue;
+			}
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned React source files.
+			$sources .= (string) file_get_contents( (string) $file );
+		}
+		self::assertIsString( $help );
+		self::assertStringContainsString( 'xnetvn-help-endpoint', $help );
+		self::assertStringContainsString( 'copyReadonlyValue( endpointInput.current', $help );
+		self::assertSame( 1, substr_count( $sources, 'function copyReadonlyValue' ), 'one copy helper definition' );
+		self::assertStringContainsString( "from './client.js'", $help );
 	}
 
 	/**
@@ -737,7 +744,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 	 * @return array<string,mixed> Settings configuration passed to the React bundle.
 	 */
 	private function localized_settings_config( Pages $pages ): array {
-		foreach ( array( self::ASSET_HANDLE, self::APP_HANDLE ) as $handle ) {
+		foreach ( array( self::APP_HANDLE ) as $handle ) {
 			wp_dequeue_script( $handle );
 			wp_deregister_script( $handle );
 			wp_dequeue_style( $handle );
@@ -767,7 +774,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 	 * @return string
 	 */
 	private function notices_for( Pages $pages, string $hook, string $action = 'admin_notices' ): string {
-		foreach ( array( self::ASSET_HANDLE, self::APP_HANDLE ) as $handle ) {
+		foreach ( array( self::APP_HANDLE ) as $handle ) {
 			wp_dequeue_script( $handle );
 			wp_deregister_script( $handle );
 			wp_dequeue_style( $handle );
@@ -797,7 +804,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 						self::assertStringNotContainsString( 'broken', $notices, 'the stored value is never echoed' );
 						self::assertStringNotContainsString( 'not-a-number', $notices, 'the stored value is never echoed' );
 						self::assertStringNotContainsString( '<form', $notices, 'the notice is read-only' );
-						self::assertFalse( wp_script_is( self::ASSET_HANDLE, 'enqueued' ), "no script on {$hook}" );
+						self::assertFalse( wp_script_is( self::APP_HANDLE, 'enqueued' ), "no script on {$hook}" );
 					}
 				}
 				self::assertSame( '', $this->capture( static fn() => $pages->profile( $user ) ), 'no key controls on the profile' );
@@ -807,7 +814,6 @@ final class AdminPagesTest extends WP_UnitTestCase {
 			foreach ( $this->plugin_hooks() as $hook => $view ) {
 				$notices = $this->notices_for( $pages, $hook );
 				$body    = $this->capture( static fn() => $pages->render( $view ) );
-				self::assertFalse( wp_script_is( self::ASSET_HANDLE, 'enqueued' ), "no legacy script on {$view}" );
 				self::assertFalse( wp_script_is( self::APP_HANDLE, 'enqueued' ), "no app script on {$view}" );
 				self::assertFalse( wp_style_is( self::APP_HANDLE, 'enqueued' ), "no app style on {$view}" );
 				self::assertSame( 'settings' === $view ? 0 : 1, substr_count( $notices, self::CORRUPT_NOTICE ), "admin notices of {$view}" );
@@ -854,7 +860,6 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		foreach ( $this->plugin_hooks() as $hook => $view ) {
 			self::assertSame( '', $this->notices_for( $pages, $hook ), "no notice on {$view}" );
 			self::assertTrue( wp_script_is( self::APP_HANDLE, 'enqueued' ), "{$view} keeps its script" );
-			self::assertFalse( wp_script_is( self::ASSET_HANDLE, 'enqueued' ), "{$view} drops the legacy script" );
 			self::assertStringNotContainsString( self::CORRUPT_NOTICE, $this->capture( static fn() => $pages->render( $view ) ), "no notice in {$view}" );
 		}
 	}

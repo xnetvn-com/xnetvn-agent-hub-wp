@@ -468,7 +468,11 @@ export function Activity( { announce } ) {
 			{ className: 'xnetvn-pagination', 'aria-label': __( 'Result pages', 'xnetvn-agent-hub-wp' ) },
 			h( 'button', { type: 'button', className: 'button', 'data-prev': '', disabled: loading || page <= 1, onClick: previousPage }, __( 'Previous page', 'xnetvn-agent-hub-wp' ) ),
 			' ',
-			h( 'span', { 'data-page': '' }, sprintf( __( 'Page %d', 'xnetvn-agent-hub-wp' ), page ) ),
+			h( 'span', { 'data-page': '' }, sprintf(
+				/* translators: %d: page number. */
+				__( 'Page %d', 'xnetvn-agent-hub-wp' ),
+				page
+			) ),
 			' ',
 			h( 'button', { type: 'button', className: 'button', 'data-next': '', disabled: loading || page * perPage >= total, onClick: nextPage }, __( 'Next page', 'xnetvn-agent-hub-wp' ) )
 		)

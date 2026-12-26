@@ -122,15 +122,17 @@ P07 đo lại trong thư mục tạm ngoài kho và ghi số thực tế bên d�
    `bin/make-pot.sh`) làm bộ trích duy nhất. Nó quét PHP và JavaScript (`__`,
    `_x`, `_n`, `sprintf` translator comments) và luôn bỏ qua `*.min.js`. Trong
    P08 danh sách loại trừ chỉ thêm `resources/admin/**/*.test.js`;
-   `resources/admin` và `assets` vẫn được quét, vì `assets/admin.js` cũ vẫn
-   mang chuỗi đang dùng cho Keys, Activity, Settings và hồ sơ cho đến khi P09
-   thay chúng. P09 kích hoạt loại trừ `assets` khi xóa tài nguyên cũ. Lệnh
-   ví dụ (chạy trong spike, POT tạo với 4 chuỗi):
+   `resources/admin` và `assets` vẫn được quét cho đến khi P09 xóa script và
+   stylesheet quản trị cũ. Sau P09 danh sách loại trừ bỏ qua cả
+   `resources/admin/**/*.test.js` và thư mục sinh `assets`, nên mọi chuỗi
+   quản trị đang dùng được trích từ nguồn `resources/admin/` và bundle đã
+   build không bị quét hai lần. Lệnh ví dụ (chạy trong spike, POT tạo với 4
+   chuỗi):
 
    ```bash
    wp i18n make-pot . languages/xnetvn-agent-hub-wp.pot \
      --slug=xnetvn-agent-hub-wp --domain=xnetvn-agent-hub-wp \
-     --exclude=vendor,node_modules,tests,bin,.local,docs,resources/admin/**/*.test.js
+     --exclude=vendor,node_modules,assets,tests,bin,.local,docs,resources/admin/**/*.test.js
    ```
 
    Tệp đã build không được dùng tên `.min.js`, vì công cụ trích bỏ qua chúng.
@@ -224,8 +226,8 @@ dưới
   `resources/admin/index.css` sang `assets/admin/index.css`.
 - Vỏ React, các màn hình Overview, Tools và Help nằm trong `resources/admin/`
   và được đăng ký với handle `xnetvn-agent-hub-wp-admin-app`. Keys, Activity,
-  Settings và các màn hình hồ sơ giữ cặp `assets/admin.js` và
-  `assets/admin.css` cũ không còn tệp `.min` cho đến khi P09 thay chúng.
+  Settings và các màn hình hồ sơ giữ cặp script và stylesheet quản trị đọc
+  được trước đó (không còn tệp `.min`) cho đến khi P09 thay chúng.
 - Cặp tài nguyên quản trị thu nhỏ trước đây và script phụ trợ của nó bị xóa.
   Đóng gói chép `resources` qua `.distignore` (bỏ tệp kiểm thử) và
   `bin/verify-zip.sh` yêu cầu `resources/admin` và `assets/admin`; job CI
@@ -243,11 +245,35 @@ dưới
   ngoài cửa sổ có thể khiến trường này là false; trường này chỉ là gợi ý trạng
   thái, không phải kiểm toán tài khoản đầy đủ.
 
+### Triển khai P09 (2026-12-26)
+
+- Keys, mục khóa hồ sơ, Activity và Settings chuyển vào cùng ứng dụng React
+  trong `resources/admin/` (FR_v1.0_2026-12-24_02). Mục hồ sơ gắn riêng
+  component Keys trần, không có shell quản trị và không gọi `/status`; các
+  giao diện khác kết xuất trong `Shell`.
+- Dialog khóa một lần dùng Modal của `@wordpress/components` với
+  `shouldCloseOnClickOutside=false`, `shouldCloseOnEsc=false` và
+  `isDismissible=false`; chỉ nút "I have saved the key" mới đóng, còn khi
+  đóng, `pagehide` hoặc request lỗi sẽ xóa khóa và mật khẩu khỏi state và
+  trang. Response tạo hoặc xoay vòng bị mất không bao giờ gửi lại và hiện
+  đúng câu kết quả chưa xác định.
+- Settings kết xuất các thẻ nhóm cho 24 cài đặt đã lưu bằng điều khiển native
+  có nhãn và lưu qua `PUT /settings` kèm cookie nonce; không còn dùng
+  `options.php`. `PUT /settings` trả 400 với `data.params` theo tên cài đặt
+  và không bao giờ chứa giá trị đã gửi, dựa trên
+  `SettingsValidationException` và được kiểm cho cả sáu cài đặt dạng danh
+  sách ở cả lớp schema lẫn service. Thay đổi chưa lưu sẽ cảnh báo trước khi
+  rời trang.
+- Script và stylesheet quản trị cũ bị xóa; cặp tệp thu nhỏ cũ và script phụ
+  trợ đã bị xóa trước đó. `bin/verify-zip.sh` và fixture đóng gói yêu cầu các
+  tệp đã build dưới `assets/admin/`, và `bin/make-pot.sh` loại trừ thư mục
+  sinh `assets` trong khi `resources/admin/` vẫn được quét.
+
 ## Hệ quả
 
 - P08 và P09 thêm ghim, hai override, script `build:admin`/`test:js` và
-  `bin/build-admin.mjs`; P09 xóa `admin.js` và `admin.css` cũ và thêm loại trừ
-  `assets` vào `bin/make-pot.sh` sau khi các màn hình chuyển xong.
+  `bin/build-admin.mjs`; P09 xóa script và stylesheet quản trị cũ và thêm
+  loại trừ `assets` vào `bin/make-pot.sh` sau khi các màn hình chuyển xong.
 - Bundle quản trị không bao giờ đóng gói React hay thư viện WordPress đã cung
   cấp; mỗi import gói WordPress ánh xạ một handle `wp-*` liệt kê trong
   `assets/admin/<entry>.asset.php`.

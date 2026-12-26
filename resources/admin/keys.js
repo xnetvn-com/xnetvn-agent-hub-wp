@@ -772,11 +772,17 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 	}, [] );
 
 	const actionNeedsPassword = action !== null && action.kind === 'rotate' && action.key && action.key.tier_max === 'destructive';
-	const actionMessage = action === null
-		? ''
-		: ( action.kind === 'rotate'
-			? sprintf( __( 'Rotate "%s"? A new key inherits the same scope. The old key expires within 24 hours.', 'xnetvn-agent-hub-wp' ), action.key.name )
-			: sprintf( __( 'Revoke "%s"? Future requests with this key will be denied.', 'xnetvn-agent-hub-wp' ), action.key.name ) );
+	const rotateMessage = sprintf(
+		/* translators: %s: key name. */
+		__( 'Rotate "%s"? A new key inherits the same scope. The old key expires within 24 hours.', 'xnetvn-agent-hub-wp' ),
+		action && action.key ? action.key.name : ''
+	);
+	const revokeMessage = sprintf(
+		/* translators: %s: key name. */
+		__( 'Revoke "%s"? Future requests with this key will be denied.', 'xnetvn-agent-hub-wp' ),
+		action && action.key ? action.key.name : ''
+	);
+	const actionMessage = action === null ? '' : ( action.kind === 'rotate' ? rotateMessage : revokeMessage );
 
 	/**
 	 * Prevent Enter in the key fields from submitting the surrounding profile form.
@@ -915,7 +921,11 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 							className: 'button',
 							'data-mutation': 'rotate',
 							disabled: pending,
-							'aria-label': sprintf( __( 'Rotate key: %s', 'xnetvn-agent-hub-wp' ), keyRow.name ),
+							'aria-label': sprintf(
+								/* translators: %s: key name. */
+								__( 'Rotate key: %s', 'xnetvn-agent-hub-wp' ),
+								keyRow.name
+							),
 							onClick: event => ask( 'rotate', keyRow, event.currentTarget ),
 						},
 						__( 'Rotate key', 'xnetvn-agent-hub-wp' )
@@ -928,7 +938,11 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 							className: 'button',
 							'data-mutation': 'revoke',
 							disabled: pending,
-							'aria-label': sprintf( __( 'Revoke key: %s', 'xnetvn-agent-hub-wp' ), keyRow.name ),
+							'aria-label': sprintf(
+								/* translators: %s: key name. */
+								__( 'Revoke key: %s', 'xnetvn-agent-hub-wp' ),
+								keyRow.name
+							),
 							onClick: event => ask( 'revoke', keyRow, event.currentTarget ),
 						},
 						__( 'Revoke key', 'xnetvn-agent-hub-wp' )
@@ -1080,7 +1094,12 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 				h(
 					'p',
 					{ 'data-default-expiry': '' },
-					sprintf( __( 'Keys expire after %1$d days by default; the longest allowed lifetime is %2$d days.', 'xnetvn-agent-hub-wp' ), defaultDays, maxDays )
+					sprintf(
+						/* translators: 1: default expiry in days, 2: maximum key lifetime in days. */
+						__( 'Keys expire after %1$d days by default; the longest allowed lifetime is %2$d days.', 'xnetvn-agent-hub-wp' ),
+						defaultDays,
+						maxDays
+					)
 				),
 				h(
 					'p',

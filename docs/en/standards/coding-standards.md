@@ -53,12 +53,12 @@
 
 ## 3. JavaScript & CSS Standards
 
-### 3.1 JavaScript (`assets/admin.js`)
-- Use modern JavaScript ES6+, wrapped in an IIFE or Module to avoid global variable conflicts (`global scope pollution`).
-- Interact with the DOM safely through `addEventListener`; do not use `innerHTML` with strings of unknown origin to eliminate DOM-based XSS vulnerabilities.
-- Manage asynchronous interactions through `async/await` and the `fetch()` API combined with a `wp_rest` nonce.
+### 3.1 JavaScript (React sources in `resources/admin/`)
+- Write modern JavaScript modules under `resources/admin/`, importing `@wordpress/element` for React and only the approved `@wordpress/*` packages; never import `react` or `react-dom` directly. `bin/build-admin.mjs` bundles the sources into the committed files under `assets/admin/`.
+- Render DOM content with React text children or safe DOM APIs; never assign untrusted strings to `innerHTML`. Copy readonly values only through the shared helper, which refuses `data-secret` inputs.
+- Manage requests through `@wordpress/api-fetch` in the shared client with the management namespace and `wp_rest` nonce; never store keys, passwords or tokens in browser storage, the URL or logs.
 
-### 3.2 CSS (`assets/admin.css`)
+### 3.2 CSS (`resources/admin/index.css`)
 - Give every class selector an explicit prefix: `.xnetvn-agent-hub-...` to avoid overriding the core WordPress administration interface.
 - Fully support Responsive mode (Mobile/Tablet/Desktop) and browser Dark Mode where applicable.
 - Ensure color contrast meets WCAG 2.2 AA (at least 4.5:1 for normal text).

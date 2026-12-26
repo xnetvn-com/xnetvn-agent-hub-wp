@@ -125,15 +125,16 @@ the repository and records the actual numbers below.
    and JavaScript (`__`, `_x`, `_n`, `sprintf` translator comments) and always
    skips `*.min.js`. In P08 the exclude list adds only
    `resources/admin/**/*.test.js`; `resources/admin` and `assets` stay
-   included, because the legacy `assets/admin.js` still carries live strings
-   for Keys, Activity, Settings and the profile until P09 replaces them. P09
-   moves the `assets` exclusion into effect when it removes the old assets.
+   included until P09 removes the legacy admin script and stylesheet. After
+   P09 the exclude list skips both `resources/admin/**/*.test.js` and the
+   generated `assets` directory, so every live admin string is extracted from
+   the `resources/admin/` sources and the built bundle is not scanned twice.
    Example command (run in the spike, POT generated with 4 strings):
 
    ```bash
    wp i18n make-pot . languages/xnetvn-agent-hub-wp.pot \
      --slug=xnetvn-agent-hub-wp --domain=xnetvn-agent-hub-wp \
-     --exclude=vendor,node_modules,tests,bin,.local,docs,resources/admin/**/*.test.js
+     --exclude=vendor,node_modules,assets,tests,bin,.local,docs,resources/admin/**/*.test.js
    ```
 
    Built files must not use a `.min.js` name, because the extraction tool
@@ -230,8 +231,8 @@ under
   `resources/admin/index.css` to `assets/admin/index.css`.
 - The React shell, Overview, Tools and Help screens live in `resources/admin/`
   and are registered as handle `xnetvn-agent-hub-wp-admin-app`. Keys, Activity,
-  Settings and the profile screens keep the legacy `assets/admin.js` and
-  `assets/admin.css` pair without the `.min` siblings until P09 replaces them.
+  Settings and the profile screens keep the earlier readable admin script and
+  stylesheet pair (without the `.min` siblings) until P09 replaces them.
 - The previous minified admin asset pair and its helper script are deleted.
   Packaging copies `resources` through `.distignore` (test files excluded) and
   `bin/verify-zip.sh` requires `resources/admin` and `assets/admin`; the CI
@@ -249,12 +250,35 @@ under
   account outside the window can leave the field false; the field is a status
   hint, not an exhaustive account audit.
 
+### P09 implementation (2026-12-26)
+
+- Keys, the profile keys section, Activity and Settings move into the same
+  `resources/admin/` React application (FR_v1.0_2026-12-24_02). The profile
+  section mounts the bare Keys component without the management shell or the
+  `/status` read; the other views render inside `Shell`.
+- The one-time key dialog uses the `@wordpress/components` Modal with
+  `shouldCloseOnClickOutside=false`, `shouldCloseOnEsc=false` and
+  `isDismissible=false`; only "I have saved the key" closes it, and closing,
+  `pagehide` or a failed request clears the key and password from state and the
+  page. A lost create or rotate response is never resent and shows the fixed
+  uncertain-result sentence.
+- Settings renders grouped cards for the 24 stored settings through native
+  labeled controls and saves via `PUT /settings` with the cookie nonce;
+  `options.php` is no longer used. `PUT /settings` answers 400 with
+  `data.params` keyed by setting name and never the submitted value, backed
+  by `SettingsValidationException` and covered for all six list settings at
+  both the schema and service layers. Unsaved changes warn before leaving.
+- The legacy admin script and stylesheet are deleted; the old minified pair
+  and helper were already gone. `bin/verify-zip.sh` and the packaging fixture
+  require the built files under `assets/admin/`, and `bin/make-pot.sh` excludes
+  the generated `assets` directory while `resources/admin/` stays scanned.
+
 ## Consequences
 
 - P08 and P09 add the pins, the two overrides, the `build:admin`/`test:js`
-  scripts and `bin/build-admin.mjs`; P09 removes the old `admin.js` and
-  `admin.css` assets and adds the `assets` exclusion to `bin/make-pot.sh`
-  after the screens move.
+  scripts and `bin/build-admin.mjs`; P09 removes the legacy admin script and
+  stylesheet and adds the `assets` exclusion to `bin/make-pot.sh` after the
+  screens move.
 - The admin bundle never bundles React or a library WordPress already
   provides; every WordPress package import maps to a `wp-*` handle listed in
   `assets/admin/<entry>.asset.php`.

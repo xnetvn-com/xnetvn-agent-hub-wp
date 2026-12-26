@@ -262,19 +262,29 @@ final class KeysPageTest extends TestCase {
 	}
 
 	/**
-	 * The admin script keeps the reviewed guardrails.
+	 * The React admin sources and bundle keep the reviewed guardrails.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
 	public function test_admin_script_keeps_single_copy_helper_and_no_mcp_route(): void {
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned plugin script.
-		$js = file_get_contents( dirname( __DIR__, 3 ) . '/assets/admin.js' );
-		self::assertIsString( $js );
-		self::assertSame( 1, substr_count( $js, 'const copyReadonlyValue' ), 'one copy helper definition' );
-		self::assertStringNotContainsString( '/mcp', $js, 'the script never calls the MCP route' );
-		self::assertSame( 1, substr_count( $js, "Authorization: 'Bearer redacted'" ), 'one diagnostics placeholder' );
-		self::assertSame( 0, preg_match( '/localStorage|sessionStorage|indexedDB|document\.cookie/', $js ), 'no browser storage' );
+		$sources = '';
+		foreach ( (array) glob( dirname( __DIR__, 3 ) . '/resources/admin/*.js' ) as $file ) {
+			if ( str_ends_with( (string) $file, '.test.js' ) ) {
+				continue;
+			}
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned React sources.
+			$sources .= (string) file_get_contents( (string) $file );
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned built bundle.
+		$bundle = file_get_contents( dirname( __DIR__, 3 ) . '/assets/admin/index.js' );
+		self::assertIsString( $bundle );
+		self::assertSame( 1, substr_count( $sources, 'function copyReadonlyValue' ), 'one copy helper definition' );
+		self::assertSame( 0, preg_match( "/request\\(\\s*'\\/mcp/", $sources ), 'the admin screens never call the MCP route' );
+		self::assertSame( 1, substr_count( $sources, "Authorization: 'Bearer redacted'" ), 'one diagnostics placeholder' );
+		self::assertSame( 0, preg_match( '/localStorage|sessionStorage|indexedDB|document\.cookie/', $sources ), 'no browser storage' );
+		self::assertSame( 1, substr_count( $bundle, 'Bearer redacted' ), 'one diagnostics placeholder in the bundle' );
+		self::assertSame( 0, preg_match( '/localStorage|sessionStorage|indexedDB|document\.cookie/', $bundle ), 'no browser storage in the bundle' );
 	}
 
 	/**
