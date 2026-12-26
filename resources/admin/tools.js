@@ -164,8 +164,8 @@ export function Tools( { status } ) {
 				} )
 			),
 			h(
-				'p',
-				null,
+				'div',
+				{ className: 'xnetvn-filter' },
 				h( SelectControl, {
 					id: 'xnetvn-tool-toolset',
 					label: __( 'Toolset', 'xnetvn-agent-hub-wp' ),
@@ -179,8 +179,8 @@ export function Tools( { status } ) {
 				} )
 			),
 			h(
-				'p',
-				null,
+				'div',
+				{ className: 'xnetvn-filter' },
 				h( SelectControl, {
 					id: 'xnetvn-tool-tier',
 					label: __( 'Risk level', 'xnetvn-agent-hub-wp' ),

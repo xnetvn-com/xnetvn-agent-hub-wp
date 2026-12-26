@@ -72,7 +72,8 @@
 	margin: 0 0 var(--xnetvn-gap);
 	padding: 8px 12px 12px;
 }
-.xnetvn-agent-hub .xnetvn-filters p {
+.xnetvn-agent-hub .xnetvn-filters p,
+.xnetvn-agent-hub .xnetvn-filters .xnetvn-filter {
 	margin: 0 0 8px;
 }
 .xnetvn-agent-hub .button {

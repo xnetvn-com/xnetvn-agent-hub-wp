@@ -4,7 +4,7 @@
  * Mounts the shared shell and the screen for the view requested on the page.
  * The shell and the Overview share one /status read per page load.
  */
-import { createElement as h, render, useEffect, useState } from '@wordpress/element';
+import { createElement as h, createRoot, useEffect, useState } from '@wordpress/element';
 import { request } from './api.js';
 import { Shell } from './shell.js';
 import { Overview } from './overview.js';
@@ -67,5 +67,5 @@ function App( { view } ) {
 
 const root = document.querySelector( '.xnetvn-agent-hub[data-view]' );
 if ( root ) {
-	render( h( App, { view: root.dataset.view } ), root );
+	createRoot( root ).render( h( App, { view: root.dataset.view } ) );
 }
