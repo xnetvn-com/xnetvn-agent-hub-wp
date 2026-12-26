@@ -289,7 +289,10 @@ final class AdminPagesTest extends WP_UnitTestCase {
 			self::assertIsString( $css, $file . ' is readable' );
 			self::assertStringNotContainsString( 'http', $css, $file . ' has no remote URL' );
 			self::assertStringNotContainsString( '@import', $css, $file . ' has no import' );
-			foreach ( preg_split( '/}/', $css ) as $block ) {
+			// Comments are prose, not selectors: strip them before reading each rule.
+			$rules = preg_replace( '#/\*.*?\*/#s', '', $css );
+			self::assertIsString( $rules, $file . ' keeps readable CSS rules' );
+			foreach ( preg_split( '/}/', $rules ) as $block ) {
 				$parts = preg_split( '/{/', $block, 2 );
 				if ( ! isset( $parts[0] ) ) {
 					continue;

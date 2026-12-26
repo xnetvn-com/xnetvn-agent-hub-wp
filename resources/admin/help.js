@@ -1,7 +1,7 @@
 /**
  * Help screen: static connection guide, troubleshooting and emergency revocation.
  *
- * Static guidance only: no form, no outbound request and no config download.
+ * Static guidance only: no form, no outbound request and no configuration file export.
  * Samples name the MCP_API_KEY variable or REDACTED, never a real value.
  */
 import { createElement as h, useEffect, useRef, useState } from '@wordpress/element';
