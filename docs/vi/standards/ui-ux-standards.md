@@ -53,16 +53,16 @@ Mục tiêu: giao diện quản trị của xNetVN Agent Hub WP hướng tới t
 
 ## 4. Các Trang Quản Trị (Sáu Giao Diện)
 
-Triển khai tại `src/Admin/Pages.php` (`titles()`, `menu()`, `render()`, `navigation()`). Cả sáu giao diện đều yêu cầu quyền quản trị; tài khoản bị từ chối chỉ nhận thông báo từ chối, không thấy nội dung quản trị. Điều hướng đánh dấu trang hiện tại bằng `aria-current="page"` và mỗi giao diện giữ một tiêu đề chính.
+Vỏ React trong `resources/admin/` kết xuất Overview, Tools và Help với một tiêu đề, dòng trạng thái máy chủ và thanh điều hướng mục ngang (`<nav aria-label="Agent Hub sections">` với sáu liên kết và `aria-current="page"` trên mục hiện tại). Thanh điều hướng dùng liên kết thường, không dùng vai trò `tablist`/`tab`, vì đây là các trang đích đầy đủ chứ không phải giao diện tab trong một trang. Keys, Activity và Settings giữ markup PHP cũ trong `src/Admin/Pages.php` cho đến khi P09 (`FR_v1.0_2026-12-24_02`) đưa chúng vào cùng thanh điều hướng. Cả sáu giao diện đều yêu cầu quyền quản trị; tài khoản bị từ chối chỉ nhận thông báo từ chối, không thấy nội dung quản trị, và mỗi giao diện giữ một tiêu đề chính.
 
 | Giao diện | Đường dẫn quản trị | Luồng và điều khiển chính |
 |---|---|---|
-| Overview | `admin.php?page=xnetvn-agent-hub-wp` | Danh sách bắt đầu (3 bước với liên kết tới profile, Keys, Help); ô `MCP endpoint` chỉ đọc kèm nút `Copy endpoint`; danh sách định nghĩa `Connection` và `Site`; chẩn đoán `Check Authorization header` (chỉ báo có/không, một request); liên kết help khi connection chưa sẵn sàng. |
+| Overview | `admin.php?page=xnetvn-agent-hub-wp` | Danh sách năm mục với trạng thái thật từ `GET /status` (MCP Adapter, công tắc máy chủ, tài khoản Editor, khóa, ứng dụng; liên kết tới profile, Keys và Help); ô `MCP endpoint` chỉ đọc kèm nút `Copy endpoint`; danh sách định nghĩa `Connection` và `Site`; chẩn đoán `Check Authorization header` (chỉ báo có/không, một request); liên kết help khi connection chưa sẵn sàng. |
 | Keys | `admin.php?page=xnetvn-agent-hub-wp-keys` | Bảng theo phạm vi (`Name`, `Key ID`, `Owner`, `Risk tier`, `Toolsets`, `Created`, `Last used`, `Expires`, `Status`, `Actions`); bộ lọc quản trị `state` (`all`/`active`/`expired`/`revoked`) và `owner`; nhóm tạo khóa (§7); hộp thoại bí mật và hộp thoại xác nhận; phân trang. |
 | Activity | `admin.php?page=xnetvn-agent-hub-wp-activity` | Bộ lọc chỉ đọc `owner`, `key_id` (`[a-z2-7]{12}`), `ability`, `outcome` (`all`/`success`/`denied`/`error`/`invalid_input`/`rate_limited`/`auth_failed`), `after`/`before` (`datetime-local`, đổi sang UTC); bảng (`Time`, `User`, `Ability`, `Outcome`, `Transport`); phân trang. Bộ lọc chỉ thu hẹp danh sách. |
-| Tools | `admin.php?page=xnetvn-agent-hub-wp-tools` | Tra cứu catalog: `search` (`Name, label or description`), `toolset`, `tier` (`all`/`read`/`write`/`destructive`); đếm trực tiếp và trạng thái rỗng `No matching tools`. Không có hành động chạy và không gọi MCP từ màn hình này. |
-| Settings | `admin.php?page=xnetvn-agent-hub-wp-settings` | Form Settings API chuẩn (`options.php`) với các nhóm `Access`, `Network`, `Limits`, `Audit and data`, `Notifications`, `Media`; mọi field giữ nguyên tên, kiểu và biên; help theo nhóm kèm cảnh báo tác động; một nút `Save settings`, không AJAX. |
-| Help | `admin.php?page=xnetvn-agent-hub-wp-help` | Bốn bước hướng dẫn (tạo khóa, sao chép một lần, cấu hình endpoint với header `Authorization: Bearer` và token mẫu `<YOUR_TOKEN>`, kiểm connection); endpoint sao chép được; mẫu `MCP_ENDPOINT=https://example.invalid/wp-json/xnetvn-agent-hub-wp/mcp` với `REDACTED` cho giá trị chưa xác định; gỡ sự cố `401`/`403`/`429`/`503`; liên kết thu hồi khẩn cấp tới Keys. |
+| Tools | `admin.php?page=xnetvn-agent-hub-wp-tools` | Tra cứu catalog với tên truy cập được: `Search tools` (`type="search"`), `Toolset` và `Risk level` (`all`/`read`/`write`/`destructive`, không có tier admin); bộ đếm trực tiếp được thông báo qua `role="status"` và `aria-live="polite"`, trạng thái rỗng `No matching tools` và mục `Technical details`. Không có hành động chạy và không gọi MCP từ màn hình này. |
+| Settings | `admin.php?page=xnetvn-agent-hub-wp-settings` | Chưa phải bản cuối: màn hình này giữ form Settings API `options.php` cũ cho đến khi P09 (`FR_v1.0_2026-12-24_02`) thay nó. P09 giữ dòng này cập nhật. |
+| Help | `admin.php?page=xnetvn-agent-hub-wp-help` | Bốn bước hướng dẫn (tạo khóa, sao chép một lần, cấu hình endpoint với header `Authorization: Bearer`, kiểm connection); endpoint sao chép được; mẫu `MCP_ENDPOINT=https://example.invalid/wp-json/xnetvn-agent-hub-wp/mcp` với `MCP_API_KEY` và `REDACTED`; gỡ sự cố `401`/`403`/`429`/`503`; liên kết thu hồi khẩn cấp tới Keys. |
 
 ---
 
@@ -78,7 +78,7 @@ Kết xuất bởi `src/Admin/Pages.php` (`profile()`) trên `profile.php` và `
 
 ## 6. Trạng Thái Request (Busy, Error, Empty, Unknown)
 
-Mọi mục đọc (`overview`, `activity`, `tools`, danh sách Keys) đều kết xuất cùng ba vùng từ `src/Admin/Pages.php` (`read_state()`) và điều khiển qua `assets/admin.js`, không bao giờ ghi bí mật vào DOM trừ ô một lần ở §7.
+Mọi mục đọc (`overview`, `activity`, `tools`, danh sách Keys) đều kết xuất cùng ba vùng; Overview và Tools điều khiển chúng bằng bundle React đã build trong `assets/admin/index.js` (nguồn `resources/admin/`), còn Activity và Keys giữ `assets/admin.js` cho đến P09. Cả hai đều không bao giờ ghi bí mật vào DOM trừ ô một lần ở §7.
 
 - Busy: vùng chứa đặt `aria-busy="true"` và hiện `Loading…` (`data-loading`); cờ được xóa trong `finally` nên lượt đọc chậm vẫn thông báo tải mà không xóa hàng hiện tại.
 - Error: `data-error` kèm nội dung lỗi và một nút `Try again` (`data-retry`) chỉ gửi đúng một GET đọc; mutation không bao giờ tự retry. Hết phiên (`401`/`403`) hướng dẫn tải lại và đăng nhập, không in lỗi thô.

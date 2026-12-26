@@ -1,0 +1,133 @@
+/**
+ * Pure helpers of the Agent Hub admin React screens.
+ */
+import { __ } from '@wordpress/i18n';
+
+/**
+ * Format one status fact without inventing a missing value.
+ *
+ * @param {any} value Status value.
+ * @return {string} Unavailable, Yes, No or the value text.
+ */
+export function formatFact( value ) {
+	if ( value === null || value === undefined || value === '' ) {
+		return __( 'Unavailable', 'xnetvn-agent-hub-wp' );
+	}
+	if ( typeof value === 'boolean' ) {
+		return value ? __( 'Yes', 'xnetvn-agent-hub-wp' ) : __( 'No', 'xnetvn-agent-hub-wp' );
+	}
+	return String( value );
+}
+
+/**
+ * Format the next cleanup time in the browser locale with its zone.
+ *
+ * @param {any} value ISO timestamp or null.
+ * @return {string} Localized date or Unavailable.
+ */
+export function formatCleanup( value ) {
+	if ( value === null || value === undefined || value === '' ) {
+		return __( 'Unavailable', 'xnetvn-agent-hub-wp' );
+	}
+	const moment = new Date( value );
+	if ( Number.isNaN( moment.getTime() ) ) {
+		return __( 'Unavailable', 'xnetvn-agent-hub-wp' );
+	}
+	return moment.toLocaleString( undefined, { timeZoneName: 'short' } );
+}
+
+/**
+ * Compute the five Overview checklist item states from real status state.
+ *
+ * @param {Object} facts Status response object.
+ * @return {Array<{id: string, done: boolean}>} The five checklist states in order.
+ */
+export function checklistState( facts ) {
+	const data = facts && typeof facts === 'object' ? facts : {};
+	const adapter = data.adapter && typeof data.adapter === 'object' ? data.adapter : {};
+	return [
+		{ id: 'adapter', done: adapter.supported === true },
+		{ id: 'server', done: data.enabled === true },
+		{ id: 'account', done: data.has_eligible_account === true },
+		{ id: 'key', done: typeof data.active_key_count === 'number' && data.active_key_count > 0 },
+		{ id: 'application', done: data.has_used_key === true },
+	];
+}
+
+/**
+ * Check one catalog entry against a trimmed lowercase query.
+ *
+ * The query is a plain substring over the stable text fields, never a regular
+ * expression, so catalog text cannot become code.
+ *
+ * @param {Object} item  Catalog entry.
+ * @param {string} query Trimmed lowercase search text.
+ * @return {boolean} Whether the entry matches.
+ */
+export function matchesQuery( item, query ) {
+	if ( query === '' ) {
+		return true;
+	}
+	return [ item.name, item.tool_name, item.label, item.description ]
+		.some( field => typeof field === 'string' && field.toLowerCase().includes( query ) );
+}
+
+/**
+ * Filter and sort the in-memory tool catalog without any request.
+ *
+ * @param {Array<Object>} catalog  Tool metadata.
+ * @param {string}        search   Search text.
+ * @param {string}        toolset  Toolset filter value.
+ * @param {string}        tier     Risk tier filter value.
+ * @return {Array<Object>} Matching tools sorted by name.
+ */
+export function filterTools( catalog, search, toolset, tier ) {
+	const query = typeof search === 'string' ? search.trim().toLowerCase() : '';
+	return ( Array.isArray( catalog ) ? catalog : [] )
+		.filter( item => item
+			&& ( toolset === 'all' || item.toolset === toolset )
+			&& ( tier === 'all' || item.tier === tier )
+			&& matchesQuery( item, query ) )
+		.sort( ( left, right ) => String( left.name ).localeCompare( String( right.name ) ) );
+}
+
+/**
+ * Return the unique toolsets of a catalog in stable order.
+ *
+ * @param {Array<Object>} catalog Tool metadata.
+ * @return {Array<string>} Sorted toolset values.
+ */
+export function catalogToolsets( catalog ) {
+	const sets = new Set();
+	( Array.isArray( catalog ) ? catalog : [] ).forEach( item => {
+		if ( item && typeof item.toolset === 'string' && item.toolset !== '' ) {
+			sets.add( item.toolset );
+		}
+	} );
+	return Array.from( sets ).sort();
+}
+
+/**
+ * Build the Overview connection and site fact rows.
+ *
+ * @param {Object} facts Status response object.
+ * @return {{connection: Array<Array<any>>, site: Array<Array<any>>, cleanup: any, ready: boolean}} Overview facts.
+ */
+export function statusFacts( facts ) {
+	const data = facts && typeof facts === 'object' ? facts : {};
+	const adapter = data.adapter && typeof data.adapter === 'object' ? data.adapter : {};
+	return {
+		connection: [
+			[ __( 'HTTPS', 'xnetvn-agent-hub-wp' ), data.https ],
+			[ __( 'Transport permitted', 'xnetvn-agent-hub-wp' ), data.transport_allowed ],
+			[ __( 'Adapter version', 'xnetvn-agent-hub-wp' ), adapter.version ],
+		],
+		site: [
+			[ __( 'Registered abilities', 'xnetvn-agent-hub-wp' ), data.ability_count ],
+			[ __( 'Stored keys', 'xnetvn-agent-hub-wp' ), data.key_count ],
+			[ __( 'Database version', 'xnetvn-agent-hub-wp' ), data.db_version ],
+		],
+		cleanup: data.audit_cron_next,
+		ready: data.https === true && data.transport_allowed === true,
+	};
+}

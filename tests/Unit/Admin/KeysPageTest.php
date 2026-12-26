@@ -228,7 +228,8 @@ final class KeysPageTest extends TestCase {
 	 * @preserveGlobalState disabled
 	 */
 	public function test_localized_config_has_no_secrets(): void {
-		$this->pages()->assets( 'toplevel_page_xnetvn-agent-hub-wp' );
+		// The legacy screens keep the cookie/nonce/user id config; the built React shell is pinned in AdminPagesTest.
+		$this->pages()->assets( 'profile.php' );
 		self::assertArrayHasKey( 'xnetvnAgentHubConfig', $this->localized );
 		$config = $this->localized['xnetvnAgentHubConfig'];
 		self::assertSame( 'wp_rest', $this->nonce_action, 'the script keeps the wp_rest nonce' );

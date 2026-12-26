@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-const { loginAs, hubFor, installSecretCleanup, assertSafeArtifacts } = require('./ui-helpers');
+const { loginAs, hubFor, installSecretCleanup, assertSafeArtifacts, WCAG_TAGS, A11Y_WIDTHS } = require('./ui-helpers');
 
 /**
  * UI-OV overview getting started and status reading.
@@ -33,7 +33,12 @@ test('UI-OV-01 administrator follows getting started and copies the endpoint', a
 	const root = await hubFor(page, 'overview');
 	const steps = root.locator('[data-getting-started]');
 	await expect(steps).toBeVisible();
-	expect(await steps.locator(':scope > li').count()).toBe(3);
+	expect(await steps.locator(':scope > li').count(), 'five checklist items').toBe(5);
+	for (const item of ['adapter', 'server', 'account', 'key', 'application']) {
+		const step = steps.locator(`[data-checklist-item="${item}"]`);
+		await expect(step, `checklist item ${item}`).toHaveCount(1);
+		expect(['open', 'done']).toContain(await step.getAttribute('data-state'));
+	}
 	const profileHref = await steps.locator('a[href$="profile.php"]').first().getAttribute('href');
 	expect(profileHref, 'profile link target').toMatch(/profile\.php$/);
 	expect(profileHref, 'profile link carries no credential').not.toMatch(/nonce|token|key=/i);
@@ -41,6 +46,7 @@ test('UI-OV-01 administrator follows getting started and copies the endpoint', a
 	expect(keysHref, 'keys link target').toContain(KEYS_SUFFIX);
 	const helpHref = await steps.locator(`a[href*="${HELP_SUFFIX}"]`).first().getAttribute('href');
 	expect(helpHref, 'help link target').toContain(HELP_SUFFIX);
+	expect(helpHref, 'help link carries no credential').not.toMatch(/nonce|token|key=/i);
 	const endpoint = root.locator('#xnetvn-endpoint');
 	await expect(endpoint).toBeVisible();
 	expect(await endpoint.getAttribute('readonly')).not.toBeNull();
@@ -191,36 +197,152 @@ test('UI-OV-03 header diagnostic reports presence only with a single request', a
 	expect(errors, 'no client script error').toEqual([]);
 });
 
-test('UI-OV-04 overview reflows, keeps keyboard focus and meets contrast', async ({ page }) => {
+test('UI-OV-04 overview reflows, keeps keyboard focus and meets contrast at four widths', async ({ page }) => {
 	await loginAs(page, 'administrator');
-	for (const size of [{ width: 1440, height: 900 }, { width: 768, height: 900 }, { width: 390, height: 844 }]) {
+	for (const size of A11Y_WIDTHS) {
 		await page.setViewportSize(size);
 		const root = await hubFor(page, 'overview');
-		await expect(root.locator('[data-getting-started]')).toBeVisible();
+		await expect(root.locator('[data-getting-started]'), `checklist at ${size.width}px`).toBeVisible();
 		const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 		expect(overflow, `body overflow at ${size.width}px`).toBeLessThanOrEqual(1);
+		await root.locator('[data-copy-endpoint]').focus();
+		await expect(root.locator('[data-copy-endpoint]'), `focus at ${size.width}px`).toBeFocused();
+		const focused = await root.locator('[data-copy-endpoint]').evaluate(node => {
+			const rect = node.getBoundingClientRect();
+			return rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.left >= 0
+				&& rect.right <= document.documentElement.clientWidth + 1;
+		});
+		expect(focused, `focus stays in view at ${size.width}px`).toBe(true);
+		const results = await new AxeBuilder({ page }).include('.xnetvn-agent-hub[data-view="overview"]').withTags(WCAG_TAGS).analyze();
+		expect(results.violations.map(violation => violation.id), `axe violations at ${size.width}px`).toEqual([]);
 	}
-	await page.setViewportSize({ width: 320, height: 800 });
-	const narrow = await hubFor(page, 'overview');
-	await expect(narrow.locator('[data-getting-started]')).toBeVisible();
-	const overflow320 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-	expect(overflow320, 'body overflow at 320px').toBeLessThanOrEqual(1);
-	await page.setViewportSize({ width: 1440, height: 900 });
-	const root = await hubFor(page, 'overview');
-	await root.locator('[data-copy-endpoint]').focus();
-	await expect(root.locator('[data-copy-endpoint]')).toBeFocused();
-	const focused = await page.evaluate(() => {
-		const active = document.activeElement;
-		if (!active) {
-			return { visible: false };
-		}
-		const rect = active.getBoundingClientRect();
-		return { visible: rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.left >= 0 };
-	});
-	expect(focused.visible).toBe(true);
-	const results = await new AxeBuilder({ page }).include('.xnetvn-agent-hub[data-view="overview"]').withTags(['wcag2a', 'wcag2aa']).analyze();
-	expect(results.violations.map(violation => violation.id)).toEqual([]);
 	if (ARTIFACTS_DIR) {
 		await assertSafeArtifacts(ARTIFACTS_DIR);
 	}
+});
+
+/** Status payload with all four P08 fields, overridden per case. Never a secret. */
+function statusPayload(overrides) {
+	return Object.assign({
+		endpoint: 'https://example.invalid/wp-json/xnetvn-agent-hub-wp/mcp',
+		https: true,
+		transport_allowed: true,
+		adapter: { version: '1.0.0', supported: true, server_created: true },
+		ability_count: 50,
+		key_count: 0,
+		db_version: 3,
+		audit_cron_next: '2026-11-01T00:00:00+00:00',
+		enabled: false,
+		has_eligible_account: false,
+		active_key_count: 0,
+		has_used_key: false,
+	}, overrides);
+}
+
+test('UI-OV-05 overview checklist shows all five items open from status state', async ({ page }) => {
+	const errors = [];
+	page.on('pageerror', error => errors.push(error.message));
+	await page.route('**/xnetvn-agent-hub-wp/v1/status**', async route => {
+		if (route.request().method() !== 'GET') {
+			await route.continue();
+			return;
+		}
+		await route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify(statusPayload({
+				adapter: { version: null, supported: false, server_created: false },
+				enabled: false,
+				has_eligible_account: false,
+				active_key_count: 0,
+				has_used_key: false,
+			})),
+		});
+	});
+	await loginAs(page, 'administrator');
+	const root = await hubFor(page, 'overview');
+	const steps = root.locator('[data-getting-started]');
+	await expect(steps).toBeVisible();
+	expect(await steps.locator(':scope > li').count(), 'five checklist items').toBe(5);
+	for (const item of ['adapter', 'server', 'account', 'key', 'application']) {
+		const step = steps.locator(`[data-checklist-item="${item}"]`);
+		await expect(step, `checklist item ${item}`).toHaveCount(1);
+		await expect(step, `open state for ${item}`).toHaveAttribute('data-state', 'open');
+		await expect(step, `open label for ${item}`).toContainText(/Open/i);
+	}
+	expect(errors, 'no client script error').toEqual([]);
+});
+
+test('UI-OV-06 overview checklist shows all five items done from status state', async ({ page }) => {
+	const errors = [];
+	page.on('pageerror', error => errors.push(error.message));
+	await page.route('**/xnetvn-agent-hub-wp/v1/status**', async route => {
+		if (route.request().method() !== 'GET') {
+			await route.continue();
+			return;
+		}
+		await route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify(statusPayload({
+				adapter: { version: '1.0.0', supported: true, server_created: true },
+				enabled: true,
+				has_eligible_account: true,
+				active_key_count: 2,
+				has_used_key: true,
+			})),
+		});
+	});
+	await loginAs(page, 'administrator');
+	const root = await hubFor(page, 'overview');
+	const steps = root.locator('[data-getting-started]');
+	await expect(steps).toBeVisible();
+	expect(await steps.locator(':scope > li').count(), 'five checklist items').toBe(5);
+	for (const item of ['adapter', 'server', 'account', 'key', 'application']) {
+		const step = steps.locator(`[data-checklist-item="${item}"]`);
+		await expect(step, `checklist item ${item}`).toHaveCount(1);
+		await expect(step, `done state for ${item}`).toHaveAttribute('data-state', 'done');
+		await expect(step, `done label for ${item}`).toContainText(/Done/i);
+	}
+	expect(errors, 'no client script error').toEqual([]);
+});
+
+test('UI-OV-07 overview announces loading until the status read settles', async ({ page }) => {
+	const errors = [];
+	page.on('pageerror', error => errors.push(error.message));
+	let release = () => {};
+	const blocked = new Promise(resolve => { release = resolve; });
+	await page.route('**/xnetvn-agent-hub-wp/v1/status**', async route => {
+		if (route.request().method() !== 'GET') {
+			await route.continue();
+			return;
+		}
+		await blocked;
+		await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(statusPayload({})) });
+	});
+	await loginAs(page, 'administrator');
+	await page.goto('/wp-admin/admin.php?page=xnetvn-agent-hub-wp');
+	const root = page.locator('.xnetvn-agent-hub[data-view="overview"]');
+	await expect(root).toBeVisible();
+	await expect(root.locator('[data-loading]')).toBeVisible();
+	await expect(root, 'busy while loading').toHaveAttribute('aria-busy', 'true');
+	release();
+	await expect(root.locator('[data-loading]')).toBeHidden();
+	await expect(root, 'settled after load').toHaveAttribute('aria-busy', 'false');
+	await expect(root.locator('[data-status-connection]')).toContainText('HTTPS');
+	expect(errors, 'no client script error').toEqual([]);
+});
+
+test.describe('UI-OV-08 overview without JavaScript shows a clear message', () => {
+	test.use({ javaScriptEnabled: false });
+	test('overview without JavaScript shows a clear message', async ({ page }) => {
+		await loginAs(page, 'administrator');
+		await page.goto('/wp-admin/admin.php?page=xnetvn-agent-hub-wp');
+		// Playwright's text matcher skips NOSCRIPT elements, so assert the
+		// paragraph the browser renders inside the no-JavaScript fallback.
+		await expect(page.locator('.xnetvn-agent-hub noscript')).toHaveCount(1);
+		await expect(page.locator('.xnetvn-agent-hub noscript p')).toContainText(/enable JavaScript/i);
+		const body = await page.locator('body').textContent();
+		expect(body || '', 'no PHP error').not.toMatch(/Fatal error|Warning:|Notice:/);
+	});
 });

@@ -122,6 +122,7 @@ docs/vi/
 - **[adr/0020-site-machine-principals.md](adr/0020-site-machine-principals.md):** Danh tính máy theo website (đã được ADR-0021 thay thế).
 - **[adr/0021-one-account-per-key.md](adr/0021-one-account-per-key.md):** Mỗi khóa thuộc về một tài khoản.
 - **[adr/0022-no-outbound-requests.md](adr/0022-no-outbound-requests.md):** Không tự mở kết nối mạng và mặc định an toàn cho bản cài mới.
+- **[adr/0023-react-admin.md](adr/0023-react-admin.md):** Công cụ build và hợp đồng phụ thuộc cho giao diện quản trị React.
 
 **Đặc tả cột mốc:**
 - **[specs/M1-core.md](specs/M1-core.md):** M1 lõi xác thực, chính sách và facade MCP.

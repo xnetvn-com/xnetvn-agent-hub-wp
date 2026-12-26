@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-const { loginAs, hubFor, installSecretCleanup, assertSafeArtifacts } = require('./ui-helpers');
+const { loginAs, hubFor, installSecretCleanup, assertSafeArtifacts, WCAG_TAGS, A11Y_WIDTHS } = require('./ui-helpers');
 
 /**
  * UI-HP help connection guide and troubleshooting.
@@ -122,35 +122,25 @@ test('UI-HP-03 troubleshooting opens by keyboard and separates management from M
 	expect(errors, 'no client script error').toEqual([]);
 });
 
-test('UI-HP-04 help reflows, keeps keyboard focus and meets contrast', async ({ page }) => {
+test('UI-HP-04 help reflows, keeps keyboard focus and meets contrast at four widths', async ({ page }) => {
 	await loginAs(page, 'administrator');
-	for (const size of [{ width: 1440, height: 900 }, { width: 768, height: 900 }, { width: 390, height: 844 }]) {
+	for (const size of A11Y_WIDTHS) {
 		await page.setViewportSize(size);
 		const root = await hubFor(page, 'help');
-		await expect(root.locator('[data-help-steps]')).toBeVisible();
+		await expect(root.locator('[data-help-steps]'), `steps at ${size.width}px`).toBeVisible();
 		const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 		expect(overflow, `body overflow at ${size.width}px`).toBeLessThanOrEqual(1);
+		await root.locator('[data-copy-endpoint]').focus();
+		await expect(root.locator('[data-copy-endpoint]'), `focus at ${size.width}px`).toBeFocused();
+		const focused = await root.locator('[data-copy-endpoint]').evaluate(node => {
+			const rect = node.getBoundingClientRect();
+			return rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.left >= 0
+				&& rect.right <= document.documentElement.clientWidth + 1;
+		});
+		expect(focused, `focus stays in view at ${size.width}px`).toBe(true);
+		const results = await new AxeBuilder({ page }).include('.xnetvn-agent-hub').withTags(WCAG_TAGS).analyze();
+		expect(results.violations.map(violation => violation.id), `axe violations at ${size.width}px`).toEqual([]);
 	}
-	await page.setViewportSize({ width: 320, height: 800 });
-	const narrow = await hubFor(page, 'help');
-	await expect(narrow.locator('[data-help-steps]')).toBeVisible();
-	const overflow320 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-	expect(overflow320, 'body overflow at 320px').toBeLessThanOrEqual(1);
-	await page.setViewportSize({ width: 1440, height: 900 });
-	const root = await hubFor(page, 'help');
-	await root.locator('[data-copy-endpoint]').focus();
-	await expect(root.locator('[data-copy-endpoint]')).toBeFocused();
-	const focused = await page.evaluate(() => {
-		const active = document.activeElement;
-		if (!active) {
-			return { visible: false };
-		}
-		const rect = active.getBoundingClientRect();
-		return { visible: rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.left >= 0 };
-	});
-	expect(focused.visible).toBe(true);
-	const results = await new AxeBuilder({ page }).include('.xnetvn-agent-hub').withTags(['wcag2a', 'wcag2aa']).analyze();
-	expect(results.violations.map(violation => violation.id)).toEqual([]);
 	if (ARTIFACTS_DIR) {
 		await assertSafeArtifacts(ARTIFACTS_DIR);
 	}

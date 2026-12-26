@@ -12,7 +12,7 @@ trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage/$plugin_slug" dist
 # Allowlist: only runtime paths may enter the release ZIP. .distignore stays the
 # second net for anything nested inside an allowed path.
-for path in "$plugin_slug.php" readme.txt LICENSE uninstall.php index.php composer.json composer.lock src languages templates assets; do
+for path in "$plugin_slug.php" readme.txt LICENSE uninstall.php index.php composer.json composer.lock src languages templates assets resources; do
   [[ -e $path ]] || continue
   rsync -a --exclude-from=.distignore -- "$path" "$stage/$plugin_slug/"
 done

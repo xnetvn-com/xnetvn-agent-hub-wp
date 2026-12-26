@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-const { loginAs, loginFresh, LOGINS, hubFor, installSecretCleanup, assertSafeArtifacts } = require('./ui-helpers');
+const { loginAs, loginFresh, LOGINS, hubFor, installSecretCleanup, assertSafeArtifacts, WCAG_TAGS, A11Y_WIDTHS } = require('./ui-helpers');
 const {
 	classifyTarget,
 	blogRestPath,
@@ -52,7 +52,6 @@ const CHILD_LABEL = 'child';
 const NETWORK_RUN_ID = 'ui-net-fixture';
 const SUPER_ADMIN_LOGIN = 'xnetvn_ui_super_admin';
 
-const ADMIN_VIEWS = ['overview', 'keys', 'activity', 'tools', 'settings', 'help'];
 const VIEW_URL = {
 	overview: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp',
 	keys: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-keys',
@@ -422,7 +421,17 @@ test.afterEach(async ({ page }) => {
 if (TARGET.group === GROUP_SITE) {
 	test('UI-ACC-SITE-01 admin views, profile and environment notice render once', { tag: '@ui-acc-site' }, async ({ page }) => {
 		await loginAs(page, 'administrator');
-		for (const view of ADMIN_VIEWS) {
+		// The P08 shell renders Overview, Tools and Help; the shell h1 sits inside the hub root.
+		for (const view of ['overview', 'tools', 'help']) {
+			await page.goto(VIEW_URL[view]);
+			const root = page.locator(VIEW_ROOT[view]);
+			await expect(root, `hub root on ${view}`).toBeVisible();
+			await expect(root.locator('h1'), `single heading on ${view}`).toHaveCount(1);
+			await expect(root.locator('h1').first(), `heading on ${view}`).toBeVisible();
+			await expect(page.locator('#wpbody-content .wrap > h1'), `legacy heading on ${view}`).toHaveCount(0);
+		}
+		// Keys, Activity and Settings keep the legacy PHP markup until P09.
+		for (const view of ['keys', 'activity', 'settings']) {
 			await page.goto(VIEW_URL[view]);
 			const root = page.locator(VIEW_ROOT[view]);
 			await expect(root, `hub root on ${view}`).toBeVisible();
@@ -550,23 +559,28 @@ if (TARGET.group === GROUP_SITE) {
 		await expect(page.locator('.xnetvn-agent-hub'), 'no hub markup on subscriber profile').toHaveCount(0);
 	});
 
-	test('UI-ACC-SITE-03 viewport, reflow, RTL and focus hold', { tag: '@ui-acc-site' }, async ({ page }) => {
+	test('UI-ACC-SITE-03 viewport, reflow, RTL, focus and axe hold at four widths', { tag: '@ui-acc-site' }, async ({ page }) => {
 		await loginAs(page, 'administrator');
-		for (const size of [{ width: 1440, height: 900 }, { width: 768, height: 900 }, { width: 390, height: 844 }]) {
+		const widthViews = ['overview', 'keys', 'tools', 'help'];
+		const newViews = ['overview', 'tools', 'help'];
+		for (const size of A11Y_WIDTHS) {
 			await page.setViewportSize(size);
-			for (const view of ['overview', 'keys']) {
+			for (const view of widthViews) {
 				await page.goto(VIEW_URL[view]);
 				const root = page.locator(VIEW_ROOT[view]);
 				await expect(root, `hub root on ${view} at ${size.width}px`).toBeVisible();
 				const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 				expect(overflow, `body overflow on ${view} at ${size.width}px`).toBeLessThanOrEqual(1);
 			}
+			for (const view of newViews) {
+				await page.goto(VIEW_URL[view]);
+				const results = await new AxeBuilder({ page }).include('.xnetvn-agent-hub').withTags(WCAG_TAGS).analyze();
+				expect(results.violations.map(violation => violation.id), `axe violations on ${view} at ${size.width}px`).toEqual([]);
+			}
 		}
 		await page.setViewportSize({ width: 320, height: 800 });
 		await page.goto(VIEW_URL.overview);
 		await expect(page.locator(VIEW_ROOT.overview)).toBeVisible();
-		const overflow320 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-		expect(overflow320, 'body overflow at 320px').toBeLessThanOrEqual(1);
 		await page.goto(VIEW_URL.keys);
 		const keys = page.locator(VIEW_ROOT.keys);
 		await keys.locator('[data-next], [data-prev]').first().focus();
@@ -579,15 +593,16 @@ if (TARGET.group === GROUP_SITE) {
 			return { visible: rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.left >= 0 };
 		});
 		expect(focused.visible).toBe(true);
-		await page.evaluate(() => document.documentElement.setAttribute('dir', 'rtl'));
-		const overflowRtl = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-		expect(overflowRtl, 'body overflow in RTL').toBeLessThanOrEqual(1);
-		await page.evaluate(() => document.documentElement.setAttribute('dir', 'ltr'));
-		for (const view of ['overview', 'keys']) {
+		for (const view of widthViews) {
 			await page.goto(VIEW_URL[view]);
-			const results = await new AxeBuilder({ page }).include('.xnetvn-agent-hub').withTags(['wcag2a', 'wcag2aa']).analyze();
-			expect(results.violations.map(violation => violation.id), `axe violations on ${view}`).toEqual([]);
+			await page.evaluate(() => document.documentElement.setAttribute('dir', 'rtl'));
+			const overflowRtl = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+			expect(overflowRtl, `body overflow in RTL on ${view}`).toBeLessThanOrEqual(1);
+			await page.evaluate(() => document.documentElement.setAttribute('dir', 'ltr'));
 		}
+		await page.goto(VIEW_URL.keys);
+		const results = await new AxeBuilder({ page }).include('.xnetvn-agent-hub').withTags(['wcag2a', 'wcag2aa']).analyze();
+		expect(results.violations.map(violation => violation.id), 'axe violations on keys').toEqual([]);
 		await page.setViewportSize({ width: 1440, height: 900 });
 	});
 

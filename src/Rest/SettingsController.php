@@ -14,6 +14,7 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
 use XNetVN\AgentHubWP\Audit\Retention;
+use XNetVN\AgentHubWP\Auth\DelegationEligibility;
 use XNetVN\AgentHubWP\Contracts\AbilityCatalog;
 use XNetVN\AgentHubWP\Contracts\KeyRepository;
 use XNetVN\AgentHubWP\Contracts\SiteSettings;
@@ -25,17 +26,25 @@ use XNetVN\AgentHubWP\Persistence\WpSiteSettings;
 /** Sensitive configuration is accessible only through cookie-authenticated site management. */
 final class SettingsController extends ManagementController {
 	/**
+	 * Protected-account eligibility for the site-level eligible account field.
+	 *
+	 * @var DelegationEligibility
+	 */
+	private DelegationEligibility $eligibility;
+	/**
 	 * Bind reviewed management services.
 	 *
-	 * @param ManagementGate $gate Cookie boundary.
-	 * @param SiteSettings   $settings Site options.
-	 * @param AbilityCatalog $catalog Reviewed metadata.
-	 * @param KeyRepository  $keys Metadata counts.
-	 * @param ServerGateway  $gateway Adapter diagnostics boundary.
-	 * @param TransportGuard $transport Transport policy.
+	 * @param ManagementGate             $gate Cookie boundary.
+	 * @param SiteSettings               $settings Site options.
+	 * @param AbilityCatalog             $catalog Reviewed metadata.
+	 * @param KeyRepository              $keys Metadata counts.
+	 * @param ServerGateway              $gateway Adapter diagnostics boundary.
+	 * @param TransportGuard             $transport Transport policy.
+	 * @param DelegationEligibility|null $eligibility Optional protected-account boundary.
 	 */
-	public function __construct( ManagementGate $gate, private SiteSettings $settings, private AbilityCatalog $catalog, private KeyRepository $keys, private ServerGateway $gateway, private TransportGuard $transport ) {
+	public function __construct( ManagementGate $gate, private SiteSettings $settings, private AbilityCatalog $catalog, private KeyRepository $keys, private ServerGateway $gateway, private TransportGuard $transport, ?DelegationEligibility $eligibility = null ) {
 		parent::__construct( $gate );
+		$this->eligibility = $eligibility ?? new DelegationEligibility();
 	}
 
 	/** Register settings and diagnostics routes with explicit permission callbacks. */
@@ -128,23 +137,132 @@ final class SettingsController extends ManagementController {
 	 */
 	public function status( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		try {
-			$version = get_option( Migrator::VERSION_OPTION, null );
-			$next    = wp_next_scheduled( Retention::HOOK );
+			$version  = get_option( Migrator::VERSION_OPTION, null );
+			$next     = wp_next_scheduled( Retention::HOOK );
+			$settings = $this->settings->all();
 			return $this->response(
-				array(
-					'endpoint'          => rest_url( 'xnetvn-agent-hub-wp/mcp' ),
-					'https'             => is_ssl(),
-					'transport_allowed' => $this->transport->is_secure(),
-					'adapter'           => $this->gateway->diagnostics(),
-					'ability_count'     => count( $this->catalog->all() ),
-					'key_count'         => $this->keys->count_all(),
-					'db_version'        => is_numeric( $version ) ? (int) $version : null,
-					'audit_cron_next'   => false === $next ? null : gmdate( DATE_ATOM, $next ),
+				array_merge(
+					array(
+						'endpoint'          => rest_url( 'xnetvn-agent-hub-wp/mcp' ),
+						'https'             => is_ssl(),
+						'transport_allowed' => $this->transport->is_secure(),
+						'adapter'           => $this->gateway->diagnostics(),
+						'ability_count'     => count( $this->catalog->all() ),
+						'key_count'         => $this->keys->count_all(),
+						'db_version'        => is_numeric( $version ) ? (int) $version : null,
+						'audit_cron_next'   => false === $next ? null : gmdate( DATE_ATOM, $next ),
+					),
+					$this->overview_fields( $settings )
 				)
 			);
 		} catch ( \Throwable ) {
 			return $this->failure( 503 );
 		}
+	}
+
+	/**
+	 * Compute the four Overview checklist fields as booleans and counts only.
+	 *
+	 * `has_eligible_account` is site-level: true when at least one bounded
+	 * candidate account passes DelegationEligibility::check(). The ticket wording
+	 * "current user's delegation eligibility" cannot be true for any /status
+	 * caller because every caller holds site management, which
+	 * DelegationEligibility always denies as a protected account.
+	 *
+	 * @param array<string,mixed> $settings Validated site settings.
+	 * @return array{enabled:bool,has_eligible_account:bool,active_key_count:int,has_used_key:bool}
+	 */
+	private function overview_fields( array $settings ): array {
+		return array(
+			'enabled'              => true === ( $settings['enabled'] ?? false ),
+			'has_eligible_account' => $this->has_eligible_account( $settings ),
+			'active_key_count'     => $this->keys->count_all( array( 'state' => 'active' ) ),
+			'has_used_key'         => $this->has_used_key(),
+		);
+	}
+
+	/**
+	 * Whether one bounded candidate account on this site may hold a personal key.
+	 *
+	 * The candidate window is bounded to 100 accounts on purpose: the field is a
+	 * boolean status hint, not an exhaustive account audit.
+	 *
+	 * @param array<string,mixed> $settings Validated site settings.
+	 * @return bool
+	 */
+	private function has_eligible_account( array $settings ): bool {
+		$override   = $settings['allowed_roles_override'] ?? null;
+		$candidates = array();
+		if ( is_array( $override ) ) {
+			foreach ( $override as $role ) {
+				if ( ! is_string( $role ) || '' === $role ) {
+					continue;
+				}
+				$ids = get_users(
+					array(
+						'role'    => $role,
+						'fields'  => 'ID',
+						'number'  => 100,
+						'orderby' => 'ID',
+						'order'   => 'ASC',
+					)
+				);
+				foreach ( is_array( $ids ) ? $ids : array() as $id ) {
+					$candidates[ (int) $id ] = true;
+				}
+				if ( count( $candidates ) >= 100 ) {
+					break;
+				}
+			}
+		} else {
+			$ids = get_users(
+				array(
+					'capability' => 'edit_posts',
+					'fields'     => 'ID',
+					'number'     => 100,
+					'orderby'    => 'ID',
+					'order'      => 'ASC',
+				)
+			);
+			foreach ( is_array( $ids ) ? $ids : array() as $id ) {
+				$candidates[ (int) $id ] = true;
+			}
+		}
+		foreach ( array_keys( $candidates ) as $id ) {
+			if ( $id > 0 && $this->eligibility->check( $id )->allowed ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Whether any active key has a recorded last use.
+	 *
+	 * Reads active keys in bounded pages of 100 (up to 100 pages) so a used key
+	 * beyond the repository's default page size is never missed.
+	 *
+	 * @return bool
+	 */
+	private function has_used_key(): bool {
+		$page = 1;
+		do {
+			$batch = $this->keys->list_all(
+				array(
+					'state'    => 'active',
+					'page'     => $page,
+					'per_page' => 100,
+				)
+			);
+			foreach ( $batch as $key ) {
+				if ( $key->last_used_at instanceof \DateTimeImmutable ) {
+					return true;
+				}
+			}
+			++$page;
+			$count = count( $batch );
+		} while ( 100 === $count && $page <= 100 );
+		return false;
 	}
 
 	/**

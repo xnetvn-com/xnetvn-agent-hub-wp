@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-const { loginAs, hubFor, installSecretCleanup, assertSafeArtifacts } = require('./ui-helpers');
+const { loginAs, hubFor, installSecretCleanup, assertSafeArtifacts, WCAG_TAGS, A11Y_WIDTHS } = require('./ui-helpers');
 
 /**
  * UI-TL tools catalog lookup by name and risk tier.
@@ -66,10 +66,10 @@ test('UI-TL-01 search narrows by name and two filters combine with AND', async (
 	await expect(search).toBeVisible();
 	await expect(toolset).toBeVisible();
 	await expect(tier).toBeVisible();
-	// Every control carries an explicit label and a non-submitting type.
-	expect(await root.locator('label[for="xnetvn-tool-search"]').count(), 'search label').toBe(1);
-	expect(await root.locator('label[for="xnetvn-tool-toolset"]').count(), 'toolset label').toBe(1);
-	expect(await root.locator('label[for="xnetvn-tool-tier"]').count(), 'tier label').toBe(1);
+	// Every filter exposes an accessible name; WordPress components may not render label[for].
+	await expect(root.getByRole('searchbox', { name: 'Search tools' }), 'search accessible name').toHaveCount(1);
+	await expect(root.getByRole('combobox', { name: 'Toolset' }), 'toolset accessible name').toHaveCount(1);
+	await expect(root.getByRole('combobox', { name: 'Risk level' }), 'risk level accessible name').toHaveCount(1);
 	expect(await search.getAttribute('type'), 'search input type').toBe('search');
 	const toolsetOptions = await toolset.locator('option').allTextContents();
 	expect(toolsetOptions[0], 'toolset starts with All').toMatch(/all/i);
@@ -98,8 +98,11 @@ test('UI-TL-01 search narrows by name and two filters combine with AND', async (
 	await tier.selectOption('write');
 	await expect(root.locator('[data-tools] article')).toHaveCount(1);
 	await expect(root.locator('[data-tools] article code').first()).toContainText('content/publish-post');
-	// The live count names shown and total after the interaction.
-	await expect(root.locator('[data-tools-count]')).toContainText('1 of 5 tools');
+	// The live count names shown and total and is announced through a live region.
+	const liveCount = root.locator('[data-tools-count]');
+	await expect(liveCount).toContainText('1 of 5 tools');
+	await expect(liveCount, 'count role').toHaveAttribute('role', 'status');
+	await expect(liveCount, 'count live region').toHaveAttribute('aria-live', 'polite');
 	// Results sort by name; filtering never refetches the catalog.
 	await search.fill('');
 	await toolset.selectOption('all');
@@ -166,36 +169,133 @@ test('UI-TL-03 catalog lists metadata without any run action or MCP call', async
 		const first = articles.first();
 		await expect(first.locator('h2')).not.toBeEmpty();
 		await expect(first.locator('code').first()).not.toBeEmpty();
-		expect(await first.locator('details').count(), 'technical details group').toBe(1);
-		expect(await first.locator('details summary').first().textContent(), 'details label').toMatch(/technical details/i);
-		expect(await first.locator('details[open]').count(), 'details start closed').toBe(0);
+		// The technical-details disclosure is labelled and starts collapsed.
+		const disclosure = first.locator('details').first();
+		await expect(first.locator('details'), 'technical details disclosure').toHaveCount(1);
+		await expect(disclosure.locator('summary').first(), 'details label').toHaveText(/technical details/i);
+		expect(await disclosure.evaluate(node => node.open), 'details start collapsed').toBe(false);
 	}
 	// No run action exists and the permission warning always explains the boundary.
 	expect(await root.getByRole('button', { name: /run/i }).count(), 'no Run button').toBe(0);
 	expect(await root.getByRole('link', { name: /run/i }).count(), 'no Run link').toBe(0);
 	await expect(root).toContainText('Execution always rechecks');
 	expect(mcpCalls, 'no MCP request from the catalog page').toEqual([]);
-	// Keyboard, viewports and contrast hold on the lookup controls.
-	for (const size of [{ width: 1440, height: 900 }, { width: 768, height: 900 }, { width: 390, height: 844 }]) {
+	// Keyboard, viewports and contrast hold on the lookup controls at all four widths.
+	for (const size of A11Y_WIDTHS) {
 		await page.setViewportSize(size);
-		const resized = page.locator('.xnetvn-agent-hub[data-view="tools"]');
-		await expect(resized.locator('#xnetvn-tool-search')).toBeVisible();
+		const resized = await hubFor(page, 'tools');
+		await expect(resized.locator('#xnetvn-tool-search'), `search at ${size.width}px`).toBeVisible();
 		const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 		expect(overflow, `body overflow at ${size.width}px`).toBeLessThanOrEqual(1);
+		await resized.locator('#xnetvn-tool-search').focus();
+		await expect(resized.locator('#xnetvn-tool-search'), `focus at ${size.width}px`).toBeFocused();
+		const focused = await resized.locator('#xnetvn-tool-search').evaluate(node => {
+			const rect = node.getBoundingClientRect();
+			return rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.left >= 0
+				&& rect.right <= document.documentElement.clientWidth + 1;
+		});
+		expect(focused, `focus stays in view at ${size.width}px`).toBe(true);
+		const results = await new AxeBuilder({ page }).include('.xnetvn-agent-hub[data-view="tools"]').withTags(WCAG_TAGS).analyze();
+		expect(results.violations.map(violation => violation.id), `axe violations at ${size.width}px`).toEqual([]);
 	}
-	await page.setViewportSize({ width: 320, height: 800 });
-	const narrow = page.locator('.xnetvn-agent-hub[data-view="tools"]');
-	await expect(narrow.locator('#xnetvn-tool-search')).toBeVisible();
-	const overflow320 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-	expect(overflow320, 'body overflow at 320px').toBeLessThanOrEqual(1);
-	await page.setViewportSize({ width: 1440, height: 900 });
-	const settled = page.locator('.xnetvn-agent-hub[data-view="tools"]');
-	await settled.locator('#xnetvn-tool-search').focus();
-	await expect(settled.locator('#xnetvn-tool-search')).toBeFocused();
-	const results = await new AxeBuilder({ page }).include('.xnetvn-agent-hub[data-view="tools"]').withTags(['wcag2a', 'wcag2aa']).analyze();
-	expect(results.violations.map(violation => violation.id)).toEqual([]);
 	if (ARTIFACTS_DIR) {
 		await assertSafeArtifacts(ARTIFACTS_DIR);
 	}
+	expect(errors, 'no client script error').toEqual([]);
+});
+
+test('UI-TL-04 tools filter by text, group and risk and announce the count', async ({ page }) => {
+	const errors = [];
+	page.on('pageerror', error => errors.push(error.message));
+	const toolCalls = await mockToolsCatalog(page);
+	await loginAs(page, 'administrator');
+	const root = await hubFor(page, 'tools');
+	const count = root.locator('[data-tools-count]');
+	await expect(count, 'count role').toHaveAttribute('role', 'status');
+	await expect(count, 'count live region').toHaveAttribute('aria-live', 'polite');
+	await expect(count).toContainText('5 of 5 tools');
+	await root.locator('#xnetvn-tool-search').fill('post');
+	await expect(count, 'text filter count').toContainText('2 of 5 tools');
+	await root.locator('#xnetvn-tool-toolset').selectOption('content');
+	await expect(count, 'group filter count').toContainText('2 of 5 tools');
+	await root.locator('#xnetvn-tool-tier').selectOption('write');
+	await expect(count, 'risk filter count').toContainText('1 of 5 tools');
+	await expect(root.locator('[data-tools] article code').first()).toContainText('content/publish-post');
+	expect(toolCalls(), 'one tools GET for the session').toBe(1);
+	expect(errors, 'no client script error').toEqual([]);
+});
+
+test('UI-TL-05 empty catalog shows a clear message without results', async ({ page }) => {
+	const errors = [];
+	page.on('pageerror', error => errors.push(error.message));
+	await page.route('**/xnetvn-agent-hub-wp/v1/tools**', async route => {
+		if (route.request().method() !== 'GET') {
+			await route.continue();
+			return;
+		}
+		await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+	});
+	await loginAs(page, 'administrator');
+	const root = await hubFor(page, 'tools');
+	await expect(root.locator('[data-empty]')).toBeVisible();
+	await expect(root.locator('[data-empty]')).toContainText(/No tools available/i);
+	await expect(root.locator('[data-tools] article')).toHaveCount(0);
+	await expect(root.locator('[data-tools-count]')).toContainText('0 of 0 tools');
+	await expect(root.locator('[data-tools-no-results]')).toBeHidden();
+	expect(errors, 'no client script error').toEqual([]);
+});
+
+test('UI-TL-06 failed catalog read keeps a clear error and recovers with one retry', async ({ page }) => {
+	const errors = [];
+	page.on('pageerror', error => errors.push(error.message));
+	let calls = 0;
+	await page.route('**/xnetvn-agent-hub-wp/v1/tools**', async route => {
+		if (route.request().method() !== 'GET') {
+			await route.continue();
+			return;
+		}
+		calls += 1;
+		if (calls === 1) {
+			await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+			return;
+		}
+		await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(CATALOG) });
+	});
+	await loginAs(page, 'administrator');
+	const root = await hubFor(page, 'tools');
+	await expect(root.locator('[data-error]')).toBeVisible();
+	await expect(root.locator('[data-error-text]')).not.toBeEmpty();
+	await expect(root.locator('[data-retry]')).toContainText('Try again');
+	await expect(root.locator('[data-tools] article')).toHaveCount(0);
+	await root.locator('[data-retry]').click();
+	await expect(root.locator('[data-error]')).toBeHidden();
+	await expect(root.locator('[data-tools] article')).toHaveCount(5);
+	expect(calls, 'one retry GET').toBe(2);
+	expect(errors, 'no client script error').toEqual([]);
+});
+
+test('UI-TL-07 tools announce loading until the catalog read settles', async ({ page }) => {
+	const errors = [];
+	page.on('pageerror', error => errors.push(error.message));
+	let release = () => {};
+	const blocked = new Promise(resolve => { release = resolve; });
+	await page.route('**/xnetvn-agent-hub-wp/v1/tools**', async route => {
+		if (route.request().method() !== 'GET') {
+			await route.continue();
+			return;
+		}
+		await blocked;
+		await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(CATALOG) });
+	});
+	await loginAs(page, 'administrator');
+	await page.goto('/wp-admin/admin.php?page=xnetvn-agent-hub-wp-tools');
+	const root = page.locator('.xnetvn-agent-hub[data-view="tools"]');
+	await expect(root).toBeVisible();
+	await expect(root.locator('[data-loading]')).toBeVisible();
+	await expect(root, 'busy while loading').toHaveAttribute('aria-busy', 'true');
+	release();
+	await expect(root.locator('[data-loading]')).toBeHidden();
+	await expect(root, 'settled after load').toHaveAttribute('aria-busy', 'false');
+	await expect(root.locator('[data-tools] article')).toHaveCount(5);
 	expect(errors, 'no client script error').toEqual([]);
 });

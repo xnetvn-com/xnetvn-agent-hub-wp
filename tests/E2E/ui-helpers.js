@@ -160,4 +160,15 @@ async function assertSafeArtifacts(directory) {
 	}
 }
 
-module.exports = { LOGINS, loginAs, loginFresh, hubFor, installSecretCleanup, assertSafeArtifacts };
+/** WCAG 2.2 AA axe tags: 2.0/2.1/2.2 A and AA rules. */
+const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+/** Required viewport widths for the acceptance and manual checks. */
+const A11Y_WIDTHS = [
+	{ width: 320, height: 800 },
+	{ width: 390, height: 844 },
+	{ width: 768, height: 900 },
+	{ width: 1440, height: 900 },
+];
+
+module.exports = { LOGINS, loginAs, loginFresh, hubFor, installSecretCleanup, assertSafeArtifacts, WCAG_TAGS, A11Y_WIDTHS };

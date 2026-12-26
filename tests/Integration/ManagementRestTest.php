@@ -222,6 +222,91 @@ final class ManagementRestTest extends WP_UnitTestCase {
 		self::assertSame( 200, $this->call( 'GET', '/status' )->get_status() );
 	}
 
+	/** The four Overview status fields follow settings, active keys and last use. */
+	public function test_status_overview_fields_follow_settings_keys_and_use(): void {
+		global $wpdb;
+		$this->login( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$initial = $this->call( 'GET', '/status' );
+		self::assertSame( 200, $initial->get_status() );
+		$data = $initial->get_data();
+		foreach ( array( 'enabled', 'has_eligible_account', 'active_key_count', 'has_used_key' ) as $field ) {
+			self::assertArrayHasKey( $field, $data, "status carries {$field}" );
+		}
+		self::assertIsBool( $data['enabled'] );
+		self::assertIsBool( $data['has_eligible_account'] );
+		self::assertIsInt( $data['active_key_count'] );
+		self::assertIsBool( $data['has_used_key'] );
+		self::assertFalse( $data['enabled'], 'P06 ships the server switch off on a fresh site' );
+		self::assertTrue( $data['has_eligible_account'], 'the editor fixture account is eligible' );
+		self::assertSame( 0, $data['active_key_count'] );
+		self::assertFalse( $data['has_used_key'] );
+
+		( new WpSiteSettings() )->update( array( 'enabled' => true ) );
+		self::assertTrue( $this->call( 'GET', '/status' )->get_data()['enabled'] );
+
+		$this->login( $this->owner );
+		$first  = $this->call( 'POST', '/keys', array( 'name' => 'Active unused' ) )->get_data();
+		$second = $this->call( 'POST', '/keys', array( 'name' => 'Active used' ) )->get_data();
+		$this->login( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$list = $this->call( 'GET', '/status' )->get_data();
+		self::assertSame( 2, $list['active_key_count'] );
+		self::assertFalse( $list['has_used_key'], 'no active key has been used yet' );
+
+		$wpdb->update( $wpdb->prefix . 'xnetvn_agent_hub_wp_keys', array( 'last_used_at' => gmdate( 'Y-m-d H:i:s' ) ), array( 'id' => $second['key']['id'] ) );
+		$used = $this->call( 'GET', '/status' )->get_data();
+		self::assertSame( 2, $used['active_key_count'] );
+		self::assertTrue( $used['has_used_key'], 'an active key with a recorded last use sets the flag' );
+
+		$this->login( $this->owner );
+		self::assertSame( 200, $this->call( 'DELETE', '/keys/' . $second['key']['id'] )->get_status() );
+		$this->login( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$revoked = $this->call( 'GET', '/status' )->get_data();
+		self::assertSame( 1, $revoked['active_key_count'] );
+		self::assertFalse( $revoked['has_used_key'], 'a revoked used key is excluded' );
+		self::assertSame( 200, $this->call( 'DELETE', '/keys/' . $first['key']['id'] )->get_status() );
+	}
+
+	/** The has_eligible_account field is site-level and a non-administrator is still refused. */
+	public function test_status_has_eligible_account_is_site_level_and_admin_only(): void {
+		$this->login( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		self::assertTrue( $this->call( 'GET', '/status' )->get_data()['has_eligible_account'], 'the editor fixture is an eligible account' );
+
+		get_userdata( $this->owner )->set_role( 'subscriber' );
+		self::assertFalse( $this->call( 'GET', '/status' )->get_data()['has_eligible_account'], 'only a protected admin remains' );
+
+		$editor = self::factory()->user->create( array( 'role' => 'editor' ) );
+		self::assertTrue( $this->call( 'GET', '/status' )->get_data()['has_eligible_account'], 'a new editor account is eligible' );
+
+		$this->login( $editor );
+		self::assertSame( 403, $this->call( 'GET', '/status' )->get_status(), 'a non-administrator is refused' );
+	}
+
+	/** The has_used_key field reads active keys beyond the default first page. */
+	public function test_status_has_used_key_reads_beyond_the_first_page(): void {
+		global $wpdb;
+		( new WpSiteSettings() )->update( array( 'max_keys_per_user' => 100 ) );
+		$this->login( $this->owner );
+		$ids = array();
+		for ( $index = 1; $index <= 21; ++$index ) {
+			$created = $this->call( 'POST', '/keys', array( 'name' => 'Page key ' . $index ) );
+			self::assertSame( 201, $created->get_status() );
+			$ids[] = (int) $created->get_data()['key']['id'];
+		}
+		$oldest = min( $ids );
+		$wpdb->update( $wpdb->prefix . 'xnetvn_agent_hub_wp_keys', array( 'last_used_at' => gmdate( 'Y-m-d H:i:s' ) ), array( 'id' => $oldest ) );
+		$this->login( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$status = $this->call( 'GET', '/status' )->get_data();
+		self::assertSame( 21, $status['active_key_count'] );
+		self::assertTrue( $status['has_used_key'], 'the oldest active key sits beyond the default first page' );
+
+		$this->login( $this->owner );
+		self::assertSame( 200, $this->call( 'DELETE', '/keys/' . $oldest )->get_status() );
+		$this->login( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$after = $this->call( 'GET', '/status' )->get_data();
+		self::assertSame( 20, $after['active_key_count'] );
+		self::assertFalse( $after['has_used_key'], 'the revoked used key no longer counts as active use' );
+	}
+
 	/** State, owner and paging filters narrow the listing without leaking secrets. */
 	public function test_listing_state_user_and_all_filters(): void {
 		$first  = $this->call( 'POST', '/keys', array( 'name' => 'Filter A' ) )->get_data();

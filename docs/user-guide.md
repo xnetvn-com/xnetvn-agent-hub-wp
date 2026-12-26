@@ -1,6 +1,6 @@
 # xNetVN Agent Hub WP user guide
 
-Version 1.0.0 · last checked against the code on 2026-11-12
+Version 1.0.0 · last checked against the code on 2026-12-26
 
 xNetVN Agent Hub WP adds a private Model Context Protocol (MCP) server to WordPress. An AI agent connects with a key that belongs to a WordPress user; every request is checked against that user's current permissions and the key's own scope, and each call can be recorded in the activity log. The plugin also gives administrators and key owners the screens needed to create, scope, review and revoke that access.
 
@@ -24,14 +24,16 @@ If the MCP Adapter is missing or outside 0.7.x, the plugin still activates, show
 A new installation ships with the MCP server disabled and a `write` site ceiling, so it answers no MCP call until an administrator enables it.
 
 1. Go to **Agent Hub > Settings > Access**, turn on **Enable the MCP server**, choose the site ceiling, and save. Keep the shipped `write` ceiling unless a reviewed workflow needs permanent deletion.
-2. Go to **Agent Hub > Overview**. Copy the MCP endpoint shown there.
+2. Go to **Agent Hub > Overview**. Follow the five-item Getting started checklist (MCP Adapter, server switch, Editor account, key, application); each item shows Open or Done from the real site state. Copy the MCP endpoint shown there.
 3. Open your own **Profile** page and create a key with the lowest tier and toolsets the client needs.
 4. Copy the key once into the client's secret store. It cannot be recovered later.
 5. Configure the client with the endpoint and the key as a bearer token.
 6. Return to **Agent Hub > Overview** and use **Check Authorization header** to confirm the web server passes the header to PHP.
 7. Ask the client to call `xnetvn/get-session-info` to see the identity, scope and remaining budget it actually has.
 
-![Overview screen with getting started steps and the MCP endpoint](../.wordpress-org/screenshot-1.png)
+The Agent Hub screens share one horizontal section navigation bar: Overview, Keys, Activity, Tools, Settings and Help. Overview also shows the connection and site status facts, each missing value marked Unavailable.
+
+![Overview screen with the five-item getting started checklist, section navigation bar and MCP endpoint](../.wordpress-org/screenshot-1.png)
 
 ## Settings reference
 
@@ -111,12 +113,20 @@ Destructive keys require your current password at creation.
 
 ### Give the key to a client
 
-1. Open **Agent Hub > Help** and copy the MCP endpoint.
+1. Open **Agent Hub > Help** and copy the MCP endpoint. Help lists four guided steps, a read-only configuration sample that names `MCP_API_KEY` and `REDACTED`, troubleshooting for `401`, `403`, `429` and `503` failures, and the emergency revocation link.
 2. Put the key in the client's secret store or an environment variable such as `MCP_API_KEY`.
 3. Send the key in the request header as "Authorization: Bearer your_api_key".
 4. Never paste a key into the Help page, a log, a screenshot or a support report.
 
 ![Help screen with the endpoint, a configuration sample and troubleshooting](../.wordpress-org/screenshot-10.png)
+
+### Browse the tool catalog
+
+1. Open **Agent Hub > Tools**.
+2. Search by tool name, label or description, or narrow the list with **Toolset** and **Risk level**.
+3. Read the live count, which is announced when the filters change, and open **Technical details** for the stable tool name and required capability.
+
+Tools only lists the catalog: nothing runs and no MCP request is sent from that screen. If no entry matches, select **Clear filters** to see the full list.
 
 ### Review activity
 
