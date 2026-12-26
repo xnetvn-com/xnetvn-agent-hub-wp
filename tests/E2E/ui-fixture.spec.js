@@ -62,13 +62,24 @@ test('UI-FX-01 fixture actors log in with separate ownership and quota', async (
 	const hub = await hubFor(page, 'keys');
 	await expect(hub.locator('[data-create]')).toHaveCount(0);
 	await expect(hub.locator('[data-protected-personal-notice]')).toBeVisible();
-	await expect(page.locator('[role="tablist"]')).toHaveCount(0);
 	await expect(page.locator('[data-view="site-keys"]')).toHaveCount(0);
 	const totals = await keyTotals(page, 'all=true&per_page=100&state=all');
 	expect(totals.status).toBe(200);
 	expect(totals.total).toBe(EXPECTED_ROWS);
 	for (const [owner, active] of Object.entries(totals.activeByOwner)) {
 		expect(active, `active keys for owner ${owner}`).toBeLessThanOrEqual(10);
+	}
+	// The P08 shell tab bar shows one [role="tablist"] with six tabs on Overview, Tools and Help.
+	for (const url of [
+		'/wp-admin/admin.php?page=xnetvn-agent-hub-wp',
+		'/wp-admin/admin.php?page=xnetvn-agent-hub-wp-tools',
+		'/wp-admin/admin.php?page=xnetvn-agent-hub-wp-help',
+	]) {
+		await page.goto(url);
+		const tabbar = page.locator('[role="tablist"]');
+		await expect(tabbar, `tab bar on ${url}`).toHaveCount(1);
+		await expect(tabbar, `visible tab bar on ${url}`).toBeVisible();
+		await expect(tabbar.locator('a'), `tabs on ${url}`).toHaveCount(6);
 	}
 
 	await loginFresh(page, 'editor');

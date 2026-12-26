@@ -52,7 +52,6 @@ const CHILD_LABEL = 'child';
 const NETWORK_RUN_ID = 'ui-net-fixture';
 const SUPER_ADMIN_LOGIN = 'xnetvn_ui_super_admin';
 
-const ADMIN_VIEWS = ['overview', 'keys', 'activity', 'tools', 'settings', 'help'];
 const VIEW_URL = {
 	overview: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp',
 	keys: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-keys',
@@ -422,7 +421,17 @@ test.afterEach(async ({ page }) => {
 if (TARGET.group === GROUP_SITE) {
 	test('UI-ACC-SITE-01 admin views, profile and environment notice render once', { tag: '@ui-acc-site' }, async ({ page }) => {
 		await loginAs(page, 'administrator');
-		for (const view of ADMIN_VIEWS) {
+		// The P08 shell renders Overview, Tools and Help; the shell h1 sits inside the hub root.
+		for (const view of ['overview', 'tools', 'help']) {
+			await page.goto(VIEW_URL[view]);
+			const root = page.locator(VIEW_ROOT[view]);
+			await expect(root, `hub root on ${view}`).toBeVisible();
+			await expect(root.locator('h1'), `single heading on ${view}`).toHaveCount(1);
+			await expect(root.locator('h1').first(), `heading on ${view}`).toBeVisible();
+			await expect(page.locator('#wpbody-content .wrap > h1'), `legacy heading on ${view}`).toHaveCount(0);
+		}
+		// Keys, Activity and Settings keep the legacy PHP markup until P09.
+		for (const view of ['keys', 'activity', 'settings']) {
 			await page.goto(VIEW_URL[view]);
 			const root = page.locator(VIEW_ROOT[view]);
 			await expect(root, `hub root on ${view}`).toBeVisible();

@@ -33,7 +33,12 @@ test('UI-OV-01 administrator follows getting started and copies the endpoint', a
 	const root = await hubFor(page, 'overview');
 	const steps = root.locator('[data-getting-started]');
 	await expect(steps).toBeVisible();
-	expect(await steps.locator(':scope > li').count()).toBe(3);
+	expect(await steps.locator(':scope > li').count(), 'five checklist items').toBe(5);
+	for (const item of ['adapter', 'server', 'account', 'key', 'application']) {
+		const step = steps.locator(`[data-checklist-item="${item}"]`);
+		await expect(step, `checklist item ${item}`).toHaveCount(1);
+		expect(['open', 'done']).toContain(await step.getAttribute('data-state'));
+	}
 	const profileHref = await steps.locator('a[href$="profile.php"]').first().getAttribute('href');
 	expect(profileHref, 'profile link target').toMatch(/profile\.php$/);
 	expect(profileHref, 'profile link carries no credential').not.toMatch(/nonce|token|key=/i);
@@ -41,6 +46,7 @@ test('UI-OV-01 administrator follows getting started and copies the endpoint', a
 	expect(keysHref, 'keys link target').toContain(KEYS_SUFFIX);
 	const helpHref = await steps.locator(`a[href*="${HELP_SUFFIX}"]`).first().getAttribute('href');
 	expect(helpHref, 'help link target').toContain(HELP_SUFFIX);
+	expect(helpHref, 'help link carries no credential').not.toMatch(/nonce|token|key=/i);
 	const endpoint = root.locator('#xnetvn-endpoint');
 	await expect(endpoint).toBeVisible();
 	expect(await endpoint.getAttribute('readonly')).not.toBeNull();
@@ -223,4 +229,127 @@ test('UI-OV-04 overview reflows, keeps keyboard focus and meets contrast', async
 	if (ARTIFACTS_DIR) {
 		await assertSafeArtifacts(ARTIFACTS_DIR);
 	}
+});
+
+/** Status payload with all four P08 fields, overridden per case. Never a secret. */
+function statusPayload(overrides) {
+	return Object.assign({
+		endpoint: 'https://example.invalid/wp-json/xnetvn-agent-hub-wp/mcp',
+		https: true,
+		transport_allowed: true,
+		adapter: { version: '1.0.0', supported: true, server_created: true },
+		ability_count: 50,
+		key_count: 0,
+		db_version: 3,
+		audit_cron_next: '2026-11-01T00:00:00+00:00',
+		enabled: false,
+		has_eligible_account: false,
+		active_key_count: 0,
+		has_used_key: false,
+	}, overrides);
+}
+
+test('UI-OV-05 overview checklist shows all five items open from status state', async ({ page }) => {
+	const errors = [];
+	page.on('pageerror', error => errors.push(error.message));
+	await page.route('**/xnetvn-agent-hub-wp/v1/status**', async route => {
+		if (route.request().method() !== 'GET') {
+			await route.continue();
+			return;
+		}
+		await route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify(statusPayload({
+				adapter: { version: null, supported: false, server_created: false },
+				enabled: false,
+				has_eligible_account: false,
+				active_key_count: 0,
+				has_used_key: false,
+			})),
+		});
+	});
+	await loginAs(page, 'administrator');
+	const root = await hubFor(page, 'overview');
+	const steps = root.locator('[data-getting-started]');
+	await expect(steps).toBeVisible();
+	expect(await steps.locator(':scope > li').count(), 'five checklist items').toBe(5);
+	for (const item of ['adapter', 'server', 'account', 'key', 'application']) {
+		const step = steps.locator(`[data-checklist-item="${item}"]`);
+		await expect(step, `checklist item ${item}`).toHaveCount(1);
+		await expect(step, `open state for ${item}`).toHaveAttribute('data-state', 'open');
+		await expect(step, `open label for ${item}`).toContainText(/Open/i);
+	}
+	expect(errors, 'no client script error').toEqual([]);
+});
+
+test('UI-OV-06 overview checklist shows all five items done from status state', async ({ page }) => {
+	const errors = [];
+	page.on('pageerror', error => errors.push(error.message));
+	await page.route('**/xnetvn-agent-hub-wp/v1/status**', async route => {
+		if (route.request().method() !== 'GET') {
+			await route.continue();
+			return;
+		}
+		await route.fulfill({
+			status: 200,
+			contentType: 'application/json',
+			body: JSON.stringify(statusPayload({
+				adapter: { version: '1.0.0', supported: true, server_created: true },
+				enabled: true,
+				has_eligible_account: true,
+				active_key_count: 2,
+				has_used_key: true,
+			})),
+		});
+	});
+	await loginAs(page, 'administrator');
+	const root = await hubFor(page, 'overview');
+	const steps = root.locator('[data-getting-started]');
+	await expect(steps).toBeVisible();
+	expect(await steps.locator(':scope > li').count(), 'five checklist items').toBe(5);
+	for (const item of ['adapter', 'server', 'account', 'key', 'application']) {
+		const step = steps.locator(`[data-checklist-item="${item}"]`);
+		await expect(step, `checklist item ${item}`).toHaveCount(1);
+		await expect(step, `done state for ${item}`).toHaveAttribute('data-state', 'done');
+		await expect(step, `done label for ${item}`).toContainText(/Done/i);
+	}
+	expect(errors, 'no client script error').toEqual([]);
+});
+
+test('UI-OV-07 overview announces loading until the status read settles', async ({ page }) => {
+	const errors = [];
+	page.on('pageerror', error => errors.push(error.message));
+	let release = () => {};
+	const blocked = new Promise(resolve => { release = resolve; });
+	await page.route('**/xnetvn-agent-hub-wp/v1/status**', async route => {
+		if (route.request().method() !== 'GET') {
+			await route.continue();
+			return;
+		}
+		await blocked;
+		await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(statusPayload({})) });
+	});
+	await loginAs(page, 'administrator');
+	await page.goto('/wp-admin/admin.php?page=xnetvn-agent-hub-wp');
+	const root = page.locator('.xnetvn-agent-hub[data-view="overview"]');
+	await expect(root).toBeVisible();
+	await expect(root.locator('[data-loading]')).toBeVisible();
+	expect(await root.getAttribute('aria-busy'), 'busy while loading').toBe('true');
+	release();
+	await expect(root.locator('[data-loading]')).toBeHidden();
+	expect(await root.getAttribute('aria-busy'), 'settled after load').toBe('false');
+	await expect(root.locator('[data-status-connection]')).toContainText('HTTPS');
+	expect(errors, 'no client script error').toEqual([]);
+});
+
+test.describe('UI-OV-08 overview without JavaScript shows a clear message', () => {
+	test.use({ javaScriptEnabled: false });
+	test('overview without JavaScript shows a clear message', async ({ page }) => {
+		await loginAs(page, 'administrator');
+		await page.goto('/wp-admin/admin.php?page=xnetvn-agent-hub-wp');
+		await expect(page.locator('noscript')).toContainText(/enable JavaScript/i);
+		const body = await page.locator('body').textContent();
+		expect(body || '', 'no PHP error').not.toMatch(/Fatal error|Warning:|Notice:/);
+	});
 });
