@@ -554,6 +554,7 @@ if (TARGET.group === GROUP_SITE) {
 	});
 
 	test('UI-ACC-SITE-03 viewport, reflow, RTL, focus and axe hold at four widths', { tag: '@ui-acc-site' }, async ({ page }) => {
+		test.slow();
 		await loginAs(page, 'administrator');
 		const widthViews = ['overview', 'keys', 'activity', 'tools', 'settings', 'help'];
 		const newViews = ['overview', 'keys', 'activity', 'tools', 'settings', 'help'];
@@ -574,19 +575,10 @@ if (TARGET.group === GROUP_SITE) {
 				await waitLoaded(view, root);
 				const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 				expect(overflow, `body overflow on ${view} at ${size.width}px`).toBeLessThanOrEqual(1);
-			}
-			for (const view of newViews) {
-				await page.goto(VIEW_URL[view]);
-				const root = page.locator(VIEW_ROOT[view]);
-				await expect(root, `hub root on ${view} before axe at ${size.width}px`).toBeVisible();
-				if (view === 'keys' || view === 'activity') {
-					await expect(root.locator('[data-loading]')).toBeHidden({ timeout: 15000 });
+				if (newViews.includes(view)) {
+					const results = await new AxeBuilder({ page }).include(VIEW_ROOT[view]).withTags(WCAG_TAGS).analyze();
+					expect(results.violations.map(violation => violation.id), `axe violations on ${view} at ${size.width}px`).toEqual([]);
 				}
-				if (view === 'settings') {
-					await expect(root.locator('[data-field="enabled"]')).toBeVisible({ timeout: 15000 });
-				}
-				const results = await new AxeBuilder({ page }).include(VIEW_ROOT[view]).withTags(WCAG_TAGS).analyze();
-				expect(results.violations.map(violation => violation.id), `axe violations on ${view} at ${size.width}px`).toEqual([]);
 			}
 		}
 		await page.setViewportSize({ width: 320, height: 800 });

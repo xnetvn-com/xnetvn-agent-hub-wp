@@ -576,3 +576,19 @@
 .xnetvn-agent-hub .xnetvn-settings-actions .button {
 	margin: 0;
 }
+
+@media (forced-colors: active) {
+	/*
+	 * The P09 screens state their own text colours after the base
+	 * forced-colors block above, so these selectors repeat the palette
+	 * names with the same specificity, later in the cascade.
+	 */
+	.xnetvn-agent-hub .xnetvn-outcome,
+	.xnetvn-agent-hub .xnetvn-settings .xnetvn-group-help,
+	.xnetvn-agent-hub .xnetvn-settings .xnetvn-settings-note,
+	.xnetvn-agent-hub .xnetvn-settings .xnetvn-warning,
+	.xnetvn-agent-hub .xnetvn-settings .xnetvn-field-error,
+	.xnetvn-agent-hub .xnetvn-settings .xnetvn-settings-error {
+		color: CanvasText;
+	}
+}

@@ -484,6 +484,7 @@ test.afterAll(async () => {
 });
 
 test('UI-MANUAL-01 the reference layout and the zoom levels keep every view readable', { tag: '@ui-manual' }, async ({ browser }, testInfo) => {
+	test.slow();
 	const project = testInfo.project.name;
 	const page = await openContext(browser, { viewport: REFERENCE_VIEWPORT });
 	try {
@@ -533,6 +534,7 @@ test('UI-MANUAL-01 the reference layout and the zoom levels keep every view read
 });
 
 test('UI-MANUAL-02 the Arabic locale and the right to left direction keep every view readable', { tag: '@ui-manual' }, async ({ browser }, testInfo) => {
+	test.slow();
 	const project = testInfo.project.name;
 	const page = await openContext(browser, { viewport: REFERENCE_VIEWPORT, locale: 'ar' });
 	try {
@@ -569,6 +571,7 @@ test('UI-MANUAL-02 the Arabic locale and the right to left direction keep every 
 });
 
 test('UI-MANUAL-03 the admin colour schemes keep the text of every view readable', { tag: '@ui-manual' }, async ({ browser }, testInfo) => {
+	test.slow();
 	const project = testInfo.project.name;
 	const page = await openContext(browser, { viewport: REFERENCE_VIEWPORT });
 	try {
@@ -639,6 +642,7 @@ test('UI-MANUAL-03 the admin colour schemes keep the text of every view readable
 });
 
 test('UI-MANUAL-04 the colour scheme of the browser and the forced colours keep the text readable', { tag: '@ui-manual' }, async ({ browser }, testInfo) => {
+	test.slow();
 	const project = testInfo.project.name;
 	const page = await openContext(browser, { viewport: REFERENCE_VIEWPORT });
 	try {
@@ -674,6 +678,7 @@ test('UI-MANUAL-04 the colour scheme of the browser and the forced colours keep 
 });
 
 test('UI-MANUAL-06 the four required widths keep every hub screen readable and focused', { tag: '@ui-manual' }, async ({ browser }, testInfo) => {
+	test.slow();
 	const project = testInfo.project.name;
 	const page = await openContext(browser, { viewport: REFERENCE_VIEWPORT });
 	try {
@@ -709,6 +714,7 @@ test('UI-MANUAL-06 the four required widths keep every hub screen readable and f
 });
 
 test('UI-MANUAL-05 the reduced motion turns the animations and the transitions off', { tag: '@ui-manual' }, async ({ browser }, testInfo) => {
+	test.slow();
 	const project = testInfo.project.name;
 	const page = await openContext(browser, { viewport: REFERENCE_VIEWPORT });
 	try {

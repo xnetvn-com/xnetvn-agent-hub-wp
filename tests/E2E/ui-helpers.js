@@ -97,7 +97,10 @@ async function hubFor(page, view) {
  * registers test hooks itself; call it from the suite's own afterEach.
  */
 async function installSecretCleanup(page) {
-	await page.evaluate(async () => {
+	// The page may run with JavaScript disabled (UI-OV-08). An in-page timer can
+	// never settle there, so the short wait runs in the runner between two
+	// synchronous page evaluations.
+	await page.evaluate(() => {
 		const clear = () => {
 			document.querySelectorAll('[data-secret], input[type="password"]').forEach(node => {
 				if (node && typeof node.value === 'string') {
@@ -121,9 +124,22 @@ async function installSecretCleanup(page) {
 		// Never detach a portal node directly: React must own the removal of its own DOM.
 		window.dispatchEvent(new Event('pagehide'));
 		clear();
-		// Let React flush the pagehide state update before the failure snapshot is collected.
-		await new Promise(resolve => setTimeout(resolve, 25));
-		clear();
+	}).catch(() => {});
+	// Let React flush the pagehide state update before the failure snapshot is collected.
+	await new Promise(resolve => setTimeout(resolve, 25));
+	await page.evaluate(() => {
+		document.querySelectorAll('[data-secret], input[type="password"]').forEach(node => {
+			if (node && typeof node.value === 'string') {
+				node.value = '';
+			}
+		});
+		document.querySelectorAll('dialog[open]').forEach(dialog => {
+			try {
+				dialog.close();
+			} catch (error) {
+				// The dialog closed between the query and the call.
+			}
+		});
 	}).catch(() => {});
 }
 
