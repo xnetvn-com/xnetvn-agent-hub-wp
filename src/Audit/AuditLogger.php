@@ -16,6 +16,7 @@ use XNetVN\AgentHubWP\Contracts\ServiceProvider;
 use XNetVN\AgentHubWP\Contracts\SiteSettings;
 use XNetVN\AgentHubWP\Contracts\AbilityCatalog;
 use XNetVN\AgentHubWP\Http\RouteMatcher;
+use XNetVN\AgentHubWP\Mcp\ErrorMapper;
 
 /** Uses one bounded INSERT at shutdown and never retains arguments or tokens. */
 final class AuditLogger implements ServiceProvider {
@@ -151,8 +152,9 @@ final class AuditLogger implements ServiceProvider {
 		$data                = json_decode( (string) wp_json_encode( $response->get_data() ), true );
 		$code                = is_array( $data ) && is_array( $data['error'] ?? null ) ? ( $data['error']['code'] ?? null ) : null;
 		$failed              = ! is_array( $data ) || isset( $data['error'] ) || true === ( $data['result']['isError'] ?? false ) || $response->get_status() >= 400;
+		$invalid_input       = -32602 === $code || ( is_array( $data ) && isset( $data['result'] ) && ErrorMapper::is_invalid_input_result( $data['result'] ) );
 		$this->call_recorded = true;
-		$this->append( $known?->descriptor()->name, -32602 === $code ? 'invalid_input' : ( $failed ? 'error' : 'success' ), $keys );
+		$this->append( $known?->descriptor()->name, $invalid_input ? 'invalid_input' : ( $failed ? 'error' : 'success' ), $keys );
 		return $response;
 	}
 
