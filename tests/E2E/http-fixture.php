@@ -267,6 +267,7 @@ if ( 'setup' === $xnetvn_agent_hub_wp_action ) {
 		$xnetvn_agent_hub_wp_forbidden = wp_has_ability( 'xnetvn/' . $xnetvn_agent_hub_wp_name ) || $xnetvn_agent_hub_wp_forbidden;
 	}
 	$xnetvn_agent_hub_wp_canary        = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE arg_keys LIKE %s OR ua_short LIKE %s', $wpdb->prefix . 'xnetvn_agent_hub_wp_audit', '%HTTP-MATRIX-CANARY%', '%HTTP-MATRIX-CANARY%' ) );
+	$xnetvn_agent_hub_wp_audit_total   = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $wpdb->prefix . 'xnetvn_agent_hub_wp_audit' ) );
 	$xnetvn_agent_hub_wp_bulk_statuses = array();
 	foreach ( ( $xnetvn_agent_hub_wp_state['bulk_posts'] ?? array() ) as $xnetvn_agent_hub_wp_bulk_post ) {
 		$xnetvn_agent_hub_wp_bulk_status                                       = (string) get_post_status( $xnetvn_agent_hub_wp_bulk_post );
@@ -275,6 +276,7 @@ if ( 'setup' === $xnetvn_agent_hub_wp_action ) {
 	WP_CLI::line(
 		Json::encode(
 			array(
+				'audit_total'          => (int) $xnetvn_agent_hub_wp_audit_total,
 				'bulk_statuses'        => $xnetvn_agent_hub_wp_bulk_statuses,
 				'canary_found'         => (int) $xnetvn_agent_hub_wp_canary > 0,
 				'executions'           => get_option( 'xnetvn_agent_hub_wp_http_execution_counts', array() ),

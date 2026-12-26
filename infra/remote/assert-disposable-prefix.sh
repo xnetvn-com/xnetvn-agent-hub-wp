@@ -2,7 +2,7 @@
 # Refuse to start a lab runner unless the selected test config carries the
 # disposable table prefix approved for its WordPress version.
 #
-# Usage: bash infra/remote/assert-disposable-prefix.sh --version <6.9|7.1.2> --config <path>
+# Usage: bash infra/remote/assert-disposable-prefix.sh --version <6.9|7.1.2|7.2> --config <path>
 #
 # The caller derives <path> from WP_TESTS_DIR (the variable that actually
 # selects the config), never from WP_TESTS_CONFIG_FILE_PATH. The config is
@@ -18,7 +18,7 @@ set -u
 export LC_ALL=C
 
 usage() {
-  printf 'usage: assert-disposable-prefix.sh --version <6.9|7.1.2> --config <path>\n' >&2
+  printf 'usage: assert-disposable-prefix.sh --version <6.9|7.1.2|7.2> --config <path>\n' >&2
   exit 2
 }
 
@@ -46,6 +46,7 @@ done
 case "$version" in
   6.9) expected='integration69_' ;;
   7.1.2) expected='integration71_' ;;
+  7.2) expected='integration72_' ;;
   *) usage ;;
 esac
 

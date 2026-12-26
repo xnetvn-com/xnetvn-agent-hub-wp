@@ -17,7 +17,18 @@ RUN apt-get update && apt-get install --yes --no-install-recommends git unzip zi
     && rm -rf /var/lib/apt/lists/*
 RUN mkdir -p /opt/wp-tests \
     && svn export --quiet https://develop.svn.wordpress.org/tags/6.9/tests/phpunit /opt/wp-tests/6.9 \
-    && svn export --quiet https://develop.svn.wordpress.org/tags/7.1.2/tests/phpunit /opt/wp-tests/7.1.2
+    && svn export --quiet https://develop.svn.wordpress.org/tags/7.1.2/tests/phpunit /opt/wp-tests/7.1.2 \
+    && svn export --quiet https://develop.svn.wordpress.org/tags/7.2/tests/phpunit /opt/wp-tests/7.2
+RUN mkdir -p /opt/wp-core \
+    && curl --fail --location --proto '=https' --output /tmp/wordpress-7.2.tar.gz https://wordpress.org/wordpress-7.2.tar.gz \
+    && curl --fail --location --proto '=https' --output /tmp/wordpress-7.2.tar.gz.sha1 https://wordpress.org/wordpress-7.2.tar.gz.sha1 \
+    && echo 'acacf7a3a824549863e0815ad0f6b2733af8e57483957d44144bf1ba0fa8fc40  /tmp/wordpress-7.2.tar.gz' | sha256sum --check \
+    && echo "$(tr -d '\r\n' < /tmp/wordpress-7.2.tar.gz.sha1)  /tmp/wordpress-7.2.tar.gz" | sha1sum --check \
+    && mkdir -p /opt/wp-core/7.2 \
+    && tar --extract --gzip --file=/tmp/wordpress-7.2.tar.gz --strip-components=1 --directory=/opt/wp-core/7.2 \
+    && rm /tmp/wordpress-7.2.tar.gz /tmp/wordpress-7.2.tar.gz.sha1 \
+    && mkdir -p /opt/wp-core/7.2/wp-content/plugins \
+    && ln -s /sites/wp71/wp-content/plugins/mcp-adapter /opt/wp-core/7.2/wp-content/plugins/mcp-adapter
 RUN apt-get update && apt-get install --yes --no-install-recommends python3 python3-venv \
     && rm -rf /var/lib/apt/lists/*
 COPY infra/remote/wordpress-extra.php /opt/xnetvn/wordpress-extra.php

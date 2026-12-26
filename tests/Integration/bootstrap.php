@@ -28,6 +28,8 @@ tests_add_filter(
 		$xnetvn_agent_hub_wp_adapter = ABSPATH . 'wp-content/plugins/mcp-adapter/mcp-adapter.php';
 		if ( is_readable( $xnetvn_agent_hub_wp_adapter ) ) {
 			require_once $xnetvn_agent_hub_wp_adapter;
+		} elseif ( '1' === getenv( 'XNETVN_RTL' ) ) {
+			throw new RuntimeException( 'Lab integration requires the MCP adapter plugin file' );
 		}
 		require dirname( __DIR__, 2 ) . '/xnetvn-agent-hub-wp.php';
 	}

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Fixture: copy of infra/remote/run-integration.sh at 9a3fc6287f581b2273ea333d928bb18f73aed011 with only this header added.
+# Fixture: copy of infra/remote/run-integration.sh at 8ea4600e7cbe533c32dbbae6090d6b5899c553ef with only this header added.
 # Negative control for tests/Tooling/check-runner-prefix-guard.py; never run untransformed.
-# Run the WordPress 6.9 / 7.1.2 integration matrix inside the lab toolbox.
+# Run the WordPress 6.9 / 7.1.2 / 7.2 integration matrix inside the lab toolbox.
 set -euo pipefail
 cd /work
 version="${1:-6.9}"
@@ -11,6 +11,9 @@ case "$version" in
     matrix_site='wp69'
     ;;
   7.1.2)
+    matrix_site='wp71'
+    ;;
+  7.2)
     matrix_site='wp71'
     ;;
   *)

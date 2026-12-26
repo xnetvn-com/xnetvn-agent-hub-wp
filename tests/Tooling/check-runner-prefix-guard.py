@@ -45,8 +45,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-VERSION_PREFIXES = {"6.9": "integration69_", "7.1.2": "integration71_"}
-RETAINED_PREFIXES = {"6.9": "site69_", "7.1.2": "site71_"}
+VERSION_PREFIXES = {"6.9": "integration69_", "7.1.2": "integration71_", "7.2": "integration72_"}
+RETAINED_PREFIXES = {"6.9": "site69_", "7.1.2": "site71_", "7.2": "site71_"}
 REAL_CONFIGS = {
     version: Path("/opt/wp-tests") / version / "wp-tests-config.php"
     for version in VERSION_PREFIXES
@@ -755,9 +755,9 @@ def check_runner_cases(root: Path, results: Results) -> None:
         divergent=True,
     )
 
-    # Live coverage runner: admitting, refusal (i), refusal (ii).
+    # Live coverage runner: admitting, refusal per version, shared retained prefix.
     expect(
-        "run-coverage admits both versions four times",
+        "run-coverage admits three versions six times",
         "run-coverage",
         live_source("run-coverage"),
         True,
@@ -765,10 +765,21 @@ def check_runner_cases(root: Path, results: Results) -> None:
         [],
         0,
         [],
-        ["OK version=6.9 prefix=integration69_", "OK version=7.1.2 prefix=integration71_"],
+        [
+            "OK version=6.9 prefix=integration69_",
+            "OK version=7.1.2 prefix=integration71_",
+            "OK version=7.2 prefix=integration72_",
+        ],
         sentinel_check=lambda lines: coverage_sentinel_errors(
             lines,
-            [("6.9", "wp69"), ("6.9", "wp69"), ("7.1.2", "wp71"), ("7.1.2", "wp71")],
+            [
+                ("6.9", "wp69"),
+                ("6.9", "wp69"),
+                ("7.1.2", "wp71"),
+                ("7.1.2", "wp71"),
+                ("7.2", "wp71"),
+                ("7.2", "wp71"),
+            ],
         ),
     )
     expect(
@@ -776,7 +787,7 @@ def check_runner_cases(root: Path, results: Results) -> None:
         "run-coverage",
         live_source("run-coverage"),
         True,
-        {"6.9": "site69_", "7.1.2": "integration71_"},
+        {"6.9": "site69_", "7.1.2": "integration71_", "7.2": "integration72_"},
         [],
         3,
         [],
@@ -787,7 +798,7 @@ def check_runner_cases(root: Path, results: Results) -> None:
         "run-coverage",
         live_source("run-coverage"),
         True,
-        {"6.9": "integration69_", "7.1.2": "site71_"},
+        {"6.9": "integration69_", "7.1.2": "site71_", "7.2": "integration72_"},
         [],
         3,
         [],
@@ -797,6 +808,25 @@ def check_runner_cases(root: Path, results: Results) -> None:
         ],
         sentinel_check=lambda lines: coverage_sentinel_errors(
             lines, [("6.9", "wp69"), ("6.9", "wp69")]
+        ),
+    )
+    expect(
+        "run-coverage refusing 7.2 keeps 6.9 and 7.1.2 records",
+        "run-coverage",
+        live_source("run-coverage"),
+        True,
+        {"6.9": "integration69_", "7.1.2": "integration71_", "7.2": "site71_"},
+        [],
+        3,
+        [],
+        [
+            "OK version=6.9 prefix=integration69_",
+            "OK version=7.1.2 prefix=integration71_",
+            "REFUSED version=7.2 read=site71_ expected=integration72_",
+        ],
+        sentinel_check=lambda lines: coverage_sentinel_errors(
+            lines,
+            [("6.9", "wp69"), ("6.9", "wp69"), ("7.1.2", "wp71"), ("7.1.2", "wp71")],
         ),
     )
 
@@ -819,10 +849,10 @@ def check_runner_cases(root: Path, results: Results) -> None:
         "run-coverage",
         fixture_source("run-coverage"),
         False,
-        {"6.9": "site69_", "7.1.2": "site71_"},
+        {"6.9": "site69_", "7.1.2": "site71_", "7.2": "site71_"},
         [],
         0,
-        ["6.9;;", "6.9;;", "7.1.2;;", "7.1.2;;"],
+        ["6.9;;", "6.9;;", "7.1.2;;", "7.1.2;;", "7.2;;", "7.2;;"],
         [],
     )
 

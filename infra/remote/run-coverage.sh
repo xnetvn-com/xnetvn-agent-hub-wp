@@ -19,12 +19,15 @@ if [ -f "$XNETVN_COVERAGE_DIR/unit.php" ]; then
   chmod 600 "$XNETVN_COVERAGE_DIR/unit.php" "$XNETVN_COVERAGE_DIR/unit.log"
 fi
 coverage_run=0
-for version in 6.9 7.1.2; do
+for version in 6.9 7.1.2 7.2; do
   case "$version" in
     6.9)
       matrix_site='wp69'
       ;;
     7.1.2)
+      matrix_site='wp71'
+      ;;
+    7.2)
       matrix_site='wp71'
       ;;
   esac

@@ -1,0 +1,20 @@
+{
+	"version": "7.2",
+	"url": "https://wordpress.org/wordpress-7.2.tar.gz",
+	"sha256": "acacf7a3a824549863e0815ad0f6b2733af8e57483957d44144bf1ba0fa8fc40",
+	"official_sha1_url": "https://wordpress.org/wordpress-7.2.tar.gz.sha1",
+	"official_sha1": "c637150bf7f49be7027514ba96cc3ff5389caf40",
+	"official_md5_url": "https://wordpress.org/wordpress-7.2.tar.gz.md5",
+	"official_md5": "96f59b0d149c7775f02ad38244529d8d",
+	"core_dir": "/opt/wp-core/7.2",
+	"tests_dir": "/opt/wp-tests/7.2",
+	"table_prefix": "integration72_",
+	"adapter_version_final": "0.7.4",
+	"adapter_url": "https://downloads.wordpress.org/plugin/mcp-adapter.0.7.4.zip",
+	"adapter_checksums_url": "https://downloads.wordpress.org/plugin-checksums/mcp-adapter/0.7.4.json",
+	"adapter_zip_sha256": "60d0b724a97690823324cb2251259dfa855bfeb51edc3f97c8a4e2eefc310cc9",
+	"clean_site_service": "wp72clean",
+	"clean_site_url": "https://wp72clean/",
+	"clean_site_volume": "wp72clean_data",
+	"checked_date": "2026-12-27"
+}
