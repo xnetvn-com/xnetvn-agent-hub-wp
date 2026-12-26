@@ -348,7 +348,10 @@ test.describe('UI-OV-08 overview without JavaScript shows a clear message', () =
 	test('overview without JavaScript shows a clear message', async ({ page }) => {
 		await loginAs(page, 'administrator');
 		await page.goto('/wp-admin/admin.php?page=xnetvn-agent-hub-wp');
-		await expect(page.locator('noscript')).toContainText(/enable JavaScript/i);
+		// Playwright's text matcher skips NOSCRIPT elements, so assert the
+		// paragraph the browser renders inside the no-JavaScript fallback.
+		await expect(page.locator('.xnetvn-agent-hub noscript')).toHaveCount(1);
+		await expect(page.locator('.xnetvn-agent-hub noscript p')).toContainText(/enable JavaScript/i);
 		const body = await page.locator('body').textContent();
 		expect(body || '', 'no PHP error').not.toMatch(/Fatal error|Warning:|Notice:/);
 	});
