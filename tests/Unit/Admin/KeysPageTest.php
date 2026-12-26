@@ -107,6 +107,11 @@ final class KeysPageTest extends TestCase {
 	 * @var string
 	 */
 	private string $nonce_action = '';
+	/** Every nonce action requested during one test.
+	 *
+	 * @var array<string>
+	 */
+	private array $nonce_actions = array();
 	/** Nonce field names emitted on the profile.
 	 *
 	 * @var array<string>
@@ -130,11 +135,12 @@ final class KeysPageTest extends TestCase {
 		if ( ! class_exists( 'WP_Roles', false ) ) {
 			class_alias( KeysPageRoles::class, 'WP_Roles' );
 		}
-		$this->localized    = array();
-		$this->nonce_fields = array();
-		$this->nonce_action = '';
-		$this->settings     = WpSiteSettings::DEFAULTS;
-		$this->roles        = new KeysPageRoles(
+		$this->localized     = array();
+		$this->nonce_fields  = array();
+		$this->nonce_action  = '';
+		$this->nonce_actions = array();
+		$this->settings      = WpSiteSettings::DEFAULTS;
+		$this->roles         = new KeysPageRoles(
 			array(
 				'administrator' => array(
 					'capabilities' => array(
@@ -152,13 +158,13 @@ final class KeysPageTest extends TestCase {
 				'subscriber'    => array( 'capabilities' => array( 'read' => true ) ),
 			)
 		);
-		$this->users        = array(
+		$this->users         = array(
 			1 => new KeysPageUser( 1, array( 'administrator' ), array( 'manage_options' => true ) ),
 			9 => new KeysPageUser( 9, array( 'editor' ), array() ),
 			5 => new KeysPageUser( 5, array( 'subscriber' ), array() ),
 		);
-		$this->effective    = array(
-			1 => array( Capabilities::MANAGE, Capabilities::USE, 'delete_posts', 'edit_posts' ),
+		$this->effective     = array(
+			1 => array( Capabilities::MANAGE, Capabilities::USE, 'create_users', 'delete_posts', 'edit_posts' ),
 			9 => array( Capabilities::USE, 'delete_posts', 'edit_posts' ),
 			5 => array(),
 		);
@@ -179,14 +185,15 @@ final class KeysPageTest extends TestCase {
 	 */
 	public function test_keys_page_structure_and_protected_notice(): void {
 		$html = $this->render_keys();
-		self::assertSame( 1, substr_count( $html, '<h1>' ), 'one page heading' );
-		self::assertSame( 6, substr_count( $html, '<li><a ' ), 'six navigation links' );
-		self::assertSame( 1, substr_count( $html, 'aria-current="page"' ), 'one current link' );
-		self::assertSame( 1, substr_count( $html, 'data-protected-personal-notice' ), 'the protected manager sees the fail-closed notice' );
+		self::assertSame( 1, substr_count( $html, 'data-view="keys"' ), 'one mount root' );
+		self::assertStringContainsString( 'class="xnetvn-agent-hub" data-view="keys" data-all="1" data-user-id="1" aria-busy="false"', $html );
+		self::assertStringContainsString( '<noscript>', $html );
+		self::assertStringContainsString( 'Enable JavaScript', $html );
+		self::assertSame( 0, substr_count( $html, '<h1>' ), 'the shell heading is rendered by the built bundle' );
+		self::assertSame( 0, substr_count( $html, '<nav' ), 'the shell navigation is rendered by the built bundle' );
+		self::assertSame( 0, substr_count( $html, '<dialog' ), 'the dialogs are rendered by the built bundle' );
 		self::assertSame( 0, substr_count( $html, 'role="tab"' ), 'one kind of key needs no tabs' );
-		preg_match_all( '/\sid="([^"]+)"/', $html, $ids );
-		self::assertNotEmpty( $ids[1] );
-		self::assertSame( count( $ids[1] ), count( array_unique( $ids[1] ) ), 'every element id is unique on the page' );
+		self::assertStringEndsWith( '</div></div>', $html, 'the page and the mount root close' );
 	}
 
 	/**
@@ -202,17 +209,22 @@ final class KeysPageTest extends TestCase {
 		$admin = (string) ob_get_clean();
 		self::assertSame( 1, substr_count( $admin, '<h2>' ), 'one protected heading' );
 		self::assertSame( 1, substr_count( $admin, 'data-protected-personal-notice' ), 'one protected notice' );
+		self::assertStringContainsString( 'Administrators cannot hold a key', $admin, 'the refusal reason stays' );
+		self::assertStringContainsString( 'https://example.test/wp-admin/user-new.php', $admin, 'an account manager gets the account link' );
+		self::assertSame( 1, substr_count( $admin, 'user-new.php' ), 'one account link' );
 		self::assertSame( 0, substr_count( $admin, 'data-view="keys"' ), 'no personal key section' );
 		self::assertSame( 0, substr_count( $admin, '<dialog' ), 'no personal dialogs' );
-		self::assertSame( 0, substr_count( $admin, 'xnetvn_agent_hub_wp_notifications' ), 'no notification nonce or checkbox' );
+		self::assertSame( 0, substr_count( $admin, 'xnetvn_agent_hub_wp_notifications' ), 'no notification nonce or checkbox in the markup' );
 
 		$this->current = 9;
 		ob_start();
 		$this->pages()->profile( $this->users[9] );
 		$editor = (string) ob_get_clean();
-		self::assertStringContainsString( 'data-view="keys"', $editor, 'an eligible editor keeps the personal keys' );
-		self::assertStringContainsString( 'xnetvn_agent_hub_wp_notifications', $editor, 'the owner keeps the notification preference' );
-		self::assertStringContainsString( '<dialog', $editor, 'the personal dialogs render' );
+		self::assertStringContainsString( 'class="xnetvn-agent-hub" data-view="keys" data-all="0" data-user-id="9" aria-busy="false"', $editor, 'an eligible editor keeps the personal keys' );
+		self::assertStringContainsString( '<noscript>', $editor, 'the no-JavaScript message stays' );
+		self::assertStringNotContainsString( '<dialog', $editor, 'the personal dialogs are rendered by the built bundle' );
+		self::assertStringNotContainsString( 'xnetvn_agent_hub_wp_notifications', $editor, 'the notification preference comes from the localized config' );
+		self::assertStringNotContainsString( 'user-new.php', $editor, 'no account link for an eligible editor' );
 		self::assertSame( 0, substr_count( $editor, 'data-protected-personal-notice' ), 'no notice for an eligible owner' );
 
 		$this->current = 5;
@@ -228,13 +240,21 @@ final class KeysPageTest extends TestCase {
 	 * @preserveGlobalState disabled
 	 */
 	public function test_localized_config_has_no_secrets(): void {
-		// The legacy screens keep the cookie/nonce/user id config; the built React shell is pinned in AdminPagesTest.
+		$this->current = 9;
 		$this->pages()->assets( 'profile.php' );
 		self::assertArrayHasKey( 'xnetvnAgentHubConfig', $this->localized );
 		$config = $this->localized['xnetvnAgentHubConfig'];
-		self::assertSame( 'wp_rest', $this->nonce_action, 'the script keeps the wp_rest nonce' );
+		self::assertContains( 'wp_rest', $this->nonce_actions, 'the script keeps the wp_rest nonce' );
+		self::assertContains( 'xnetvn_agent_hub_wp_notifications', $this->nonce_actions, 'the preference keeps its own nonce' );
 		self::assertSame( 'test-nonce', $config['nonce'] );
-		self::assertSame( array( 'namespace', 'nonce', 'userId' ), $this->sorted_keys( $config ) );
+		self::assertSame( array( 'adminUrl', 'endpoint', 'keys', 'namespace', 'nonce', 'notifications', 'userId' ), $this->sorted_keys( $config ) );
+		self::assertTrue( $config['keys']['eligible'] );
+		self::assertSame( array( 'system' ), $config['keys']['allowedToolsets'] );
+		self::assertSame( array(), $config['keys']['abilityNames'] );
+		self::assertTrue( $config['notifications']['enabled'] );
+		self::assertSame( 'xnetvn_agent_hub_wp_notifications', $config['notifications']['name'] );
+		self::assertSame( 'xnetvn_agent_hub_wp_notifications_nonce', $config['notifications']['nonceName'] );
+		self::assertSame( 'test-nonce', $config['notifications']['nonce'] );
 		$flat = strtolower( (string) json_encode( $config ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Localized script payload under test.
 		foreach ( array( 'bearer', 'secret', 'password', 'xnv_', 'xns_' ) as $needle ) {
 			self::assertStringNotContainsString( $needle, $flat, "the localized config never carries {$needle}" );
@@ -242,19 +262,29 @@ final class KeysPageTest extends TestCase {
 	}
 
 	/**
-	 * The admin script keeps the reviewed guardrails.
+	 * The React admin sources and bundle keep the reviewed guardrails.
 	 *
 	 * @runInSeparateProcess
 	 * @preserveGlobalState disabled
 	 */
 	public function test_admin_script_keeps_single_copy_helper_and_no_mcp_route(): void {
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned plugin script.
-		$js = file_get_contents( dirname( __DIR__, 3 ) . '/assets/admin.js' );
-		self::assertIsString( $js );
-		self::assertSame( 1, substr_count( $js, 'const copyReadonlyValue' ), 'one copy helper definition' );
-		self::assertStringNotContainsString( '/mcp', $js, 'the script never calls the MCP route' );
-		self::assertSame( 1, substr_count( $js, "Authorization: 'Bearer redacted'" ), 'one diagnostics placeholder' );
-		self::assertSame( 0, preg_match( '/localStorage|sessionStorage|indexedDB|document\.cookie/', $js ), 'no browser storage' );
+		$sources = '';
+		foreach ( (array) glob( dirname( __DIR__, 3 ) . '/resources/admin/*.js' ) as $file ) {
+			if ( str_ends_with( (string) $file, '.test.js' ) ) {
+				continue;
+			}
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned React sources.
+			$sources .= (string) file_get_contents( (string) $file );
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned built bundle.
+		$bundle = file_get_contents( dirname( __DIR__, 3 ) . '/assets/admin/index.js' );
+		self::assertIsString( $bundle );
+		self::assertSame( 1, substr_count( $sources, 'function copyReadonlyValue' ), 'one copy helper definition' );
+		self::assertSame( 0, preg_match( "/request\\(\\s*'\\/mcp/", $sources ), 'the admin screens never call the MCP route' );
+		self::assertSame( 1, substr_count( $sources, "Authorization: 'Bearer redacted'" ), 'one diagnostics placeholder' );
+		self::assertSame( 0, preg_match( '/localStorage|sessionStorage|indexedDB|document\.cookie/', $sources ), 'no browser storage' );
+		self::assertSame( 1, substr_count( $bundle, 'Bearer redacted' ), 'one diagnostics placeholder in the bundle' );
+		self::assertSame( 0, preg_match( '/localStorage|sessionStorage|indexedDB|document\.cookie/', $bundle ), 'no browser storage in the bundle' );
 	}
 
 	/**
@@ -310,7 +340,8 @@ final class KeysPageTest extends TestCase {
 		Functions\when( 'get_user_meta' )->justReturn( '' );
 		Functions\when( 'wp_create_nonce' )->alias(
 			function ( string $action ): string {
-				$this->nonce_action = $action;
+				$this->nonce_action    = $action;
+				$this->nonce_actions[] = $action;
 				return 'test-nonce';
 			}
 		);
@@ -345,7 +376,7 @@ final class KeysPageTest extends TestCase {
 		Functions\when( 'esc_attr__' )->returnArg( 1 );
 		Functions\when( 'admin_url' )->alias( static fn( string $path = '' ): string => 'https://example.test/wp-admin/' . $path );
 		Functions\when( 'rest_url' )->alias( static fn( string $path = '' ): string => 'https://example.test/wp-json/' . $path );
-		Functions\when( 'plugin_dir_path' )->justReturn( '/tmp/plugin/' );
+		Functions\when( 'plugin_dir_path' )->alias( static fn( string $file ): string => dirname( $file ) . '/' );
 		Functions\when( 'plugins_url' )->alias( static fn( string $path ): string => 'https://example.test/plugin/' . $path );
 		Functions\when( 'wp_enqueue_script' )->justReturn( null );
 		Functions\when( 'wp_enqueue_style' )->justReturn( null );

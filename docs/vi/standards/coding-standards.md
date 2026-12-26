@@ -53,12 +53,12 @@
 
 ## 3. Tiêu Chuẩn JavaScript & CSS
 
-### 3.1 JavaScript (`assets/admin.js`)
-- Sử dụng JavaScript ES6+ hiện đại, đóng gói trong IIFE hoặc Module để tránh xung đột biến toàn cục (`global scope pollution`).
-- Tương tác DOM an toàn qua `addEventListener`, không sử dụng `innerHTML` với chuỗi không rõ nguồn gốc để triệt tiêu lỗ hổng DOM-based XSS.
-- Quản lý tương tác phi đồng bộ qua `async/await` và `fetch()` API kết hợp `wp_rest` nonce.
+### 3.1 JavaScript (nguồn React trong `resources/admin/`)
+- Viết module JavaScript hiện đại trong `resources/admin/`, import `@wordpress/element` cho React và chỉ các package `@wordpress/*` được duyệt; không bao giờ import trực tiếp `react` hay `react-dom`. `bin/build-admin.mjs` bundle nguồn thành các tệp được commit dưới `assets/admin/`.
+- Kết xuất DOM bằng text child của React hoặc API DOM an toàn; không gán chuỗi không tin cậy vào `innerHTML`. Chỉ sao chép giá trị readonly qua helper dùng chung, helper này từ chối input `data-secret`.
+- Quản lý request qua `@wordpress/api-fetch` trong client dùng chung với namespace quản trị và nonce `wp_rest`; không bao giờ lưu khóa, mật khẩu hay token vào browser storage, URL hoặc log.
 
-### 3.2 CSS (`assets/admin.css`)
+### 3.2 CSS (`resources/admin/index.css`)
 - Đặt tiền tố rõ ràng cho mọi class selector: `.xnetvn-agent-hub-...` để tránh ghi đè giao diện quản trị WordPress cốt lõi.
 - Hỗ trợ đầy đủ chế độ Responsive (Mobile/Tablet/Desktop) và chế độ Dark Mode của trình duyệt nếu áp dụng.
 - Đảm bảo độ tương phản màu sắc đạt chuẩn WCAG 2.2 AA (tối thiểu 4.5:1 cho văn bản thông thường).

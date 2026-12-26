@@ -1,21 +1,21 @@
 const { test, expect } = require('@playwright/test');
-const { loginAs, installSecretCleanup, assertSafeArtifacts } = require('./ui-helpers');
+const { loginAs, installSecretCleanup, assertSafeArtifacts, isPutRequest } = require('./ui-helpers');
 const { restoreSettingsForm } = require('./p13-fixtures');
 
 /**
- * UI-ST Settings: grouped fields, the role override mode and safe submissions.
+ * UI-ST Settings: grouped fields, the role override mode, REST saves and per-field errors.
  *
  * Runner flow (lab shell, not the browser): snapshot the fixture with
  * `wp eval-file tests/E2E/ui-fixture.php snapshot`, run this suite, then run the
  * `restore` scenario in a finally block so the site options return to their
- * pre-suite values. The browser only saves through the native Settings API
- * form (options.php): no new route, no AJAX save, no retry. Settings that cannot
- * be written from a browser (an unreadable stored value) are covered by
- * AdminPagesTest, which renders the same repair guidance.
+ * pre-suite values. The browser saves through `PUT /wp-json/xnetvn-agent-hub-wp/v1/settings`
+ * with the cookie nonce; there is no `options.php` form, no navigation and no retry.
+ * Settings that cannot be read (corrupt stored value) are covered by AdminPagesTest.
  */
 
 const SETTINGS_URL = '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-settings';
-const OPTIONS_URL = '**/wp-admin/options.php';
+const SETTINGS_ROUTE = /\/wp-json\/xnetvn-agent-hub-wp\/v1\/settings(?:\?|$)/;
+const SETTINGS_ROOT = '.xnetvn-agent-hub[data-view="settings"]';
 const ARTIFACTS_DIR = process.env.RTL_ARTIFACTS_DIR;
 
 const GROUP_TITLES = ['Access', 'Network', 'Limits', 'Audit and data', 'Notifications', 'Media'];
@@ -67,39 +67,55 @@ async function readStored(page, names) {
 	}, names);
 }
 
-/** Save through the native Submit button and wait for the round trip to finish. */
+/** Save through the REST route and wait for the PUT answer and the re-enabled button. */
 async function saveSettings(page) {
-	const posted = page.waitForResponse(response => response.url().includes('/wp-admin/options.php'), { timeout: 15000 });
-	await page.locator('form.xnetvn-agent-hub input[type="submit"]').click();
-	await posted;
-	await page.waitForURL(/page=xnetvn-agent-hub-wp-settings/);
-	await page.waitForLoadState('load');
-	await expect(page.locator('form.xnetvn-agent-hub')).toBeVisible();
+	const root = page.locator(SETTINGS_ROOT);
+	const saveButton = root.getByRole('button', { name: 'Save settings', exact: true });
+	const answered = page.waitForResponse(response => response.url().includes('/wp-json/xnetvn-agent-hub-wp/v1/settings') && isPutRequest(response.request()), { timeout: 15000 });
+	await saveButton.click();
+	const response = await answered;
+	await expect(saveButton).toBeEnabled();
+	return response;
 }
 
-test('UI-ST-01 grouped settings keep every field, its bounds and one saving submit', async ({ page }) => {
-	await loginAs(page, 'administrator');
+/**
+ * Record PUT settings requests only; a rejected or valid save must never post to options.php.
+ */
+async function recordSettingsPuts(page) {
 	const submissions = [];
-	await page.route(OPTIONS_URL, async route => {
-		submissions.push(route.request().method());
+	const nonceHeaders = [];
+	await page.route(SETTINGS_ROUTE, async route => {
+		if (isPutRequest(route.request())) {
+			// WordPress apiFetch sends PUT as POST with X-HTTP-Method-Override; record the REST method.
+			submissions.push(`PUT ${new URL(route.request().url()).pathname}`);
+			// Only a boolean: the nonce value never leaves the request.
+			nonceHeaders.push(Boolean(route.request().headers()['x-wp-nonce']));
+		}
 		await route.continue();
 	});
-	await page.goto(SETTINGS_URL);
-	const form = page.locator('form.xnetvn-agent-hub');
-	await expect(form).toBeVisible();
-	await expect(form).toHaveAttribute('action', /\/wp-admin\/options\.php$/);
-	await expect(form.locator('input[name="_wpnonce"]')).toHaveCount(1);
+	return { submissions, nonceHeaders };
+}
 
-	await expect(form.locator('fieldset.xnetvn-settings-group')).toHaveCount(6);
+test('UI-ST-01 grouped settings keep every field, its bounds and one REST saving submit', async ({ page }) => {
+	await loginAs(page, 'administrator');
+	const { submissions, nonceHeaders } = await recordSettingsPuts(page);
+	await page.goto(SETTINGS_URL);
+	const form = page.locator(SETTINGS_ROOT);
+	await expect(form).toBeVisible();
+	await expect(page.locator('form.xnetvn-agent-hub')).toHaveCount(0);
+	await expect(page.locator('form[action*="options.php"]')).toHaveCount(0);
+	await expect(form.locator('input[name="_wpnonce"]')).toHaveCount(0);
+
+	await expect(form.locator('.xnetvn-settings-group')).toHaveCount(6);
 	await expect(form.locator('details')).toHaveCount(0);
 	for (const title of GROUP_TITLES) {
-		await expect(form.locator('legend', { hasText: title })).toHaveCount(1);
+		await expect(form.getByRole('heading', { name: title, exact: true })).toHaveCount(1);
 	}
 
 	for (const name of BOOLEAN_FIELDS) {
 		const field = form.locator(`[data-field="${name}"]`);
 		await expect(field).toHaveCount(1);
-		await expect(field.locator('input[type="hidden"][value="0"]')).toHaveCount(1);
+		await expect(field.locator('input[type="hidden"][value="0"]')).toHaveCount(0);
 		await expect(field.locator('input[type="checkbox"]')).toHaveCount(1);
 		await expect(field.locator('label[for]')).toHaveCount(1);
 		expect(await field.locator('[aria-describedby]').first().getAttribute('aria-describedby'))
@@ -123,7 +139,7 @@ test('UI-ST-01 grouped settings keep every field, its bounds and one saving subm
 		await expect(field.locator(`#xnetvn-help-${name}`)).toHaveCount(1);
 	}
 	const mode = form.locator('[data-field="allowed_roles_override_mode"]');
-	await expect(mode.locator('input[type="hidden"][value="0"]')).toHaveCount(1);
+	await expect(mode.locator('input[type="hidden"][value="0"]')).toHaveCount(0);
 	await expect(mode.locator('input[type="checkbox"]')).toHaveCount(1);
 
 	const watched = INTEGER_FIELDS.concat(['allowed_roles_override', 'tier_ceiling']);
@@ -143,28 +159,31 @@ test('UI-ST-01 grouped settings keep every field, its bounds and one saving subm
 	expect(after.settings.rate_limit_key_per_min).toBe(45);
 	expect(after.settings.tier_ceiling).toBe('write');
 	expect(after.settings.allowed_roles_override).toEqual(['editor']);
-	// A field the actor never touched keeps the value the form re-submitted.
+	// A field the actor never touched keeps the value the form sent back.
 	expect(after.settings.media_pixels_max).toBe(before.settings.media_pixels_max);
 	expect(after.settings.audit_retention_days).toBe(before.settings.audit_retention_days);
 	await expect(form.locator('[data-field="max_keys_per_user"] input')).toHaveValue('7');
 	await expect(form.locator('[data-field="allowed_roles_override"] textarea')).toHaveValue('editor');
-	expect(submissions).toEqual(['POST']);
+	expect(submissions).toEqual(['PUT /wp-json/xnetvn-agent-hub-wp/v1/settings']);
+	expect(nonceHeaders).toEqual([true]);
 
 	// Restore the exact pre-test snapshot so other suites see the original site options.
 	await restoreSettingsForm(form, before.settings);
 	await saveSettings(page);
+	expect(nonceHeaders).toEqual([true, true]);
 	const restored = await readStored(page, watched);
 	expect(restored.status).toBe(200);
 	expect(restored.settings.max_keys_per_user).toBe(before.settings.max_keys_per_user);
 	expect(restored.settings.rate_limit_key_per_min).toBe(before.settings.rate_limit_key_per_min);
 	expect(restored.settings.tier_ceiling).toBe(before.settings.tier_ceiling);
 	expect(restored.settings.allowed_roles_override).toEqual(before.settings.allowed_roles_override);
+	await page.unroute(SETTINGS_ROUTE);
 });
 
 test('UI-ST-02 the role override mode stores null, deny-all and one list', async ({ page }) => {
 	await loginAs(page, 'administrator');
 	await page.goto(SETTINGS_URL);
-	const form = page.locator('form.xnetvn-agent-hub');
+	const form = page.locator(SETTINGS_ROOT);
 	await expect(form).toBeVisible();
 	const mode = form.locator('[data-field="allowed_roles_override_mode"] input[type="checkbox"]');
 	const roles = form.locator('[data-field="allowed_roles_override"] textarea');
@@ -207,22 +226,18 @@ test('UI-ST-02 the role override mode stores null, deny-all and one list', async
 
 test('UI-ST-03 invalid input never submits and a rejected save stays readable', async ({ page }) => {
 	await loginAs(page, 'administrator');
-	const submissions = [];
-	await page.route(OPTIONS_URL, async route => {
-		submissions.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
-		await route.continue();
-	});
+	const { submissions } = await recordSettingsPuts(page);
 	await page.goto(SETTINGS_URL);
-	const form = page.locator('form.xnetvn-agent-hub');
+	const form = page.locator(SETTINGS_ROOT);
 	await expect(form).toBeVisible();
-	const save = form.locator('input[type="submit"]');
+	const save = form.getByRole('button', { name: 'Save settings', exact: true });
 	await expect(save).toBeEnabled();
 
 	const watched = ['max_keys_per_user', 'output_max_bytes'];
 	const before = await readStored(page, watched);
 	expect(before.status).toBe(200);
 
-	// Below the documented minimum: the browser blocks the post and focuses the field.
+	// Below the documented minimum: the client blocks the PUT and keeps focus on the field.
 	await form.locator('[data-field="max_keys_per_user"] input').fill('0');
 	await save.click();
 	await expect(form).toBeVisible();
@@ -233,10 +248,11 @@ test('UI-ST-03 invalid input never submits and a rejected save stays readable', 
 	expect(submissions).toEqual([]);
 	await expect(save).toBeEnabled();
 
-	// A value the server rejects keeps the stored policy and shows the settings error.
+	// A value the server rejects stores nothing and shows the error at the field.
 	await form.locator('[data-field="max_keys_per_user"] input').fill('6');
 	await form.locator('[data-field="allowed_origins"] textarea').fill('example.com');
-	await saveSettings(page);
+	const rejectedResponse = await saveSettings(page);
+	expect(rejectedResponse.status()).toBe(400);
 	const rejected = await readStored(page, watched);
 	expect(rejected.settings.max_keys_per_user).toBe(before.settings.max_keys_per_user);
 	// Only a boolean is asserted: the stored origin list is never printed.
@@ -247,41 +263,162 @@ test('UI-ST-03 invalid input never submits and a rejected save stays readable', 
 		const body = await response.json();
 		return !(Array.isArray(body.allowed_origins) && body.allowed_origins.some((origin) => origin === 'example.com'));
 	})).toBe(true);
-	const errors = page.locator('.xnetvn-settings-errors');
-	await expect(errors).toBeVisible();
-	await expect(errors).toHaveAttribute('role', 'alert');
-	await expect(errors).toContainText('Settings were not saved');
-	await expect(errors).toContainText('Check the field types');
-	expect(await errors.textContent()).not.toContain('example.com');
-	await errors.evaluate(node => node.focus());
-	expect(await page.evaluate(() => document.activeElement === document.querySelector('.xnetvn-settings-errors'))).toBe(true);
+	const fieldError = form.locator('[data-field="allowed_origins"] [data-field-error]');
+	await expect(fieldError).toBeVisible();
+	await expect(fieldError).toHaveAttribute('role', 'alert');
+	await expect(fieldError).toContainText('Invalid allowed origin.');
+	expect(await fieldError.textContent()).not.toContain('example.com');
+	await expect.poll(async () => page.evaluate(() => {
+		const active = document.activeElement;
+		const field = active ? active.closest('[data-field]') : null;
+		return field ? field.getAttribute('data-field') : '';
+	})).toBe('allowed_origins');
 	await expect(form.locator('[data-field="max_keys_per_user"] input')).toHaveValue(String(before.settings.max_keys_per_user));
-	expect(submissions).toEqual(['POST /wp-admin/options.php']);
+	expect(submissions).toEqual(['PUT /wp-json/xnetvn-agent-hub-wp/v1/settings']);
 
-	// A valid value saves after the failure without a retry loop.
+	// A valid save after the failure works without a retry loop and without a reload.
+	// The still-visible invalid value is cleared before the save (setup line, not an assertion).
+	await form.locator('[data-field="allowed_origins"] textarea').fill('');
 	await form.locator('[data-field="output_max_bytes"] input').fill(String(before.settings.output_max_bytes));
-	await saveSettings(page);
+	const savedResponse = await saveSettings(page);
+	expect(savedResponse.status()).toBe(200);
 	const saved = await readStored(page, watched);
-	// The rejected save changed nothing, so the value the form re-submitted is the stored one.
+	// The rejected save changed nothing, so the value the form sent is the stored one.
 	expect(saved.settings.output_max_bytes).toBe(before.settings.output_max_bytes);
 	expect(saved.status).toBe(200);
-	expect(submissions).toEqual(['POST /wp-admin/options.php', 'POST /wp-admin/options.php']);
+	expect(submissions).toEqual([
+		'PUT /wp-json/xnetvn-agent-hub-wp/v1/settings',
+		'PUT /wp-json/xnetvn-agent-hub-wp/v1/settings',
+	]);
+	await page.unroute(SETTINGS_ROUTE);
 });
 
-test('UI-ST-03 groups reflow, keep keyboard focus and pass automated accessibility checks', async ({ page }) => {
+test('UI-ST-04 an invalid setting shows its error at the field, keeps the typed value and stores nothing', async ({ page }) => {
+	await loginAs(page, 'administrator');
+	await page.goto(SETTINGS_URL);
+	const form = page.locator(SETTINGS_ROOT);
+	await expect(form).toBeVisible();
+	const before = await readStored(page, ['max_keys_per_user']);
+	expect(before.status).toBe(200);
+
+	const roles = form.locator('[data-field="allowed_origins"] textarea');
+	await roles.fill('example.com');
+	await form.locator('[data-field="max_keys_per_user"] input').fill('6');
+	const response = await saveSettings(page);
+	expect(response.status()).toBe(400);
+	const fieldError = form.locator('[data-field="allowed_origins"] [data-field-error]');
+	await expect(fieldError).toBeVisible();
+	await expect(fieldError).toHaveAttribute('role', 'alert');
+	await expect(fieldError).toContainText('Invalid allowed origin.');
+	expect(await fieldError.textContent()).not.toContain('example.com');
+	// AC-006: the invalid field keeps its typed value; nothing is stored.
+	await expect(roles).toHaveValue('example.com');
+	expect(await page.evaluate(async () => {
+		const response = await fetch('/wp-json/xnetvn-agent-hub-wp/v1/settings', {
+			headers: { 'X-WP-Nonce': window.xnetvnAgentHubConfig.nonce },
+		});
+		const body = await response.json();
+		return !(Array.isArray(body.allowed_origins) && body.allowed_origins.some((origin) => origin === 'example.com'));
+	})).toBe(true);
+	const after = await readStored(page, ['max_keys_per_user']);
+	expect(after.settings.max_keys_per_user).toBe(before.settings.max_keys_per_user);
+});
+
+test('UI-ST-05 leaving with unsaved Settings warns before unload', async ({ page }, testInfo) => {
+	await loginAs(page, 'administrator');
+	await page.goto(SETTINGS_URL);
+	const form = page.locator(SETTINGS_ROOT);
+	await expect(form).toBeVisible();
+	const before = await readStored(page, ['max_keys_per_user']);
+	expect(before.status).toBe(200);
+	const original = String(before.settings.max_keys_per_user);
+	const next = String(Number(original) + 1 <= 4194304 ? Number(original) + 1 : Number(original) - 1);
+	const input = form.locator('[data-field="max_keys_per_user"] input');
+	const dispatchBeforeUnload = () => page.evaluate(() => {
+		const event = new Event('beforeunload', { cancelable: true });
+		window.dispatchEvent(event);
+		return event.defaultPrevented;
+	});
+	expect(await dispatchBeforeUnload()).toBe(false);
+	await input.fill(next);
+	expect(await dispatchBeforeUnload()).toBe(true);
+
+	// Real navigation attempt: dismissing the browser prompt keeps the unsaved value.
+	let dismissedType = null;
+	const dismiss = async dialog => {
+		dismissedType = dialog.type();
+		await dialog.dismiss();
+	};
+	page.once('dialog', dismiss);
+	await page.reload({ timeout: 5000 }).catch(() => {});
+	page.removeListener('dialog', dismiss);
+	if (dismissedType === 'beforeunload') {
+		await expect(page).toHaveURL(/page=xnetvn-agent-hub-wp-settings/);
+		await expect(input).toHaveValue(next);
+	} else {
+		// A headless engine may suppress the native prompt: the handler contract asserted above is the evidence.
+		testInfo.annotations.push({
+			type: 'beforeunload-prompt',
+			description: `${testInfo.project.name}: native beforeunload prompt was not exposed; the handler contract assertion is recorded instead`,
+		});
+		await expect(page.locator(SETTINGS_ROOT)).toBeVisible();
+		await page.locator(`${SETTINGS_ROOT} [data-field="max_keys_per_user"] input`).fill(next);
+	}
+
+	// Accepting the prompt leaves the unsaved page.
+	let acceptedType = null;
+	const accept = async dialog => {
+		acceptedType = dialog.type();
+		await dialog.accept();
+	};
+	page.once('dialog', accept);
+	await page.goto('/wp-admin/profile.php', { timeout: 5000 }).catch(() => {});
+	page.removeListener('dialog', accept);
+	if (acceptedType === 'beforeunload') {
+		await expect(page).toHaveURL(/\/wp-admin\/profile\.php$/);
+	}
+
+	// A clean Settings screen does not warn before leaving.
+	await page.goto(SETTINGS_URL);
+	const cleanForm = page.locator(SETTINGS_ROOT);
+	await expect(cleanForm).toBeVisible();
+	await expect(cleanForm.locator('[data-field="max_keys_per_user"] input')).toHaveValue(original);
+	expect(await dispatchBeforeUnload()).toBe(false);
+	let cleanDialogType = null;
+	const cleanLeave = async dialog => {
+		cleanDialogType = dialog.type();
+		await dialog.accept();
+	};
+	page.once('dialog', cleanLeave);
+	await page.goto('/wp-admin/profile.php', { timeout: 5000 }).catch(() => {});
+	page.removeListener('dialog', cleanLeave);
+	expect(cleanDialogType).toBe(null);
+});
+
+test('UI-ST-06 the Settings screen states that the write level includes moving posts to the trash', async ({ page }) => {
+	await loginAs(page, 'administrator');
+	await page.goto(SETTINGS_URL);
+	const form = page.locator(SETTINGS_ROOT);
+	await expect(form).toBeVisible();
+	const tier = form.locator('[data-field="tier_ceiling"]');
+	await expect(tier).toContainText(/write level includes moving posts to the trash/i);
+	await expect(form.locator('[data-field="tier_ceiling"] select')).toHaveCount(1);
+});
+
+test('UI-ST-07 groups reflow, keep keyboard focus and pass automated accessibility checks', async ({ page }) => {
 	await loginAs(page, 'administrator');
 	for (const size of [{ width: 1440, height: 900 }, { width: 768, height: 900 }, { width: 390, height: 844 }]) {
 		await page.setViewportSize(size);
 		await page.goto(SETTINGS_URL);
-		const form = page.locator('form.xnetvn-agent-hub');
+		const form = page.locator(SETTINGS_ROOT);
 		await expect(form).toBeVisible();
-		await expect(form.locator('fieldset.xnetvn-settings-group')).toHaveCount(6);
+		await expect(form.locator('.xnetvn-settings-group')).toHaveCount(6);
 		const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 		expect(overflow, `body overflow at ${size.width}px`).toBeLessThanOrEqual(1);
 	}
 	await page.setViewportSize({ width: 320, height: 800 });
 	await page.goto(SETTINGS_URL);
-	const narrow = page.locator('form.xnetvn-agent-hub');
+	const narrow = page.locator(SETTINGS_ROOT);
 	await expect(narrow).toBeVisible();
 	const narrowOverflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 	expect(narrowOverflow, 'body overflow at 320px').toBeLessThanOrEqual(1);
@@ -300,7 +437,7 @@ test('UI-ST-03 groups reflow, keep keyboard focus and pass automated accessibili
 	});
 	expect(focused.visible).toBe(true);
 	const AxeBuilder = require('@axe-core/playwright').default;
-	const results = await new AxeBuilder({ page }).include('form.xnetvn-agent-hub').withTags(['wcag2a', 'wcag2aa']).analyze();
+	const results = await new AxeBuilder({ page }).include(SETTINGS_ROOT).withTags(['wcag2a', 'wcag2aa']).analyze();
 	expect(results.violations.map(violation => violation.id)).toEqual([]);
 	await page.setViewportSize({ width: 1440, height: 900 });
 	if (ARTIFACTS_DIR) {
@@ -308,9 +445,10 @@ test('UI-ST-03 groups reflow, keep keyboard focus and pass automated accessibili
 	}
 });
 
-test('UI-ST-03 actors without management are denied the settings screen', async ({ page }) => {
+test('UI-ST-08 actors without management are denied the settings screen', async ({ page }) => {
 	await loginAs(page, 'editor');
 	await page.goto(SETTINGS_URL);
+	await expect(page.locator(SETTINGS_ROOT)).toHaveCount(0);
 	await expect(page.locator('form.xnetvn-agent-hub')).toHaveCount(0);
 	await expect(page.locator('body')).toContainText(/not allowed to access this page|You cannot manage Agent Hub/);
 });

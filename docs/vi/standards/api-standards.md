@@ -69,14 +69,14 @@ Mọi công cụ phải thuộc đúng 1 trong 3 cấp độ:
   - `DELETE /wp-json/xnetvn-agent-hub-wp/v1/keys/{id}`: Thu hồi khóa API.
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/audit`: Truy vấn nhật ký kiểm toán có phân trang.
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/settings`: Lấy cấu hình toàn site.
-  - `PUT /wp-json/xnetvn-agent-hub-wp/v1/settings`: Cập nhật các trường cấu hình site; yêu cầu được trộn với cấu hình hiện tại.
+  - `PUT /wp-json/xnetvn-agent-hub-wp/v1/settings`: Cập nhật các trường cấu hình site; yêu cầu được trộn với cấu hình hiện tại. Giá trị không hợp lệ trả `400 Bad Request` với `WP_Error` có `data.params` ánh xạ từng tên cài đặt lỗi sang thông báo tiếng Anh cố định và không bao giờ chứa giá trị đã gửi; không có gì được lưu. Sáu cài đặt dạng danh sách (`allowed_roles_override`, `allowed_origins`, `site_ip_allowlist`, `trusted_proxy_headers`, `trusted_proxy_cidrs`, `media_mime_denylist`) được phủ ở cả lớp schema và lớp service. Màn hình Settings đọc và lưu qua route này với cookie nonce và không bao giờ dùng `options.php`.
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/status`: Đọc các dữ kiện trạng thái cho màn hình Overview, gồm `enabled`, `has_eligible_account`, `active_key_count` và `has_used_key` chỉ dưới dạng boolean và số đếm. `has_eligible_account` ở cấp site: đúng khi có ít nhất một tài khoản ứng viên trong giới hạn qua kiểm tra delegation của tài khoản bảo vệ, không phải tư cách của người gọi hiện tại. Cửa sổ giới hạn là 100 ID tài khoản ứng viên đầu tiên theo thứ tự tăng dần (tối đa 100 mỗi vai trò khi có danh sách ghi đè), nên một tài khoản đủ điều kiện nằm ngoài 100 ứng viên có thể khiến trường này là false; hãy xem đây là gợi ý trạng thái, không phải kiểm toán đầy đủ.
 
 ### 3.2 Quy Chuẩn Mã Phản Hồi HTTP (Status Codes)
 - `200 OK`: Yêu cầu thành công, có dữ liệu trả về.
 - `201 Created`: Tạo tài nguyên thành công (kèm dữ liệu tài nguyên mới).
 - `204 No Content`: Thao tác thành công, không có nội dung trả về.
-- `400 Bad Request`: Dữ liệu đầu vào sai cú pháp hoặc vi phạm schema.
+- `400 Bad Request`: Dữ liệu đầu vào sai cú pháp hoặc vi phạm schema; `PUT /settings` mang thông báo cố định theo từng field trong `data.params` và không bao giờ lặp lại giá trị đã gửi.
 - `401 Unauthorized`: Thiếu thông tin chứng thực hoặc chứng thực không hợp lệ.
 - `403 Forbidden`: Người dùng không có quyền hạn thực hiện hành động.
 - `404 Not Found`: Không tìm thấy tài nguyên tương ứng.

@@ -222,6 +222,106 @@ final class ManagementRestTest extends WP_UnitTestCase {
 		self::assertSame( 200, $this->call( 'GET', '/status' )->get_status() );
 	}
 
+	/**
+	 * Each invalid list setting answers 400 with data.params keyed by field name and never the submitted value.
+	 *
+	 * @dataProvider invalid_list_settings
+	 * @param string        $field Setting name.
+	 * @param array<string> $value Invalid submitted list.
+	 */
+	public function test_put_settings_rejects_each_invalid_list_setting_with_field_keyed_params( string $field, array $value ): void {
+		$this->login( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$before = $this->call( 'GET', '/settings' )->get_data();
+		$result = $this->call( 'PUT', '/settings', array( $field => $value ) );
+		self::assertSame( 400, $result->get_status(), $field );
+		$data = $result->get_data();
+		self::assertIsArray( $data, $field );
+		self::assertArrayHasKey( 'data', $data, $field . ' keeps the REST error envelope' );
+		self::assertIsArray( $data['data'], $field );
+		self::assertSame( 400, $data['data']['status'] ?? null, $field . ' keeps the HTTP status in the error data' );
+		self::assertArrayHasKey( 'params', $data['data'], $field . ' keeps the field-keyed error contract' );
+		self::assertIsArray( $data['data']['params'], $field );
+		self::assertArrayHasKey( $field, $data['data']['params'], $field . ' is keyed by its field name' );
+		self::assertIsString( $data['data']['params'][ $field ] );
+		self::assertNotSame( '', $data['data']['params'][ $field ] );
+		$encoded = (string) wp_json_encode( $data );
+		foreach ( $value as $submitted ) {
+			self::assertStringNotContainsString( $submitted, $encoded, 'the submitted value is never echoed' );
+		}
+		self::assertStringNotContainsString( $value[0], $data['data']['params'][ $field ] );
+		self::assertSame( $before, $this->call( 'GET', '/settings' )->get_data(), $field . ' stores nothing when rejected' );
+	}
+
+	/**
+	 * Invalid list values for each of the six list settings.
+	 *
+	 * @return array<string,array{0:string,1:array<string>}>
+	 */
+	public function invalid_list_settings(): array {
+		return array(
+			'allowed_roles_override unknown role' => array( 'allowed_roles_override', array( 'not-a-role' ) ),
+			'allowed_origins invalid origin'      => array( 'allowed_origins', array( 'invalid origin value' ) ),
+			'site_ip_allowlist invalid CIDR'      => array( 'site_ip_allowlist', array( 'not-an-ip' ) ),
+			'trusted_proxy_headers unsupported'   => array( 'trusted_proxy_headers', array( 'X-Forwarded-For' ) ),
+			'trusted_proxy_cidrs invalid CIDR'    => array( 'trusted_proxy_cidrs', array( 'not-a-network' ) ),
+			'media_mime_denylist invalid MIME'    => array( 'media_mime_denylist', array( 'not-a-mime' ) ),
+		);
+	}
+
+	/**
+	 * Schema rejection for each of the six list settings also answers 400 with field-keyed params and no value echo.
+	 *
+	 * @dataProvider schema_invalid_list_settings
+	 * @param string $field Setting name.
+	 */
+	public function test_put_settings_rejects_each_schema_invalid_list_setting_with_field_keyed_params( string $field ): void {
+		$this->login( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$before  = $this->call( 'GET', '/settings' )->get_data();
+		$invalid = 'schema-invalid-' . $field;
+		$result  = $this->call( 'PUT', '/settings', array( $field => $invalid ) );
+		self::assertSame( 400, $result->get_status(), $field );
+		$data = $result->get_data();
+		self::assertIsArray( $data, $field );
+		self::assertArrayHasKey( 'data', $data, $field . ' keeps the REST error envelope' );
+		self::assertIsArray( $data['data'], $field );
+		self::assertSame( 400, $data['data']['status'] ?? null, $field . ' keeps the HTTP status in the error data' );
+		self::assertArrayHasKey( 'params', $data['data'], $field . ' keeps the field-keyed error contract' );
+		self::assertIsArray( $data['data']['params'], $field );
+		self::assertArrayHasKey( $field, $data['data']['params'], $field . ' is keyed by its field name' );
+		self::assertIsString( $data['data']['params'][ $field ] );
+		self::assertNotSame( '', $data['data']['params'][ $field ] );
+		self::assertStringNotContainsString( $invalid, (string) wp_json_encode( $data ), 'the submitted value is never echoed' );
+		self::assertStringNotContainsString( $invalid, $data['data']['params'][ $field ] );
+		self::assertSame( $before, $this->call( 'GET', '/settings' )->get_data(), $field . ' stores nothing when rejected' );
+	}
+
+	/**
+	 * Each of the six list settings with a value that fails the REST schema before the callback.
+	 *
+	 * @return array<string,array{0:string}>
+	 */
+	public function schema_invalid_list_settings(): array {
+		return array(
+			'allowed_roles_override' => array( 'allowed_roles_override' ),
+			'allowed_origins'        => array( 'allowed_origins' ),
+			'site_ip_allowlist'      => array( 'site_ip_allowlist' ),
+			'trusted_proxy_headers'  => array( 'trusted_proxy_headers' ),
+			'trusted_proxy_cidrs'    => array( 'trusted_proxy_cidrs' ),
+			'media_mime_denylist'    => array( 'media_mime_denylist' ),
+		);
+	}
+
+	/** The role override field accepts null, an empty deny-all list and one explicit role list. */
+	public function test_put_settings_role_override_mode_accepts_null_empty_and_list(): void {
+		$this->login( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		self::assertSame( 200, $this->call( 'PUT', '/settings', array( 'allowed_roles_override' => null ) )->get_status() );
+		self::assertNull( $this->call( 'GET', '/settings' )->get_data()['allowed_roles_override'] );
+		self::assertSame( 200, $this->call( 'PUT', '/settings', array( 'allowed_roles_override' => array() ) )->get_status() );
+		self::assertSame( array(), $this->call( 'GET', '/settings' )->get_data()['allowed_roles_override'] );
+		self::assertSame( 200, $this->call( 'PUT', '/settings', array( 'allowed_roles_override' => array( 'editor' ) ) )->get_status() );
+		self::assertSame( array( 'editor' ), $this->call( 'GET', '/settings' )->get_data()['allowed_roles_override'] );
+	}
+
 	/** The four Overview status fields follow settings, active keys and last use. */
 	public function test_status_overview_fields_follow_settings_keys_and_use(): void {
 		global $wpdb;

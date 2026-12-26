@@ -65,7 +65,7 @@ const VIEW_ROOT = {
 	keys: '.xnetvn-agent-hub[data-view="keys"]',
 	activity: '.xnetvn-agent-hub[data-view="activity"]',
 	tools: '.xnetvn-agent-hub[data-view="tools"]',
-	settings: 'form.xnetvn-agent-hub',
+	settings: '.xnetvn-agent-hub[data-view="settings"]',
 	help: '.xnetvn-agent-hub',
 };
 const MAIN_MARKER = 'xnetvn-ui-net-main-';
@@ -421,8 +421,8 @@ test.afterEach(async ({ page }) => {
 if (TARGET.group === GROUP_SITE) {
 	test('UI-ACC-SITE-01 admin views, profile and environment notice render once', { tag: '@ui-acc-site' }, async ({ page }) => {
 		await loginAs(page, 'administrator');
-		// The P08 shell renders Overview, Tools and Help; the shell h1 sits inside the hub root.
-		for (const view of ['overview', 'tools', 'help']) {
+		// The React shell renders all six views; the shell h1 sits inside the hub root.
+		for (const view of ['overview', 'keys', 'activity', 'tools', 'settings', 'help']) {
 			await page.goto(VIEW_URL[view]);
 			const root = page.locator(VIEW_ROOT[view]);
 			await expect(root, `hub root on ${view}`).toBeVisible();
@@ -430,17 +430,11 @@ if (TARGET.group === GROUP_SITE) {
 			await expect(root.locator('h1').first(), `heading on ${view}`).toBeVisible();
 			await expect(page.locator('#wpbody-content .wrap > h1'), `legacy heading on ${view}`).toHaveCount(0);
 		}
-		// Keys, Activity and Settings keep the legacy PHP markup until P09.
-		for (const view of ['keys', 'activity', 'settings']) {
-			await page.goto(VIEW_URL[view]);
-			const root = page.locator(VIEW_ROOT[view]);
-			await expect(root, `hub root on ${view}`).toBeVisible();
-			await expect(page.locator('#wpbody-content .wrap > h1').first(), `heading on ${view}`).toBeVisible();
-		}
 		await page.goto(PROFILE);
 		await expect(page.locator('[data-protected-personal-notice]'), 'protected personal notice on the Administrator profile').toBeVisible();
 		await expect(page.locator('.xnetvn-agent-hub[data-view="keys"]'), 'no personal hub on the Administrator profile').toHaveCount(0);
 		await expect(page.locator('nav.xnetvn-nav'), 'no management nav on profile').toHaveCount(0);
+		await expect(page.locator('nav.xnetvn-tabs'), 'no management tab bar on profile').toHaveCount(0);
 		await page.goto(DASHBOARD);
 		const notice = page.locator('.notice.notice-error', { hasText: '99.0-fixture' });
 		// Runner flow is snapshot, pagination 21, seed, notice, e2e, restore: the
@@ -483,11 +477,11 @@ if (TARGET.group === GROUP_SITE) {
 		try {
 			await hub.locator('[data-field="name"]').fill(name);
 			await hub.locator('[data-create]').click();
-			const dialog = hub.locator('[data-secret-dialog]');
+			const dialog = page.locator('[data-secret-dialog]');
 			await expect(dialog).toBeVisible();
 			// Boolean only: the shown-once secret is present without reading its value.
 			expect(await dialog.locator('[data-secret]').evaluate(node => node.value.length > 0)).toBe(true);
-			await hub.locator('[data-saved]').click();
+			await dialog.locator('[data-saved]').click();
 			await expect(dialog).not.toBeVisible();
 			await reconcileOwnedKey(page, ledger);
 
@@ -513,9 +507,9 @@ if (TARGET.group === GROUP_SITE) {
 			// run. The cleanup of the run must never touch that foreign row.
 			await other.locator('[data-field="name"]').fill(sentinelName);
 			await other.locator('[data-create]').click();
-			const sentinelDialog = other.locator('[data-secret-dialog]');
+			const sentinelDialog = page.locator('[data-secret-dialog]');
 			await expect(sentinelDialog).toBeVisible();
-			await other.locator('[data-saved]').click();
+			await sentinelDialog.locator('[data-saved]').click();
 			await expect(sentinelDialog).not.toBeVisible();
 			sentinel.id = await findKeyIdByName(page, sentinelName);
 			expect(sentinel.id, 'the foreign sentinel row must exist').toBeGreaterThan(0);
@@ -560,22 +554,31 @@ if (TARGET.group === GROUP_SITE) {
 	});
 
 	test('UI-ACC-SITE-03 viewport, reflow, RTL, focus and axe hold at four widths', { tag: '@ui-acc-site' }, async ({ page }) => {
+		test.slow();
 		await loginAs(page, 'administrator');
-		const widthViews = ['overview', 'keys', 'tools', 'help'];
-		const newViews = ['overview', 'tools', 'help'];
+		const widthViews = ['overview', 'keys', 'activity', 'tools', 'settings', 'help'];
+		const newViews = ['overview', 'keys', 'activity', 'tools', 'settings', 'help'];
+		const waitLoaded = async (view, root) => {
+			if (view === 'keys' || view === 'activity') {
+				await expect(root.locator('[data-loading]')).toBeHidden({ timeout: 15000 });
+			}
+			if (view === 'settings') {
+				await expect(root.locator('[data-field="enabled"]')).toBeVisible({ timeout: 15000 });
+			}
+		};
 		for (const size of A11Y_WIDTHS) {
 			await page.setViewportSize(size);
 			for (const view of widthViews) {
 				await page.goto(VIEW_URL[view]);
 				const root = page.locator(VIEW_ROOT[view]);
 				await expect(root, `hub root on ${view} at ${size.width}px`).toBeVisible();
+				await waitLoaded(view, root);
 				const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 				expect(overflow, `body overflow on ${view} at ${size.width}px`).toBeLessThanOrEqual(1);
-			}
-			for (const view of newViews) {
-				await page.goto(VIEW_URL[view]);
-				const results = await new AxeBuilder({ page }).include('.xnetvn-agent-hub').withTags(WCAG_TAGS).analyze();
-				expect(results.violations.map(violation => violation.id), `axe violations on ${view} at ${size.width}px`).toEqual([]);
+				if (newViews.includes(view)) {
+					const results = await new AxeBuilder({ page }).include(VIEW_ROOT[view]).withTags(WCAG_TAGS).analyze();
+					expect(results.violations.map(violation => violation.id), `axe violations on ${view} at ${size.width}px`).toEqual([]);
+				}
 			}
 		}
 		await page.setViewportSize({ width: 320, height: 800 });
@@ -601,7 +604,8 @@ if (TARGET.group === GROUP_SITE) {
 			await page.evaluate(() => document.documentElement.setAttribute('dir', 'ltr'));
 		}
 		await page.goto(VIEW_URL.keys);
-		const results = await new AxeBuilder({ page }).include('.xnetvn-agent-hub').withTags(['wcag2a', 'wcag2aa']).analyze();
+		await expect(page.locator(VIEW_ROOT.keys)).toBeVisible();
+		const results = await new AxeBuilder({ page }).include(VIEW_ROOT.keys).withTags(WCAG_TAGS).analyze();
 		expect(results.violations.map(violation => violation.id), 'axe violations on keys').toEqual([]);
 		await page.setViewportSize({ width: 1440, height: 900 });
 	});
@@ -625,13 +629,14 @@ if (TARGET.group === GROUP_SITE) {
 		try {
 			await hub.locator('[data-field="name"]').fill(name);
 			await hub.locator('[data-create]').click();
-			const dialog = hub.locator('[data-secret-dialog]');
+			const dialog = page.locator('[data-secret-dialog]');
 			await expect(dialog).toBeVisible();
 			// Booleans and lengths only: never read or assert the secret value itself.
 			expect(await dialog.locator('[data-secret]').evaluate(node => node.value.length > 0)).toBe(true);
-			await hub.locator('[data-saved]').click();
+			await dialog.locator('[data-saved]').click();
 			await expect(dialog).not.toBeVisible();
-			expect(await dialog.locator('[data-secret]').evaluate(node => node.value.length)).toBe(0);
+			await expect(page.locator('[data-secret-dialog]')).toHaveCount(0);
+			await expect(page.locator('[data-secret]')).toHaveCount(0);
 			await reconcileOwnedKey(page, ledger);
 			const revoked = await page.evaluate(async ({ path, keyId }) => {
 				const nonce = window.xnetvnAgentHubConfig.nonce;

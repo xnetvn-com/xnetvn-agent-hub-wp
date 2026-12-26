@@ -69,14 +69,14 @@ Every tool must belong to exactly 1 of 4 tiers:
   - `DELETE /wp-json/xnetvn-agent-hub-wp/v1/keys/{id}`: Revoke an API key.
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/audit`: Query paginated audit logs.
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/settings`: Get site-wide configuration.
-  - `PUT /wp-json/xnetvn-agent-hub-wp/v1/settings`: Update site configuration fields; the request is merged with the current settings.
+  - `PUT /wp-json/xnetvn-agent-hub-wp/v1/settings`: Update site configuration fields; the request is merged with the current settings. Invalid values answer `400 Bad Request` with a `WP_Error` whose `data.params` maps each invalid setting name to a fixed English message and never contains the submitted value; nothing is stored. The six list settings (`allowed_roles_override`, `allowed_origins`, `site_ip_allowlist`, `trusted_proxy_headers`, `trusted_proxy_cidrs`, `media_mime_denylist`) are covered at both the schema and service layers. The Settings screen reads and saves through this route with the cookie nonce and never uses `options.php`.
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/status`: Read status facts for the Overview screen, including `enabled`, `has_eligible_account`, `active_key_count` and `has_used_key` as booleans and counts only. `has_eligible_account` is site-level: it is true when at least one bounded candidate account passes the protected-account delegation check, not the eligibility of the current caller. The bounded window is the first 100 candidate account IDs in ascending order (up to 100 per role for an override list), so an eligible account beyond 100 candidates can leave the field false; treat it as a status hint, not an exhaustive audit.
 
 ### 3.2 HTTP Response Status Code Standards (Status Codes)
 - `200 OK`: Successful request with returned data.
 - `201 Created`: Resource created successfully (with the new resource data).
 - `204 No Content`: Successful operation with no returned content.
-- `400 Bad Request`: Input has invalid syntax or violates the schema.
+- `400 Bad Request`: Input has invalid syntax or violates the schema; `PUT /settings` carries fixed field-keyed messages in `data.params` and never echoes submitted values.
 - `401 Unauthorized`: Missing or invalid credentials.
 - `403 Forbidden`: The user lacks permission for the action.
 - `404 Not Found`: The corresponding resource was not found.

@@ -169,55 +169,77 @@ final class WpSiteSettings implements SiteSettings {
 	 * @param array<mixed> $data Candidate fields.
 	 * @param bool         $check_roles Require current role availability on an explicit update.
 	 * @return array<string,mixed>
-	 * @throws \InvalidArgumentException For invalid configuration.
+	 * @throws \InvalidArgumentException For an unknown configuration field.
+	 * @throws SettingsValidationException For known fields with invalid values, keyed by field name.
 	 */
 	private function validated( array $data, bool $check_roles = false ): array {
 		$result = array();
+		$errors = array();
 		foreach ( $data as $name => $value ) {
 			if ( ! is_string( $name ) || ! array_key_exists( $name, self::DEFAULTS ) ) {
 				throw new \InvalidArgumentException( 'Unknown site setting.' );
 			}
-			$default = self::DEFAULTS[ $name ];
-			if ( is_bool( $default ) && ! is_bool( $value ) ) {
-				throw new \InvalidArgumentException( 'Expected a boolean setting.' );
+			try {
+				$result[ $name ] = $this->validated_field( $name, $value, $check_roles );
+			} catch ( \InvalidArgumentException $error ) {
+				$errors[ $name ] = $error->getMessage(); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Fixed internal validation message only.
 			}
-			if ( is_int( $default ) && ( ! is_int( $value ) || $value < self::numeric_range( $name )[0] || $value > self::numeric_range( $name )[1] ) ) {
-				throw new \InvalidArgumentException( 'Invalid numeric setting.' );
-			}
-			if ( 'tier_ceiling' === $name && ( ! is_string( $value ) || null === RiskTier::tryFrom( $value ) ) ) {
-				throw new \InvalidArgumentException( 'Invalid tier ceiling.' );
-			}
-			if ( is_array( $default ) || 'allowed_roles_override' === $name ) {
-				if ( 'allowed_roles_override' === $name && null === $value ) {
-					$result[ $name ] = null;
-					continue;
-				}
-				if ( ! is_array( $value ) || ! array_is_list( $value ) || count( $value ) > 100 ) {
-					throw new \InvalidArgumentException( 'Invalid list setting.' );
-				}
-				foreach ( $value as $item ) {
-					if ( ! is_string( $item ) || '' === $item || strlen( $item ) > 512 ) {
-						throw new \InvalidArgumentException( 'Invalid list item.' );
-					}
-					if ( in_array( $name, array( 'site_ip_allowlist', 'trusted_proxy_cidrs' ), true ) && ! Cidr::valid( $item ) ) {
-						throw new \InvalidArgumentException( 'Invalid IP constraint.' );
-					}
-					if ( 'trusted_proxy_headers' === $name && ! in_array( $item, array( 'X-Forwarded-Proto' ), true ) ) {
-						throw new \InvalidArgumentException( 'Unsupported trusted proxy header.' );
-					}
-					if ( 'allowed_roles_override' === $name && ( 1 !== preg_match( '/\A[a-z0-9_-]+\z/', $item ) || ( $check_roles && ! wp_roles()->is_role( $item ) ) ) ) {
-						throw new \InvalidArgumentException( 'Unknown WordPress role.' );
-					}
-					if ( 'media_mime_denylist' === $name && 1 !== preg_match( '~\A[a-z0-9.+-]+/[a-z0-9.+-]+\z~', $item ) ) {
-						throw new \InvalidArgumentException( 'Invalid MIME restriction.' ); }
-					if ( 'allowed_origins' === $name && null === OriginGuard::normalize( $item ) ) {
-						throw new \InvalidArgumentException( 'Invalid allowed origin.' );
-					}
-				}
-				$value = array_values( array_unique( $value ) );
-			}
-			$result[ $name ] = $value;
+		}
+		if ( array() !== $errors ) {
+			throw new SettingsValidationException( $errors, 'Invalid settings.' ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Fixed internal validation messages only.
 		}
 		return $result;
+	}
+
+	/**
+	 * Validate one known field and return its normalized value.
+	 *
+	 * @param string $name        Setting name.
+	 * @param mixed  $value       Candidate value.
+	 * @param bool   $check_roles Require current role availability on an explicit update.
+	 * @return mixed Validated field value.
+	 * @throws \InvalidArgumentException For an invalid value.
+	 */
+	private function validated_field( string $name, mixed $value, bool $check_roles ): mixed {
+		$default = self::DEFAULTS[ $name ];
+		if ( is_bool( $default ) && ! is_bool( $value ) ) {
+			throw new \InvalidArgumentException( 'Expected a boolean setting.' );
+		}
+		if ( is_int( $default ) && ( ! is_int( $value ) || $value < self::numeric_range( $name )[0] || $value > self::numeric_range( $name )[1] ) ) {
+			throw new \InvalidArgumentException( 'Invalid numeric setting.' );
+		}
+		if ( 'tier_ceiling' === $name && ( ! is_string( $value ) || null === RiskTier::tryFrom( $value ) ) ) {
+			throw new \InvalidArgumentException( 'Invalid tier ceiling.' );
+		}
+		if ( ! is_array( $default ) && 'allowed_roles_override' !== $name ) {
+			return $value;
+		}
+		if ( 'allowed_roles_override' === $name && null === $value ) {
+			return null;
+		}
+		if ( ! is_array( $value ) || ! array_is_list( $value ) || count( $value ) > 100 ) {
+			throw new \InvalidArgumentException( 'Invalid list setting.' );
+		}
+		foreach ( $value as $item ) {
+			if ( ! is_string( $item ) || '' === $item || strlen( $item ) > 512 ) {
+				throw new \InvalidArgumentException( 'Invalid list item.' );
+			}
+			if ( in_array( $name, array( 'site_ip_allowlist', 'trusted_proxy_cidrs' ), true ) && ! Cidr::valid( $item ) ) {
+				throw new \InvalidArgumentException( 'Invalid IP constraint.' );
+			}
+			if ( 'trusted_proxy_headers' === $name && ! in_array( $item, array( 'X-Forwarded-Proto' ), true ) ) {
+				throw new \InvalidArgumentException( 'Unsupported trusted proxy header.' );
+			}
+			if ( 'allowed_roles_override' === $name && ( 1 !== preg_match( '/\A[a-z0-9_-]+\z/', $item ) || ( $check_roles && ! wp_roles()->is_role( $item ) ) ) ) {
+				throw new \InvalidArgumentException( 'Unknown WordPress role.' );
+			}
+			if ( 'media_mime_denylist' === $name && 1 !== preg_match( '~\A[a-z0-9.+-]+/[a-z0-9.+-]+\z~', $item ) ) {
+				throw new \InvalidArgumentException( 'Invalid MIME restriction.' );
+			}
+			if ( 'allowed_origins' === $name && null === OriginGuard::normalize( $item ) ) {
+				throw new \InvalidArgumentException( 'Invalid allowed origin.' );
+			}
+		}
+		return array_values( array_unique( $value ) );
 	}
 }

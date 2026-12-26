@@ -1,5 +1,5 @@
 /**
- * Admin screen styles for the Agent Hub React shell, Overview, Tools and Help.
+ * Admin screen styles for the Agent Hub React admin screens.
  * Every selector stays scoped inside .xnetvn-* (a leading .wp-core-ui ancestor
  * is allowed for the button contrast rule).
  */
@@ -19,9 +19,65 @@
 }
 .xnetvn-agent-hub input[type="text"],
 .xnetvn-agent-hub input[type="search"],
-.xnetvn-agent-hub select {
+.xnetvn-agent-hub input[type="number"],
+.xnetvn-agent-hub input[type="password"],
+.xnetvn-agent-hub select,
+.xnetvn-agent-hub textarea {
 	width: 32rem;
 	max-width: 100%;
+}
+.xnetvn-agent-hub .xnetvn-table-wrap {
+	max-width: 100%;
+	overflow-x: auto;
+	margin: 0 0 var(--xnetvn-gap);
+}
+.xnetvn-agent-hub .xnetvn-table-wrap th,
+.xnetvn-agent-hub .xnetvn-table-wrap td {
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-pagination {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	margin: 0 0 var(--xnetvn-gap);
+}
+.xnetvn-agent-hub .xnetvn-keys {
+	margin: 0 0 var(--xnetvn-gap);
+}
+.xnetvn-agent-hub .xnetvn-notifications {
+	margin: 0 0 var(--xnetvn-gap);
+	max-width: 70ch;
+}
+.xnetvn-agent-hub .xnetvn-choice {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-inline-end: 12px;
+}
+.xnetvn-agent-hub .xnetvn-secret-overlay {
+	z-index: 100000;
+}
+.xnetvn-agent-hub .xnetvn-secret-dialog {
+	max-width: 100%;
+}
+.xnetvn-agent-hub .xnetvn-secret-dialog input {
+	box-sizing: border-box;
+	width: 100%;
+}
+.xnetvn-agent-hub .xnetvn-secret-dialog p {
+	margin: 0 0 12px;
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-secret-dialog label {
+	margin: 0 0 4px;
+}
+.xnetvn-agent-hub dialog[open] {
+	max-width: 32rem;
+}
+.xnetvn-agent-hub dialog[open] p {
+	margin: 0 0 12px;
+	overflow-wrap: anywhere;
 }
 .xnetvn-agent-hub .xnetvn-shell > h1 {
 	margin-bottom: 4px;
@@ -244,7 +300,10 @@
 	}
 	.xnetvn-agent-hub .xnetvn-help,
 	.xnetvn-agent-hub .xnetvn-outcome,
-	.xnetvn-agent-hub .xnetvn-step-state {
+	.xnetvn-agent-hub .xnetvn-step-state,
+	.xnetvn-agent-hub .xnetvn-warning,
+	.xnetvn-agent-hub .xnetvn-field-error,
+	.xnetvn-agent-hub .xnetvn-settings-error {
 		color: CanvasText;
 	}
 	.xnetvn-agent-hub input[type],
@@ -259,5 +318,281 @@
 		background-color: ButtonFace;
 		border-color: ButtonBorder;
 		color: ButtonText;
+	}
+}
+
+/* Keys, activity, settings, tables, pagination and dialogs. */
+.xnetvn-agent-hub input[type="number"] {
+	width: 12rem;
+	max-width: 100%;
+}
+.xnetvn-agent-hub textarea {
+	width: 100%;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+.xnetvn-agent-hub .xnetvn-choice {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-inline-end: 12px;
+}
+.xnetvn-agent-hub .xnetvn-choice input {
+	width: auto;
+}
+.xnetvn-agent-hub .xnetvn-table-wrap table {
+	width: 100%;
+	border-collapse: collapse;
+}
+.xnetvn-agent-hub .xnetvn-table-wrap th,
+.xnetvn-agent-hub .xnetvn-table-wrap td {
+	overflow-wrap: anywhere;
+	text-align: start;
+}
+.xnetvn-agent-hub .xnetvn-pagination {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	margin: 0 0 var(--xnetvn-gap);
+}
+.xnetvn-agent-hub .xnetvn-pagination [data-page] {
+	white-space: nowrap;
+}
+.xnetvn-agent-hub .xnetvn-keys {
+	margin: 0 0 var(--xnetvn-gap);
+	max-width: 100%;
+}
+.xnetvn-agent-hub .xnetvn-keys .xnetvn-status {
+	min-height: 1.5em;
+	margin: 0 0 8px;
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-keys fieldset {
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	margin: 0 0 var(--xnetvn-gap);
+	padding: 8px 12px;
+	min-width: 0;
+}
+.xnetvn-agent-hub .xnetvn-keys legend {
+	font-weight: 600;
+	padding: 0 4px;
+}
+.xnetvn-agent-hub .xnetvn-keys [data-group-advanced] {
+	max-width: 100%;
+	margin: 0 0 var(--xnetvn-gap);
+}
+.xnetvn-agent-hub .xnetvn-keys [data-default-expiry] {
+	max-width: 70ch;
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-keys .xnetvn-notifications {
+	margin: 0 0 var(--xnetvn-gap);
+	max-width: 70ch;
+}
+.xnetvn-agent-hub .xnetvn-keys dialog {
+	max-width: calc(100vw - 32px);
+}
+.xnetvn-agent-hub .xnetvn-keys dialog p {
+	margin: 0 0 12px;
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-keys dialog::backdrop {
+	background: rgba(0, 0, 0, 0.6);
+}
+.xnetvn-secret-overlay {
+	z-index: 100000;
+}
+.xnetvn-secret-overlay .xnetvn-secret-dialog {
+	max-width: 100%;
+	overflow-wrap: anywhere;
+}
+.xnetvn-secret-overlay .xnetvn-secret-dialog h2 {
+	margin: 0 0 12px;
+	font-size: 1.3em;
+}
+.xnetvn-secret-overlay .xnetvn-secret-dialog p {
+	margin: 0 0 12px;
+	overflow-wrap: anywhere;
+}
+.xnetvn-secret-overlay .xnetvn-secret-dialog label {
+	margin: 0 0 4px;
+}
+.xnetvn-secret-overlay .xnetvn-secret-dialog input,
+.xnetvn-secret-overlay .xnetvn-secret-dialog #xnetvn-secret {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 100%;
+	font-family: Consolas, Monaco, monospace;
+}
+.xnetvn-secret-overlay :focus-visible {
+	outline: 2px solid #135e96;
+	outline-offset: 3px;
+}
+
+/* Activity screen. */
+.xnetvn-agent-hub .xnetvn-shell .xnetvn-status {
+	min-height: 1.5em;
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-activity {
+	margin: 0 0 var(--xnetvn-gap);
+	max-width: 100%;
+}
+.xnetvn-agent-hub .xnetvn-activity-filters {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+	gap: 8px 12px;
+}
+.xnetvn-agent-hub .xnetvn-activity-filters p,
+.xnetvn-agent-hub .xnetvn-activity-filters .xnetvn-filter {
+	margin: 0;
+	min-width: 0;
+}
+.xnetvn-agent-hub .xnetvn-activity-filters input[type="number"],
+.xnetvn-agent-hub .xnetvn-activity-filters input[type="text"],
+.xnetvn-agent-hub .xnetvn-activity-filters input[type="datetime-local"],
+.xnetvn-agent-hub .xnetvn-activity-filters select {
+	width: 100%;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+.xnetvn-agent-hub .xnetvn-activity-filters .xnetvn-help,
+.xnetvn-agent-hub .xnetvn-activity-filters .xnetvn-filter-actions {
+	grid-column: 1 / -1;
+}
+.xnetvn-agent-hub .xnetvn-activity-filters .xnetvn-filter-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+}
+.xnetvn-agent-hub .xnetvn-activity-filters .xnetvn-filter-actions .button {
+	margin: 0;
+}
+.xnetvn-agent-hub .xnetvn-outcome {
+	display: inline-block;
+	padding: 1px 6px;
+	border: 1px solid #8c8f94;
+	border-radius: 4px;
+	background: #f6f7f7;
+	color: #1d2327;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+/* Settings screen. */
+.xnetvn-agent-hub .xnetvn-settings {
+	margin: 0 0 var(--xnetvn-gap);
+	max-width: 100%;
+}
+.xnetvn-agent-hub .xnetvn-settings-group {
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	margin: 0 0 var(--xnetvn-gap);
+	padding: 8px 12px 12px;
+	max-width: 100%;
+}
+.xnetvn-agent-hub .xnetvn-settings-group > h2 {
+	margin: 0 0 4px;
+	font-size: 1.1em;
+}
+.xnetvn-agent-hub .xnetvn-settings .xnetvn-group-help,
+.xnetvn-agent-hub .xnetvn-settings .xnetvn-settings-note {
+	color: #50575e;
+	margin: 0 0 12px;
+	max-width: 70ch;
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-settings .xnetvn-field {
+	margin: 0 0 16px;
+	max-width: 100%;
+	min-width: 0;
+}
+.xnetvn-agent-hub .xnetvn-settings .xnetvn-field label {
+	font-weight: 600;
+	margin: 0 0 4px;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-settings .xnetvn-choice {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0 0 4px;
+	font-weight: 600;
+}
+.xnetvn-agent-hub .xnetvn-settings input[type="number"] {
+	width: 12rem;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+.xnetvn-agent-hub .xnetvn-settings select {
+	width: 24rem;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+.xnetvn-agent-hub .xnetvn-settings textarea {
+	width: 100%;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+.xnetvn-agent-hub .xnetvn-settings input[type="checkbox"] {
+	width: auto;
+	max-width: none;
+}
+.xnetvn-agent-hub .xnetvn-settings .xnetvn-role-mode {
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	margin: 0 0 12px;
+	padding: 8px 12px;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+.xnetvn-agent-hub .xnetvn-settings .xnetvn-warning {
+	color: #8a2424;
+	margin: 0 0 8px;
+	max-width: 70ch;
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-settings .xnetvn-field-error {
+	color: #8a2424;
+	font-weight: 600;
+	margin: 4px 0 0;
+	max-width: 70ch;
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-settings .xnetvn-settings-error {
+	border-inline-start: 4px solid currentColor;
+	padding-inline-start: 12px;
+	margin: 0 0 var(--xnetvn-gap);
+	max-width: 70ch;
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-settings-actions {
+	margin: 0 0 var(--xnetvn-gap);
+}
+.xnetvn-agent-hub .xnetvn-settings-actions .button {
+	margin: 0;
+}
+
+@media (forced-colors: active) {
+	/*
+	 * The P09 screens state their own text colours after the base
+	 * forced-colors block above, so these selectors repeat the palette
+	 * names with the same specificity, later in the cascade.
+	 */
+	.xnetvn-agent-hub .xnetvn-outcome,
+	.xnetvn-agent-hub .xnetvn-settings .xnetvn-group-help,
+	.xnetvn-agent-hub .xnetvn-settings .xnetvn-settings-note,
+	.xnetvn-agent-hub .xnetvn-settings .xnetvn-warning,
+	.xnetvn-agent-hub .xnetvn-settings .xnetvn-field-error,
+	.xnetvn-agent-hub .xnetvn-settings .xnetvn-settings-error {
+		color: CanvasText;
+	}
+	/* WordPress 7.1 colours notice links through div.notice a; keep the forced-colours link token. */
+	.xnetvn-agent-hub div.notice a {
+		color: LinkText;
 	}
 }

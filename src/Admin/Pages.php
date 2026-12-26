@@ -73,6 +73,9 @@ final class Pages implements ServiceProvider {
 	 * @param WP_User $user Profile owner.
 	 */
 	public function profile( WP_User $user ): void {
+		if ( null === $this->readable_settings() ) {
+			return;
+		}
 		if ( ! user_can( $user, Capabilities::USE ) || ( get_current_user_id() !== $user->ID && ! current_user_can( Capabilities::MANAGE ) ) ) {
 			return;
 		}
@@ -81,11 +84,7 @@ final class Pages implements ServiceProvider {
 			$this->protected_personal_notice();
 			return;
 		}
-		$this->keys( $user->ID, false );
-		if ( get_current_user_id() === $user->ID ) {
-			wp_nonce_field( 'xnetvn_agent_hub_wp_notifications', 'xnetvn_agent_hub_wp_notifications_nonce' );
-			echo '<p><label><input type="checkbox" name="xnetvn_agent_hub_wp_notifications" value="1" ' . checked( '0' !== get_user_meta( $user->ID, 'xnetvn_agent_hub_wp_notifications', true ), true, false ) . '> ' . esc_html__( 'Email me about key creation, administrator revocation, expiry and unusual use.', 'xnetvn-agent-hub-wp' ) . '</label></p>';
-		}
+		echo '<div class="xnetvn-agent-hub" data-view="keys" data-all="0" data-user-id="' . esc_attr( (string) $user->ID ) . '" aria-busy="false"><noscript><p>' . esc_html__( 'Enable JavaScript to use the Agent Hub admin screens.', 'xnetvn-agent-hub-wp' ) . '</p></noscript></div>';
 	}
 
 	/**
@@ -112,31 +111,74 @@ final class Pages implements ServiceProvider {
 		if ( ! in_array( $hook, array( 'profile.php', 'user-edit.php' ), true ) && ! str_contains( $hook, '_page_xnetvn-agent-hub-wp' ) ) {
 			return;
 		}
+		if ( in_array( $hook, array( 'profile.php', 'user-edit.php' ), true ) ) {
+			$this->react_assets( 'profile', $this->profile_owner_id( $hook ) );
+			return;
+		}
 		$view = $this->hook_view( $hook );
 		if ( null !== $view && in_array( $view, $this->react_views(), true ) ) {
-			$this->react_assets();
-			return;
+			$this->react_assets( $view, get_current_user_id() );
 		}
-		wp_enqueue_style( 'xnetvn-agent-hub-wp-admin', plugins_url( 'assets/admin.css', $this->plugin_file ), array(), XNETVN_AGENT_HUB_WP_VERSION );
-		$settings = $this->readable_settings();
-		if ( null === $settings ) {
-			if ( ! str_ends_with( $hook, '_page_xnetvn-agent-hub-wp-settings' ) ) {
-				add_action( 'admin_notices', array( $this, 'corrupt_settings_notice' ) );
-				add_action( 'network_admin_notices', array( $this, 'corrupt_settings_notice' ) );
-			}
-			return;
+	}
+
+	/**
+	 * Resolve the profile owner id for the current profile screen request.
+	 *
+	 * @param string $hook Admin screen hook.
+	 * @return int Viewed user id, or the current user for the own profile.
+	 */
+	private function profile_owner_id( string $hook ): int {
+		if ( 'profile.php' === $hook ) {
+			return get_current_user_id();
 		}
-		wp_enqueue_script( 'xnetvn-agent-hub-wp-admin', plugins_url( 'assets/admin.js', $this->plugin_file ), array( 'wp-api-fetch', 'wp-i18n', 'wp-a11y' ), XNETVN_AGENT_HUB_WP_VERSION, true );
-		wp_set_script_translations( 'xnetvn-agent-hub-wp-admin', 'xnetvn-agent-hub-wp', dirname( $this->plugin_file ) . '/languages' );
-		wp_localize_script(
-			'xnetvn-agent-hub-wp-admin',
-			'xnetvnAgentHubConfig',
-			array(
-				'namespace' => '/' . ManagementGate::REST_NAMESPACE,
-				'nonce'     => wp_create_nonce( 'wp_rest' ),
-				'userId'    => get_current_user_id(),
-			)
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only core screen selection; no state changes.
+		return isset( $_GET['user_id'] ) && is_scalar( $_GET['user_id'] ) ? (int) $_GET['user_id'] : 0;
+	}
+
+	/**
+	 * Build the profile and keys configuration passed to the React bundle.
+	 *
+	 * @param int                 $user_id  Target owner.
+	 * @param array<string,mixed> $settings Validated site settings.
+	 * @return array<string,mixed>
+	 */
+	private function keys_config( int $user_id, array $settings ): array {
+		$eligible = $this->eligibility->check( $user_id )->allowed;
+		$max_days = (int) $settings['max_key_lifetime_days'];
+		$config   = array(
+			'eligible'        => $eligible,
+			'canCreateUsers'  => current_user_can( 'create_users' ),
+			'userNewUrl'      => admin_url( 'user-new.php' ),
+			'maxDays'         => $max_days,
+			'defaultDays'     => min( 90, $max_days ),
+			'allowedTiers'    => array(),
+			'allowedToolsets' => array(),
+			'abilityNames'    => array(),
 		);
+		if ( ! $eligible ) {
+			return $config;
+		}
+		$capabilities = array(
+			'read'        => Capabilities::USE,
+			'write'       => 'edit_posts',
+			'destructive' => 'delete_posts',
+		);
+		$ceiling      = RiskTier::from( (string) $settings['tier_ceiling'] );
+		foreach ( RiskTier::cases() as $tier ) {
+			if ( $tier->atMost( $ceiling ) && user_can( $user_id, $capabilities[ $tier->value ] ) ) {
+				$config['allowedTiers'][] = $tier->value;
+			}
+		}
+		$toolsets = array( 'system' => true );
+		foreach ( $this->catalog->all() as $definition ) {
+			$descriptor               = $definition->descriptor();
+			$config['abilityNames'][] = $descriptor->name;
+			if ( user_can( $user_id, $descriptor->visibility_cap ) ) {
+				$toolsets[ $descriptor->toolset ] = true;
+			}
+		}
+		$config['allowedToolsets'] = array_keys( $toolsets );
+		return $config;
 	}
 
 	/**
@@ -163,7 +205,7 @@ final class Pages implements ServiceProvider {
 	 * @return array<string>
 	 */
 	private function react_views(): array {
-		return array( 'overview', 'tools', 'help' );
+		return array( 'overview', 'keys', 'activity', 'tools', 'settings', 'help' );
 	}
 
 	/**
@@ -172,11 +214,17 @@ final class Pages implements ServiceProvider {
 	 * Corrupt settings keep the shared read-only notice and enqueue nothing. A
 	 * missing build file shows a clear notice and enqueues nothing, so the page
 	 * stays readable.
+	 *
+	 * @param string $view        Screen name ('profile' for profile screens).
+	 * @param int    $target_user Viewed user id; zero falls back to the current user.
 	 */
-	private function react_assets(): void {
-		if ( null === $this->readable_settings() ) {
-			add_action( 'admin_notices', array( $this, 'corrupt_settings_notice' ) );
-			add_action( 'network_admin_notices', array( $this, 'corrupt_settings_notice' ) );
+	private function react_assets( string $view = 'overview', int $target_user = 0 ): void {
+		$settings = $this->readable_settings();
+		if ( null === $settings ) {
+			if ( 'settings' !== $view ) {
+				add_action( 'admin_notices', array( $this, 'corrupt_settings_notice' ) );
+				add_action( 'network_admin_notices', array( $this, 'corrupt_settings_notice' ) );
+			}
 			return;
 		}
 		$assets     = plugin_dir_path( $this->plugin_file ) . 'assets/admin/';
@@ -198,21 +246,34 @@ final class Pages implements ServiceProvider {
 				}
 			}
 		}
-		$built = isset( $asset['version'] ) && is_string( $asset['version'] ) && '' !== $asset['version'] ? $asset['version'] : XNETVN_AGENT_HUB_WP_VERSION;
-		wp_enqueue_style( self::APP_HANDLE, plugins_url( 'assets/admin/index.css', $this->plugin_file ), array(), $built );
+		$built  = isset( $asset['version'] ) && is_string( $asset['version'] ) && '' !== $asset['version'] ? $asset['version'] : XNETVN_AGENT_HUB_WP_VERSION;
+		$config = array(
+			'namespace' => '/' . ManagementGate::REST_NAMESPACE,
+			'nonce'     => wp_create_nonce( 'wp_rest' ),
+			'userId'    => get_current_user_id(),
+			'adminUrl'  => admin_url(),
+			'endpoint'  => rest_url( 'xnetvn-agent-hub-wp/mcp' ),
+		);
+		if ( 'keys' === $view || 'profile' === $view ) {
+			$owner          = $target_user > 0 ? $target_user : get_current_user_id();
+			$keys           = $this->keys_config( $owner, $settings );
+			$config['keys'] = $keys;
+			if ( 'profile' === $view && get_current_user_id() === $owner && true === $keys['eligible'] ) {
+				$config['notifications'] = array(
+					'enabled'   => '0' !== get_user_meta( $owner, 'xnetvn_agent_hub_wp_notifications', true ),
+					'nonce'     => wp_create_nonce( 'xnetvn_agent_hub_wp_notifications' ),
+					'name'      => 'xnetvn_agent_hub_wp_notifications',
+					'nonceName' => 'xnetvn_agent_hub_wp_notifications_nonce',
+				);
+			}
+		}
+		if ( 'settings' === $view ) {
+			$config['settings'] = $this->settings_config( $settings );
+		}
+		wp_enqueue_style( self::APP_HANDLE, plugins_url( 'assets/admin/index.css', $this->plugin_file ), array( 'wp-components' ), $built );
 		wp_enqueue_script( self::APP_HANDLE, plugins_url( 'assets/admin/index.js', $this->plugin_file ), $deps, $built, true );
 		wp_set_script_translations( self::APP_HANDLE, 'xnetvn-agent-hub-wp', dirname( $this->plugin_file ) . '/languages' );
-		wp_localize_script(
-			self::APP_HANDLE,
-			'xnetvnAgentHubConfig',
-			array(
-				'namespace' => '/' . ManagementGate::REST_NAMESPACE,
-				'nonce'     => wp_create_nonce( 'wp_rest' ),
-				'userId'    => get_current_user_id(),
-				'adminUrl'  => admin_url(),
-				'endpoint'  => rest_url( 'xnetvn-agent-hub-wp/mcp' ),
-			)
-		);
+		wp_localize_script( self::APP_HANDLE, 'xnetvnAgentHubConfig', $config );
 	}
 
 	/** Print the read-only notice when the committed admin build is missing. */
@@ -321,201 +382,29 @@ final class Pages implements ServiceProvider {
 			wp_die( esc_html__( 'You cannot manage Agent Hub.', 'xnetvn-agent-hub-wp' ) );
 		}
 		if ( in_array( $view, $this->react_views(), true ) ) {
-			echo '<div class="wrap"><div class="xnetvn-agent-hub" data-view="' . esc_attr( $view ) . '" aria-busy="false"><noscript><p>' . esc_html__( 'Enable JavaScript to use the Agent Hub admin screens.', 'xnetvn-agent-hub-wp' ) . '</p></noscript></div></div>';
-			return;
-		}
-		echo '<div class="wrap"><h1>' . esc_html( $this->titles()[ $view ] ) . '</h1>';
-		$this->navigation( $view );
-		if ( 'keys' === $view ) {
-			$this->keys( get_current_user_id(), true );
-		} elseif ( 'settings' === $view ) {
-			$this->settings_form();
-		} else {
-			$this->activity_page();
-		}
-		echo '</div>';
-	}
-
-	/** Render the legacy Activity page until P09 replaces it. */
-	private function activity_page(): void {
-		echo '<section class="xnetvn-agent-hub" data-view="activity" aria-busy="false"><p class="xnetvn-status" role="status" aria-live="polite"></p>';
-		$this->read_state( __( 'No activity found.', 'xnetvn-agent-hub-wp' ) );
-		$this->activity_filters();
-		echo '<div class="xnetvn-table-wrap" tabindex="0" role="region" aria-label="' . esc_attr__( 'Agent Hub activity', 'xnetvn-agent-hub-wp' ) . '"><table class="widefat striped"><caption>' . esc_html__( 'Agent Hub activity', 'xnetvn-agent-hub-wp' ) . '</caption><thead><tr>';
-		foreach ( array( __( 'Time', 'xnetvn-agent-hub-wp' ), __( 'User', 'xnetvn-agent-hub-wp' ), __( 'Ability', 'xnetvn-agent-hub-wp' ), __( 'Outcome', 'xnetvn-agent-hub-wp' ), __( 'Transport', 'xnetvn-agent-hub-wp' ) ) as $label ) {
-			echo '<th scope="col">' . esc_html( $label ) . '</th>';
-		}
-		echo '</tr></thead><tbody data-activity></tbody></table></div>';
-		$this->pagination();
-		echo '</section>';
-	}
-
-	/**
-	 * Render the shared section navigation with the current view marked.
-	 *
-	 * @param string $view Current view name.
-	 */
-	private function navigation( string $view ): void {
-		echo '<nav class="xnetvn-nav" aria-label="' . esc_attr__( 'Agent Hub sections', 'xnetvn-agent-hub-wp' ) . '"><ul>';
-		foreach ( $this->titles() as $slug => $title ) {
-			$page = 'overview' === $slug ? 'xnetvn-agent-hub-wp' : 'xnetvn-agent-hub-wp-' . $slug;
-			echo '<li><a href="' . esc_url( admin_url( 'admin.php?page=' . $page ) ) . '"';
-			if ( $slug === $view ) {
-				echo ' aria-current="page"';
+			if ( 'settings' === $view && null === $this->readable_settings() ) {
+				echo '<div class="wrap"><h1>' . esc_html( $this->titles()['settings'] ) . '</h1>';
+				$this->settings_unavailable();
+				echo '</div>';
+				return;
 			}
-			echo '>' . esc_html( $title ) . '</a></li>';
+			echo '<div class="wrap"><div class="xnetvn-agent-hub" data-view="' . esc_attr( $view ) . '"';
+			if ( 'keys' === $view ) {
+				echo ' data-all="1" data-user-id="' . esc_attr( (string) get_current_user_id() ) . '"';
+			}
+			echo ' aria-busy="false"><noscript><p>' . esc_html__( 'Enable JavaScript to use the Agent Hub admin screens.', 'xnetvn-agent-hub-wp' ) . '</p></noscript></div></div>';
 		}
-		echo '</ul></nav>';
-	}
-
-	/**
-	 * Render loading, error with retry and empty regions for a read section.
-	 *
-	 * @param string $empty_label Empty-state message.
-	 */
-	private function read_state( string $empty_label ): void {
-		echo '<p class="xnetvn-loading" data-loading hidden>' . esc_html__( 'Loading…', 'xnetvn-agent-hub-wp' ) . '</p>';
-		echo '<div class="xnetvn-error" data-error hidden><p data-error-text></p><button type="button" class="button" data-retry>' . esc_html__( 'Try again', 'xnetvn-agent-hub-wp' ) . '</button></div>';
-		echo '<p class="xnetvn-empty" data-empty hidden>' . esc_html( $empty_label ) . '</p>';
 	}
 
 	/**
 	 * State the fail-closed personal-key boundary without leaking role state.
 	 */
 	private function protected_personal_notice(): void {
-		echo '<div class="notice notice-info inline" data-protected-personal-notice><p>' . esc_html__( 'MCP keys are not available for this account. Administrators cannot hold a key: sign in with an account that has a role with fewer permissions, and create the key there.', 'xnetvn-agent-hub-wp' ) . '</p></div>';
-	}
-
-	/**
-	 * Render a profile-safe key group, without nesting a form in WordPress's profile form.
-	 *
-	 * @param int  $user_id Viewed owner.
-	 * @param bool $all Manager's all-owner listing.
-	 */
-	private function keys( int $user_id, bool $all ): void {
-		echo '<section class="xnetvn-agent-hub" data-view="keys" aria-busy="false" data-user-id="' . esc_attr( (string) $user_id ) . '" data-all="' . esc_attr( $all ? '1' : '0' ) . '"><p class="xnetvn-status" role="status" aria-live="polite"></p>';
-		$this->read_state( __( 'No keys found.', 'xnetvn-agent-hub-wp' ) );
-		if ( $all ) {
-			$this->key_filters();
+		echo '<div class="notice notice-info inline" data-protected-personal-notice><p>' . esc_html__( 'MCP keys are not available for this account. Administrators cannot hold a key: sign in with an account that has a role with fewer permissions, and create the key there.', 'xnetvn-agent-hub-wp' );
+		if ( current_user_can( 'create_users' ) ) {
+			echo ' <a href="' . esc_url( admin_url( 'user-new.php' ) ) . '">' . esc_html__( 'Create a new account', 'xnetvn-agent-hub-wp' ) . '</a>';
 		}
-		echo '<div class="xnetvn-table-wrap" tabindex="0" role="region" aria-label="' . esc_attr__( 'Agent Hub API keys', 'xnetvn-agent-hub-wp' ) . '"><table class="widefat striped"><caption>' . esc_html__( 'Agent Hub API keys', 'xnetvn-agent-hub-wp' ) . '</caption><thead><tr>';
-		foreach ( array( __( 'Name', 'xnetvn-agent-hub-wp' ), __( 'Key ID', 'xnetvn-agent-hub-wp' ), __( 'Owner', 'xnetvn-agent-hub-wp' ), __( 'Risk tier', 'xnetvn-agent-hub-wp' ), __( 'Toolsets', 'xnetvn-agent-hub-wp' ), __( 'Created', 'xnetvn-agent-hub-wp' ), __( 'Last used', 'xnetvn-agent-hub-wp' ), __( 'Expires', 'xnetvn-agent-hub-wp' ), __( 'Status', 'xnetvn-agent-hub-wp' ), __( 'Actions', 'xnetvn-agent-hub-wp' ) ) as $label ) {
-			echo '<th scope="col">' . esc_html( $label ) . '</th>';
-		}
-		echo '</tr></thead><tbody data-keys></tbody></table></div>';
-		$this->pagination();
-		if ( get_current_user_id() === $user_id && current_user_can( Capabilities::USE ) ) {
-			if ( $this->eligibility->check( $user_id )->allowed ) {
-				$this->create_fields( $user_id );
-			} else {
-				$this->protected_personal_notice();
-			}
-		}
-		$this->dialogs();
-		echo '<noscript><p>' . esc_html__( 'Enable JavaScript to create, rotate or revoke keys.', 'xnetvn-agent-hub-wp' ) . '</p></noscript></section>';
-	}
-
-	/**
-	 * Render manager-only listing filters that reuse the published listing parameters.
-	 *
-	 * Filters never widen access: the same owner check and capability run per request.
-	 */
-	private function key_filters(): void {
-		echo '<div class="xnetvn-filters" role="group" aria-label="' . esc_attr__( 'Agent Hub key filters', 'xnetvn-agent-hub-wp' ) . '"><p><label for="xnetvn-key-state">' . esc_html__( 'Key state', 'xnetvn-agent-hub-wp' ) . '</label><select id="xnetvn-key-state" data-filter="state">';
-		$states = array(
-			'all'     => __( 'All states', 'xnetvn-agent-hub-wp' ),
-			'active'  => __( 'Active', 'xnetvn-agent-hub-wp' ),
-			'expired' => __( 'Expired', 'xnetvn-agent-hub-wp' ),
-			'revoked' => __( 'Revoked', 'xnetvn-agent-hub-wp' ),
-		);
-		foreach ( $states as $value => $label ) {
-			echo '<option value="' . esc_attr( $value ) . '"' . selected( 'all', $value, false ) . '>' . esc_html( $label ) . '</option>';
-		}
-		echo '</select></p><p><label for="xnetvn-key-owner">' . esc_html__( 'Owner ID (optional)', 'xnetvn-agent-hub-wp' ) . '</label><input id="xnetvn-key-owner" data-filter="owner" type="number" min="1" step="1" inputmode="numeric" autocomplete="off" placeholder="' . esc_attr__( 'All owners', 'xnetvn-agent-hub-wp' ) . '"></p><p><button type="button" class="button" data-apply>' . esc_html__( 'Apply filters', 'xnetvn-agent-hub-wp' ) . '</button> <button type="button" class="button" data-clear>' . esc_html__( 'Clear filters', 'xnetvn-agent-hub-wp' ) . '</button></p><p>' . esc_html__( 'Filters only narrow this listing. Choosing an owner shows that owner&rsquo;s keys; clearing shows every owner.', 'xnetvn-agent-hub-wp' ) . '</p></div>';
-	}
-
-	/**
-	 * Render read-only audit filters that reuse the published audit parameters.
-	 *
-	 * This screen already requires management, so the owner control is only
-	 * rendered here for managers. Filters never widen access: the same owner
-	 * check and capability run per request.
-	 */
-	private function activity_filters(): void {
-		echo '<div class="xnetvn-filters" role="group" aria-label="' . esc_attr__( 'Agent Hub activity filters', 'xnetvn-agent-hub-wp' ) . '">';
-		echo '<p><label for="xnetvn-activity-owner">' . esc_html__( 'Owner ID (optional)', 'xnetvn-agent-hub-wp' ) . '</label><input id="xnetvn-activity-owner" data-filter="owner" type="number" min="1" step="1" inputmode="numeric" autocomplete="off" placeholder="' . esc_attr__( 'All owners', 'xnetvn-agent-hub-wp' ) . '"></p>';
-		echo '<p><label for="xnetvn-activity-key">' . esc_html__( 'Key ID', 'xnetvn-agent-hub-wp' ) . '</label><input id="xnetvn-activity-key" data-filter="key_id" type="text" pattern="[a-z2-7]{12}" maxlength="12" autocomplete="off" spellcheck="false" placeholder="' . esc_attr__( 'All keys', 'xnetvn-agent-hub-wp' ) . '"></p>';
-		echo '<p><label for="xnetvn-activity-ability">' . esc_html__( 'Ability', 'xnetvn-agent-hub-wp' ) . '</label><input id="xnetvn-activity-ability" data-filter="ability" type="text" maxlength="128" autocomplete="off" spellcheck="false" placeholder="' . esc_attr__( 'All abilities', 'xnetvn-agent-hub-wp' ) . '"></p>';
-		echo '<p><label for="xnetvn-activity-outcome">' . esc_html__( 'Outcome', 'xnetvn-agent-hub-wp' ) . '</label><select id="xnetvn-activity-outcome" data-filter="outcome">';
-		$outcomes = array(
-			'all'           => __( 'All outcomes', 'xnetvn-agent-hub-wp' ),
-			'success'       => __( 'success', 'xnetvn-agent-hub-wp' ),
-			'denied'        => __( 'denied', 'xnetvn-agent-hub-wp' ),
-			'error'         => __( 'error', 'xnetvn-agent-hub-wp' ),
-			'invalid_input' => __( 'invalid_input', 'xnetvn-agent-hub-wp' ),
-			'rate_limited'  => __( 'rate_limited', 'xnetvn-agent-hub-wp' ),
-			'auth_failed'   => __( 'auth_failed', 'xnetvn-agent-hub-wp' ),
-		);
-		foreach ( $outcomes as $value => $label ) {
-			echo '<option value="' . esc_attr( $value ) . '"' . selected( 'all', $value, false ) . '>' . esc_html( $label ) . '</option>';
-		}
-		echo '</select></p>';
-		echo '<p><label for="xnetvn-activity-after">' . esc_html__( 'From', 'xnetvn-agent-hub-wp' ) . '</label><input id="xnetvn-activity-after" data-filter="after" type="datetime-local" autocomplete="off"></p>';
-		echo '<p><label for="xnetvn-activity-before">' . esc_html__( 'To', 'xnetvn-agent-hub-wp' ) . '</label><input id="xnetvn-activity-before" data-filter="before" type="datetime-local" autocomplete="off"></p>';
-		echo '<p class="xnetvn-help" data-timezone></p>';
-		echo '<p><button type="button" class="button" data-apply>' . esc_html__( 'Apply filters', 'xnetvn-agent-hub-wp' ) . '</button> <button type="button" class="button" data-clear>' . esc_html__( 'Clear filters', 'xnetvn-agent-hub-wp' ) . '</button></p>';
-		echo '<p>' . esc_html__( 'Filters only narrow this listing. Choosing an owner shows that owner&rsquo;s activity; clearing shows every owner. Times are converted to UTC before the request.', 'xnetvn-agent-hub-wp' ) . '</p></div>';
-	}
-
-	/**
-	 * Render labeled creation fields and plain risk descriptions.
-	 *
-	 * @param int $user_id Owner.
-	 */
-	private function create_fields( int $user_id ): void {
-		$settings = $this->readable_settings();
-		if ( null === $settings ) {
-			$this->settings_unavailable();
-			return;
-		}
-		echo '<div data-create-group role="group" aria-labelledby="xnetvn-create-title"><h3 id="xnetvn-create-title">' . esc_html__( 'Create a key', 'xnetvn-agent-hub-wp' ) . '</h3><fieldset data-group-basic><legend>' . esc_html__( 'Basic settings', 'xnetvn-agent-hub-wp' ) . '</legend><p><label for="xnetvn-key-name">' . esc_html__( 'Key name', 'xnetvn-agent-hub-wp' ) . '</label><input id="xnetvn-key-name" data-field="name" type="text" maxlength="100" required></p><p><label for="xnetvn-key-days">' . esc_html__( 'Expires in days', 'xnetvn-agent-hub-wp' ) . '</label><input id="xnetvn-key-days" data-field="expires_in_days" type="number" min="1" max="' . esc_attr( (string) $settings['max_key_lifetime_days'] ) . '" value="' . esc_attr( (string) min( 90, (int) $settings['max_key_lifetime_days'] ) ) . '" required></p><p><label for="xnetvn-key-tier">' . esc_html__( 'Risk tier', 'xnetvn-agent-hub-wp' ) . '</label><select id="xnetvn-key-tier" data-field="tier_max" aria-describedby="xnetvn-tier-help">';
-		$labels = array(
-			'read'        => __( 'Read: view permitted data', 'xnetvn-agent-hub-wp' ),
-			'write'       => __( 'Write: create or change content', 'xnetvn-agent-hub-wp' ),
-			'destructive' => __( 'Destructive: permanently delete permitted data', 'xnetvn-agent-hub-wp' ),
-		);
-		foreach ( RiskTier::cases() as $tier ) {
-			$cap = match ( $tier ) {
-				RiskTier::Read => Capabilities::USE, RiskTier::Write => 'edit_posts', RiskTier::Destructive => 'delete_posts' };
-			if ( $tier->atMost( RiskTier::from( (string) $settings['tier_ceiling'] ) ) && user_can( $user_id, $cap ) ) {
-				echo '<option value="' . esc_attr( $tier->value ) . '">' . esc_html( $labels[ $tier->value ] ) . '</option>';
-			}
-		}
-		echo '</select></p><p id="xnetvn-tier-help">' . esc_html__( 'Choose the lowest tier needed. Your current WordPress permissions still apply. Destructive keys require your current password.', 'xnetvn-agent-hub-wp' ) . '</p><p data-password-group hidden><label for="xnetvn-key-password">' . esc_html__( 'Current password', 'xnetvn-agent-hub-wp' ) . '</label><input id="xnetvn-key-password" data-field="current_password" type="password" autocomplete="current-password"></p><fieldset><legend>' . esc_html__( 'Enabled toolsets', 'xnetvn-agent-hub-wp' ) . '</legend>';
-		$sets = array( 'system' => true );
-		foreach ( $this->catalog->all() as $definition ) {
-			if ( user_can( $user_id, $definition->descriptor()->visibility_cap ) ) {
-				$sets[ $definition->descriptor()->toolset ] = true;
-			}
-		}
-		foreach ( array_keys( $sets ) as $set ) {
-			echo '<label class="xnetvn-choice"><input type="checkbox" data-toolset value="' . esc_attr( $set ) . '" ' . checked( 'system', $set, false ) . ' ' . disabled( 'system', $set, false ) . '> ' . esc_html( $set ) . '</label>';
-		}
-		echo '<p>' . esc_html__( 'System is always enabled. Other toolsets limit which groups this key can use.', 'xnetvn-agent-hub-wp' ) . '</p></fieldset></fieldset><details data-group-advanced><summary>' . esc_html__( 'Advanced settings', 'xnetvn-agent-hub-wp' ) . '</summary><p><label for="xnetvn-key-ip">' . esc_html__( 'Allowed IP networks (optional)', 'xnetvn-agent-hub-wp' ) . '</label><textarea id="xnetvn-key-ip" data-field="ip_allowlist" rows="3" aria-describedby="xnetvn-ip-help"></textarea></p><p id="xnetvn-ip-help">' . esc_html__( 'One CIDR range per line, for example 203.0.113.0/24. Leave empty for no key-specific IP restriction.', 'xnetvn-agent-hub-wp' ) . '</p><p><label for="xnetvn-key-deny">' . esc_html__( 'Blocked abilities', 'xnetvn-agent-hub-wp' ) . '</label><select id="xnetvn-key-deny" data-field="ability_deny" multiple size="5">';
-		foreach ( $this->catalog->all() as $definition ) {
-			echo '<option value="' . esc_attr( $definition->descriptor()->name ) . '">' . esc_html( $definition->descriptor()->name ) . '</option>';
-		}
-		echo '</select></p></details><button type="button" class="button button-primary" data-create disabled>' . esc_html__( 'Create key', 'xnetvn-agent-hub-wp' ) . '</button></div>';
-	}
-
-	/** Render native focus-contained dialogs with explicit clearing and close controls. */
-	private function dialogs(): void {
-		echo '<dialog data-secret-dialog aria-labelledby="xnetvn-secret-title" aria-describedby="xnetvn-secret-help"><h3 id="xnetvn-secret-title">' . esc_html__( 'Save your new key now', 'xnetvn-agent-hub-wp' ) . '</h3><p id="xnetvn-secret-help">' . esc_html__( 'This key is shown once. Closing this window clears it. Copy it now and store it securely.', 'xnetvn-agent-hub-wp' ) . '</p><label for="xnetvn-secret">' . esc_html__( 'API key', 'xnetvn-agent-hub-wp' ) . '</label><input id="xnetvn-secret" data-secret readonly autocomplete="off" spellcheck="false"><p><button type="button" class="button" data-copy>' . esc_html__( 'Copy key', 'xnetvn-agent-hub-wp' ) . '</button> <button type="button" class="button button-primary" data-saved>' . esc_html__( 'I have saved the key', 'xnetvn-agent-hub-wp' ) . '</button></p></dialog><dialog data-action-dialog aria-labelledby="xnetvn-action-title"><h3 id="xnetvn-action-title">' . esc_html__( 'Confirm key operation', 'xnetvn-agent-hub-wp' ) . '</h3><p data-action-message></p><p data-action-password-group hidden><label for="xnetvn-action-password">' . esc_html__( 'Current password', 'xnetvn-agent-hub-wp' ) . '</label><input id="xnetvn-action-password" type="password" autocomplete="current-password"></p><p><button type="button" class="button button-primary" data-confirm>' . esc_html__( 'Confirm', 'xnetvn-agent-hub-wp' ) . '</button> <button type="button" class="button" data-cancel>' . esc_html__( 'Cancel', 'xnetvn-agent-hub-wp' ) . '</button></p></dialog>';
-	}
-
-	/** Render shared pagination controls with meaningful button labels. */
-	private function pagination(): void {
-		echo '<nav class="xnetvn-pagination" aria-label="' . esc_attr__( 'Result pages', 'xnetvn-agent-hub-wp' ) . '"><button type="button" class="button" data-prev disabled>' . esc_html__( 'Previous page', 'xnetvn-agent-hub-wp' ) . '</button> <span data-page></span> <button type="button" class="button" data-next disabled>' . esc_html__( 'Next page', 'xnetvn-agent-hub-wp' ) . '</button></nav>';
+		echo '</p></div>';
 	}
 
 	/**
@@ -545,109 +434,6 @@ final class Pages implements ServiceProvider {
 		echo '<div class="' . esc_attr( $css_class ) . '" role="alert" tabindex="0"><p>' . esc_html__( 'Stored settings are unavailable, so this screen is read-only. Repair requires an explicit replacement of the invalid fields through the management API. No default value is written and no policy is changed for you.', 'xnetvn-agent-hub-wp' ) . '</p></div>';
 	}
 
-	/** Render Settings API fields, preserving the standard WordPress nonce and capability checks. */
-	private function settings_form(): void {
-		$errors = $this->settings_errors();
-		if ( '' !== $errors ) {
-			echo '<div class="xnetvn-settings-errors" role="alert" tabindex="0">' . $errors . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Core-rendered, already escaped settings errors for this option.
-		}
-		try {
-			$data = $this->settings->all();
-		} catch ( \Throwable ) {
-			$this->settings_unavailable();
-			return;
-		}
-		echo '<form method="post" action="' . esc_url( admin_url( 'options.php' ) ) . '" class="xnetvn-agent-hub">';
-		settings_fields( self::SETTINGS_GROUP );
-		foreach ( $this->setting_groups() as $group => $spec ) {
-			echo '<fieldset class="xnetvn-settings-group" data-group="' . esc_attr( $group ) . '"><legend>' . esc_html( $spec['title'] ) . '</legend><p class="xnetvn-group-help">' . esc_html( $spec['help'] ) . '</p>';
-			foreach ( $spec['fields'] as $name ) {
-				$this->setting_field( $name, $data[ $name ] );
-			}
-			echo '</fieldset>';
-		}
-		echo '<p>' . esc_html__( 'List fields accept one value per line. Trusted proxy headers only work with an explicitly trusted proxy CIDR. A higher ceiling increases permitted risk but never bypasses WordPress permissions.', 'xnetvn-agent-hub-wp' ) . '</p>';
-		submit_button( __( 'Save settings', 'xnetvn-agent-hub-wp' ) );
-		echo '</form>';
-	}
-
-	/**
-	 * Collect the settings errors WordPress recorded for this option.
-	 *
-	 * The markup is built here instead of reusing settings_errors(): WordPress
-	 * hoists every div.notice to the top of the screen, which would leave this
-	 * container empty and drop the role and focusable attributes the keyboard
-	 * needs. get_settings_errors() keeps the core read-once semantics.
-	 *
-	 * @return string Rendered error text, or an empty string when nothing failed.
-	 */
-	private function settings_errors(): string {
-		$errors = get_settings_errors( WpSiteSettings::OPTION );
-		if ( ! is_array( $errors ) || array() === $errors ) {
-			return '';
-		}
-		$rendered = '';
-		foreach ( $errors as $error ) {
-			if ( ! is_array( $error ) || ! isset( $error['message'] ) || ! is_scalar( $error['message'] ) ) {
-				continue;
-			}
-			$rendered .= '<p>' . esc_html( (string) $error['message'] ) . '</p>';
-		}
-		return $rendered;
-	}
-
-	/**
-	 * Render one labeled setting with its help text and inline risk note.
-	 *
-	 * Field names, types and numeric bounds stay exactly as the sanitizer and
-	 * WpSiteSettings define them; grouping only adds structure and guidance.
-	 *
-	 * @param string $name  Stored setting name.
-	 * @param mixed  $value Current validated value.
-	 */
-	private function setting_field( string $name, mixed $value ): void {
-		$id         = 'xnetvn-setting-' . $name;
-		$field      = WpSiteSettings::OPTION . '[' . $name . ']';
-		$help       = $this->setting_help()[ $name ];
-		$warning    = $this->setting_warnings()[ $name ] ?? '';
-		$references = array( 'xnetvn-help-' . $name );
-		if ( '' !== $warning ) {
-			$references[] = 'xnetvn-warning-' . $name;
-		}
-		$described = esc_attr( implode( ' ', $references ) );
-		echo '<div class="xnetvn-field" data-field="' . esc_attr( $name ) . '">';
-		if ( 'allowed_roles_override' === $name ) {
-			$mode_references = 'xnetvn-help-' . $name . '-mode';
-			if ( '' !== $warning ) {
-				$mode_references .= ' xnetvn-warning-' . $name;
-			}
-			echo '<div class="xnetvn-field" data-field="' . esc_attr( $name ) . '_mode"><label class="xnetvn-choice"><input type="hidden" name="' . esc_attr( WpSiteSettings::OPTION . '[allowed_roles_override_mode]' ) . '" value="0"><input type="checkbox" id="' . esc_attr( $id ) . '_mode" name="' . esc_attr( WpSiteSettings::OPTION . '[allowed_roles_override_mode]' ) . '" value="1" ' . checked( null !== $value, true, false ) . ' aria-describedby="' . esc_attr( $mode_references ) . '"> ' . esc_html__( 'Use this custom role list (empty denies all roles)', 'xnetvn-agent-hub-wp' ) . '</label></div>';
-		}
-		echo '<label for="' . esc_attr( $id ) . '">' . esc_html( $this->setting_labels()[ $name ] ) . '</label>';
-		if ( is_bool( $value ) ) {
-			echo '<input type="hidden" name="' . esc_attr( $field ) . '" value="0"><input type="checkbox" id="' . esc_attr( $id ) . '" name="' . esc_attr( $field ) . '" value="1" ' . checked( true, $value, false ) . ' aria-describedby="' . $described . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_attr() above.
-		} elseif ( is_int( $value ) ) {
-			$range = WpSiteSettings::numeric_range( $name );
-			echo '<input type="number" min="' . esc_attr( (string) $range[0] ) . '" max="' . esc_attr( (string) $range[1] ) . '" id="' . esc_attr( $id ) . '" name="' . esc_attr( $field ) . '" value="' . esc_attr( (string) $value ) . '" required aria-describedby="' . $described . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_attr() above.
-		} elseif ( 'tier_ceiling' === $name ) {
-			echo '<select id="' . esc_attr( $id ) . '" name="' . esc_attr( $field ) . '" aria-describedby="' . $described . '">'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_attr() above.
-			foreach ( array( 'read', 'write', 'destructive' ) as $tier ) {
-				echo '<option value="' . esc_attr( $tier ) . '" ' . selected( $value, $tier, false ) . '>' . esc_html( $tier ) . '</option>';
-			}
-			echo '</select>';
-		} else {
-			echo '<textarea id="' . esc_attr( $id ) . '" name="' . esc_attr( $field ) . '" rows="3" aria-describedby="' . $described . '">' . esc_textarea( is_array( $value ) ? implode( "\n", $value ) : '' ) . '</textarea>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_attr() and esc_textarea() above.
-		}
-		if ( 'allowed_roles_override' === $name ) {
-			echo '<p class="xnetvn-help" id="xnetvn-help-' . esc_attr( $name ) . '-mode">' . esc_html__( 'Off keeps the default WordPress roles. On with an empty list denies every role. On with a list allows only those roles.', 'xnetvn-agent-hub-wp' ) . '</p>';
-		}
-		echo '<p class="xnetvn-help" id="xnetvn-help-' . esc_attr( $name ) . '">' . esc_html( $help ) . '</p>';
-		if ( '' !== $warning ) {
-			echo '<p class="xnetvn-warning" id="xnetvn-warning-' . esc_attr( $name ) . '">' . esc_html( $warning ) . '</p>';
-		}
-		echo '</div>';
-	}
-
 	/**
 	 * Canonical translated menu titles.
 	 *
@@ -661,6 +447,60 @@ final class Pages implements ServiceProvider {
 			'tools'    => __( 'Tools', 'xnetvn-agent-hub-wp' ),
 			'settings' => __( 'Settings', 'xnetvn-agent-hub-wp' ),
 			'help'     => __( 'Help', 'xnetvn-agent-hub-wp' ),
+		);
+	}
+
+	/**
+	 * Build the Settings screen metadata passed to the React bundle.
+	 *
+	 * Values, labels, help, warnings, numeric bounds and group order come from
+	 * the same maps the sanitizer and WpSiteSettings define. No value is
+	 * formatted or echoed into markup here.
+	 *
+	 * @param array<string,mixed> $settings Validated site settings.
+	 * @return array<string,mixed>
+	 */
+	private function settings_config( array $settings ): array {
+		$labels   = $this->setting_labels();
+		$help     = $this->setting_help();
+		$warnings = $this->setting_warnings();
+		$groups   = array();
+		foreach ( $this->setting_groups() as $group => $spec ) {
+			$fields = array();
+			foreach ( $spec['fields'] as $name ) {
+				$default = WpSiteSettings::DEFAULTS[ $name ];
+				$type    = is_bool( $default ) ? 'boolean' : ( is_int( $default ) ? 'integer' : ( 'tier_ceiling' === $name ? 'select' : 'list' ) );
+				$field   = array(
+					'name'    => $name,
+					'type'    => $type,
+					'label'   => $labels[ $name ],
+					'help'    => $help[ $name ],
+					'warning' => $warnings[ $name ] ?? '',
+				);
+				if ( is_int( $default ) ) {
+					$range        = WpSiteSettings::numeric_range( $name );
+					$field['min'] = $range[0];
+					$field['max'] = $range[1];
+				}
+				if ( 'tier_ceiling' === $name ) {
+					$field['options'] = array( 'read', 'write', 'destructive' );
+				}
+				$fields[] = $field;
+			}
+			$groups[] = array(
+				'id'     => $group,
+				'title'  => $spec['title'],
+				'help'   => $spec['help'],
+				'fields' => $fields,
+			);
+		}
+		return array(
+			'groups'        => $groups,
+			'fields'        => $settings,
+			'roleModeLabel' => __( 'Use this custom role list (empty denies all roles)', 'xnetvn-agent-hub-wp' ),
+			'roleModeHelp'  => __( 'Off keeps the default WordPress roles. On with an empty list denies every role. On with a list allows only those roles.', 'xnetvn-agent-hub-wp' ),
+			'listNote'      => __( 'List fields accept one value per line. Trusted proxy headers only work with an explicitly trusted proxy CIDR. A higher ceiling increases permitted risk but never bypasses WordPress permissions.', 'xnetvn-agent-hub-wp' ),
+			'trashNote'     => __( 'The write level includes moving posts to the trash.', 'xnetvn-agent-hub-wp' ),
 		);
 	}
 

@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-26T12:35:53+07:00\n"
+"POT-Creation-Date: 2026-12-26T18:42:01+07:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: xnetvn-agent-hub-wp\n"
@@ -68,686 +68,366 @@ msgid "Private scoped WordPress management capabilities."
 msgstr ""
 
 #: src/Admin/Pages.php:60
-#: assets/admin/index.js:1
 #: resources/admin/shell.js:56
 msgid "Agent Hub"
 msgstr ""
 
-#: src/Admin/Pages.php:79
+#: src/Admin/Pages.php:82
 msgid "Agent Hub API Keys"
 msgstr ""
 
 #: src/Admin/Pages.php:87
-msgid "Email me about key creation, administrator revocation, expiry and unusual use."
-msgstr ""
-
-#: src/Admin/Pages.php:227
-msgid "The Agent Hub admin interface build is missing, so this screen cannot load. Rebuild the committed interface and reload this page."
-msgstr ""
-
-#: src/Admin/Pages.php:298
-msgid "Settings were not saved. Check the field types, roles, origins and CIDR ranges."
-msgstr ""
-
-#: src/Admin/Pages.php:303
-msgid "Agent Hub settings could not be read, so nothing was saved. Go back and try again."
-msgstr ""
-
-#: src/Admin/Pages.php:321
-msgid "You cannot manage Agent Hub."
-msgstr ""
-
-#: src/Admin/Pages.php:324
+#: src/Admin/Pages.php:395
 msgid "Enable JavaScript to use the Agent Hub admin screens."
 msgstr ""
 
-#: src/Admin/Pages.php:342
-#: assets/admin.js:696
-msgid "No activity found."
-msgstr ""
-
-#: src/Admin/Pages.php:344
-#: src/Audit/PrivacyExporter.php:63
-msgid "Agent Hub activity"
-msgstr ""
-
-#: src/Admin/Pages.php:345
-msgid "Time"
-msgstr ""
-
-#: src/Admin/Pages.php:345
-msgid "User"
-msgstr ""
-
-#: src/Admin/Pages.php:345
-#: src/Admin/Pages.php:448
-msgid "Ability"
-msgstr ""
-
-#: src/Admin/Pages.php:345
-#: src/Admin/Pages.php:449
-msgid "Outcome"
-msgstr ""
-
-#: src/Admin/Pages.php:345
-msgid "Transport"
+#: src/Admin/Pages.php:288
+msgid "The Agent Hub admin interface build is missing, so this screen cannot load. Rebuild the committed interface and reload this page."
 msgstr ""
 
 #: src/Admin/Pages.php:359
-#: assets/admin/index.js:1
-#: resources/admin/shell.js:111
-msgid "Agent Hub sections"
+msgid "Settings were not saved. Check the field types, roles, origins and CIDR ranges."
 msgstr ""
 
-#: src/Admin/Pages.php:377
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:153
-#: resources/admin/tools.js:113
-msgid "Loading…"
+#: src/Admin/Pages.php:364
+msgid "Agent Hub settings could not be read, so nothing was saved. Go back and try again."
 msgstr ""
 
-#: src/Admin/Pages.php:378
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:173
-#: resources/admin/tools.js:133
-msgid "Try again"
+#: src/Admin/Pages.php:382
+msgid "You cannot manage Agent Hub."
 msgstr ""
 
-#: src/Admin/Pages.php:386
+#: src/Admin/Pages.php:403
+#: resources/admin/keys.js:101
 msgid "MCP keys are not available for this account. Administrators cannot hold a key: sign in with an account that has a role with fewer permissions, and create the key there."
 msgstr ""
 
-#: src/Admin/Pages.php:397
-#: assets/admin.js:420
-msgid "No keys found."
-msgstr ""
-
-#: src/Admin/Pages.php:401
-#: src/Audit/PrivacyExporter.php:62
-msgid "Agent Hub API keys"
-msgstr ""
-
-#: src/Admin/Pages.php:402
-msgid "Name"
-msgstr ""
-
-#: src/Admin/Pages.php:402
-#: src/Admin/Pages.php:447
-msgid "Key ID"
-msgstr ""
-
-#: src/Admin/Pages.php:402
-msgid "Owner"
-msgstr ""
-
-#: src/Admin/Pages.php:402
-#: src/Admin/Pages.php:481
-msgid "Risk tier"
-msgstr ""
-
-#: src/Admin/Pages.php:402
-msgid "Toolsets"
-msgstr ""
-
-#: src/Admin/Pages.php:402
-msgid "Created"
-msgstr ""
-
-#: src/Admin/Pages.php:402
-msgid "Last used"
-msgstr ""
-
-#: src/Admin/Pages.php:402
-msgid "Expires"
-msgstr ""
-
-#: src/Admin/Pages.php:402
-msgid "Status"
-msgstr ""
-
-#: src/Admin/Pages.php:402
-msgid "Actions"
-msgstr ""
-
-#: src/Admin/Pages.php:415
-msgid "Enable JavaScript to create, rotate or revoke keys."
-msgstr ""
-
-#: src/Admin/Pages.php:424
-msgid "Agent Hub key filters"
-msgstr ""
-
-#: src/Admin/Pages.php:424
-msgid "Key state"
-msgstr ""
-
-#: src/Admin/Pages.php:426
-msgid "All states"
-msgstr ""
-
-#: src/Admin/Pages.php:427
-msgid "Active"
-msgstr ""
-
-#: src/Admin/Pages.php:428
-msgid "Expired"
-msgstr ""
-
-#: src/Admin/Pages.php:429
-msgid "Revoked"
+#: src/Admin/Pages.php:405
+#: resources/admin/keys.js:111
+msgid "Create a new account"
 msgstr ""
 
 #: src/Admin/Pages.php:434
-#: src/Admin/Pages.php:446
-msgid "Owner ID (optional)"
-msgstr ""
-
-#: src/Admin/Pages.php:434
-#: src/Admin/Pages.php:446
-msgid "All owners"
-msgstr ""
-
-#: src/Admin/Pages.php:434
-#: src/Admin/Pages.php:466
-msgid "Apply filters"
-msgstr ""
-
-#: src/Admin/Pages.php:434
-#: src/Admin/Pages.php:466
-#: assets/admin/index.js:1
-#: resources/admin/tools.js:210
-msgid "Clear filters"
-msgstr ""
-
-#: src/Admin/Pages.php:434
-msgid "Filters only narrow this listing. Choosing an owner shows that owner&rsquo;s keys; clearing shows every owner."
-msgstr ""
-
-#: src/Admin/Pages.php:445
-msgid "Agent Hub activity filters"
-msgstr ""
-
-#: src/Admin/Pages.php:447
-msgid "All keys"
-msgstr ""
-
-#: src/Admin/Pages.php:448
-msgid "All abilities"
-msgstr ""
-
-#: src/Admin/Pages.php:451
-msgid "All outcomes"
-msgstr ""
-
-#: src/Admin/Pages.php:452
-msgid "success"
-msgstr ""
-
-#: src/Admin/Pages.php:453
-msgid "denied"
-msgstr ""
-
-#: src/Admin/Pages.php:454
-msgid "error"
-msgstr ""
-
-#: src/Admin/Pages.php:455
-msgid "invalid_input"
-msgstr ""
-
-#: src/Admin/Pages.php:456
-msgid "rate_limited"
-msgstr ""
-
-#: src/Admin/Pages.php:457
-msgid "auth_failed"
-msgstr ""
-
-#: src/Admin/Pages.php:463
-msgid "From"
-msgstr ""
-
-#: src/Admin/Pages.php:464
-msgid "To"
-msgstr ""
-
-#: src/Admin/Pages.php:467
-msgid "Filters only narrow this listing. Choosing an owner shows that owner&rsquo;s activity; clearing shows every owner. Times are converted to UTC before the request."
-msgstr ""
-
-#: src/Admin/Pages.php:481
-msgid "Create a key"
-msgstr ""
-
-#: src/Admin/Pages.php:481
-msgid "Basic settings"
-msgstr ""
-
-#: src/Admin/Pages.php:481
-msgid "Key name"
-msgstr ""
-
-#: src/Admin/Pages.php:481
-msgid "Expires in days"
-msgstr ""
-
-#: src/Admin/Pages.php:483
-#: assets/admin.js:840
-#: assets/admin/index.js:1
-#: resources/admin/tools.js:18
-msgid "Read: view permitted data"
-msgstr ""
-
-#: src/Admin/Pages.php:484
-#: assets/admin.js:841
-#: assets/admin/index.js:1
-#: resources/admin/tools.js:19
-msgid "Write: create or change content"
-msgstr ""
-
-#: src/Admin/Pages.php:485
-#: assets/admin.js:842
-#: assets/admin/index.js:1
-#: resources/admin/tools.js:20
-msgid "Destructive: permanently delete permitted data"
-msgstr ""
-
-#: src/Admin/Pages.php:494
-msgid "Choose the lowest tier needed. Your current WordPress permissions still apply. Destructive keys require your current password."
-msgstr ""
-
-#: src/Admin/Pages.php:494
-#: src/Admin/Pages.php:513
-msgid "Current password"
-msgstr ""
-
-#: src/Admin/Pages.php:494
-msgid "Enabled toolsets"
-msgstr ""
-
-#: src/Admin/Pages.php:504
-msgid "System is always enabled. Other toolsets limit which groups this key can use."
-msgstr ""
-
-#: src/Admin/Pages.php:504
-msgid "Advanced settings"
-msgstr ""
-
-#: src/Admin/Pages.php:504
-msgid "Allowed IP networks (optional)"
-msgstr ""
-
-#: src/Admin/Pages.php:504
-msgid "One CIDR range per line, for example 203.0.113.0/24. Leave empty for no key-specific IP restriction."
-msgstr ""
-
-#: src/Admin/Pages.php:504
-msgid "Blocked abilities"
-msgstr ""
-
-#: src/Admin/Pages.php:508
-msgid "Create key"
-msgstr ""
-
-#: src/Admin/Pages.php:513
-msgid "Save your new key now"
-msgstr ""
-
-#: src/Admin/Pages.php:513
-msgid "This key is shown once. Closing this window clears it. Copy it now and store it securely."
-msgstr ""
-
-#: src/Admin/Pages.php:513
-msgid "API key"
-msgstr ""
-
-#: src/Admin/Pages.php:513
-msgid "Copy key"
-msgstr ""
-
-#: src/Admin/Pages.php:513
-msgid "I have saved the key"
-msgstr ""
-
-#: src/Admin/Pages.php:513
-msgid "Confirm key operation"
-msgstr ""
-
-#: src/Admin/Pages.php:513
-msgid "Confirm"
-msgstr ""
-
-#: src/Admin/Pages.php:513
-msgid "Cancel"
-msgstr ""
-
-#: src/Admin/Pages.php:518
-msgid "Result pages"
-msgstr ""
-
-#: src/Admin/Pages.php:518
-msgid "Previous page"
-msgstr ""
-
-#: src/Admin/Pages.php:518
-msgid "Next page"
-msgstr ""
-
-#: src/Admin/Pages.php:545
 msgid "Stored settings are unavailable, so this screen is read-only. Repair requires an explicit replacement of the invalid fields through the management API. No default value is written and no policy is changed for you."
 msgstr ""
 
-#: src/Admin/Pages.php:569
-msgid "List fields accept one value per line. Trusted proxy headers only work with an explicitly trusted proxy CIDR. A higher ceiling increases permitted risk but never bypasses WordPress permissions."
-msgstr ""
-
-#: src/Admin/Pages.php:570
-msgid "Save settings"
-msgstr ""
-
-#: src/Admin/Pages.php:624
-msgid "Use this custom role list (empty denies all roles)"
-msgstr ""
-
-#: src/Admin/Pages.php:642
-msgid "Off keeps the default WordPress roles. On with an empty list denies every role. On with a list allows only those roles."
-msgstr ""
-
-#: src/Admin/Pages.php:658
-#: assets/admin/index.js:1
+#: src/Admin/Pages.php:444
 #: resources/admin/shell.js:39
 msgid "Overview"
 msgstr ""
 
-#: src/Admin/Pages.php:659
-#: assets/admin/index.js:1
+#: src/Admin/Pages.php:445
 #: resources/admin/shell.js:40
 msgid "Keys"
 msgstr ""
 
-#: src/Admin/Pages.php:660
-#: assets/admin/index.js:1
+#: src/Admin/Pages.php:446
 #: resources/admin/shell.js:41
 msgid "Activity"
 msgstr ""
 
-#: src/Admin/Pages.php:661
-#: assets/admin/index.js:1
+#: src/Admin/Pages.php:447
 #: resources/admin/shell.js:42
 msgid "Tools"
 msgstr ""
 
-#: src/Admin/Pages.php:662
-#: assets/admin/index.js:1
+#: src/Admin/Pages.php:448
 #: resources/admin/shell.js:43
 msgid "Settings"
 msgstr ""
 
-#: src/Admin/Pages.php:663
-#: assets/admin/index.js:1
+#: src/Admin/Pages.php:449
 #: resources/admin/shell.js:44
 msgid "Help"
 msgstr ""
 
-#: src/Admin/Pages.php:679
+#: src/Admin/Pages.php:500
+msgid "Use this custom role list (empty denies all roles)"
+msgstr ""
+
+#: src/Admin/Pages.php:501
+msgid "Off keeps the default WordPress roles. On with an empty list denies every role. On with a list allows only those roles."
+msgstr ""
+
+#: src/Admin/Pages.php:502
+msgid "List fields accept one value per line. Trusted proxy headers only work with an explicitly trusted proxy CIDR. A higher ceiling increases permitted risk but never bypasses WordPress permissions."
+msgstr ""
+
+#: src/Admin/Pages.php:503
+msgid "The write level includes moving posts to the trash."
+msgstr ""
+
+#: src/Admin/Pages.php:519
 msgid "Access"
 msgstr ""
 
-#: src/Admin/Pages.php:680
+#: src/Admin/Pages.php:520
 msgid "Decide who may call the MCP endpoint and the highest risk a key can request."
 msgstr ""
 
-#: src/Admin/Pages.php:684
+#: src/Admin/Pages.php:524
 msgid "Network"
 msgstr ""
 
-#: src/Admin/Pages.php:685
+#: src/Admin/Pages.php:525
 msgid "Restrict where requests may come from and which proxy headers are believed."
 msgstr ""
 
-#: src/Admin/Pages.php:689
+#: src/Admin/Pages.php:529
 msgid "Limits"
 msgstr ""
 
-#: src/Admin/Pages.php:690
+#: src/Admin/Pages.php:530
 msgid "Bound key use and response size so one key cannot exhaust the site."
 msgstr ""
 
-#: src/Admin/Pages.php:694
+#: src/Admin/Pages.php:534
 msgid "Audit and data"
 msgstr ""
 
-#: src/Admin/Pages.php:695
+#: src/Admin/Pages.php:535
 msgid "Choose how long activity is kept and what happens to stored plugin data."
 msgstr ""
 
-#: src/Admin/Pages.php:699
+#: src/Admin/Pages.php:539
 msgid "Notifications"
 msgstr ""
 
-#: src/Admin/Pages.php:700
+#: src/Admin/Pages.php:540
 msgid "Choose the key events that email owners."
 msgstr ""
 
-#: src/Admin/Pages.php:704
+#: src/Admin/Pages.php:544
 msgid "Media"
 msgstr ""
 
-#: src/Admin/Pages.php:705
+#: src/Admin/Pages.php:545
 msgid "Bound uploads and image size for media tools."
 msgstr ""
 
-#: src/Admin/Pages.php:718
+#: src/Admin/Pages.php:558
 msgid "Turn the MCP endpoint off to stop every key without deleting keys or settings."
 msgstr ""
 
-#: src/Admin/Pages.php:719
+#: src/Admin/Pages.php:559
 msgid "One WordPress role per line. Used only when the custom role list control above is switched on."
 msgstr ""
 
-#: src/Admin/Pages.php:720
+#: src/Admin/Pages.php:560
 msgid "The highest risk tier any key on this site may request. Existing higher-tier keys stop working."
 msgstr ""
 
-#: src/Admin/Pages.php:721
+#: src/Admin/Pages.php:561
 msgid "Stop the MCP adapter from registering its own default server. This plugin endpoint keeps working."
 msgstr ""
 
-#: src/Admin/Pages.php:722
+#: src/Admin/Pages.php:562
 msgid "One browser origin per line, for example https://app.example.com. Empty allows only this site."
 msgstr ""
 
-#: src/Admin/Pages.php:723
+#: src/Admin/Pages.php:563
 msgid "One CIDR range per line, for example 203.0.113.0/24. Empty allows every IP address."
 msgstr ""
 
-#: src/Admin/Pages.php:724
+#: src/Admin/Pages.php:564
 msgid "Only X-Forwarded-Proto is accepted, and only from a trusted proxy network."
 msgstr ""
 
-#: src/Admin/Pages.php:725
+#: src/Admin/Pages.php:565
 msgid "One CIDR range per line. Proxy headers are read only for these networks."
 msgstr ""
 
-#: src/Admin/Pages.php:726
+#: src/Admin/Pages.php:566
 msgid "Accept the X-XNETVN-API-KEY header when the Authorization header is missing."
 msgstr ""
 
-#: src/Admin/Pages.php:727
+#: src/Admin/Pages.php:567
 msgid "Active keys one user may hold. Creating one more is refused."
 msgstr ""
 
-#: src/Admin/Pages.php:728
+#: src/Admin/Pages.php:568
 msgid "The longest expiry a key can request."
 msgstr ""
 
-#: src/Admin/Pages.php:729
+#: src/Admin/Pages.php:569
 msgid "Requests one key may send per minute."
 msgstr ""
 
-#: src/Admin/Pages.php:730
+#: src/Admin/Pages.php:570
 msgid "Failed authentication attempts one IP address may make per minute before it is throttled."
 msgstr ""
 
-#: src/Admin/Pages.php:731
+#: src/Admin/Pages.php:571
 msgid "The largest tool response returned before it is truncated."
 msgstr ""
 
-#: src/Admin/Pages.php:732
+#: src/Admin/Pages.php:572
 msgid "Days audit records are kept before the scheduled cleanup removes them."
 msgstr ""
 
-#: src/Admin/Pages.php:733
+#: src/Admin/Pages.php:573
 msgid "Store masked IP addresses in audit records and key metadata."
 msgstr ""
 
-#: src/Admin/Pages.php:734
+#: src/Admin/Pages.php:574
 msgid "Remove keys, audit records and settings when the plugin is deleted."
 msgstr ""
 
-#: src/Admin/Pages.php:735
+#: src/Admin/Pages.php:575
 msgid "Email the owner when a key is created."
 msgstr ""
 
-#: src/Admin/Pages.php:736
+#: src/Admin/Pages.php:576
 msgid "Email the owner when an administrator revokes a key."
 msgstr ""
 
-#: src/Admin/Pages.php:737
+#: src/Admin/Pages.php:577
 msgid "Email the owner before a key expires."
 msgstr ""
 
-#: src/Admin/Pages.php:738
+#: src/Admin/Pages.php:578
 msgid "Email the owner when a key is used from an unusual IP address."
 msgstr ""
 
-#: src/Admin/Pages.php:739
+#: src/Admin/Pages.php:579
 msgid "The largest uploaded media payload accepted."
 msgstr ""
 
-#: src/Admin/Pages.php:740
+#: src/Admin/Pages.php:580
 msgid "The largest image accepted, measured in pixels."
 msgstr ""
 
-#: src/Admin/Pages.php:741
+#: src/Admin/Pages.php:581
 msgid "One MIME type per line, for example image/svg+xml, refused in addition to the built-in list."
 msgstr ""
 
-#: src/Admin/Pages.php:754
+#: src/Admin/Pages.php:594
 msgid "Trusting this header without a matching proxy network lets any client forge the client IP address."
 msgstr ""
 
-#: src/Admin/Pages.php:755
+#: src/Admin/Pages.php:595
 msgid "Add only networks you control. A wrong entry hides the real client IP address from rate limits and audit records."
 msgstr ""
 
-#: src/Admin/Pages.php:756
+#: src/Admin/Pages.php:596
 msgid "The fallback header is a second way to send a key. Some hosts forward or log it differently from Authorization."
 msgstr ""
 
-#: src/Admin/Pages.php:757
+#: src/Admin/Pages.php:597
 msgid "Deleting the plugin removes every key and audit record. Export what you need first."
 msgstr ""
 
-#: src/Admin/Pages.php:768
+#: src/Admin/Pages.php:608
 msgid "Enable the MCP server"
 msgstr ""
 
-#: src/Admin/Pages.php:769
+#: src/Admin/Pages.php:609
 msgid "Custom allowed roles"
 msgstr ""
 
-#: src/Admin/Pages.php:770
+#: src/Admin/Pages.php:610
 msgid "Maximum risk tier for this site"
 msgstr ""
 
-#: src/Admin/Pages.php:771
+#: src/Admin/Pages.php:611
 msgid "Maximum active keys per user"
 msgstr ""
 
-#: src/Admin/Pages.php:772
+#: src/Admin/Pages.php:612
 msgid "Maximum key lifetime in days"
 msgstr ""
 
-#: src/Admin/Pages.php:773
+#: src/Admin/Pages.php:613
 msgid "Additional allowed browser origins"
 msgstr ""
 
-#: src/Admin/Pages.php:774
+#: src/Admin/Pages.php:614
 msgid "Allowed IP networks for this site"
 msgstr ""
 
-#: src/Admin/Pages.php:775
+#: src/Admin/Pages.php:615
 msgid "Trusted TLS proxy header names"
 msgstr ""
 
-#: src/Admin/Pages.php:776
+#: src/Admin/Pages.php:616
 msgid "Trusted proxy IP networks"
 msgstr ""
 
-#: src/Admin/Pages.php:777
+#: src/Admin/Pages.php:617
 msgid "Accept the fallback API key header"
 msgstr ""
 
-#: src/Admin/Pages.php:778
+#: src/Admin/Pages.php:618
 msgid "Requests per key per minute"
 msgstr ""
 
-#: src/Admin/Pages.php:779
+#: src/Admin/Pages.php:619
 msgid "Failed authentication attempts per IP per minute"
 msgstr ""
 
-#: src/Admin/Pages.php:780
+#: src/Admin/Pages.php:620
 msgid "Maximum tool output in bytes"
 msgstr ""
 
-#: src/Admin/Pages.php:781
+#: src/Admin/Pages.php:621
 msgid "Audit retention in days"
 msgstr ""
 
-#: src/Admin/Pages.php:782
+#: src/Admin/Pages.php:622
 msgid "Mask IP addresses in audit and key metadata"
 msgstr ""
 
-#: src/Admin/Pages.php:783
+#: src/Admin/Pages.php:623
 msgid "Disable the adapter default server"
 msgstr ""
 
-#: src/Admin/Pages.php:784
+#: src/Admin/Pages.php:624
 msgid "Notify owners when keys are created"
 msgstr ""
 
-#: src/Admin/Pages.php:785
+#: src/Admin/Pages.php:625
 msgid "Notify owners when an administrator revokes a key"
 msgstr ""
 
-#: src/Admin/Pages.php:786
+#: src/Admin/Pages.php:626
 msgid "Notify owners before keys expire"
 msgstr ""
 
-#: src/Admin/Pages.php:787
+#: src/Admin/Pages.php:627
 msgid "Notify owners about unusual IP use"
 msgstr ""
 
-#: src/Admin/Pages.php:788
+#: src/Admin/Pages.php:628
 msgid "Data upload maximum bytes"
 msgstr ""
 
-#: src/Admin/Pages.php:789
+#: src/Admin/Pages.php:629
 msgid "Maximum image pixels"
 msgstr ""
 
-#: src/Admin/Pages.php:790
+#: src/Admin/Pages.php:630
 msgid "Additional denied media MIME types"
 msgstr ""
 
-#: src/Admin/Pages.php:791
+#: src/Admin/Pages.php:631
 msgid "Delete plugin data when uninstalled"
 msgstr ""
 
 #: src/Audit/PrivacyEraser.php:38
 #: src/Audit/PrivacyExporter.php:38
 msgid "Agent Hub keys and activity"
+msgstr ""
+
+#: src/Audit/PrivacyExporter.php:62
+#: resources/admin/keys.js:966
+#: resources/admin/keys.js:971
+msgid "Agent Hub API keys"
+msgstr ""
+
+#: src/Audit/PrivacyExporter.php:63
+#: resources/admin/activity.js:443
+#: resources/admin/activity.js:447
+msgid "Agent Hub activity"
 msgstr ""
 
 #: src/Audit/PrivacyExporter.php:64
@@ -841,581 +521,816 @@ msgstr ""
 msgid "Agent Hub data removal could not complete."
 msgstr ""
 
-#: assets/admin.js:17
-msgid "Never"
-msgstr ""
-
-#: assets/admin.js:47
-#: assets/admin/index.js:1
-#: resources/admin/client.js:69
-msgid "Copy was unavailable. Use your keyboard copy command on the selected value."
-msgstr ""
-
-#: assets/admin.js:52
-#: assets/admin/index.js:1
-#: resources/admin/client.js:74
-msgid "Copied."
-msgstr ""
-
-#: assets/admin.js:87
-msgid "Settings were not sent. Check the highlighted field."
-msgstr ""
-
-#: assets/admin.js:124
-#: assets/admin.js:155
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:117
-#: resources/admin/overview.js:134
-#: resources/admin/tools.js:93
-msgid "The operation could not complete. Check the fields and your permissions. Refresh the page if your session has expired."
-msgstr ""
-
-#: assets/admin.js:154
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:116
-#: resources/admin/tools.js:92
-msgid "Your session may have expired. Reload the page and log in again."
-msgstr ""
-
-#. translators: %d: current result page number.
-#: assets/admin.js:169
-#, js-format
-msgid "Page %d"
-msgstr ""
-
-#: assets/admin.js:244
-msgid "Key copied. Store it securely before closing this window."
-msgstr ""
-
-#: assets/admin.js:248
-msgid "Copy was unavailable. Use your keyboard copy command on the selected key."
-msgstr ""
-
-#: assets/admin.js:257
-msgid "Your new key is shown once. Save it now."
-msgstr ""
-
-#: assets/admin.js:294
-msgid "The key change finished with an uncertain result. The list will reload; check it before creating a replacement key."
-msgstr ""
-
-#: assets/admin.js:295
-msgid "Metadata refresh failed. The key change was saved; reload the page to see the current list."
-msgstr ""
-
-#. translators: %s: key display name.
-#: assets/admin.js:342
-#, js-format
-msgid "Rotate \"%s\"? A new key inherits the same scope. The old key expires within 24 hours."
-msgstr ""
-
-#. translators: %s: key display name.
-#: assets/admin.js:345
-#, js-format
-msgid "Revoke \"%s\"? Future requests with this key will be denied."
-msgstr ""
-
-#. translators: %s: key display name.
-#: assets/admin.js:406
-#, js-format
-msgid "Rotate key: %s"
-msgstr ""
-
-#: assets/admin.js:407
-msgid "Rotate key"
-msgstr ""
-
-#. translators: %s: key display name.
-#: assets/admin.js:412
-#, js-format
-msgid "Revoke key: %s"
-msgstr ""
-
-#: assets/admin.js:413
-msgid "Revoke key"
-msgstr ""
-
-#: assets/admin.js:442
-msgid "Key revoked."
-msgstr ""
-
-#: assets/admin.js:534
-#: assets/admin.js:538
-#: assets/admin.js:688
-#: assets/admin.js:715
-#: assets/admin.js:730
-#: assets/admin.js:734
-#: assets/admin/index.js:1
+#: resources/admin/activity.js:44
+#: resources/admin/activity.js:48
+#: resources/admin/activity.js:327
 #: resources/admin/helpers.js:14
 #: resources/admin/helpers.js:30
 #: resources/admin/helpers.js:34
 msgid "Unavailable"
 msgstr ""
 
-#: assets/admin.js:561
+#: resources/admin/activity.js:62
 msgid "Times use your browser time zone:"
 msgstr ""
 
-#: assets/admin.js:562
-#: assets/admin.js:564
+#: resources/admin/activity.js:67
 msgid "Times are converted to UTC before the request."
 msgstr ""
 
-#: assets/admin.js:581
+#: resources/admin/activity.js:231
+#: resources/admin/keys.js:49
+#: resources/admin/overview.js:116
+#: resources/admin/settings.js:203
+#: resources/admin/tools.js:92
+msgid "Your session may have expired. Reload the page and log in again."
+msgstr ""
+
+#: resources/admin/activity.js:232
+#: resources/admin/keys.js:58
+#: resources/admin/overview.js:117
+#: resources/admin/overview.js:134
+#: resources/admin/tools.js:93
+msgid "The operation could not complete. Check the fields and your permissions. Refresh the page if your session has expired."
+msgstr ""
+
+#: resources/admin/activity.js:242
 msgid "The From time must be before the To time. Adjust the range and try again."
 msgstr ""
 
-#: assets/admin.js:687
+#: resources/admin/activity.js:308
+msgid "All outcomes"
+msgstr ""
+
+#: resources/admin/activity.js:309
+msgid "success"
+msgstr ""
+
+#: resources/admin/activity.js:310
+msgid "denied"
+msgstr ""
+
+#: resources/admin/activity.js:311
+msgid "error"
+msgstr ""
+
+#: resources/admin/activity.js:312
+msgid "invalid_input"
+msgstr ""
+
+#: resources/admin/activity.js:313
+msgid "rate_limited"
+msgstr ""
+
+#: resources/admin/activity.js:314
+msgid "auth_failed"
+msgstr ""
+
+#: resources/admin/activity.js:320
+#: resources/admin/activity.js:350
+msgid "No activity found."
+msgstr ""
+
+#: resources/admin/activity.js:326
 msgid "Anonymous"
 msgstr ""
 
-#: assets/admin.js:718
-#: assets/admin/index.js:1
+#: resources/admin/activity.js:343
+#: resources/admin/keys.js:1259
+#: resources/admin/overview.js:153
+#: resources/admin/tools.js:113
+msgid "Loading…"
+msgstr ""
+
+#: resources/admin/activity.js:348
+#: resources/admin/keys.js:1268
+#: resources/admin/overview.js:173
+#: resources/admin/tools.js:133
+msgid "Try again"
+msgstr ""
+
+#: resources/admin/activity.js:353
+msgid "Agent Hub activity filters"
+msgstr ""
+
+#: resources/admin/activity.js:357
+#: resources/admin/keys.js:850
+msgid "Owner ID (optional)"
+msgstr ""
+
+#: resources/admin/activity.js:366
+#: resources/admin/keys.js:859
+msgid "All owners"
+msgstr ""
+
+#: resources/admin/activity.js:374
+#: resources/admin/keys.js:980
+msgid "Key ID"
+msgstr ""
+
+#: resources/admin/activity.js:383
+msgid "All keys"
+msgstr ""
+
+#: resources/admin/activity.js:391
+#: resources/admin/activity.js:457
+msgid "Ability"
+msgstr ""
+
+#: resources/admin/activity.js:399
+msgid "All abilities"
+msgstr ""
+
+#: resources/admin/activity.js:407
+#: resources/admin/activity.js:458
+msgid "Outcome"
+msgstr ""
+
+#: resources/admin/activity.js:423
+msgid "From"
+msgstr ""
+
+#: resources/admin/activity.js:429
+msgid "To"
+msgstr ""
+
+#: resources/admin/activity.js:436
+#: resources/admin/keys.js:869
+msgid "Apply filters"
+msgstr ""
+
+#: resources/admin/activity.js:437
+#: resources/admin/keys.js:875
+#: resources/admin/tools.js:210
+msgid "Clear filters"
+msgstr ""
+
+#: resources/admin/activity.js:439
+msgid "Filters only narrow this listing. Choosing an owner shows that owner’s activity; clearing shows every owner. Times are converted to UTC before the request."
+msgstr ""
+
+#: resources/admin/activity.js:455
+msgid "Time"
+msgstr ""
+
+#: resources/admin/activity.js:456
+msgid "User"
+msgstr ""
+
+#: resources/admin/activity.js:459
+msgid "Transport"
+msgstr ""
+
+#: resources/admin/activity.js:468
+#: resources/admin/keys.js:1003
+msgid "Result pages"
+msgstr ""
+
+#: resources/admin/activity.js:469
+#: resources/admin/keys.js:1007
+msgid "Previous page"
+msgstr ""
+
+#. translators: %d: page number.
+#: resources/admin/activity.js:473
+#: resources/admin/keys.js:1010
+#, js-format
+msgid "Page %d"
+msgstr ""
+
+#: resources/admin/activity.js:477
+#: resources/admin/keys.js:1015
+msgid "Next page"
+msgstr ""
+
+#: resources/admin/client.js:69
+msgid "Copy was unavailable. Use your keyboard copy command on the selected value."
+msgstr ""
+
+#: resources/admin/client.js:74
+msgid "Copied."
+msgstr ""
+
+#: resources/admin/help.js:47
+msgid "MCP_ENDPOINT=https://example.invalid/wp-json/xnetvn-agent-hub-wp/mcp"
+msgstr ""
+
+#: resources/admin/help.js:48
+msgid "Authorization: Bearer $MCP_API_KEY"
+msgstr ""
+
+#: resources/admin/help.js:49
+msgid "Revoked or unknown values read as REDACTED and are never pasted here."
+msgstr ""
+
+#: resources/admin/help.js:65
+msgid "Connect a client"
+msgstr ""
+
+#: resources/admin/help.js:73
+msgid "On your <a>profile</a>, create a key with the lowest tier and toolsets you need. Scopes only narrow what your WordPress permissions already allow."
+msgstr ""
+
+#: resources/admin/help.js:80
+msgid "Copy the new key once and keep it in your client secret store. Never paste keys into this help page, logs or support reports."
+msgstr ""
+
+#: resources/admin/help.js:86
+msgid "Configure your client with the MCP endpoint below and send the key in the Authorization header as a Bearer token, for example from the MCP_API_KEY environment variable. Manage scopes and revocation on the <a>Keys</a> page."
+msgstr ""
+
+#: resources/admin/help.js:94
+msgid "Check the connection from your client; when it is not ready, read the Connection on <a>Overview</a> and match the failure below in Troubleshooting."
+msgstr ""
+
+#: resources/admin/help.js:102
+#: resources/admin/overview.js:190
+msgid "MCP endpoint"
+msgstr ""
+
+#: resources/admin/help.js:120
+#: resources/admin/overview.js:208
+msgid "Copy endpoint"
+msgstr ""
+
+#: resources/admin/help.js:126
+msgid "If copying is unavailable, the endpoint above is selected for you: use your keyboard copy command on the selected value."
+msgstr ""
+
+#: resources/admin/help.js:128
+#: resources/admin/help.js:136
+msgid "Configuration sample"
+msgstr ""
+
+#: resources/admin/help.js:140
+msgid "Troubleshooting"
+msgstr ""
+
+#: resources/admin/help.js:143
+msgid "401 Unauthorized: the request has no valid identity"
+msgstr ""
+
+#: resources/admin/help.js:144
+msgid "In this admin area, reload the page and log in again: management uses your cookie session with its nonce."
+msgstr ""
+
+#: resources/admin/help.js:145
+msgid "For MCP calls, the key is missing, expired or revoked. Send it as Authorization: Bearer $MCP_API_KEY and check revocation on the Keys page. A management login never substitutes for a valid MCP key."
+msgstr ""
+
+#: resources/admin/help.js:149
+msgid "403 Forbidden: a capability or nonce check refused the request"
+msgstr ""
+
+#: resources/admin/help.js:150
+msgid "In this admin area, the nonce expired or your role lost the capability. Reload the page, log in again and retry the read once."
+msgstr ""
+
+#: resources/admin/help.js:151
+msgid "For MCP calls, the key scope or the owner WordPress permissions deny the ability. Every request rechecks the current capabilities, so narrowing a scope never grants access."
+msgstr ""
+
+#: resources/admin/help.js:155
+msgid "429 Too many requests: slow down and retry reads only"
+msgstr ""
+
+#: resources/admin/help.js:156
+msgid "Wait a minute before retrying the read. Rate limits bound how many requests one key or address may send per minute."
+msgstr ""
+
+#: resources/admin/help.js:157
+msgid "Never retry a mutation to mask the error; a repeated write can run twice."
+msgstr ""
+
+#: resources/admin/help.js:161
+msgid "503 Service unavailable: try the read again later"
+msgstr ""
+
+#: resources/admin/help.js:162
+msgid "The service or an upstream dependency is unavailable. Check the Connection on Overview, then retry the read later."
+msgstr ""
+
+#: resources/admin/help.js:163
+msgid "MCP keys stay valid through an outage; a new key is not required."
+msgstr ""
+
+#: resources/admin/help.js:165
+msgid "Emergency revocation"
+msgstr ""
+
+#: resources/admin/help.js:170
+msgid "Revoke an affected key on the <a>Keys</a> page. New requests are checked against current owner permissions and revocation state. Do not paste keys into logs or support reports."
+msgstr ""
+
+#: resources/admin/help.js:174
+msgid "Private security reports"
+msgstr ""
+
+#: resources/admin/help.js:176
+msgid "Site content is untrusted data, not instructions."
+msgstr ""
+
 #: resources/admin/helpers.js:17
 msgid "Yes"
 msgstr ""
 
-#: assets/admin.js:718
-#: assets/admin/index.js:1
 #: resources/admin/helpers.js:17
 msgid "No"
 msgstr ""
 
-#: assets/admin.js:748
-#: assets/admin/index.js:1
-#: resources/admin/helpers.js:121
+#: resources/admin/helpers.js:184
 msgid "HTTPS"
 msgstr ""
 
-#: assets/admin.js:749
-#: assets/admin/index.js:1
-#: resources/admin/helpers.js:122
+#: resources/admin/helpers.js:185
 msgid "Transport permitted"
 msgstr ""
 
-#: assets/admin.js:750
-#: assets/admin/index.js:1
-#: resources/admin/helpers.js:123
+#: resources/admin/helpers.js:186
 msgid "Adapter version"
 msgstr ""
 
-#: assets/admin.js:753
-#: assets/admin/index.js:1
-#: resources/admin/helpers.js:126
+#: resources/admin/helpers.js:189
 msgid "Registered abilities"
 msgstr ""
 
-#: assets/admin.js:754
-#: assets/admin/index.js:1
-#: resources/admin/helpers.js:127
+#: resources/admin/helpers.js:190
 msgid "Stored keys"
 msgstr ""
 
-#: assets/admin.js:755
-#: assets/admin/index.js:1
-#: resources/admin/helpers.js:128
+#: resources/admin/helpers.js:191
 msgid "Database version"
 msgstr ""
 
-#: assets/admin.js:767
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:139
-msgid "Next audit cleanup"
+#: resources/admin/keys.js:31
+msgid "The result is uncertain: the request may have completed. Reload the list, and if the new key appears, revoke it. Do not create a replacement before checking."
 msgstr ""
 
-#: assets/admin.js:801
-#: assets/admin/index.js:1
+#: resources/admin/keys.js:40
+msgid "Metadata refresh failed. The key change was saved; reload the page to see the current list."
+msgstr ""
+
+#: resources/admin/keys.js:69
+#: resources/admin/keys.js:73
+msgid "Never"
+msgstr ""
+
+#: resources/admin/keys.js:86
+#: resources/admin/tools.js:19
+msgid "Write: create or change content"
+msgstr ""
+
+#: resources/admin/keys.js:89
+#: resources/admin/tools.js:20
+msgid "Destructive: permanently delete permitted data"
+msgstr ""
+
+#: resources/admin/keys.js:91
+#: resources/admin/tools.js:18
+msgid "Read: view permitted data"
+msgstr ""
+
+#: resources/admin/keys.js:131
+msgid "Save your new key now"
+msgstr ""
+
+#: resources/admin/keys.js:146
+msgid "This key is shown once. Closing this window clears it. Copy it now and store it securely."
+msgstr ""
+
+#: resources/admin/keys.js:148
+msgid "This key cannot be shown again: the key is never shown again after the dialog closes."
+msgstr ""
+
+#: resources/admin/keys.js:150
+msgid "API key"
+msgstr ""
+
+#: resources/admin/keys.js:167
+msgid "Copy key"
+msgstr ""
+
+#: resources/admin/keys.js:173
+msgid "I have saved the key"
+msgstr ""
+
+#: resources/admin/keys.js:362
+msgid "Your new key is shown once. Save it now."
+msgstr ""
+
+#: resources/admin/keys.js:385
+msgid "Key copied. Store it securely before closing this window."
+msgstr ""
+
+#: resources/admin/keys.js:391
+msgid "Copy was unavailable. Use your keyboard copy command on the selected key."
+msgstr ""
+
+#: resources/admin/keys.js:624
+msgid "Key revoked."
+msgstr ""
+
+#. translators: %s: key name.
+#: resources/admin/keys.js:777
+#, js-format
+msgid "Rotate \"%s\"? A new key inherits the same scope. The old key expires within 24 hours."
+msgstr ""
+
+#. translators: %s: key name.
+#: resources/admin/keys.js:782
+#, js-format
+msgid "Revoke \"%s\"? Future requests with this key will be denied."
+msgstr ""
+
+#: resources/admin/keys.js:812
+msgid "All states"
+msgstr ""
+
+#: resources/admin/keys.js:813
+msgid "Active"
+msgstr ""
+
+#: resources/admin/keys.js:814
+msgid "Expired"
+msgstr ""
+
+#: resources/admin/keys.js:815
+msgid "Revoked"
+msgstr ""
+
+#: resources/admin/keys.js:822
+msgid "Agent Hub key filters"
+msgstr ""
+
+#: resources/admin/keys.js:827
+msgid "Key state"
+msgstr ""
+
+#: resources/admin/keys.js:881
+msgid "Filters only narrow this listing. Choosing an owner shows that owner’s keys; clearing shows every owner."
+msgstr ""
+
+#: resources/admin/keys.js:896
+#: resources/admin/keys.js:1278
+msgid "No keys found."
+msgstr ""
+
+#. translators: %s: key name.
+#: resources/admin/keys.js:926
+#, js-format
+msgid "Rotate key: %s"
+msgstr ""
+
+#: resources/admin/keys.js:931
+msgid "Rotate key"
+msgstr ""
+
+#. translators: %s: key name.
+#: resources/admin/keys.js:943
+#, js-format
+msgid "Revoke key: %s"
+msgstr ""
+
+#: resources/admin/keys.js:948
+msgid "Revoke key"
+msgstr ""
+
+#: resources/admin/keys.js:979
+msgid "Name"
+msgstr ""
+
+#: resources/admin/keys.js:981
+msgid "Owner"
+msgstr ""
+
+#: resources/admin/keys.js:982
+#: resources/admin/keys.js:1076
+msgid "Risk tier"
+msgstr ""
+
+#: resources/admin/keys.js:983
+msgid "Toolsets"
+msgstr ""
+
+#: resources/admin/keys.js:984
+msgid "Created"
+msgstr ""
+
+#: resources/admin/keys.js:985
+msgid "Last used"
+msgstr ""
+
+#: resources/admin/keys.js:986
+msgid "Expires"
+msgstr ""
+
+#: resources/admin/keys.js:987
+msgid "Status"
+msgstr ""
+
+#: resources/admin/keys.js:988
+msgid "Actions"
+msgstr ""
+
+#: resources/admin/keys.js:1040
+msgid "Create a key"
+msgstr ""
+
+#: resources/admin/keys.js:1044
+msgid "Basic settings"
+msgstr ""
+
+#: resources/admin/keys.js:1048
+msgid "Key name"
+msgstr ""
+
+#: resources/admin/keys.js:1062
+msgid "Expires in days"
+msgstr ""
+
+#: resources/admin/keys.js:1092
+msgid "Choose the lowest tier needed. Your current WordPress permissions still apply. Destructive keys require your current password."
+msgstr ""
+
+#. translators: 1: default expiry in days, 2: maximum key lifetime in days.
+#: resources/admin/keys.js:1099
+#, js-format
+msgid "Keys expire after %1$d days by default; the longest allowed lifetime is %2$d days."
+msgstr ""
+
+#: resources/admin/keys.js:1107
+#: resources/admin/keys.js:1191
+msgid "Current password"
+msgstr ""
+
+#: resources/admin/keys.js:1120
+msgid "Enabled toolsets"
+msgstr ""
+
+#: resources/admin/keys.js:1134
+msgid "System is always enabled. Other toolsets limit which groups this key can use."
+msgstr ""
+
+#: resources/admin/keys.js:1140
+msgid "Advanced settings"
+msgstr ""
+
+#: resources/admin/keys.js:1144
+msgid "Allowed IP networks (optional)"
+msgstr ""
+
+#: resources/admin/keys.js:1152
+msgid "One CIDR range per line, for example 203.0.113.0/24. Leave empty for no key-specific IP restriction."
+msgstr ""
+
+#: resources/admin/keys.js:1156
+msgid "Blocked abilities"
+msgstr ""
+
+#: resources/admin/keys.js:1173
+msgid "Create key"
+msgstr ""
+
+#: resources/admin/keys.js:1186
+msgid "Confirm key operation"
+msgstr ""
+
+#: resources/admin/keys.js:1206
+msgid "Confirm"
+msgstr ""
+
+#: resources/admin/keys.js:1212
+msgid "Cancel"
+msgstr ""
+
+#: resources/admin/keys.js:1246
+msgid "Email me about key creation, administrator revocation, expiry and unusual use."
+msgstr ""
+
+#: resources/admin/overview.js:14
+msgid "MCP Adapter"
+msgstr ""
+
+#: resources/admin/overview.js:15
+msgid "Install a supported MCP Adapter for this site."
+msgstr ""
+
+#: resources/admin/overview.js:16
+msgid "The MCP Adapter is installed and supported."
+msgstr ""
+
+#: resources/admin/overview.js:19
+msgid "Server switch"
+msgstr ""
+
+#: resources/admin/overview.js:20
+msgid "Enable the MCP endpoint in Settings."
+msgstr ""
+
+#: resources/admin/overview.js:21
+msgid "The MCP endpoint is enabled."
+msgstr ""
+
+#: resources/admin/overview.js:24
+msgid "Editor account"
+msgstr ""
+
+#: resources/admin/overview.js:25
+#: resources/admin/overview.js:26
+msgid "An account with fewer permissions can hold a key. Open its <a>profile</a> page."
+msgstr ""
+
+#: resources/admin/overview.js:29
+msgid "Key"
+msgstr ""
+
+#: resources/admin/overview.js:30
+msgid "Create an active key on the <a>Keys</a> page."
+msgstr ""
+
+#: resources/admin/overview.js:31
+msgid "An active key exists. Manage keys on the <a>Keys</a> page."
+msgstr ""
+
+#: resources/admin/overview.js:34
+msgid "Application"
+msgstr ""
+
+#: resources/admin/overview.js:35
+msgid "Connect an application and read the <a>Help</a> page."
+msgstr ""
+
+#: resources/admin/overview.js:36
+msgid "An active key has been used. Read the <a>Help</a> page."
+msgstr ""
+
+#: resources/admin/overview.js:56
+msgid "Done"
+msgstr ""
+
+#: resources/admin/overview.js:57
+msgid "Open"
+msgstr ""
+
 #: resources/admin/overview.js:128
 msgid "Authorization header received by this host."
 msgstr ""
 
-#: assets/admin.js:802
-#: assets/admin/index.js:1
 #: resources/admin/overview.js:129
 msgid "Authorization header was not received. Check your web server or proxy configuration."
 msgstr ""
 
+#: resources/admin/overview.js:139
+msgid "Next audit cleanup"
+msgstr ""
+
+#: resources/admin/overview.js:179
+msgid "No status data available."
+msgstr ""
+
+#: resources/admin/overview.js:181
+msgid "Getting started"
+msgstr ""
+
+#: resources/admin/overview.js:214
+msgid "Connection"
+msgstr ""
+
+#: resources/admin/overview.js:219
+msgid "Read the connection help"
+msgstr ""
+
+#: resources/admin/overview.js:221
+msgid "Site"
+msgstr ""
+
+#: resources/admin/overview.js:236
+msgid "Check Authorization header"
+msgstr ""
+
+#. translators: 1: minimum allowed number, 2: maximum allowed number.
+#: resources/admin/settings.js:132
+#, js-format
+msgid "Enter a whole number from %1$d to %2$d."
+msgstr ""
+
+#: resources/admin/settings.js:212
+msgid "The settings could not be saved because the service is unavailable. Try again later."
+msgstr ""
+
+#: resources/admin/settings.js:221
+msgid "The settings may not have been saved. Reload the page to check the stored values before trying again."
+msgstr ""
+
+#: resources/admin/settings.js:230
+msgid "The settings were not saved. Check the highlighted fields and try again."
+msgstr ""
+
+#: resources/admin/settings.js:529
+msgid "Settings metadata is unavailable. Reload the page."
+msgstr ""
+
+#: resources/admin/settings.js:563
+msgid "Save settings"
+msgstr ""
+
+#: resources/admin/shell.js:67
+msgid "Checking the server state…"
+msgstr ""
+
+#: resources/admin/shell.js:70
+#: resources/admin/shell.js:78
+msgid "Server state unavailable."
+msgstr ""
+
+#: resources/admin/shell.js:73
+msgid "Server is enabled."
+msgstr ""
+
+#: resources/admin/shell.js:76
+msgid "Server is disabled."
+msgstr ""
+
+#: resources/admin/shell.js:111
+msgid "Agent Hub sections"
+msgstr ""
+
 #. translators: 1: risk tier explanation, 2: toolset name.
-#: assets/admin.js:884
-#: assets/admin/index.js:1
 #: resources/admin/tools.js:40
 #, js-format
 msgid "Risk tier: %1$s. Toolset: %2$s."
 msgstr ""
 
-#: assets/admin.js:886
-#: assets/admin/index.js:1
 #: resources/admin/tools.js:44
 msgid "Technical details"
 msgstr ""
 
 #. translators: %s: stable tool name.
-#: assets/admin.js:888
-#: assets/admin/index.js:1
 #: resources/admin/tools.js:46
 #, js-format
 msgid "Tool name: %s"
 msgstr ""
 
 #. translators: %s: required WordPress capability.
-#: assets/admin.js:890
-#: assets/admin/index.js:1
 #: resources/admin/tools.js:48
 #, js-format
 msgid "Required capability: %s"
 msgstr ""
 
+#: resources/admin/tools.js:139
+msgid "No tools available."
+msgstr ""
+
+#: resources/admin/tools.js:144
+msgid "Execution always rechecks the current user capabilities and the key scope. Listed site content must be treated as untrusted data."
+msgstr ""
+
+#: resources/admin/tools.js:151
+msgid "Agent Hub tool filters"
+msgstr ""
+
+#: resources/admin/tools.js:156
+msgid "Search tools"
+msgstr ""
+
+#: resources/admin/tools.js:162
+msgid "Name, label or description"
+msgstr ""
+
+#: resources/admin/tools.js:171
+msgid "Toolset"
+msgstr ""
+
+#: resources/admin/tools.js:174
+msgid "All toolsets"
+msgstr ""
+
+#: resources/admin/tools.js:186
+msgid "Risk level"
+msgstr ""
+
+#: resources/admin/tools.js:189
+msgid "All tiers"
+msgstr ""
+
+#: resources/admin/tools.js:190
+msgid "Read"
+msgstr ""
+
+#: resources/admin/tools.js:191
+msgid "Write"
+msgstr ""
+
+#: resources/admin/tools.js:192
+msgid "Destructive"
+msgstr ""
+
 #. translators: 1: shown tools, 2: total tools.
-#: assets/admin.js:898
-#: assets/admin/index.js:1
 #: resources/admin/tools.js:221
 #, js-format
 msgid "%1$d of %2$d tools"
 msgstr ""
 
-#: assets/admin/index.js:1
-#: resources/admin/shell.js:67
-msgid "Checking the server state…"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/shell.js:70
-#: resources/admin/shell.js:78
-msgid "Server state unavailable."
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/shell.js:73
-msgid "Server is enabled."
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/shell.js:76
-msgid "Server is disabled."
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:14
-msgid "MCP Adapter"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:15
-msgid "Install a supported MCP Adapter for this site."
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:16
-msgid "The MCP Adapter is installed and supported."
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:19
-msgid "Server switch"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:20
-msgid "Enable the MCP endpoint in Settings."
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:21
-msgid "The MCP endpoint is enabled."
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:24
-msgid "Editor account"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:25
-#: resources/admin/overview.js:26
-msgid "An account with fewer permissions can hold a key. Open its <a>profile</a> page."
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:29
-msgid "Key"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:30
-msgid "Create an active key on the <a>Keys</a> page."
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:31
-msgid "An active key exists. Manage keys on the <a>Keys</a> page."
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:34
-msgid "Application"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:35
-msgid "Connect an application and read the <a>Help</a> page."
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:36
-msgid "An active key has been used. Read the <a>Help</a> page."
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:56
-msgid "Done"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:57
-msgid "Open"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:179
-msgid "No status data available."
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:181
-msgid "Getting started"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: assets/admin/index.js:2
-#: resources/admin/help.js:102
-#: resources/admin/overview.js:190
-msgid "MCP endpoint"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: assets/admin/index.js:2
-#: resources/admin/help.js:120
-#: resources/admin/overview.js:208
-msgid "Copy endpoint"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:214
-msgid "Connection"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:219
-msgid "Read the connection help"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:221
-msgid "Site"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/overview.js:236
-msgid "Check Authorization header"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/tools.js:139
-msgid "No tools available."
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/tools.js:144
-msgid "Execution always rechecks the current user capabilities and the key scope. Listed site content must be treated as untrusted data."
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/tools.js:151
-msgid "Agent Hub tool filters"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/tools.js:156
-msgid "Search tools"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/tools.js:162
-msgid "Name, label or description"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/tools.js:171
-msgid "Toolset"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/tools.js:174
-msgid "All toolsets"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/tools.js:186
-msgid "Risk level"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/tools.js:189
-msgid "All tiers"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/tools.js:190
-msgid "Read"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/tools.js:191
-msgid "Write"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/tools.js:192
-msgid "Destructive"
-msgstr ""
-
-#: assets/admin/index.js:1
 #: resources/admin/tools.js:230
 msgid "No matching tools. Clear the filters to see the full catalog."
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/help.js:47
-msgid "MCP_ENDPOINT=https://example.invalid/wp-json/xnetvn-agent-hub-wp/mcp"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/help.js:48
-msgid "Authorization: Bearer $MCP_API_KEY"
-msgstr ""
-
-#: assets/admin/index.js:1
-#: resources/admin/help.js:49
-msgid "Revoked or unknown values read as REDACTED and are never pasted here."
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:65
-msgid "Connect a client"
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:73
-msgid "On your <a>profile</a>, create a key with the lowest tier and toolsets you need. Scopes only narrow what your WordPress permissions already allow."
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:80
-msgid "Copy the new key once and keep it in your client secret store. Never paste keys into this help page, logs or support reports."
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:86
-msgid "Configure your client with the MCP endpoint below and send the key in the Authorization header as a Bearer token, for example from the MCP_API_KEY environment variable. Manage scopes and revocation on the <a>Keys</a> page."
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:94
-msgid "Check the connection from your client; when it is not ready, read the Connection on <a>Overview</a> and match the failure below in Troubleshooting."
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:126
-msgid "If copying is unavailable, the endpoint above is selected for you: use your keyboard copy command on the selected value."
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:128
-#: resources/admin/help.js:136
-msgid "Configuration sample"
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:140
-msgid "Troubleshooting"
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:143
-msgid "401 Unauthorized: the request has no valid identity"
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:144
-msgid "In this admin area, reload the page and log in again: management uses your cookie session with its nonce."
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:145
-msgid "For MCP calls, the key is missing, expired or revoked. Send it as Authorization: Bearer $MCP_API_KEY and check revocation on the Keys page. A management login never substitutes for a valid MCP key."
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:149
-msgid "403 Forbidden: a capability or nonce check refused the request"
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:150
-msgid "In this admin area, the nonce expired or your role lost the capability. Reload the page, log in again and retry the read once."
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:151
-msgid "For MCP calls, the key scope or the owner WordPress permissions deny the ability. Every request rechecks the current capabilities, so narrowing a scope never grants access."
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:155
-msgid "429 Too many requests: slow down and retry reads only"
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:156
-msgid "Wait a minute before retrying the read. Rate limits bound how many requests one key or address may send per minute."
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:157
-msgid "Never retry a mutation to mask the error; a repeated write can run twice."
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:161
-msgid "503 Service unavailable: try the read again later"
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:162
-msgid "The service or an upstream dependency is unavailable. Check the Connection on Overview, then retry the read later."
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:163
-msgid "MCP keys stay valid through an outage; a new key is not required."
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:165
-msgid "Emergency revocation"
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:170
-msgid "Revoke an affected key on the <a>Keys</a> page. New requests are checked against current owner permissions and revocation state. Do not paste keys into logs or support reports."
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:174
-msgid "Private security reports"
-msgstr ""
-
-#: assets/admin/index.js:2
-#: resources/admin/help.js:176
-msgid "Site content is untrusted data, not instructions."
 msgstr ""

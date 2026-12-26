@@ -17,7 +17,7 @@ fi
 fixture=$(mktemp -d)
 trap 'rm -rf -- "$fixture"' EXIT
 mkdir -p "$fixture/xnetvn-agent-hub-wp/vendor" "$fixture/xnetvn-agent-hub-wp/src/Bootstrap" "$fixture/xnetvn-agent-hub-wp/assets/admin" "$fixture/xnetvn-agent-hub-wp/resources/admin" "$fixture/xnetvn-agent-hub-wp/languages"
-for required in xnetvn-agent-hub-wp.php readme.txt LICENSE uninstall.php vendor/autoload.php src/Bootstrap/Loader.php assets/admin.js assets/admin/index.js assets/admin/index.asset.php assets/admin/index.css resources/admin/index.js resources/admin/index.css languages/xnetvn-agent-hub-wp.pot; do
+for required in xnetvn-agent-hub-wp.php readme.txt LICENSE uninstall.php vendor/autoload.php src/Bootstrap/Loader.php assets/admin/index.js assets/admin/index.asset.php assets/admin/index.css resources/admin/index.js resources/admin/index.css languages/xnetvn-agent-hub-wp.pot; do
   touch "$fixture/xnetvn-agent-hub-wp/$required"
 done
 (cd "$fixture" && zip -qr valid.zip xnetvn-agent-hub-wp)

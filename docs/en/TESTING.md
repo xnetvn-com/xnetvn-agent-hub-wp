@@ -135,9 +135,9 @@ Each UI behavior in [UI/UX Standards](standards/ui-ux-standards.md) maps to one 
 | UI-COM | `tests/E2E/ui-common.spec.js` | Unified navigation, one heading, loading/error/retry, session guidance, reflow/`320px`, RTL, scoped styles, artifact safety. |
 | UI-OV | `tests/E2E/ui-overview.spec.js` | Getting started, endpoint copy, `Unavailable` fields, error retry, header diagnostic (presence only), reflow/focus/contrast. |
 | UI-TL | `tests/E2E/ui-tools.spec.js` | Catalog search by name, toolset/tier filters with AND, empty state, metadata-only listing (no run action). |
-| UI-KY | `tests/E2E/ui-keys.spec.js` | Scoped filters, cross-owner denial, single-mutation guard, uncertain-result handling, secret dialog focus/clear, password for the destructive tier. |
-| UI-AC | `tests/E2E/ui-activity.spec.js` | Owner/field scoping, UTC conversion, reversed-range guard, paging, text-only rendering, management denial. |
-| UI-ST | `tests/E2E/ui-settings.spec.js` | Grouped fields with bounds, role-override mode, invalid-input guard, rejected-save readability, reflow/focus, management denial. |
+| UI-KY | `tests/E2E/ui-keys.spec.js` | Scoped filters, cross-owner denial, single-mutation guard, exact uncertain-result message without a second request, one-time key dialog (only "I have saved the key" closes; Escape and outside click do not), clearing on close/`pagehide`/failure, password for the destructive tier, profile Enter no-submit and the administrator account link. |
+| UI-AC | `tests/E2E/ui-activity.spec.js` | Compact owner/field scoping, UTC conversion with timezone note, reversed-range guard, paging, text-only rendering, management denial. |
+| UI-ST | `tests/E2E/ui-settings.spec.js` | Grouped fields with bounds, role-override mode, field-keyed errors from `data.params` keeping the typed value, no-value echo, trash sentence, unsaved-changes warning, reflow/focus, management denial. |
 | UI-HP | `tests/E2E/ui-help.spec.js` | Four guided steps, endpoint copy, clipboard-denial fallback, keyboard troubleshooting, reflow/focus/contrast. |
 | UI-NT | `tests/E2E/ui-notices.spec.js` | Environment notice cause plus next step, capability gating, reflow/focus/contrast. |
 

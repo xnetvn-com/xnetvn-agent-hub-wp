@@ -21,6 +21,7 @@ use XNetVN\AgentHubWP\Contracts\SiteSettings;
 use XNetVN\AgentHubWP\Http\TransportGuard;
 use XNetVN\AgentHubWP\Mcp\ServerGateway;
 use XNetVN\AgentHubWP\Persistence\Migrator;
+use XNetVN\AgentHubWP\Persistence\SettingsValidationException;
 use XNetVN\AgentHubWP\Persistence\WpSiteSettings;
 
 /** Sensitive configuration is accessible only through cookie-authenticated site management. */
@@ -122,6 +123,15 @@ final class SettingsController extends ManagementController {
 		}
 		try {
 			return $this->response( $this->settings->update( $body ) );
+		} catch ( SettingsValidationException $error ) {
+			return new WP_Error(
+				'xnetvn_agent_hub_wp_invalid_settings',
+				'One or more settings are invalid.',
+				array(
+					'status' => 400,
+					'params' => $error->params(),
+				)
+			);
 		} catch ( \InvalidArgumentException ) {
 			return $this->failure( 400 );
 		} catch ( \Throwable ) {
