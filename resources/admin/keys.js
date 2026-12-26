@@ -795,7 +795,7 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 			return;
 		}
 		const tag = event.target && event.target.tagName ? event.target.tagName : '';
-		if ( tag !== 'BUTTON' && tag !== 'TEXTAREA' ) {
+		if ( tag === 'INPUT' || tag === 'SELECT' ) {
 			event.preventDefault();
 		}
 	};
