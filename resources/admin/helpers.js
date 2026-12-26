@@ -108,6 +108,69 @@ export function catalogToolsets( catalog ) {
 }
 
 /**
+ * Normalize one owner id filter value to digits only.
+ *
+ * @param {any} value Raw input value.
+ * @return {string} Positive integer string, or an empty string when malformed.
+ */
+export function ownerFilterValue( value ) {
+	const trimmed = typeof value === 'string' || typeof value === 'number' ? String( value ).trim() : '';
+	return /^[1-9][0-9]*$/.test( trimmed ) ? trimmed : '';
+}
+
+/**
+ * Build one keys listing REST query string from the visible filters.
+ *
+ * @param {{page: number, perPage?: number, state?: string, owner?: string, all?: boolean, ownerId?: number}} options Listing options.
+ * @return {string} Query string without a leading question mark.
+ */
+export function buildKeysQuery( options ) {
+	const page = Number.isInteger( options.page ) && options.page > 0 ? options.page : 1;
+	const perPage = Number.isInteger( options.perPage ) && options.perPage > 0 ? options.perPage : 20;
+	const state = typeof options.state === 'string' && options.state !== '' ? options.state : 'all';
+	const owner = ownerFilterValue( options.owner );
+	const query = new URLSearchParams();
+	query.set( 'page', String( page ) );
+	query.set( 'per_page', String( perPage ) );
+	query.set( 'state', state );
+	if ( options.all === true && owner === '' ) {
+		query.set( 'all', 'true' );
+	} else {
+		const ownerId = options.all === true && owner !== '' ? owner : String( options.ownerId || 0 );
+		query.set( 'user_id', ownerId );
+	}
+	return query.toString();
+}
+
+/**
+ * Compute the baseline default expiry in days.
+ *
+ * @param {any} maxDays     Maximum key lifetime in days.
+ * @param {any} defaultDays Optional server value; ignored when out of bounds.
+ * @return {number} min(90, maxDays) unless a valid bounded default is given.
+ */
+export function defaultKeyExpiry( maxDays, defaultDays ) {
+	const max = typeof maxDays === 'number' && Number.isInteger( maxDays ) && maxDays > 0 ? maxDays : 90;
+	if ( typeof defaultDays === 'number' && Number.isInteger( defaultDays ) && defaultDays > 0 && defaultDays <= max ) {
+		return defaultDays;
+	}
+	return Math.min( 90, max );
+}
+
+/**
+ * Split one newline or comma delimited list field into trimmed values.
+ *
+ * @param {any} value Raw textarea value.
+ * @return {Array<string>} Non-empty trimmed values.
+ */
+export function splitListValue( value ) {
+	if ( typeof value !== 'string' ) {
+		return [];
+	}
+	return value.split( /[\r\n,]+/ ).map( item => item.trim() ).filter( Boolean );
+}
+
+/**
  * Build the Overview connection and site fact rows.
  *
  * @param {Object} facts Status response object.

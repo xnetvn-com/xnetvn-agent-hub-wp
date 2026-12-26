@@ -73,6 +73,9 @@ final class Pages implements ServiceProvider {
 	 * @param WP_User $user Profile owner.
 	 */
 	public function profile( WP_User $user ): void {
+		if ( null === $this->readable_settings() ) {
+			return;
+		}
 		if ( ! user_can( $user, Capabilities::USE ) || ( get_current_user_id() !== $user->ID && ! current_user_can( Capabilities::MANAGE ) ) ) {
 			return;
 		}
@@ -81,11 +84,7 @@ final class Pages implements ServiceProvider {
 			$this->protected_personal_notice();
 			return;
 		}
-		$this->keys( $user->ID, false );
-		if ( get_current_user_id() === $user->ID ) {
-			wp_nonce_field( 'xnetvn_agent_hub_wp_notifications', 'xnetvn_agent_hub_wp_notifications_nonce' );
-			echo '<p><label><input type="checkbox" name="xnetvn_agent_hub_wp_notifications" value="1" ' . checked( '0' !== get_user_meta( $user->ID, 'xnetvn_agent_hub_wp_notifications', true ), true, false ) . '> ' . esc_html__( 'Email me about key creation, administrator revocation, expiry and unusual use.', 'xnetvn-agent-hub-wp' ) . '</label></p>';
-		}
+		echo '<div class="xnetvn-agent-hub" data-view="keys" data-all="0" data-user-id="' . esc_attr( (string) $user->ID ) . '" aria-busy="false"><noscript><p>' . esc_html__( 'Enable JavaScript to use the Agent Hub admin screens.', 'xnetvn-agent-hub-wp' ) . '</p></noscript></div>';
 	}
 
 	/**
@@ -112,9 +111,13 @@ final class Pages implements ServiceProvider {
 		if ( ! in_array( $hook, array( 'profile.php', 'user-edit.php' ), true ) && ! str_contains( $hook, '_page_xnetvn-agent-hub-wp' ) ) {
 			return;
 		}
+		if ( in_array( $hook, array( 'profile.php', 'user-edit.php' ), true ) ) {
+			$this->react_assets( 'profile', $this->profile_owner_id( $hook ) );
+			return;
+		}
 		$view = $this->hook_view( $hook );
 		if ( null !== $view && in_array( $view, $this->react_views(), true ) ) {
-			$this->react_assets();
+			$this->react_assets( $view, get_current_user_id() );
 			return;
 		}
 		wp_enqueue_style( 'xnetvn-agent-hub-wp-admin', plugins_url( 'assets/admin.css', $this->plugin_file ), array(), XNETVN_AGENT_HUB_WP_VERSION );
@@ -137,6 +140,66 @@ final class Pages implements ServiceProvider {
 				'userId'    => get_current_user_id(),
 			)
 		);
+	}
+
+	/**
+	 * Resolve the profile owner id for the current profile screen request.
+	 *
+	 * @param string $hook Admin screen hook.
+	 * @return int Viewed user id, or the current user for the own profile.
+	 */
+	private function profile_owner_id( string $hook ): int {
+		if ( 'profile.php' === $hook ) {
+			return get_current_user_id();
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only core screen selection; no state changes.
+		return isset( $_GET['user_id'] ) && is_scalar( $_GET['user_id'] ) ? (int) $_GET['user_id'] : 0;
+	}
+
+	/**
+	 * Build the profile and keys configuration passed to the React bundle.
+	 *
+	 * @param int                 $user_id  Target owner.
+	 * @param array<string,mixed> $settings Validated site settings.
+	 * @return array<string,mixed>
+	 */
+	private function keys_config( int $user_id, array $settings ): array {
+		$eligible = $this->eligibility->check( $user_id )->allowed;
+		$max_days = (int) $settings['max_key_lifetime_days'];
+		$config   = array(
+			'eligible'        => $eligible,
+			'canCreateUsers'  => current_user_can( 'create_users' ),
+			'userNewUrl'      => admin_url( 'user-new.php' ),
+			'maxDays'         => $max_days,
+			'defaultDays'     => min( 90, $max_days ),
+			'allowedTiers'    => array(),
+			'allowedToolsets' => array(),
+			'abilityNames'    => array(),
+		);
+		if ( ! $eligible ) {
+			return $config;
+		}
+		$capabilities = array(
+			'read'        => Capabilities::USE,
+			'write'       => 'edit_posts',
+			'destructive' => 'delete_posts',
+		);
+		$ceiling      = RiskTier::from( (string) $settings['tier_ceiling'] );
+		foreach ( RiskTier::cases() as $tier ) {
+			if ( $tier->atMost( $ceiling ) && user_can( $user_id, $capabilities[ $tier->value ] ) ) {
+				$config['allowedTiers'][] = $tier->value;
+			}
+		}
+		$toolsets = array( 'system' => true );
+		foreach ( $this->catalog->all() as $definition ) {
+			$descriptor               = $definition->descriptor();
+			$config['abilityNames'][] = $descriptor->name;
+			if ( user_can( $user_id, $descriptor->visibility_cap ) ) {
+				$toolsets[ $descriptor->toolset ] = true;
+			}
+		}
+		$config['allowedToolsets'] = array_keys( $toolsets );
+		return $config;
 	}
 
 	/**
@@ -163,7 +226,7 @@ final class Pages implements ServiceProvider {
 	 * @return array<string>
 	 */
 	private function react_views(): array {
-		return array( 'overview', 'tools', 'help' );
+		return array( 'overview', 'keys', 'tools', 'help' );
 	}
 
 	/**
@@ -172,9 +235,13 @@ final class Pages implements ServiceProvider {
 	 * Corrupt settings keep the shared read-only notice and enqueue nothing. A
 	 * missing build file shows a clear notice and enqueues nothing, so the page
 	 * stays readable.
+	 *
+	 * @param string $view        Screen name ('profile' for profile screens).
+	 * @param int    $target_user Viewed user id; zero falls back to the current user.
 	 */
-	private function react_assets(): void {
-		if ( null === $this->readable_settings() ) {
+	private function react_assets( string $view = 'overview', int $target_user = 0 ): void {
+		$settings = $this->readable_settings();
+		if ( null === $settings ) {
 			add_action( 'admin_notices', array( $this, 'corrupt_settings_notice' ) );
 			add_action( 'network_admin_notices', array( $this, 'corrupt_settings_notice' ) );
 			return;
@@ -198,21 +265,31 @@ final class Pages implements ServiceProvider {
 				}
 			}
 		}
-		$built = isset( $asset['version'] ) && is_string( $asset['version'] ) && '' !== $asset['version'] ? $asset['version'] : XNETVN_AGENT_HUB_WP_VERSION;
-		wp_enqueue_style( self::APP_HANDLE, plugins_url( 'assets/admin/index.css', $this->plugin_file ), array(), $built );
+		$built  = isset( $asset['version'] ) && is_string( $asset['version'] ) && '' !== $asset['version'] ? $asset['version'] : XNETVN_AGENT_HUB_WP_VERSION;
+		$config = array(
+			'namespace' => '/' . ManagementGate::REST_NAMESPACE,
+			'nonce'     => wp_create_nonce( 'wp_rest' ),
+			'userId'    => get_current_user_id(),
+			'adminUrl'  => admin_url(),
+			'endpoint'  => rest_url( 'xnetvn-agent-hub-wp/mcp' ),
+		);
+		if ( 'keys' === $view || 'profile' === $view ) {
+			$owner          = $target_user > 0 ? $target_user : get_current_user_id();
+			$keys           = $this->keys_config( $owner, $settings );
+			$config['keys'] = $keys;
+			if ( 'profile' === $view && get_current_user_id() === $owner && true === $keys['eligible'] ) {
+				$config['notifications'] = array(
+					'enabled'   => '0' !== get_user_meta( $owner, 'xnetvn_agent_hub_wp_notifications', true ),
+					'nonce'     => wp_create_nonce( 'xnetvn_agent_hub_wp_notifications' ),
+					'name'      => 'xnetvn_agent_hub_wp_notifications',
+					'nonceName' => 'xnetvn_agent_hub_wp_notifications_nonce',
+				);
+			}
+		}
+		wp_enqueue_style( self::APP_HANDLE, plugins_url( 'assets/admin/index.css', $this->plugin_file ), array( 'wp-components' ), $built );
 		wp_enqueue_script( self::APP_HANDLE, plugins_url( 'assets/admin/index.js', $this->plugin_file ), $deps, $built, true );
 		wp_set_script_translations( self::APP_HANDLE, 'xnetvn-agent-hub-wp', dirname( $this->plugin_file ) . '/languages' );
-		wp_localize_script(
-			self::APP_HANDLE,
-			'xnetvnAgentHubConfig',
-			array(
-				'namespace' => '/' . ManagementGate::REST_NAMESPACE,
-				'nonce'     => wp_create_nonce( 'wp_rest' ),
-				'userId'    => get_current_user_id(),
-				'adminUrl'  => admin_url(),
-				'endpoint'  => rest_url( 'xnetvn-agent-hub-wp/mcp' ),
-			)
-		);
+		wp_localize_script( self::APP_HANDLE, 'xnetvnAgentHubConfig', $config );
 	}
 
 	/** Print the read-only notice when the committed admin build is missing. */
@@ -321,7 +398,11 @@ final class Pages implements ServiceProvider {
 			wp_die( esc_html__( 'You cannot manage Agent Hub.', 'xnetvn-agent-hub-wp' ) );
 		}
 		if ( in_array( $view, $this->react_views(), true ) ) {
-			echo '<div class="wrap"><div class="xnetvn-agent-hub" data-view="' . esc_attr( $view ) . '" aria-busy="false"><noscript><p>' . esc_html__( 'Enable JavaScript to use the Agent Hub admin screens.', 'xnetvn-agent-hub-wp' ) . '</p></noscript></div></div>';
+			echo '<div class="wrap"><div class="xnetvn-agent-hub" data-view="' . esc_attr( $view ) . '"';
+			if ( 'keys' === $view ) {
+				echo ' data-all="1" data-user-id="' . esc_attr( (string) get_current_user_id() ) . '"';
+			}
+			echo ' aria-busy="false"><noscript><p>' . esc_html__( 'Enable JavaScript to use the Agent Hub admin screens.', 'xnetvn-agent-hub-wp' ) . '</p></noscript></div></div>';
 			return;
 		}
 		echo '<div class="wrap"><h1>' . esc_html( $this->titles()[ $view ] ) . '</h1>';
@@ -383,7 +464,11 @@ final class Pages implements ServiceProvider {
 	 * State the fail-closed personal-key boundary without leaking role state.
 	 */
 	private function protected_personal_notice(): void {
-		echo '<div class="notice notice-info inline" data-protected-personal-notice><p>' . esc_html__( 'MCP keys are not available for this account. Administrators cannot hold a key: sign in with an account that has a role with fewer permissions, and create the key there.', 'xnetvn-agent-hub-wp' ) . '</p></div>';
+		echo '<div class="notice notice-info inline" data-protected-personal-notice><p>' . esc_html__( 'MCP keys are not available for this account. Administrators cannot hold a key: sign in with an account that has a role with fewer permissions, and create the key there.', 'xnetvn-agent-hub-wp' );
+		if ( current_user_can( 'create_users' ) ) {
+			echo ' <a href="' . esc_url( admin_url( 'user-new.php' ) ) . '">' . esc_html__( 'Create a new account', 'xnetvn-agent-hub-wp' ) . '</a>';
+		}
+		echo '</p></div>';
 	}
 
 	/**

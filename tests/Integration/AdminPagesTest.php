@@ -52,9 +52,11 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		$this->pages()->profile( $owner );
 		$html = ob_get_clean();
 		self::assertStringContainsString( 'Agent Hub API Keys', $html );
-		self::assertStringContainsString( 'aria-labelledby=', $html );
-		self::assertStringContainsString( '<dialog', $html );
-		self::assertStringContainsString( 'type="password"', $html );
+		self::assertStringContainsString( 'class="xnetvn-agent-hub" data-view="keys" data-all="0" data-user-id="' . $owner->ID . '" aria-busy="false"', $html );
+		self::assertStringContainsString( '<noscript>', $html );
+		self::assertStringContainsString( 'Enable JavaScript', $html );
+		self::assertStringNotContainsString( '<dialog', $html );
+		self::assertStringNotContainsString( 'type="password"', $html );
 		self::assertStringNotContainsString( '<form', $html );
 		self::assertStringNotContainsString( 'xnv_', $html );
 		$subscriber = self::factory()->user->create_and_get( array( 'role' => 'subscriber' ) );
@@ -64,22 +66,27 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		self::assertSame( '', ob_get_clean() );
 	}
 
-	/** Scripts are absent from unrelated administration pages and present on profiles. */
+	/** Scripts are absent from unrelated administration pages and profiles use the built bundle. */
 	public function test_assets_are_scoped_and_use_wordpress_dependencies(): void {
 		$pages = $this->pages();
-		wp_dequeue_script( self::ASSET_HANDLE );
-		wp_deregister_script( self::ASSET_HANDLE );
-		wp_dequeue_style( self::ASSET_HANDLE );
-		wp_deregister_style( self::ASSET_HANDLE );
+		foreach ( array( self::ASSET_HANDLE, self::APP_HANDLE ) as $handle ) {
+			wp_dequeue_script( $handle );
+			wp_deregister_script( $handle );
+			wp_dequeue_style( $handle );
+			wp_deregister_style( $handle );
+		}
 		$pages->assets( 'edit.php' );
+		self::assertFalse( wp_script_is( self::APP_HANDLE, 'enqueued' ) );
 		self::assertFalse( wp_script_is( self::ASSET_HANDLE, 'enqueued' ) );
 		$pages->assets( 'profile.php' );
-		self::assertTrue( wp_script_is( self::ASSET_HANDLE, 'enqueued' ) );
-		self::assertSame( array( 'wp-api-fetch', 'wp-i18n', 'wp-a11y' ), wp_scripts()->registered[ self::ASSET_HANDLE ]->deps );
-		self::assertStringEndsWith( '/assets/admin.js', wp_scripts()->registered[ self::ASSET_HANDLE ]->src );
-		self::assertStringEndsWith( '/assets/admin.css', wp_styles()->registered[ self::ASSET_HANDLE ]->src );
-		wp_dequeue_script( self::ASSET_HANDLE );
-		wp_dequeue_style( self::ASSET_HANDLE );
+		self::assertTrue( wp_script_is( self::APP_HANDLE, 'enqueued' ) );
+		self::assertTrue( wp_style_is( self::APP_HANDLE, 'enqueued' ) );
+		self::assertFalse( wp_script_is( self::ASSET_HANDLE, 'enqueued' ), 'the legacy script stays off the profile' );
+		self::assertSame( array( 'wp-components' ), wp_styles()->registered[ self::APP_HANDLE ]->deps );
+		self::assertStringEndsWith( '/assets/admin/index.js', wp_scripts()->registered[ self::APP_HANDLE ]->src );
+		self::assertStringEndsWith( '/assets/admin/index.css', wp_styles()->registered[ self::APP_HANDLE ]->src );
+		wp_dequeue_script( self::APP_HANDLE );
+		wp_dequeue_style( self::APP_HANDLE );
 	}
 
 	/** The built React bundle is enqueued only on the React shell screens with its generated dependencies. */
@@ -147,7 +154,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 			// Deregister both handles so WordPress registers the temp-directory URLs instead of a preceding URL.
 			wp_deregister_script( self::ASSET_HANDLE );
 			wp_deregister_style( self::ASSET_HANDLE );
-			$pages->assets( 'profile.php' );
+			$pages->assets( 'agent-hub_page_xnetvn-agent-hub-wp-activity' );
 			self::assertStringEndsWith( '/assets/admin.js', wp_scripts()->registered[ self::ASSET_HANDLE ]->src );
 			self::assertStringEndsWith( '/assets/admin.css', wp_styles()->registered[ self::ASSET_HANDLE ]->src );
 		} finally {
@@ -214,7 +221,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 	/** Unified navigation marks the legacy views; the React shell owns Overview, Tools and Help. */
 	public function test_render_includes_unified_navigation_with_current(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		foreach ( array( 'overview', 'tools', 'help' ) as $view ) {
+		foreach ( array( 'overview', 'keys', 'tools', 'help' ) as $view ) {
 			ob_start();
 			$this->pages()->render( $view );
 			$html = ob_get_clean();
@@ -223,7 +230,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 			self::assertStringNotContainsString( '<h1>', $html, "the shell title is rendered by the React bundle on {$view}" );
 			self::assertStringContainsString( 'Enable JavaScript', $html, "no-JavaScript message on {$view}" );
 		}
-		foreach ( array( 'keys', 'activity', 'settings' ) as $view ) {
+		foreach ( array( 'activity', 'settings' ) as $view ) {
 			ob_start();
 			$this->pages()->render( $view );
 			$html = ob_get_clean();
@@ -244,7 +251,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 	/** Async sections expose loading, error with retry, empty and live regions. */
 	public function test_render_exposes_read_state_regions(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		foreach ( array( 'overview', 'tools', 'help' ) as $view ) {
+		foreach ( array( 'overview', 'keys', 'tools', 'help' ) as $view ) {
 			ob_start();
 			$this->pages()->render( $view );
 			$react = ob_get_clean();
@@ -252,7 +259,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 			self::assertStringContainsString( 'aria-busy="false"', $react, "settled busy flag on {$view}" );
 			self::assertStringContainsString( 'Enable JavaScript', $react, "no-JavaScript message on {$view}" );
 		}
-		foreach ( array( 'keys', 'activity' ) as $view ) {
+		foreach ( array( 'activity' ) as $view ) {
 			ob_start();
 			$this->pages()->render( $view );
 			$html = ob_get_clean();
@@ -270,14 +277,18 @@ final class AdminPagesTest extends WP_UnitTestCase {
 	/** Result tables keep captions and named keyboard-focusable scroll regions. */
 	public function test_tables_have_named_scroll_regions(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		foreach ( array( 'keys', 'activity' ) as $view ) {
-			ob_start();
-			$this->pages()->render( $view );
-			$html = ob_get_clean();
-			self::assertStringContainsString( '<caption>', $html );
-			self::assertStringContainsString( 'scope="col"', $html );
-			self::assertStringContainsString( 'tabindex="0"', $html );
-			self::assertStringContainsString( 'aria-label="', $html );
+		ob_start();
+		$this->pages()->render( 'activity' );
+		$html = ob_get_clean();
+		self::assertStringContainsString( '<caption>', $html );
+		self::assertStringContainsString( 'scope="col"', $html );
+		self::assertStringContainsString( 'tabindex="0"', $html );
+		self::assertStringContainsString( 'aria-label="', $html );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned built bundle.
+		$bundle = file_get_contents( dirname( __DIR__, 2 ) . '/assets/admin/index.js' );
+		self::assertIsString( $bundle );
+		foreach ( array( 'xnetvn-table-wrap', 'Agent Hub API keys', 'caption', 'scope' ) as $marker ) {
+			self::assertStringContainsString( $marker, $bundle, "the built bundle keeps {$marker}" );
 		}
 	}
 
@@ -786,8 +797,9 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		$this->store_corrupt_settings( 'broken' );
 		$pages = $this->pages();
 		$html  = $this->capture( static fn() => $pages->render( 'keys' ) );
-		self::assertStringEndsWith( '</section></div>', $html, 'the section and the page are closed' );
+		self::assertStringEndsWith( '</div>', $html, 'the page is closed' );
 		self::assertStringContainsString( 'data-view="keys"', $html );
+		self::assertStringContainsString( 'Enable JavaScript', $html );
 		self::assertSame( 0, substr_count( $html, self::CORRUPT_NOTICE ), 'the single notice is an admin notice' );
 		self::assertStringNotContainsString( 'data-create', $html, 'no key can be created' );
 		self::assertStringNotContainsString( 'broken', $html, 'the stored value is never echoed' );
@@ -817,7 +829,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		foreach ( array( $admin, $editor ) as $user ) {
 			wp_set_current_user( $user->ID );
 			self::assertSame( '', $this->notices_for( $pages, 'profile.php' ), 'no notice on the profile' );
-			self::assertTrue( wp_script_is( self::ASSET_HANDLE, 'enqueued' ), 'the profile keeps its script' );
+			self::assertTrue( wp_script_is( self::APP_HANDLE, 'enqueued' ), 'the profile keeps its built script' );
 			$profile = $this->capture( static fn() => $pages->profile( $user ) );
 			self::assertStringContainsString( 'Agent Hub API Keys', $profile );
 			self::assertStringNotContainsString( self::CORRUPT_NOTICE, $profile );
@@ -825,7 +837,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		wp_set_current_user( $admin->ID );
 		foreach ( $this->plugin_hooks() as $hook => $view ) {
 			self::assertSame( '', $this->notices_for( $pages, $hook ), "no notice on {$view}" );
-			$handle = in_array( $view, array( 'overview', 'tools', 'help' ), true ) ? self::APP_HANDLE : self::ASSET_HANDLE;
+			$handle = in_array( $view, array( 'overview', 'keys', 'tools', 'help' ), true ) ? self::APP_HANDLE : self::ASSET_HANDLE;
 			self::assertTrue( wp_script_is( $handle, 'enqueued' ), "{$view} keeps its script" );
 			self::assertStringNotContainsString( self::CORRUPT_NOTICE, $this->capture( static fn() => $pages->render( $view ) ), "no notice in {$view}" );
 		}

@@ -1,5 +1,5 @@
 /**
- * Admin screen styles for the Agent Hub React shell, Overview, Tools and Help.
+ * Admin screen styles for the Agent Hub React admin screens.
  * Every selector stays scoped inside .xnetvn-* (a leading .wp-core-ui ancestor
  * is allowed for the button contrast rule).
  */
@@ -19,9 +19,65 @@
 }
 .xnetvn-agent-hub input[type="text"],
 .xnetvn-agent-hub input[type="search"],
-.xnetvn-agent-hub select {
+.xnetvn-agent-hub input[type="number"],
+.xnetvn-agent-hub input[type="password"],
+.xnetvn-agent-hub select,
+.xnetvn-agent-hub textarea {
 	width: 32rem;
 	max-width: 100%;
+}
+.xnetvn-agent-hub .xnetvn-table-wrap {
+	max-width: 100%;
+	overflow-x: auto;
+	margin: 0 0 var(--xnetvn-gap);
+}
+.xnetvn-agent-hub .xnetvn-table-wrap th,
+.xnetvn-agent-hub .xnetvn-table-wrap td {
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-pagination {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	margin: 0 0 var(--xnetvn-gap);
+}
+.xnetvn-agent-hub .xnetvn-keys {
+	margin: 0 0 var(--xnetvn-gap);
+}
+.xnetvn-agent-hub .xnetvn-notifications {
+	margin: 0 0 var(--xnetvn-gap);
+	max-width: 70ch;
+}
+.xnetvn-agent-hub .xnetvn-choice {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-inline-end: 12px;
+}
+.xnetvn-agent-hub .xnetvn-secret-overlay {
+	z-index: 100000;
+}
+.xnetvn-agent-hub .xnetvn-secret-dialog {
+	max-width: 100%;
+}
+.xnetvn-agent-hub .xnetvn-secret-dialog input {
+	box-sizing: border-box;
+	width: 100%;
+}
+.xnetvn-agent-hub .xnetvn-secret-dialog p {
+	margin: 0 0 12px;
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-secret-dialog label {
+	margin: 0 0 4px;
+}
+.xnetvn-agent-hub dialog[open] {
+	max-width: 32rem;
+}
+.xnetvn-agent-hub dialog[open] p {
+	margin: 0 0 12px;
+	overflow-wrap: anywhere;
 }
 .xnetvn-agent-hub .xnetvn-shell > h1 {
 	margin-bottom: 4px;
@@ -260,4 +316,110 @@
 		border-color: ButtonBorder;
 		color: ButtonText;
 	}
+}
+
+/* Keys, activity, settings, tables, pagination and dialogs. */
+.xnetvn-agent-hub input[type="number"] {
+	width: 12rem;
+	max-width: 100%;
+}
+.xnetvn-agent-hub textarea {
+	width: 100%;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+.xnetvn-agent-hub .xnetvn-choice {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-inline-end: 12px;
+}
+.xnetvn-agent-hub .xnetvn-choice input {
+	width: auto;
+}
+.xnetvn-agent-hub .xnetvn-table-wrap table {
+	width: 100%;
+	border-collapse: collapse;
+}
+.xnetvn-agent-hub .xnetvn-table-wrap th,
+.xnetvn-agent-hub .xnetvn-table-wrap td {
+	overflow-wrap: anywhere;
+	text-align: start;
+}
+.xnetvn-agent-hub .xnetvn-pagination {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	margin: 0 0 var(--xnetvn-gap);
+}
+.xnetvn-agent-hub .xnetvn-pagination [data-page] {
+	white-space: nowrap;
+}
+.xnetvn-agent-hub .xnetvn-keys {
+	margin: 0 0 var(--xnetvn-gap);
+	max-width: 100%;
+}
+.xnetvn-agent-hub .xnetvn-keys .xnetvn-status {
+	min-height: 1.5em;
+	margin: 0 0 8px;
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-keys fieldset {
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	margin: 0 0 var(--xnetvn-gap);
+	padding: 8px 12px;
+	min-width: 0;
+}
+.xnetvn-agent-hub .xnetvn-keys legend {
+	font-weight: 600;
+	padding: 0 4px;
+}
+.xnetvn-agent-hub .xnetvn-keys [data-group-advanced] {
+	max-width: 100%;
+	margin: 0 0 var(--xnetvn-gap);
+}
+.xnetvn-agent-hub .xnetvn-keys [data-default-expiry] {
+	max-width: 70ch;
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-keys .xnetvn-notifications {
+	margin: 0 0 var(--xnetvn-gap);
+	max-width: 70ch;
+}
+.xnetvn-agent-hub .xnetvn-keys dialog {
+	max-width: calc(100vw - 32px);
+}
+.xnetvn-agent-hub .xnetvn-keys dialog p {
+	margin: 0 0 12px;
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-keys dialog::backdrop {
+	background: rgba(0, 0, 0, 0.6);
+}
+.xnetvn-secret-overlay {
+	z-index: 100000;
+}
+.xnetvn-secret-overlay .xnetvn-secret-dialog {
+	max-width: 100%;
+	overflow-wrap: anywhere;
+}
+.xnetvn-secret-overlay .xnetvn-secret-dialog p {
+	margin: 0 0 12px;
+	overflow-wrap: anywhere;
+}
+.xnetvn-secret-overlay .xnetvn-secret-dialog label {
+	margin: 0 0 4px;
+}
+.xnetvn-secret-overlay .xnetvn-secret-dialog input,
+.xnetvn-secret-overlay .xnetvn-secret-dialog #xnetvn-secret {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 100%;
+	font-family: Consolas, Monaco, monospace;
+}
+.xnetvn-secret-overlay :focus-visible {
+	outline: 2px solid #135e96;
+	outline-offset: 3px;
 }

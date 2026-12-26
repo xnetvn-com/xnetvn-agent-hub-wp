@@ -1,13 +1,15 @@
 /**
- * Agent Hub admin application entry (P08).
+ * Agent Hub admin application entry (P08, extended by P09).
  *
  * Mounts the shared shell and the screen for the view requested on the page.
- * The shell and the Overview share one /status read per page load.
+ * The shell and the Overview share one /status read per page load. The
+ * profile keys section mounts bare, without the management shell or /status.
  */
 import { createElement as h, createRoot, useEffect, useState } from '@wordpress/element';
-import { request } from './client.js';
+import { config, request } from './client.js';
 import { Shell } from './shell.js';
 import { Overview } from './overview.js';
+import { Keys } from './keys.js';
 import { Tools } from './tools.js';
 import { Help } from './help.js';
 
@@ -52,11 +54,13 @@ function useStatus() {
  * @param {{view: string}} props View name.
  * @return {Object} Element tree.
  */
-function App( { view } ) {
+function App( { view, allOwners = false, ownerId = 0 } ) {
 	const { status, reload, message, announce } = useStatus();
 	let content = null;
 	if ( view === 'overview' ) {
 		content = h( Overview, { status, onRetry: reload, announce } );
+	} else if ( view === 'keys' ) {
+		content = h( Keys, { announce, standalone: false, allOwners, ownerId } );
 	} else if ( view === 'tools' ) {
 		content = h( Tools, { status } );
 	} else if ( view === 'help' ) {
@@ -67,5 +71,19 @@ function App( { view } ) {
 
 const root = document.querySelector( '.xnetvn-agent-hub[data-view]' );
 if ( root ) {
-	createRoot( root ).render( h( App, { view: root.dataset.view } ) );
+	const view = root.dataset.view;
+	if ( view === 'keys' && root.dataset.all !== '1' ) {
+		// Profile and user-edit pages mount the bare keys section; there is no management shell or /status read.
+		createRoot( root ).render( h( Keys, {
+			standalone: true,
+			allOwners: false,
+			ownerId: Number( root.dataset.userId ) || Number( config.userId ) || 0,
+		} ) );
+	} else {
+		createRoot( root ).render( h( App, {
+			view,
+			allOwners: root.dataset.all === '1',
+			ownerId: Number( root.dataset.userId ) || Number( config.userId ) || 0,
+		} ) );
+	}
 }
