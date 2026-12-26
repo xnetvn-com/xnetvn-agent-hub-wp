@@ -401,6 +401,11 @@ jobs:
           cache: npm
       - name: Install locked tooling without implicit lifecycle scripts
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Rebuild the admin interface and reject a dirty committed output
+        run: |
+          npm run build:admin
+          test -z "$(git status --porcelain -- assets/admin)"
+          test -n "$(ls -A assets/admin)"
       - name: Run the explicit dependency preparation and contracts
         run: npm run test:tooling
       - name: Verify workflow hardening contracts

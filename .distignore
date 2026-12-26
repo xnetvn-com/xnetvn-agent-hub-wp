@@ -18,6 +18,8 @@ tests
 bin
 docs
 skills
+resources/admin/**/*.test.js
+resources/admin/*.test.js
 node_modules
 build
 dist
