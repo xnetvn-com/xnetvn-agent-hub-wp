@@ -4,7 +4,7 @@
 import { createElement as h, useEffect, useState } from '@wordpress/element';
 import { Button, SelectControl } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
-import { isSessionError, request } from './api.js';
+import { isSessionError, request } from './client.js';
 import { catalogToolsets, filterTools } from './helpers.js';
 import { setRootBusy } from './shell.js';
 

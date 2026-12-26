@@ -5,7 +5,7 @@
  */
 import { createElement as h } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { config } from './api.js';
+import { config } from './client.js';
 
 /** Base admin URL with one trailing slash. */
 export function adminBase() {

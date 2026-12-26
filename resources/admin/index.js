@@ -5,7 +5,7 @@
  * The shell and the Overview share one /status read per page load.
  */
 import { createElement as h, createRoot, useEffect, useState } from '@wordpress/element';
-import { request } from './api.js';
+import { request } from './client.js';
 import { Shell } from './shell.js';
 import { Overview } from './overview.js';
 import { Tools } from './tools.js';

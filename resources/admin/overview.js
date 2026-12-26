@@ -4,7 +4,7 @@
 import { createElement as h, useEffect, useRef, useState } from '@wordpress/element';
 import { Button } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
-import { announceMessage, config, copyReadonlyValue, isSessionError, request } from './api.js';
+import { announceMessage, config, copyReadonlyValue, isSessionError, request } from './client.js';
 import { checklistState, formatCleanup, formatFact, statusFacts } from './helpers.js';
 import { pageUrl, profileUrl, setRootBusy } from './shell.js';
 

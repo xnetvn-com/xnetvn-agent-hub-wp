@@ -7,7 +7,7 @@
 import { createElement as h, useEffect, useRef, useState } from '@wordpress/element';
 import { Button } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
-import { announceMessage, config, copyReadonlyValue } from './api.js';
+import { announceMessage, config, copyReadonlyValue } from './client.js';
 import { pageUrl, profileUrl, setRootBusy } from './shell.js';
 
 /**
