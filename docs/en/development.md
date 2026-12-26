@@ -9,6 +9,8 @@ Use PHP 8.2+, Composer 2.4+ for security auditing, Node 24, npm, Docker and WP-C
 | PHP 7.2 bootstrap syntax | `composer lint:bootstrap` |
 | Static analysis | `composer analyse` |
 | Unit tests | `composer test:unit` |
+| Admin interface build | `npm run build:admin` |
+| Admin interface JavaScript tests | `npm run test:js` |
 | All static/unit gates | `composer check` |
 | Documentation gates | `composer check:docs` |
 | Public skill pack | `composer check:skills` |
@@ -35,7 +37,7 @@ Do not run `wp-env clean` on an environment containing valuable data. Smoke unin
 
 The build command first tests that ZIP validation rejects hidden environment/configuration files and remote infrastructure. Run `infra/remote/check-package.sh` inside the lab toolbox after building to activate and check the actual package in separate CLI-only tables. Its WordPress test mail sink prevents outbound delivery.
 
-Regenerate the minified admin assets with `bash bin/minify-assets.sh`, which pins Terser 5.51.2 and clean-css-cli 5.6.3. The admin pages load `assets/admin.min.js` and `assets/admin.min.css` when those files are readable and fall back to the readable sources otherwise; keep both pairs in the release ZIP. The helper is a developer step and is not run by `composer build`.
+The React admin shell builds from `resources/admin/` into `assets/admin/` with `npm run build:admin` (`bin/build-admin.mjs`, esbuild 0.28.2). The build writes `assets/admin/index.js` and `assets/admin/index.asset.php` (the six `wp-*` script handles and a content hash), copies `resources/admin/index.css` to `assets/admin/index.css` byte for byte, rejects a direct `react` or `react-dom` import and any unmapped `@wordpress/*` specifier, and is committed; rebuild and commit `assets/admin/` whenever the React sources change. `npm run test:js` runs the Jest 30.5.2 JavaScript tests. Overview, Tools and Help load the built bundle, while Keys, Activity, Settings and the profile keep the readable `assets/admin.js` and `assets/admin.css` until P09 replaces them; the `.min` asset pair and `bin/minify-assets.sh` are gone. The build is a developer step and is not run by `composer build`; the CI `tooling` job rebuilds it and fails on a diff under `assets/admin`. See [ADR-0023](adr/0023-react-admin.md).
 
 The HTTP matrix runs in the owned lab toolbox against its WordPress 6.9 HTTPS alias and internal plain-HTTP service. It creates random disposable users/keys, records credentials only in a server-side 0700 directory with 0600 state, and writes boolean/status-only results. The runner refuses an existing fixture until reconciled and cleans up bound keys/users/audit/options/mu-plugin files on normal exits. A killed container/process requires explicit reconciliation using the saved private state. Cookie/nonce creation uses the same alias as the HTTP client, so WordPress's COOKIEHASH matches. The test-only certificate exception is scoped to an allowlisted lab host; redirects are never followed. Nothing in this fixture ships in the production ZIP.
 

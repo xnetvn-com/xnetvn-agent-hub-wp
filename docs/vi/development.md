@@ -9,6 +9,8 @@ Sử dụng PHP 8.2+, Composer 2.4+ để kiểm toán bảo mật, Node 24, npm
 | Cú pháp bootstrap PHP 7.2 | `composer lint:bootstrap` |
 | Phân tích tĩnh | `composer analyse` |
 | Kiểm thử đơn vị | `composer test:unit` |
+| Build giao diện quản trị | `npm run build:admin` |
+| Kiểm thử JavaScript giao diện quản trị | `npm run test:js` |
 | Toàn bộ cửa kiểm tra tĩnh/đơn vị | `composer check` |
 | Cửa kiểm tra tài liệu | `composer check:docs` |
 | Gói kỹ năng công khai | `composer check:skills` |
@@ -35,7 +37,7 @@ Không chạy `wp-env clean` trên môi trường có dữ liệu giá trị. Ki
 
 Lệnh build trước hết kiểm thử việc xác thực ZIP từ chối tệp môi trường/cấu hình ẩn và hạ tầng từ xa. Chạy `infra/remote/check-package.sh` trong toolbox lab sau build để kích hoạt và kiểm tra gói thực tế trong các bảng riêng chỉ dùng CLI. Bộ chặn thư kiểm thử WordPress ngăn gửi thư ra ngoài.
 
-Dùng `bash bin/minify-assets.sh` để tạo lại `assets/admin.min.js` và `assets/admin.min.css`; script ghim Terser 5.51.2 và clean-css-cli 5.6.3. Admin pages nạp bản `.min` khi đọc được và fallback bản nguồn; giữ cả bốn tệp trong ZIP phát hành. Đây là bước developer, không chạy trong `composer build`.
+Vỏ quản trị React build từ `resources/admin/` sang `assets/admin/` bằng `npm run build:admin` (`bin/build-admin.mjs`, esbuild 0.28.2). Lệnh build ghi `assets/admin/index.js` và `assets/admin/index.asset.php` (sáu handle script `wp-*` và hash nội dung), sao chép `resources/admin/index.css` sang `assets/admin/index.css` từng byte, từ chối import trực tiếp `react` hoặc `react-dom` và mọi specifier `@wordpress/*` không có ánh xạ, và được commit; build lại rồi commit `assets/admin/` mỗi khi nguồn React thay đổi. `npm run test:js` chạy kiểm thử JavaScript Jest 30.5.2. Overview, Tools và Help nạp bundle đã build, còn Keys, Activity, Settings và hồ sơ giữ `assets/admin.js` và `assets/admin.css` đọc được cho đến khi P09 thay chúng; cặp tệp `.min` và `bin/minify-assets.sh` không còn. Đây là bước developer, không chạy trong `composer build`; job CI `tooling` build lại và thất bại nếu `assets/admin` có khác biệt. Xem [ADR-0023](adr/0023-react-admin.md).
 
 Ma trận HTTP chạy trong toolbox lab thuộc phạm vi quản lý, nhắm tới alias HTTPS WordPress 6.9 và service HTTP nội bộ. Nó tạo người dùng/khóa ngẫu nhiên dùng một lần, chỉ ghi thông tin xác thực vào thư mục 0700 phía máy chủ với tệp trạng thái 0600, và ghi kết quả chỉ gồm boolean/status. Runner từ chối fixture có sẵn cho đến khi đối soát, đồng thời dọn các khóa/người dùng/kiểm toán/option/tệp mu-plugin đã ràng buộc khi thoát bình thường. Container/tiến trình bị kết thúc cần đối soát rõ ràng bằng trạng thái riêng đã lưu. Cookie/nonce được tạo bằng cùng alias với client HTTP để COOKIEHASH WordPress khớp. Ngoại lệ chứng chỉ chỉ dành cho kiểm thử được giới hạn ở host lab trong danh sách cho phép; tuyệt đối không theo chuyển hướng. Không thành phần fixture nào được đưa vào ZIP production.
 

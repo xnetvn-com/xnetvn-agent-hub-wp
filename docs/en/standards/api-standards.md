@@ -70,6 +70,7 @@ Every tool must belong to exactly 1 of 4 tiers:
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/audit`: Query paginated audit logs.
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/settings`: Get site-wide configuration.
   - `PUT /wp-json/xnetvn-agent-hub-wp/v1/settings`: Update site configuration fields; the request is merged with the current settings.
+  - `GET /wp-json/xnetvn-agent-hub-wp/v1/status`: Read status facts for the Overview screen, including `enabled`, `has_eligible_account`, `active_key_count` and `has_used_key` as booleans and counts only. `has_eligible_account` is site-level: it is true when at least one bounded candidate account passes the protected-account delegation check, not the eligibility of the current caller.
 
 ### 3.2 HTTP Response Status Code Standards (Status Codes)
 - `200 OK`: Successful request with returned data.

@@ -122,6 +122,7 @@ docs/en/
 - **[adr/0020-site-machine-principals.md](adr/0020-site-machine-principals.md):** Site machine principals (superseded by ADR-0021).
 - **[adr/0021-one-account-per-key.md](adr/0021-one-account-per-key.md):** Every key belongs to one account.
 - **[adr/0022-no-outbound-requests.md](adr/0022-no-outbound-requests.md):** No outbound HTTP requests and safe defaults for new installs.
+- **[adr/0023-react-admin.md](adr/0023-react-admin.md):** React admin interface build tool and dependency contract.
 
 **Milestone specifications:**
 - **[specs/M1-core.md](specs/M1-core.md):** M1 core authentication, policy and MCP facade.

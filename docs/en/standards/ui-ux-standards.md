@@ -53,16 +53,16 @@ Target: the xNetVN Agent Hub WP administration interface targets the internation
 
 ## 4. Management Pages (Six Views)
 
-Implemented in `src/Admin/Pages.php` (`titles()`, `menu()`, `render()`, `navigation()`). All six views require the management capability; denied actors receive a denial message and no management content. Navigation marks the current view with `aria-current="page"` and keeps one top-level heading per view.
+The React shell in `resources/admin/` renders Overview, Tools and Help with one title, the server state line and the six-tab horizontal bar (`[role="tablist"]` with `role="tab"` links, one tab with `aria-selected="true"` and `aria-current="page"`). Keys, Activity and Settings keep the legacy PHP markup in `src/Admin/Pages.php` until P09 (`FR_v1.0_2026-12-24_02`) joins them to the same tab bar. All six views require the management capability; denied actors receive a denial message and no management content, and every view keeps one top-level heading.
 
 | View | Admin route | Flow and key controls |
 |---|---|---|
-| Overview | `admin.php?page=xnetvn-agent-hub-wp` | Getting-started list (3 steps with links to profile, Keys, Help); readonly `MCP endpoint` input with `Copy endpoint`; `Connection` and `Site` definition lists; `Check Authorization header` diagnostic (presence only, one request); connection help link when not ready. |
+| Overview | `admin.php?page=xnetvn-agent-hub-wp` | Five-item checklist with real state from `GET /status` (MCP Adapter, server switch, Editor account, key, application; links to profile, Keys and Help); readonly `MCP endpoint` input with `Copy endpoint`; `Connection` and `Site` definition lists; `Check Authorization header` diagnostic (presence only, one request); connection help link when not ready. |
 | Keys | `admin.php?page=xnetvn-agent-hub-wp-keys` | Scoped table (`Name`, `Key ID`, `Owner`, `Risk tier`, `Toolsets`, `Created`, `Last used`, `Expires`, `Status`, `Actions`); manager filters `state` (`all`/`active`/`expired`/`revoked`) and `owner`; create group (§7); secret and confirm dialogs; pagination. |
 | Activity | `admin.php?page=xnetvn-agent-hub-wp-activity` | Read-only audit filters `owner`, `key_id` (`[a-z2-7]{12}`), `ability`, `outcome` (`all`/`success`/`denied`/`error`/`invalid_input`/`rate_limited`/`auth_failed`), `after`/`before` (`datetime-local`, converted to UTC); table (`Time`, `User`, `Ability`, `Outcome`, `Transport`); pagination. Filters only narrow the listing. |
-| Tools | `admin.php?page=xnetvn-agent-hub-wp-tools` | Catalog-only lookup: `search` (`Name, label or description`), `toolset`, `tier` (`all`/`read`/`write`/`destructive`); live count and `No matching tools` empty state. No run action and no MCP call from this screen. |
-| Settings | `admin.php?page=xnetvn-agent-hub-wp-settings` | Native Settings API form (`options.php`) with groups `Access`, `Network`, `Limits`, `Audit and data`, `Notifications`, `Media`; every stored field keeps its name, type and bounds; group help plus inline impact warnings; one `Save settings` submit, never AJAX. |
-| Help | `admin.php?page=xnetvn-agent-hub-wp-help` | Four guided steps (create key, copy once, configure endpoint with the `Authorization: Bearer` header and a token placeholder `<YOUR_TOKEN>`, check connection); copyable endpoint; `MCP_ENDPOINT=https://example.invalid/wp-json/xnetvn-agent-hub-wp/mcp` sample with `REDACTED` for unknown values; `401`/`403`/`429`/`503` troubleshooting details; emergency revocation link to Keys. |
+| Tools | `admin.php?page=xnetvn-agent-hub-wp-tools` | Catalog-only lookup with accessible names: `Search tools` (`type="search"`), `Toolset` and `Risk level` (`all`/`read`/`write`/`destructive`, no admin tier); live count announced through `role="status"` and `aria-live="polite"`, `No matching tools` empty state and `Technical details` disclosure. No run action and no MCP call from this screen. |
+| Settings | `admin.php?page=xnetvn-agent-hub-wp-settings` | Not final: this screen keeps the legacy `options.php` Settings API form until P09 (`FR_v1.0_2026-12-24_02`) replaces it. P09 keeps this row current. |
+| Help | `admin.php?page=xnetvn-agent-hub-wp-help` | Four guided steps (create key, copy once, configure endpoint with the `Authorization: Bearer` header, check connection); copyable endpoint; `MCP_ENDPOINT=https://example.invalid/wp-json/xnetvn-agent-hub-wp/mcp` sample with `MCP_API_KEY` and `REDACTED`; `401`/`403`/`429`/`503` troubleshooting details; emergency revocation link to Keys. |
 
 ---
 
@@ -78,7 +78,7 @@ Rendered by `src/Admin/Pages.php` (`profile()`) on `profile.php` and `user-edit.
 
 ## 6. Request States (Busy, Error, Empty, Unknown)
 
-Every read section (`overview`, `activity`, `tools`, Keys listing) renders the same three regions from `src/Admin/Pages.php` (`read_state()`) and drives them from `assets/admin.js` without ever writing secrets into the DOM except the one-time input in §7.
+Every read section (`overview`, `activity`, `tools`, Keys listing) renders the same three regions; Overview and Tools drive them from the built React bundle in `assets/admin/index.js` (source `resources/admin/`), while Activity and Keys keep `assets/admin.js` until P09. Neither ever writes secrets into the DOM except the one-time input in §7.
 
 - Busy: container sets `aria-busy="true"` and shows `Loading…` (`data-loading`); the flag is cleared in `finally` so a slow read announces loading without wiping current rows.
 - Error: `data-error` with message text plus one `Try again` button (`data-retry`) that sends exactly one read GET; mutations are never retried automatically. Session expiry (`401`/`403`) guides reload and login without printing raw errors.
