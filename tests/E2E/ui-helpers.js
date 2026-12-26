@@ -176,6 +176,24 @@ async function assertSafeArtifacts(directory) {
 	}
 }
 
+/**
+ * Whether a request is a REST PUT, including WordPress apiFetch's HTTP v1
+ * method override (`POST` with `X-HTTP-Method-Override: PUT`).
+ *
+ * @param {import('@playwright/test').Request} request Request to inspect.
+ * @return {boolean} True when the REST server treats the call as PUT.
+ */
+function isPutRequest(request) {
+	if (!request) {
+		return false;
+	}
+	if (request.method() === 'PUT') {
+		return true;
+	}
+	const override = request.headers()['x-http-method-override'];
+	return request.method() === 'POST' && typeof override === 'string' && override.toUpperCase() === 'PUT';
+}
+
 /** WCAG 2.2 AA axe tags: 2.0/2.1/2.2 A and AA rules. */
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -187,4 +205,4 @@ const A11Y_WIDTHS = [
 	{ width: 1440, height: 900 },
 ];
 
-module.exports = { LOGINS, loginAs, loginFresh, hubFor, installSecretCleanup, assertSafeArtifacts, WCAG_TAGS, A11Y_WIDTHS };
+module.exports = { LOGINS, loginAs, loginFresh, hubFor, installSecretCleanup, assertSafeArtifacts, isPutRequest, WCAG_TAGS, A11Y_WIDTHS };

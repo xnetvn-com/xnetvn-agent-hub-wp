@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { loginAs, loginFresh, LOGINS, hubFor, installSecretCleanup, assertSafeArtifacts } = require('./ui-helpers');
+const { loginAs, loginFresh, LOGINS, hubFor, installSecretCleanup, assertSafeArtifacts, isPutRequest } = require('./ui-helpers');
 
 const EXPECTED_ROWS = Number(process.env.UI_FIXTURE_ROWS || '21');
 const ARTIFACTS_DIR = process.env.RTL_ARTIFACTS_DIR;
@@ -120,7 +120,7 @@ test('UI-FX-02 settings change restores the exact prior value', async ({ page })
 	const original = await field.inputValue();
 	const next = original === '29' ? '28' : '29';
 	await field.fill(next);
-	const firstSave = page.waitForResponse(response => response.url().includes('/wp-json/xnetvn-agent-hub-wp/v1/settings') && response.request().method() === 'PUT', { timeout: 15000 });
+	const firstSave = page.waitForResponse(response => response.url().includes('/wp-json/xnetvn-agent-hub-wp/v1/settings') && isPutRequest(response.request()), { timeout: 15000 });
 	await form.getByRole('button', { name: 'Save settings' }).click();
 	expect((await firstSave).status()).toBe(200);
 	await expect(field).toHaveValue(next);
@@ -128,7 +128,7 @@ test('UI-FX-02 settings change restores the exact prior value', async ({ page })
 	await expect(page.locator('#xnetvn-setting-rate_limit_key_per_min')).toHaveValue(next);
 	const restoredForm = await hubFor(page, 'settings');
 	await restoredForm.locator('#xnetvn-setting-rate_limit_key_per_min').fill(original);
-	const secondSave = page.waitForResponse(response => response.url().includes('/wp-json/xnetvn-agent-hub-wp/v1/settings') && response.request().method() === 'PUT', { timeout: 15000 });
+	const secondSave = page.waitForResponse(response => response.url().includes('/wp-json/xnetvn-agent-hub-wp/v1/settings') && isPutRequest(response.request()), { timeout: 15000 });
 	await restoredForm.getByRole('button', { name: 'Save settings' }).click();
 	expect((await secondSave).status()).toBe(200);
 	await expect(page.locator('#xnetvn-setting-rate_limit_key_per_min')).toHaveValue(original);

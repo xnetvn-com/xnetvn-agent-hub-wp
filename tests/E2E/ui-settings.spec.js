@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { loginAs, installSecretCleanup, assertSafeArtifacts } = require('./ui-helpers');
+const { loginAs, installSecretCleanup, assertSafeArtifacts, isPutRequest } = require('./ui-helpers');
 const { restoreSettingsForm } = require('./p13-fixtures');
 
 /**
@@ -14,7 +14,7 @@ const { restoreSettingsForm } = require('./p13-fixtures');
  */
 
 const SETTINGS_URL = '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-settings';
-const SETTINGS_ROUTE = '**/wp-json/xnetvn-agent-hub-wp/v1/settings';
+const SETTINGS_ROUTE = /\/wp-json\/xnetvn-agent-hub-wp\/v1\/settings(?:\?|$)/;
 const SETTINGS_ROOT = '.xnetvn-agent-hub[data-view="settings"]';
 const ARTIFACTS_DIR = process.env.RTL_ARTIFACTS_DIR;
 
@@ -71,7 +71,7 @@ async function readStored(page, names) {
 async function saveSettings(page) {
 	const root = page.locator(SETTINGS_ROOT);
 	const saveButton = root.getByRole('button', { name: 'Save settings', exact: true });
-	const answered = page.waitForResponse(response => response.url().includes('/wp-json/xnetvn-agent-hub-wp/v1/settings') && response.request().method() === 'PUT', { timeout: 15000 });
+	const answered = page.waitForResponse(response => response.url().includes('/wp-json/xnetvn-agent-hub-wp/v1/settings') && isPutRequest(response.request()), { timeout: 15000 });
 	await saveButton.click();
 	const response = await answered;
 	await expect(saveButton).toBeEnabled();
@@ -85,8 +85,9 @@ async function recordSettingsPuts(page) {
 	const submissions = [];
 	const nonceHeaders = [];
 	await page.route(SETTINGS_ROUTE, async route => {
-		if (route.request().method() === 'PUT') {
-			submissions.push(`${route.request().method()} ${new URL(route.request().url()).pathname}`);
+		if (isPutRequest(route.request())) {
+			// WordPress apiFetch sends PUT as POST with X-HTTP-Method-Override; record the REST method.
+			submissions.push(`PUT ${new URL(route.request().url()).pathname}`);
 			// Only a boolean: the nonce value never leaves the request.
 			nonceHeaders.push(Boolean(route.request().headers()['x-wp-nonce']));
 		}

@@ -774,13 +774,16 @@ test('UI-KY-12 the key dialog shows the baseline warning and the sentence that t
 	await root.locator('[data-create]').click();
 	const dialog = page.locator('[data-secret-dialog]');
 	await expect(dialog).toBeVisible();
-	await expect(dialog).toContainText('Save your new key now');
-	await expect(dialog).toContainText('This key is shown once. Closing this window clears it. Copy it now and store it securely.');
-	await expect(dialog).toContainText('This key cannot be shown again: the key is never shown again after the dialog closes.');
+	// Assert on the copy nodes only: a dialog snapshot would carry the visible key value.
+	await expect(dialog.locator('#xnetvn-secret-title')).toHaveText('Save your new key now');
+	const help = dialog.locator('#xnetvn-secret-help');
+	await expect(help).toContainText('This key is shown once. Closing this window clears it. Copy it now and store it securely.');
+	await expect(help).toContainText('This key cannot be shown again: the key is never shown again after the dialog closes.');
 	await expect(dialog.getByRole('button', { name: 'Copy key', exact: true })).toHaveCount(1);
 	await expect(dialog.getByRole('button', { name: 'I have saved the key', exact: true })).toHaveCount(1);
 	await dialog.getByRole('button', { name: 'I have saved the key', exact: true }).click();
 	await expect(dialog).not.toBeVisible();
+	await revokeOwnLeftovers(page);
 });
 
 test('UI-KY-13 the profile create form shows the default expiry min(90, max_key_lifetime_days)', async ({ page }) => {

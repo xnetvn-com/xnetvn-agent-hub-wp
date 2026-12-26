@@ -128,18 +128,19 @@ function SecretDialog( { secret, inputRef, onSaved, onCopy } ) {
 	return h(
 		Modal,
 		{
-			title: __( 'Save your new key now', 'xnetvn-agent-hub-wp' ),
 			onRequestClose: () => {},
 			shouldCloseOnEsc: false,
 			shouldCloseOnClickOutside: false,
 			isDismissible: false,
 			focusOnMount: false,
+			__experimentalHideHeader: true,
 			overlayClassName: 'xnetvn-secret-overlay',
-			aria: { describedby: 'xnetvn-secret-help' },
+			aria: { labelledby: 'xnetvn-secret-title', describedby: 'xnetvn-secret-help' },
 		},
 		h(
 			'div',
 			{ className: 'xnetvn-secret-dialog', 'data-secret-dialog': '' },
+			h( 'h2', { id: 'xnetvn-secret-title' }, __( 'Save your new key now', 'xnetvn-agent-hub-wp' ) ),
 			h(
 				'p',
 				{ id: 'xnetvn-secret-help' },

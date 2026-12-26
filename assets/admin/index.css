@@ -408,6 +408,10 @@
 	max-width: 100%;
 	overflow-wrap: anywhere;
 }
+.xnetvn-secret-overlay .xnetvn-secret-dialog h2 {
+	margin: 0 0 12px;
+	font-size: 1.3em;
+}
 .xnetvn-secret-overlay .xnetvn-secret-dialog p {
 	margin: 0 0 12px;
 	overflow-wrap: anywhere;
