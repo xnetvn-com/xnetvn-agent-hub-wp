@@ -154,7 +154,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 			// Deregister both handles so WordPress registers the temp-directory URLs instead of a preceding URL.
 			wp_deregister_script( self::ASSET_HANDLE );
 			wp_deregister_style( self::ASSET_HANDLE );
-			$pages->assets( 'agent-hub_page_xnetvn-agent-hub-wp-activity' );
+			$pages->assets( 'agent-hub_page_xnetvn-agent-hub-wp-settings' );
 			self::assertStringEndsWith( '/assets/admin.js', wp_scripts()->registered[ self::ASSET_HANDLE ]->src );
 			self::assertStringEndsWith( '/assets/admin.css', wp_styles()->registered[ self::ASSET_HANDLE ]->src );
 		} finally {
@@ -221,7 +221,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 	/** Unified navigation marks the legacy views; the React shell owns Overview, Tools and Help. */
 	public function test_render_includes_unified_navigation_with_current(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		foreach ( array( 'overview', 'keys', 'tools', 'help' ) as $view ) {
+		foreach ( array( 'overview', 'keys', 'activity', 'tools', 'help' ) as $view ) {
 			ob_start();
 			$this->pages()->render( $view );
 			$html = ob_get_clean();
@@ -230,7 +230,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 			self::assertStringNotContainsString( '<h1>', $html, "the shell title is rendered by the React bundle on {$view}" );
 			self::assertStringContainsString( 'Enable JavaScript', $html, "no-JavaScript message on {$view}" );
 		}
-		foreach ( array( 'activity', 'settings' ) as $view ) {
+		foreach ( array( 'settings' ) as $view ) {
 			ob_start();
 			$this->pages()->render( $view );
 			$html = ob_get_clean();
@@ -251,7 +251,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 	/** Async sections expose loading, error with retry, empty and live regions. */
 	public function test_render_exposes_read_state_regions(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		foreach ( array( 'overview', 'keys', 'tools', 'help' ) as $view ) {
+		foreach ( array( 'overview', 'keys', 'activity', 'tools', 'help' ) as $view ) {
 			ob_start();
 			$this->pages()->render( $view );
 			$react = ob_get_clean();
@@ -259,35 +259,20 @@ final class AdminPagesTest extends WP_UnitTestCase {
 			self::assertStringContainsString( 'aria-busy="false"', $react, "settled busy flag on {$view}" );
 			self::assertStringContainsString( 'Enable JavaScript', $react, "no-JavaScript message on {$view}" );
 		}
-		foreach ( array( 'activity' ) as $view ) {
-			ob_start();
-			$this->pages()->render( $view );
-			$html = ob_get_clean();
-			self::assertStringContainsString( 'data-loading', $html );
-			self::assertStringContainsString( 'aria-busy=', $html );
-			self::assertStringContainsString( 'role="status"', $html );
-			self::assertStringContainsString( 'aria-live="polite"', $html );
-			self::assertStringContainsString( 'data-error', $html );
-			self::assertStringContainsString( 'data-retry', $html );
-			self::assertStringContainsString( 'Try again', $html );
-			self::assertStringContainsString( 'data-empty', $html );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned built bundle.
+		$bundle = file_get_contents( dirname( __DIR__, 2 ) . '/assets/admin/index.js' );
+		self::assertIsString( $bundle );
+		foreach ( array( 'data-loading', 'data-error', 'data-retry', 'data-empty', 'data-timezone', 'data-activity' ) as $marker ) {
+			self::assertStringContainsString( $marker, $bundle, "the built bundle keeps {$marker}" );
 		}
 	}
 
 	/** Result tables keep captions and named keyboard-focusable scroll regions. */
 	public function test_tables_have_named_scroll_regions(): void {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		ob_start();
-		$this->pages()->render( 'activity' );
-		$html = ob_get_clean();
-		self::assertStringContainsString( '<caption>', $html );
-		self::assertStringContainsString( 'scope="col"', $html );
-		self::assertStringContainsString( 'tabindex="0"', $html );
-		self::assertStringContainsString( 'aria-label="', $html );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned built bundle.
 		$bundle = file_get_contents( dirname( __DIR__, 2 ) . '/assets/admin/index.js' );
 		self::assertIsString( $bundle );
-		foreach ( array( 'xnetvn-table-wrap', 'Agent Hub API keys', 'caption', 'scope' ) as $marker ) {
+		foreach ( array( 'xnetvn-table-wrap', 'Agent Hub API keys', 'Agent Hub activity', 'caption', 'scope', 'role' ) as $marker ) {
 			self::assertStringContainsString( $marker, $bundle, "the built bundle keeps {$marker}" );
 		}
 	}
@@ -837,7 +822,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		wp_set_current_user( $admin->ID );
 		foreach ( $this->plugin_hooks() as $hook => $view ) {
 			self::assertSame( '', $this->notices_for( $pages, $hook ), "no notice on {$view}" );
-			$handle = in_array( $view, array( 'overview', 'keys', 'tools', 'help' ), true ) ? self::APP_HANDLE : self::ASSET_HANDLE;
+			$handle = in_array( $view, array( 'overview', 'keys', 'activity', 'tools', 'help' ), true ) ? self::APP_HANDLE : self::ASSET_HANDLE;
 			self::assertTrue( wp_script_is( $handle, 'enqueued' ), "{$view} keeps its script" );
 			self::assertStringNotContainsString( self::CORRUPT_NOTICE, $this->capture( static fn() => $pages->render( $view ) ), "no notice in {$view}" );
 		}

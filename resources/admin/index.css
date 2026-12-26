@@ -423,3 +423,54 @@
 	outline: 2px solid #135e96;
 	outline-offset: 3px;
 }
+
+/* Activity screen. */
+.xnetvn-agent-hub .xnetvn-shell .xnetvn-status {
+	min-height: 1.5em;
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-activity {
+	margin: 0 0 var(--xnetvn-gap);
+	max-width: 100%;
+}
+.xnetvn-agent-hub .xnetvn-activity-filters {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+	gap: 8px 12px;
+}
+.xnetvn-agent-hub .xnetvn-activity-filters p,
+.xnetvn-agent-hub .xnetvn-activity-filters .xnetvn-filter {
+	margin: 0;
+	min-width: 0;
+}
+.xnetvn-agent-hub .xnetvn-activity-filters input[type="number"],
+.xnetvn-agent-hub .xnetvn-activity-filters input[type="text"],
+.xnetvn-agent-hub .xnetvn-activity-filters input[type="datetime-local"],
+.xnetvn-agent-hub .xnetvn-activity-filters select {
+	width: 100%;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+.xnetvn-agent-hub .xnetvn-activity-filters .xnetvn-help,
+.xnetvn-agent-hub .xnetvn-activity-filters .xnetvn-filter-actions {
+	grid-column: 1 / -1;
+}
+.xnetvn-agent-hub .xnetvn-activity-filters .xnetvn-filter-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px;
+}
+.xnetvn-agent-hub .xnetvn-activity-filters .xnetvn-filter-actions .button {
+	margin: 0;
+}
+.xnetvn-agent-hub .xnetvn-outcome {
+	display: inline-block;
+	padding: 1px 6px;
+	border: 1px solid #8c8f94;
+	border-radius: 4px;
+	background: #f6f7f7;
+	color: #1d2327;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}

@@ -226,7 +226,7 @@ final class Pages implements ServiceProvider {
 	 * @return array<string>
 	 */
 	private function react_views(): array {
-		return array( 'overview', 'keys', 'tools', 'help' );
+		return array( 'overview', 'keys', 'activity', 'tools', 'help' );
 	}
 
 	/**
