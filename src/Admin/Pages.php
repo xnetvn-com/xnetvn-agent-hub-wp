@@ -24,6 +24,8 @@ use XNetVN\AgentHubWP\Rest\ManagementGate;
 final class Pages implements ServiceProvider {
 	/** Settings API group. */
 	private const SETTINGS_GROUP = 'xnetvn_agent_hub_wp';
+	/** Built React admin bundle script and style handle. */
+	public const APP_HANDLE = 'xnetvn-agent-hub-wp-admin-app';
 	/**
 	 * Protected-account eligibility for personal credentials.
 	 *
@@ -110,10 +112,12 @@ final class Pages implements ServiceProvider {
 		if ( ! in_array( $hook, array( 'profile.php', 'user-edit.php' ), true ) && ! str_contains( $hook, '_page_xnetvn-agent-hub-wp' ) ) {
 			return;
 		}
-		$assets = plugin_dir_path( $this->plugin_file ) . 'assets/';
-		$script = is_readable( $assets . 'admin.min.js' ) ? 'admin.min.js' : 'admin.js';
-		$style  = is_readable( $assets . 'admin.min.css' ) ? 'admin.min.css' : 'admin.css';
-		wp_enqueue_style( 'xnetvn-agent-hub-wp-admin', plugins_url( 'assets/' . $style, $this->plugin_file ), array(), XNETVN_AGENT_HUB_WP_VERSION );
+		$view = $this->hook_view( $hook );
+		if ( null !== $view && in_array( $view, $this->react_views(), true ) ) {
+			$this->react_assets();
+			return;
+		}
+		wp_enqueue_style( 'xnetvn-agent-hub-wp-admin', plugins_url( 'assets/admin.css', $this->plugin_file ), array(), XNETVN_AGENT_HUB_WP_VERSION );
 		$settings = $this->readable_settings();
 		if ( null === $settings ) {
 			if ( ! str_ends_with( $hook, '_page_xnetvn-agent-hub-wp-settings' ) ) {
@@ -122,7 +126,7 @@ final class Pages implements ServiceProvider {
 			}
 			return;
 		}
-		wp_enqueue_script( 'xnetvn-agent-hub-wp-admin', plugins_url( 'assets/' . $script, $this->plugin_file ), array( 'wp-api-fetch', 'wp-i18n', 'wp-a11y' ), XNETVN_AGENT_HUB_WP_VERSION, true );
+		wp_enqueue_script( 'xnetvn-agent-hub-wp-admin', plugins_url( 'assets/admin.js', $this->plugin_file ), array( 'wp-api-fetch', 'wp-i18n', 'wp-a11y' ), XNETVN_AGENT_HUB_WP_VERSION, true );
 		wp_set_script_translations( 'xnetvn-agent-hub-wp-admin', 'xnetvn-agent-hub-wp', dirname( $this->plugin_file ) . '/languages' );
 		wp_localize_script(
 			'xnetvn-agent-hub-wp-admin',
@@ -133,6 +137,94 @@ final class Pages implements ServiceProvider {
 				'userId'    => get_current_user_id(),
 			)
 		);
+	}
+
+	/**
+	 * Map a plugin screen hook to its view name.
+	 *
+	 * @param string $hook Admin screen hook.
+	 * @return string|null View name, or null for profile screens.
+	 */
+	private function hook_view( string $hook ): ?string {
+		if ( 'toplevel_page_xnetvn-agent-hub-wp' === $hook ) {
+			return 'overview';
+		}
+		$prefix = 'agent-hub_page_xnetvn-agent-hub-wp-';
+		if ( str_starts_with( $hook, $prefix ) ) {
+			$view = substr( $hook, strlen( $prefix ) );
+			return isset( $this->titles()[ $view ] ) ? $view : null;
+		}
+		return null;
+	}
+
+	/**
+	 * Views rendered by the built React admin shell.
+	 *
+	 * @return array<string>
+	 */
+	private function react_views(): array {
+		return array( 'overview' );
+	}
+
+	/**
+	 * Enqueue the built admin bundle for a React-rendered screen.
+	 *
+	 * Corrupt settings keep the shared read-only notice and enqueue nothing. A
+	 * missing build file shows a clear notice and enqueues nothing, so the page
+	 * stays readable.
+	 */
+	private function react_assets(): void {
+		if ( null === $this->readable_settings() ) {
+			add_action( 'admin_notices', array( $this, 'corrupt_settings_notice' ) );
+			add_action( 'network_admin_notices', array( $this, 'corrupt_settings_notice' ) );
+			return;
+		}
+		$assets     = plugin_dir_path( $this->plugin_file ) . 'assets/admin/';
+		$asset_file = $assets . 'index.asset.php';
+		$script     = $assets . 'index.js';
+		$style      = $assets . 'index.css';
+		if ( ! is_readable( $script ) || ! is_readable( $asset_file ) || ! is_readable( $style ) ) {
+			add_action( 'admin_notices', array( $this, 'missing_build_notice' ) );
+			add_action( 'network_admin_notices', array( $this, 'missing_build_notice' ) );
+			return;
+		}
+		$asset = include $asset_file;
+		$asset = is_array( $asset ) ? $asset : array();
+		$deps  = array();
+		if ( isset( $asset['dependencies'] ) && is_array( $asset['dependencies'] ) ) {
+			foreach ( $asset['dependencies'] as $dependency ) {
+				if ( is_string( $dependency ) && '' !== $dependency ) {
+					$deps[] = $dependency;
+				}
+			}
+		}
+		$built = isset( $asset['version'] ) && is_string( $asset['version'] ) && '' !== $asset['version'] ? $asset['version'] : XNETVN_AGENT_HUB_WP_VERSION;
+		wp_enqueue_style( self::APP_HANDLE, plugins_url( 'assets/admin/index.css', $this->plugin_file ), array(), $built );
+		wp_enqueue_script( self::APP_HANDLE, plugins_url( 'assets/admin/index.js', $this->plugin_file ), $deps, $built, true );
+		wp_set_script_translations( self::APP_HANDLE, 'xnetvn-agent-hub-wp', dirname( $this->plugin_file ) . '/languages' );
+		wp_localize_script(
+			self::APP_HANDLE,
+			'xnetvnAgentHubConfig',
+			array(
+				'namespace' => '/' . ManagementGate::REST_NAMESPACE,
+				'nonce'     => wp_create_nonce( 'wp_rest' ),
+				'userId'    => get_current_user_id(),
+				'adminUrl'  => admin_url(),
+				'endpoint'  => rest_url( 'xnetvn-agent-hub-wp/mcp' ),
+			)
+		);
+	}
+
+	/** Print the read-only notice when the committed admin build is missing. */
+	public function missing_build_notice(): void {
+		if ( current_user_can( Capabilities::MANAGE ) ) {
+			$this->build_unavailable();
+		}
+	}
+
+	/** Print the missing-build notice without exposing any filesystem path. */
+	private function build_unavailable(): void {
+		echo '<div class="notice notice-error xnetvn-build-missing" role="alert" tabindex="0"><p>' . esc_html__( 'The Agent Hub admin interface build is missing, so this screen cannot load. Rebuild the committed interface and reload this page.', 'xnetvn-agent-hub-wp' ) . '</p></div>';
 	}
 
 	/** Print the read-only notice at the top of a screen for users who can edit posts. */
@@ -227,6 +319,10 @@ final class Pages implements ServiceProvider {
 	public function render( string $view ): void {
 		if ( ! current_user_can( Capabilities::MANAGE ) || ! isset( $this->titles()[ $view ] ) ) {
 			wp_die( esc_html__( 'You cannot manage Agent Hub.', 'xnetvn-agent-hub-wp' ) );
+		}
+		if ( in_array( $view, $this->react_views(), true ) ) {
+			echo '<div class="wrap"><div class="xnetvn-agent-hub" data-view="' . esc_attr( $view ) . '" aria-busy="false"><noscript><p>' . esc_html__( 'Enable JavaScript to use the Agent Hub admin screens.', 'xnetvn-agent-hub-wp' ) . '</p></noscript></div></div>';
+			return;
 		}
 		echo '<div class="wrap"><h1>' . esc_html( $this->titles()[ $view ] ) . '</h1>';
 		$this->navigation( $view );

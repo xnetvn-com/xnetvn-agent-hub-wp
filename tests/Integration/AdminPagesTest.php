@@ -26,8 +26,10 @@ final class AdminPagesTest extends WP_UnitTestCase {
 	/** Text that names the cause in the shared read-only notice. */
 	private const CORRUPT_NOTICE = 'Stored settings are unavailable, so this screen is read-only.';
 
-	/** Script and style handle of the administration pages. */
+	/** Script and style handle of the legacy administration screens. */
 	private const ASSET_HANDLE = 'xnetvn-agent-hub-wp-admin';
+	/** Script and style handle of the built React admin shell. */
+	private const APP_HANDLE = Pages::APP_HANDLE;
 
 	/**
 	 * Construct an independent page provider.
@@ -65,18 +67,69 @@ final class AdminPagesTest extends WP_UnitTestCase {
 	/** Scripts are absent from unrelated administration pages and present on profiles. */
 	public function test_assets_are_scoped_and_use_wordpress_dependencies(): void {
 		$pages = $this->pages();
-		wp_dequeue_script( 'xnetvn-agent-hub-wp-admin' );
+		wp_dequeue_script( self::ASSET_HANDLE );
+		wp_deregister_script( self::ASSET_HANDLE );
+		wp_dequeue_style( self::ASSET_HANDLE );
+		wp_deregister_style( self::ASSET_HANDLE );
 		$pages->assets( 'edit.php' );
-		self::assertFalse( wp_script_is( 'xnetvn-agent-hub-wp-admin', 'enqueued' ) );
+		self::assertFalse( wp_script_is( self::ASSET_HANDLE, 'enqueued' ) );
 		$pages->assets( 'profile.php' );
-		self::assertTrue( wp_script_is( 'xnetvn-agent-hub-wp-admin', 'enqueued' ) );
-		self::assertSame( array( 'wp-api-fetch', 'wp-i18n', 'wp-a11y' ), wp_scripts()->registered['xnetvn-agent-hub-wp-admin']->deps );
-		self::assertStringEndsWith( '/assets/admin.min.js', wp_scripts()->registered['xnetvn-agent-hub-wp-admin']->src );
-		self::assertStringEndsWith( '/assets/admin.min.css', wp_styles()->registered['xnetvn-agent-hub-wp-admin']->src );
+		self::assertTrue( wp_script_is( self::ASSET_HANDLE, 'enqueued' ) );
+		self::assertSame( array( 'wp-api-fetch', 'wp-i18n', 'wp-a11y' ), wp_scripts()->registered[ self::ASSET_HANDLE ]->deps );
+		self::assertStringEndsWith( '/assets/admin.js', wp_scripts()->registered[ self::ASSET_HANDLE ]->src );
+		self::assertStringEndsWith( '/assets/admin.css', wp_styles()->registered[ self::ASSET_HANDLE ]->src );
+		wp_dequeue_script( self::ASSET_HANDLE );
+		wp_dequeue_style( self::ASSET_HANDLE );
 	}
 
-	/** Source assets are used when the minified sibling is absent. */
-	public function test_assets_fall_back_to_source_files(): void {
+	/** The built React bundle is enqueued only on the React shell screens with its generated dependencies. */
+	public function test_react_screen_assets_use_the_built_bundle(): void {
+		$pages = $this->pages();
+		wp_dequeue_script( self::APP_HANDLE );
+		wp_deregister_script( self::APP_HANDLE );
+		wp_dequeue_style( self::APP_HANDLE );
+		wp_deregister_style( self::APP_HANDLE );
+		wp_dequeue_script( self::ASSET_HANDLE );
+		$pages->assets( 'edit.php' );
+		self::assertFalse( wp_script_is( self::APP_HANDLE, 'enqueued' ) );
+		$pages->assets( 'toplevel_page_xnetvn-agent-hub-wp' );
+		self::assertTrue( wp_script_is( self::APP_HANDLE, 'enqueued' ) );
+		self::assertFalse( wp_script_is( self::ASSET_HANDLE, 'enqueued' ), 'the legacy script stays off the React shell' );
+		self::assertTrue( wp_style_is( self::APP_HANDLE, 'enqueued' ) );
+		$asset = include dirname( __DIR__, 2 ) . '/assets/admin/index.asset.php';
+		self::assertSame( $asset['dependencies'], wp_scripts()->registered[ self::APP_HANDLE ]->deps );
+		self::assertSame( $asset['version'], wp_scripts()->registered[ self::APP_HANDLE ]->ver );
+		self::assertStringEndsWith( '/assets/admin/index.js', wp_scripts()->registered[ self::APP_HANDLE ]->src );
+		self::assertStringEndsWith( '/assets/admin/index.css', wp_styles()->registered[ self::APP_HANDLE ]->src );
+		$localized = wp_scripts()->get_data( self::APP_HANDLE, 'data' );
+		self::assertIsString( $localized );
+		self::assertStringContainsString( 'xnetvnAgentHubConfig', $localized );
+		self::assertStringContainsString( 'adminUrl', $localized );
+		self::assertStringContainsString( 'endpoint', $localized );
+		self::assertStringNotContainsString( 'xnv_', $localized );
+		wp_dequeue_script( self::APP_HANDLE );
+		wp_dequeue_style( self::APP_HANDLE );
+	}
+
+	/** Every generated dependency file lists only registered WordPress script handles. */
+	public function test_generated_script_handles_are_registered(): void {
+		$files = glob( dirname( __DIR__, 2 ) . '/assets/admin/*.asset.php' );
+		self::assertIsArray( $files );
+		self::assertNotEmpty( $files, 'at least one generated dependency file exists' );
+		foreach ( $files as $file ) {
+			$asset = include $file;
+			self::assertIsArray( $asset, basename( $file ) . ' returns an array' );
+			self::assertArrayHasKey( 'dependencies', $asset, basename( $file ) . ' lists dependencies' );
+			self::assertIsArray( $asset['dependencies'], basename( $file ) . ' dependencies are a list' );
+			foreach ( $asset['dependencies'] as $handle ) {
+				self::assertIsString( $handle );
+				self::assertTrue( wp_script_is( $handle, 'registered' ), "handle {$handle} from " . basename( $file ) . ' is registered' );
+			}
+		}
+	}
+
+	/** Legacy screens use the readable admin assets. */
+	public function test_assets_use_readable_source_files(): void {
 		$dir = sys_get_temp_dir() . '/xnv-admin-' . wp_generate_password( 8, false, false );
 		wp_mkdir_p( $dir . '/assets' );
 		// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents,WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Temporary fixture outside the repository.
@@ -89,14 +142,14 @@ final class AdminPagesTest extends WP_UnitTestCase {
 			$registry->add_pack( new SystemPack( new DefinitionFactory(), $registry, new RequestScope(), new SchemaBuilder() ) );
 			$registry->load_packs();
 			$pages = new Pages( $dir . '/xnetvn-agent-hub-wp.php', $settings, $registry );
-			wp_dequeue_script( 'xnetvn-agent-hub-wp-admin' );
-			wp_dequeue_style( 'xnetvn-agent-hub-wp-admin' );
-			// Deregister both handles so WordPress registers the temp-directory source URLs instead of keeping the minified URLs a preceding method registered.
-			wp_deregister_script( 'xnetvn-agent-hub-wp-admin' );
-			wp_deregister_style( 'xnetvn-agent-hub-wp-admin' );
+			wp_dequeue_script( self::ASSET_HANDLE );
+			wp_dequeue_style( self::ASSET_HANDLE );
+			// Deregister both handles so WordPress registers the temp-directory URLs instead of a preceding URL.
+			wp_deregister_script( self::ASSET_HANDLE );
+			wp_deregister_style( self::ASSET_HANDLE );
 			$pages->assets( 'profile.php' );
-			self::assertStringEndsWith( '/assets/admin.js', wp_scripts()->registered['xnetvn-agent-hub-wp-admin']->src );
-			self::assertStringEndsWith( '/assets/admin.css', wp_styles()->registered['xnetvn-agent-hub-wp-admin']->src );
+			self::assertStringEndsWith( '/assets/admin.js', wp_scripts()->registered[ self::ASSET_HANDLE ]->src );
+			self::assertStringEndsWith( '/assets/admin.css', wp_styles()->registered[ self::ASSET_HANDLE ]->src );
 		} finally {
 			wp_delete_file( $dir . '/assets/admin.js' );
 			wp_delete_file( $dir . '/assets/admin.css' );
@@ -104,15 +157,49 @@ final class AdminPagesTest extends WP_UnitTestCase {
 			rmdir( $dir . '/assets' );
 			rmdir( $dir );
 			// Leave both handles dequeued and deregistered so the next test registers its own URL.
-			wp_dequeue_script( 'xnetvn-agent-hub-wp-admin' );
-			wp_dequeue_style( 'xnetvn-agent-hub-wp-admin' );
-			wp_deregister_script( 'xnetvn-agent-hub-wp-admin' );
-			wp_deregister_style( 'xnetvn-agent-hub-wp-admin' );
+			wp_dequeue_script( self::ASSET_HANDLE );
+			wp_dequeue_style( self::ASSET_HANDLE );
+			wp_deregister_script( self::ASSET_HANDLE );
+			wp_deregister_style( self::ASSET_HANDLE );
 		}
 		// phpcs:enable
 	}
 
-	/** Settings API sanitization preserves unknown-policy boundaries and explicit types. */
+	/** A missing build file keeps the page readable and prints one clear notice without enqueueing. */
+	public function test_missing_admin_build_shows_a_clear_notice_without_enqueue(): void {
+		$admin = self::factory()->user->create_and_get( array( 'role' => 'administrator' ) );
+		wp_set_current_user( $admin->ID );
+		$dir = sys_get_temp_dir() . '/xnv-missing-build-' . wp_generate_password( 8, false, false );
+		wp_mkdir_p( $dir );
+		// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents,WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Temporary fixture outside the repository.
+		file_put_contents( $dir . '/xnetvn-agent-hub-wp.php', '<?php' );
+		try {
+			$settings = new WpSiteSettings();
+			$registry = new Registry( new Policy( $settings ), new RequestScope(), new OutputPipeline( $settings ) );
+			$registry->add_pack( new SystemPack( new DefinitionFactory(), $registry, new RequestScope(), new SchemaBuilder() ) );
+			$registry->load_packs();
+			$pages   = new Pages( $dir . '/xnetvn-agent-hub-wp.php', $settings, $registry );
+			$notices = $this->notices_for( $pages, 'toplevel_page_xnetvn-agent-hub-wp' );
+			self::assertFalse( wp_script_is( self::APP_HANDLE, 'enqueued' ), 'no script without the build file' );
+			self::assertFalse( wp_style_is( self::APP_HANDLE, 'enqueued' ), 'no stylesheet without the build file' );
+			self::assertSame( 1, substr_count( $notices, 'admin interface build is missing' ), 'one missing-build notice' );
+			self::assertStringContainsString( 'role="alert"', $notices, 'the notice is announced' );
+			self::assertStringNotContainsString( $dir, $notices, 'the notice exposes no filesystem path' );
+			$body = $this->capture( static fn() => $pages->render( 'overview' ) );
+			self::assertStringContainsString( 'data-view="overview"', $body, 'the page still renders its mount root' );
+			self::assertStringContainsString( 'Enable JavaScript', $body, 'the no-JavaScript message stays readable' );
+		} finally {
+			wp_delete_file( $dir . '/xnetvn-agent-hub-wp.php' );
+			rmdir( $dir );
+			wp_dequeue_script( self::APP_HANDLE );
+			wp_dequeue_style( self::APP_HANDLE );
+			wp_deregister_script( self::APP_HANDLE );
+			wp_deregister_style( self::APP_HANDLE );
+		}
+		// phpcs:enable
+	}
+
+	/** The overview page mounts the React shell exactly once. */
 	public function test_overview_menu_renders_only_once(): void {
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
@@ -120,14 +207,20 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		ob_start();
 		do_action( 'toplevel_page_xnetvn-agent-hub-wp' ); // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores,WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Exercise the core-generated page hook with the frozen plugin slug.
 		$html = ob_get_clean();
-		self::assertSame( 1, substr_count( $html, '<h1>Overview</h1>' ) );
+		self::assertSame( 1, substr_count( $html, 'data-view="overview"' ), 'one overview mount root' );
+		self::assertStringContainsString( 'Enable JavaScript', $html, 'the no-JavaScript message is present' );
 	}
 
-	/** Unified navigation marks the current view and never appears on profiles. */
+	/** Unified navigation marks the legacy views; the React shell owns Overview. */
 	public function test_render_includes_unified_navigation_with_current(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		$views = array( 'overview', 'keys', 'activity', 'tools', 'settings', 'help' );
-		foreach ( $views as $view ) {
+		ob_start();
+		$this->pages()->render( 'overview' );
+		$overview = ob_get_clean();
+		self::assertStringContainsString( 'class="xnetvn-agent-hub" data-view="overview"', $overview );
+		self::assertStringNotContainsString( '<nav class="xnetvn-nav"', $overview, 'the React shell replaces the legacy navigation' );
+		self::assertStringNotContainsString( '<h1>', $overview, 'the shell title is rendered by the React bundle' );
+		foreach ( array( 'keys', 'activity', 'tools', 'settings', 'help' ) as $view ) {
 			ob_start();
 			$this->pages()->render( $view );
 			$html = ob_get_clean();
@@ -148,7 +241,13 @@ final class AdminPagesTest extends WP_UnitTestCase {
 	/** Async sections expose loading, error with retry, empty and live regions. */
 	public function test_render_exposes_read_state_regions(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		foreach ( array( 'overview', 'keys', 'activity', 'tools' ) as $view ) {
+		ob_start();
+		$this->pages()->render( 'overview' );
+		$overview = ob_get_clean();
+		self::assertStringContainsString( 'data-view="overview"', $overview );
+		self::assertStringContainsString( 'aria-busy="false"', $overview );
+		self::assertStringContainsString( 'Enable JavaScript', $overview );
+		foreach ( array( 'keys', 'activity', 'tools' ) as $view ) {
 			ob_start();
 			$this->pages()->render( $view );
 			$html = ob_get_clean();
@@ -179,26 +278,28 @@ final class AdminPagesTest extends WP_UnitTestCase {
 
 	/** Plugin styles never target core markup or remote resources. */
 	public function test_admin_css_is_scoped_to_plugin_selectors(): void {
-		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned plugin stylesheet.
-		$css = file_get_contents( dirname( __DIR__, 2 ) . '/assets/admin.css' );
-		self::assertIsString( $css );
-		self::assertStringNotContainsString( 'http', $css );
-		self::assertStringNotContainsString( '@import', $css );
-		foreach ( preg_split( '/}/', $css ) as $block ) {
-			$parts = preg_split( '/{/', $block, 2 );
-			if ( ! isset( $parts[0] ) ) {
-				continue;
-			}
-			$selectors = trim( $parts[0] );
-			if ( '' === $selectors || str_starts_with( $selectors, '@' ) ) {
-				continue;
-			}
-			foreach ( preg_split( '/,/', $selectors ) as $selector ) {
-				$selector = trim( $selector );
-				if ( '' === $selector ) {
+		foreach ( array( 'assets/admin.css', 'resources/admin/index.css', 'assets/admin/index.css' ) as $file ) {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned plugin stylesheet.
+			$css = file_get_contents( dirname( __DIR__, 2 ) . '/' . $file );
+			self::assertIsString( $css, $file . ' is readable' );
+			self::assertStringNotContainsString( 'http', $css, $file . ' has no remote URL' );
+			self::assertStringNotContainsString( '@import', $css, $file . ' has no import' );
+			foreach ( preg_split( '/}/', $css ) as $block ) {
+				$parts = preg_split( '/{/', $block, 2 );
+				if ( ! isset( $parts[0] ) ) {
 					continue;
 				}
-				self::assertStringContainsString( '.xnetvn-', $selector, "scoped selector: {$selector}" );
+				$selectors = trim( $parts[0] );
+				if ( '' === $selectors || str_starts_with( $selectors, '@' ) ) {
+					continue;
+				}
+				foreach ( preg_split( '/,/', $selectors ) as $selector ) {
+					$selector = trim( $selector );
+					if ( '' === $selector ) {
+						continue;
+					}
+					self::assertStringContainsString( '.xnetvn-', $selector, $file . " scoped selector: {$selector}" );
+				}
 			}
 		}
 	}
@@ -451,43 +552,34 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		self::assertStringNotContainsString( '/mcp', $js, 'filtering never calls MCP' );
 	}
 
-	/** Overview groups three getting-started steps with safe profile, keys and help links. */
-	public function test_overview_getting_started_has_three_steps_and_safe_links(): void {
+	/** Overview swaps the legacy PHP markup for one React mount and the committed bundle. */
+	public function test_overview_getting_started_is_rendered_by_the_react_shell(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		ob_start();
 		$this->pages()->render( 'overview' );
 		$html = ob_get_clean();
 		self::assertIsString( $html );
-		self::assertStringContainsString( 'Getting started', $html );
-		self::assertSame( 1, preg_match( '/<ol[^>]*data-getting-started[^>]*>(.*?)<\/ol>/s', $html, $steps ), 'one getting-started list' );
-		self::assertSame( 3, substr_count( $steps[1], '<li>' ), 'three getting-started steps' );
-		self::assertStringContainsString( 'profile.php', $html, 'the first step links the profile' );
-		self::assertStringContainsString( 'page=xnetvn-agent-hub-wp-keys', $html, 'the second step links the keys page' );
-		self::assertStringContainsString( 'page=xnetvn-agent-hub-wp-help', $html, 'the third step links the help page' );
-		self::assertStringNotContainsString( 'nonce', $html, 'no credential travels in the links' );
+		self::assertSame( 1, substr_count( $html, 'data-view="overview"' ), 'one overview mount root' );
+		self::assertStringContainsString( '<noscript>', $html, 'the no-JavaScript message is available' );
+		self::assertStringContainsString( 'Enable JavaScript', $html );
+		self::assertStringNotContainsString( 'data-getting-started', $html, 'the legacy PHP checklist is gone' );
 		self::assertStringNotContainsString( 'xnv_', $html, 'no raw token in the markup' );
-		self::assertStringContainsString( 'id="xnetvn-endpoint"', $html );
-		self::assertStringContainsString( 'readonly', $html );
-		self::assertStringContainsString( 'data-copy-endpoint', $html );
-		self::assertStringContainsString( 'Copy endpoint', $html );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned built bundle.
+		$bundle = file_get_contents( dirname( __DIR__, 2 ) . '/assets/admin/index.js' );
+		self::assertIsString( $bundle );
+		foreach ( array( 'data-getting-started', 'data-checklist-item', 'xnetvn-endpoint', 'data-copy-endpoint', 'data-status-connection', 'data-status-site', 'data-connection-help', 'data-check-header', 'data-header-result' ) as $marker ) {
+			self::assertStringContainsString( $marker, $bundle, "the built bundle keeps {$marker}" );
+		}
 	}
 
-	/** Overview splits status into connection and site groups with a help fallback. */
-	public function test_overview_status_groups_connection_and_site_with_help(): void {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		ob_start();
-		$this->pages()->render( 'overview' );
-		$html = ob_get_clean();
-		self::assertIsString( $html );
-		self::assertStringContainsString( 'Connection', $html );
-		self::assertStringContainsString( 'Site', $html );
-		self::assertStringContainsString( 'data-status', $html );
-		self::assertStringContainsString( 'data-status-connection', $html );
-		self::assertStringContainsString( 'data-status-site', $html );
-		self::assertStringContainsString( 'data-connection-help', $html );
-		self::assertStringContainsString( 'data-check-header', $html );
-		self::assertStringContainsString( 'Check Authorization header', $html );
-		self::assertStringContainsString( 'data-header-result', $html );
+	/** Overview status groups remain in the built bundle with a help fallback and header diagnostic. */
+	public function test_overview_status_groups_are_in_the_built_bundle(): void {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned built bundle.
+		$bundle = file_get_contents( dirname( __DIR__, 2 ) . '/assets/admin/index.js' );
+		self::assertIsString( $bundle );
+		foreach ( array( 'data-status', 'data-status-connection', 'data-status-site', 'data-connection-help', 'data-check-header', 'data-header-result', 'data-loading', 'data-error', 'data-retry', 'data-empty' ) as $marker ) {
+			self::assertStringContainsString( $marker, $bundle, "the built bundle keeps {$marker}" );
+		}
 	}
 
 	/** Help guides four connection steps with safe profile, keys and overview links. */
@@ -613,10 +705,12 @@ final class AdminPagesTest extends WP_UnitTestCase {
 	 * @return string
 	 */
 	private function notices_for( Pages $pages, string $hook, string $action = 'admin_notices' ): string {
-		wp_dequeue_script( self::ASSET_HANDLE );
-		wp_deregister_script( self::ASSET_HANDLE );
-		wp_dequeue_style( self::ASSET_HANDLE );
-		wp_deregister_style( self::ASSET_HANDLE );
+		foreach ( array( self::ASSET_HANDLE, self::APP_HANDLE ) as $handle ) {
+			wp_dequeue_script( $handle );
+			wp_deregister_script( $handle );
+			wp_dequeue_style( $handle );
+			wp_deregister_style( $handle );
+		}
 		remove_all_actions( $action );
 		$pages->assets( $hook );
 		return $this->capture( static fn() => do_action( $action ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- Fires the core notice hook of the screen.
@@ -651,7 +745,9 @@ final class AdminPagesTest extends WP_UnitTestCase {
 			foreach ( $this->plugin_hooks() as $hook => $view ) {
 				$notices = $this->notices_for( $pages, $hook );
 				$body    = $this->capture( static fn() => $pages->render( $view ) );
-				self::assertFalse( wp_script_is( self::ASSET_HANDLE, 'enqueued' ), "no script on {$view}" );
+				self::assertFalse( wp_script_is( self::ASSET_HANDLE, 'enqueued' ), "no legacy script on {$view}" );
+				self::assertFalse( wp_script_is( self::APP_HANDLE, 'enqueued' ), "no app script on {$view}" );
+				self::assertFalse( wp_style_is( self::APP_HANDLE, 'enqueued' ), "no app style on {$view}" );
 				self::assertSame( 'settings' === $view ? 0 : 1, substr_count( $notices, self::CORRUPT_NOTICE ), "admin notices of {$view}" );
 				self::assertStringEndsWith( '</div>', $body, "{$view} renders to its end" );
 				if ( 'settings' === $view ) {
@@ -710,7 +806,8 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		wp_set_current_user( $admin->ID );
 		foreach ( $this->plugin_hooks() as $hook => $view ) {
 			self::assertSame( '', $this->notices_for( $pages, $hook ), "no notice on {$view}" );
-			self::assertTrue( wp_script_is( self::ASSET_HANDLE, 'enqueued' ), "{$view} keeps its script" );
+			$handle = 'overview' === $view ? self::APP_HANDLE : self::ASSET_HANDLE;
+			self::assertTrue( wp_script_is( $handle, 'enqueued' ), "{$view} keeps its script" );
 			self::assertStringNotContainsString( self::CORRUPT_NOTICE, $this->capture( static fn() => $pages->render( $view ) ), "no notice in {$view}" );
 		}
 	}
