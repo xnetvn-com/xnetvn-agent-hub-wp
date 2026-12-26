@@ -9,6 +9,7 @@ const { selectRevocableLeftovers } = require('./p13-fixtures');
 
 const KEYS_URL = '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-keys';
 const RUN_TAG = 'run-' + process.pid + '-' + Date.now();
+const UNCERTAIN_RESULT = 'The result is uncertain: the request may have completed. Reload the list, and if the new key appears, revoke it. Do not create a replacement before checking.';
 
 test.afterEach(async ({ page }) => {
 	await installSecretCleanup(page);
@@ -103,6 +104,24 @@ async function userIdByLogin(page, login) {
 	}, login);
 }
 
+/** Whether the live page DOM or browser storage carries anything shaped like a key. */
+async function pageHoldsKeyMaterial(page) {
+	return page.evaluate(() => {
+		const pattern = /xnv_[a-z2-7]{12}_[A-Za-z0-9_-]{43}/;
+		if (pattern.test(document.documentElement.outerHTML)) {
+			return true;
+		}
+		const storage = [];
+		for (let index = 0; index < localStorage.length; index += 1) {
+			storage.push(localStorage.key(index), localStorage.getItem(localStorage.key(index)));
+		}
+		for (let index = 0; index < sessionStorage.length; index += 1) {
+			storage.push(sessionStorage.key(index), sessionStorage.getItem(sessionStorage.key(index)));
+		}
+		return pattern.test(storage.join(' ')) || pattern.test(window.location.href);
+	});
+}
+
 test('UI-KY-01 management filters scope the listing and profiles lock the owner', async ({ page }) => {
 	const seen = [];
 	await page.route('**/xnetvn-agent-hub-wp/v1/keys**', async route => {
@@ -121,8 +140,9 @@ test('UI-KY-01 management filters scope the listing and profiles lock the owner'
 	const state = root.locator('[data-filter="state"]');
 	await expect(state).toBeVisible();
 	expect(await state.evaluate(node => Array.from(node.options).map(option => option.value))).toEqual(['all', 'active', 'expired', 'revoked']);
+	const stateResponse = page.waitForResponse(response => response.url().includes('state=revoked') && response.request().method() === 'GET');
 	await state.selectOption('revoked');
-	await page.waitForResponse(response => response.url().includes('state=revoked') && response.request().method() === 'GET');
+	await stateResponse;
 	const byState = seen[seen.length - 1];
 	expect(byState.state).toBe('revoked');
 	expect(byState.page).toBe('1');
@@ -132,13 +152,15 @@ test('UI-KY-01 management filters scope the listing and profiles lock the owner'
 	const owner = root.locator('[data-filter="owner"]');
 	await expect(owner).toBeVisible();
 	await owner.fill(String(me));
+	const ownerResponse = page.waitForResponse(response => response.url().includes(`user_id=${me}`) && response.request().method() === 'GET');
 	await root.locator('[data-apply]').click();
-	await page.waitForResponse(response => response.url().includes(`user_id=${me}`) && response.request().method() === 'GET');
+	await ownerResponse;
 	const byOwner = seen[seen.length - 1];
 	expect(byOwner.user_id).toBe(String(me));
 	expect(byOwner.all).toBeUndefined();
+	const clearResponse = page.waitForResponse(response => response.url().includes('all=true') && !response.url().includes('user_id') && response.request().method() === 'GET');
 	await root.locator('[data-clear]').click();
-	await page.waitForResponse(response => response.url().includes('all=true') && !response.url().includes('user_id') && response.request().method() === 'GET');
+	await clearResponse;
 	expect(seen[seen.length - 1].all).toBe('true');
 
 	const clean = await page.evaluate(async () => {
@@ -169,14 +191,15 @@ test('UI-KY-01 cross-owner keys stay denied while managers revoke scoped rows', 
 	await loginAs(page, 'editor');
 	await page.goto('/wp-admin/profile.php');
 	const hub = page.locator('.xnetvn-agent-hub[data-view="keys"]');
-	await expect(hub).toBeVisible();	await expect(hub.locator('[data-filter]')).toHaveCount(0);
+	await expect(hub).toBeVisible();
+	await expect(hub.locator('[data-filter]')).toHaveCount(0);
 	await revokeOwnLeftovers(page);
 	await hub.locator('[data-field="name"]').fill(name);
 	await hub.locator('[data-create]').click();
-	const dialog = hub.locator('[data-secret-dialog]');
+	const dialog = page.locator('[data-secret-dialog]');
 	await expect(dialog).toBeVisible();
 	expect(await dialog.locator('[data-secret]').evaluate(node => node.value.length > 0)).toBe(true);
-	await hub.locator('[data-saved]').click();
+	await dialog.locator('[data-saved]').click();
 	await expect(dialog).not.toBeVisible();
 	const owned = await page.evaluate(async wanted => {
 		const nonce = window.xnetvnAgentHubConfig.nonce;
@@ -187,7 +210,7 @@ test('UI-KY-01 cross-owner keys stay denied while managers revoke scoped rows', 
 	}, name);
 	expect(owned.id > 0).toBe(true);
 
-	await loginAs(page, 'editor_b');
+	await loginFresh(page, 'editor_b');
 	await page.goto('/wp-admin/profile.php');
 	const other = page.locator('.xnetvn-agent-hub[data-view="keys"]');
 	await expect(other).toBeVisible();
@@ -205,7 +228,7 @@ test('UI-KY-01 cross-owner keys stay denied while managers revoke scoped rows', 
 	}, owned.id);
 	expect(denied).toEqual({ get: 404, rotate: 404, remove: 404 });
 
-	await loginAs(page, 'administrator');
+	await loginFresh(page, 'administrator');
 	await page.goto(KEYS_URL);
 	const admin = page.locator('.xnetvn-agent-hub[data-view="keys"]');
 	await expect(admin).toBeVisible();
@@ -259,9 +282,9 @@ test('UI-KY-02 overlapping key actions send at most one mutation', async ({ page
 	await root.locator('[data-field="name"]').fill('UI-KY single create');
 	await root.locator('[data-create]').evaluate(node => { node.click(); node.click(); });
 	await page.waitForResponse(response => response.request().method() === 'POST' && response.url().includes('/v1/keys'));
-	const created = root.locator('[data-secret-dialog]');
+	const created = page.locator('[data-secret-dialog]');
 	await expect(created).toBeVisible();
-	await root.locator('[data-saved]').click();
+	await created.locator('[data-saved]').click();
 	await expect(created).not.toBeVisible();
 	expect(mutations.filter(entry => entry === 'POST /wp-json/xnetvn-agent-hub-wp/v1/keys').length).toBe(1);
 
@@ -275,10 +298,10 @@ test('UI-KY-02 overlapping key actions send at most one mutation', async ({ page
 	if (await action.isVisible()) {
 		await action.getByRole('button', { name: 'Confirm', exact: true }).click();
 	}
-	await expect(root.locator('[data-secret-dialog]')).toBeVisible();
+	await expect(page.locator('[data-secret-dialog]')).toBeVisible();
 	expect(mutations.length).toBe(2);
-	await root.locator('[data-saved]').click();
-	await expect(root.locator('[data-create]')).toBeEnabled();
+	await page.locator('[data-secret-dialog]').locator('[data-saved]').click();
+	await expect(page.locator('[data-create]')).toBeEnabled();
 	await page.unroute('**/xnetvn-agent-hub-wp/v1/keys**');
 });
 
@@ -306,7 +329,7 @@ test('UI-KY-02 lost responses stay uncertain and failed refreshes keep the secre
 	const status = root.locator('.xnetvn-status');
 	await expect(status).toContainText(/uncertain/i);
 	expect(posts).toBe(1);
-	await expect(root.locator('[data-secret-dialog]')).not.toBeVisible();
+	await expect(page.locator('[data-secret-dialog]')).not.toBeVisible();
 	await expect.poll(() => Promise.resolve(gets > baseline ? 1 : 0), { timeout: 10000 }).toBe(1);
 	await expect.poll(() => Promise.resolve(posts), { timeout: 3000 }).toBe(1);
 
@@ -332,14 +355,15 @@ test('UI-KY-02 lost responses stay uncertain and failed refreshes keep the secre
 	});
 	await root.locator('[data-field="name"]').fill('UI-KY refresh');
 	await root.locator('[data-create]').click();
-	const secret = root.locator('[data-secret-dialog]');
+	const secret = page.locator('[data-secret-dialog]');
 	await expect(secret).toBeVisible();
 	await expect(status).toContainText(/refresh/i);
 	expect(await status.textContent()).not.toContain('could not complete');
 	expect(await secret.locator('[data-secret]').evaluate(node => node.value.length > 0)).toBe(true);
-	await root.locator('[data-saved]').click();
+	await secret.locator('[data-saved]').click();
 	await expect(secret).not.toBeVisible();
-	expect(await secret.locator('[data-secret]').evaluate(node => node.value.length)).toBe(0);
+	await expect(page.locator('[data-secret-dialog]')).toHaveCount(0);
+	await expect(page.locator('[data-secret]')).toHaveCount(0);
 	await page.unroute('**/xnetvn-agent-hub-wp/v1/keys**');
 });
 
@@ -354,7 +378,7 @@ test('UI-KY-03 secret dialogs keep focus and clear on close', async ({ page }) =
 	await revokeOwnLeftovers(page);
 	await root.locator('[data-field="name"]').fill(name);
 	await root.locator('[data-create]').click();
-	const dialog = root.locator('[data-secret-dialog]');
+	const dialog = page.locator('[data-secret-dialog]');
 	await expect(dialog).toBeVisible();
 	const input = dialog.locator('[data-secret]');
 	expect(await input.evaluate(node => node.value.length > 0)).toBe(true);
@@ -368,20 +392,17 @@ test('UI-KY-03 secret dialogs keep focus and clear on close', async ({ page }) =
 	await page.keyboard.press('Tab');
 	await expect(dialog.locator('[data-saved]')).toBeFocused();
 	await page.keyboard.press('Tab');
-	// A native dialog hands focus to the inert document between its last and
-	// first control; focus must never reach a control outside the modal.
-	expect(await dialog.evaluate(node => node.contains(document.activeElement) || document.activeElement === document.body)).toBe(true);
-	await page.keyboard.press('Tab');
+	// The WordPress Modal focus trap wraps focus back into the dialog; it never reaches a control outside the modal.
+	expect(await dialog.evaluate(node => node.contains(document.activeElement))).toBe(true);
 	await expect(input).toBeFocused();
-	await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
-	expect(await input.evaluate(node => node.value.length)).toBe(0);
-	await expect(dialog).toBeVisible();
-	await root.locator('[data-saved]').click();
+	// Closing with "I have saved the key" clears the key from state and DOM and returns focus to Create.
+	await dialog.locator('[data-saved]').click();
 	await expect(dialog).not.toBeVisible();
+	await expect(page.locator('[data-secret]')).toHaveCount(0);
 	await expect(root.locator('[data-create]')).toBeFocused();
 	await page.reload();
-	await expect(dialog).not.toBeVisible();
-	expect(await input.evaluate(node => node.value.length)).toBe(0);
+	await expect(page.locator('[data-secret-dialog]')).toHaveCount(0);
+	await expect(page.locator('[data-secret]')).toHaveCount(0);
 	const row = root.locator('[data-keys] tr').filter({ hasText: name });
 	await expect(row).toBeVisible();
 	await row.getByRole('button', { name: 'Rotate key' }).click();
@@ -389,9 +410,15 @@ test('UI-KY-03 secret dialogs keep focus and clear on close', async ({ page }) =
 	await expect(action).toBeVisible();
 	await action.getByRole('button', { name: 'Confirm', exact: true }).click();
 	await expect(dialog).toBeVisible();
+	// Deliberately changed Escape row (old ui-keys.spec.js:392-393): Escape keeps the key dialog open.
 	await page.keyboard.press('Escape');
+	await expect(dialog).toBeVisible();
+	expect(await input.evaluate(node => node.value.length > 0)).toBe(true);
+	// Closing with "I have saved the key" clears the value from state and DOM.
+	await dialog.locator('[data-saved]').click();
 	await expect(dialog).not.toBeVisible();
-	expect(await input.evaluate(node => node.value.length)).toBe(0);
+	await expect(page.locator('[data-secret-dialog]')).toHaveCount(0);
+	await expect(page.locator('[data-secret]')).toHaveCount(0);
 	const rows = root.locator('[data-keys] tr').filter({ hasText: name });
 	await expect(rows).toHaveCount(2);
 	for (let index = 0; index < 2; index += 1) {
@@ -427,15 +454,23 @@ test('UI-KY-04 destructive tiers require the current password and strangers are 
 	await root.locator('[data-field="name"]').fill(`UI-KY tier ${Date.now()} ${RUN_TAG}`);
 	await current.fill(password);
 	await root.locator('[data-create]').click();
-	const dialog = root.locator('[data-secret-dialog]');
+	const dialog = page.locator('[data-secret-dialog]');
 	await expect(dialog).toBeVisible();
 	expect(await current.evaluate(node => node.value.length)).toBe(0);
-	await root.locator('[data-saved]').click();
+	await dialog.locator('[data-saved]').click();
 	await expect(dialog).not.toBeVisible();
 	const created = root.locator('[data-keys] tr').filter({ hasText: 'UI-KY tier ' }).first();
 	await expect(created).toBeVisible();
+	// Rotating a destructive key asks for the current password in the confirmation dialog.
+	const action = root.locator('[data-action-dialog]');
+	await created.getByRole('button', { name: 'Rotate key' }).click();
+	await expect(action).toBeVisible();
+	await expect(action.locator('[data-action-password-group]')).toBeVisible();
+	expect(await action.locator('#xnetvn-action-password').evaluate(node => node.required)).toBe(true);
+	await action.getByRole('button', { name: 'Cancel', exact: true }).click();
+	await expect(action).not.toBeVisible();
 	await created.getByRole('button', { name: 'Revoke key' }).click();
-	await root.locator('[data-action-dialog]').getByRole('button', { name: 'Confirm', exact: true }).click();
+	await action.getByRole('button', { name: 'Confirm', exact: true }).click();
 	await expect(created).toContainText('revoked');
 
 	await loginFresh(page, 'subscriber');
@@ -489,7 +524,287 @@ test('UI-KY-05 markup in a key name stays text and a refused creation clears the
 	await root.locator('[data-create]').click();
 	await expect.poll(() => posts).toBe(1);
 	await expect.poll(() => password.evaluate(node => node.value.length)).toBe(0);
-	await expect(root.locator('[data-secret-dialog]')).not.toBeVisible();
+	await expect(page.locator('[data-secret-dialog]')).not.toBeVisible();
 	expect(posts).toBe(1);
 	await page.unroute('**/xnetvn-agent-hub-wp/v1/keys**');
+});
+
+test('UI-KY-06 the key dialog ignores Escape and outside clicks and closes only through "I have saved the key"', async ({ page }) => {
+	await loginAs(page, 'editor');
+	await page.goto('/wp-admin/profile.php');
+	const root = page.locator('.xnetvn-agent-hub[data-view="keys"]');
+	await expect(root).toBeVisible();
+	await revokeOwnLeftovers(page);
+	await root.locator('[data-field="name"]').fill(`UI-KY dialog ${Date.now()} ${RUN_TAG}`);
+	await root.locator('[data-create]').click();
+	const dialog = page.locator('[data-secret-dialog]');
+	await expect(dialog).toBeVisible();
+	const secret = dialog.locator('[data-secret]');
+	expect(await secret.evaluate(node => node.value.length > 0)).toBe(true);
+
+	await page.keyboard.press('Escape');
+	await expect(dialog).toBeVisible();
+	expect(await secret.evaluate(node => node.value.length > 0)).toBe(true);
+
+	const overlay = page.locator('.xnetvn-secret-overlay');
+	await expect(overlay).toBeVisible();
+	await page.mouse.click(2, 2);
+	await expect(dialog).toBeVisible();
+	expect(await secret.evaluate(node => node.value.length > 0)).toBe(true);
+
+	await expect(dialog.getByRole('button', { name: 'Close' })).toHaveCount(0);
+	await dialog.getByRole('button', { name: 'I have saved the key', exact: true }).click();
+	await expect(dialog).not.toBeVisible();
+	await expect(page.locator('[data-secret-dialog]')).toHaveCount(0);
+	await expect(page.locator('[data-secret]')).toHaveCount(0);
+	expect(await pageHoldsKeyMaterial(page)).toBe(false);
+});
+
+test('UI-KY-07 a lost create answer shows the exact uncertain-result copy and sends no second request', async ({ page }) => {
+	let posts = 0;
+	let gets = 0;
+	await page.route('**/xnetvn-agent-hub-wp/v1/keys**', async route => {
+		if (route.request().method() === 'POST') {
+			posts += 1;
+			await route.abort('failed');
+			return;
+		}
+		if (route.request().method() === 'GET') {
+			gets += 1;
+		}
+		await route.continue();
+	});
+	await loginAs(page, 'editor');
+	await page.goto('/wp-admin/profile.php');
+	const root = page.locator('.xnetvn-agent-hub[data-view="keys"]');
+	await expect(root).toBeVisible();
+	const status = root.locator('.xnetvn-status');
+	const baselineGets = gets;
+	await root.locator('[data-field="name"]').fill(`UI-KY uncertain ${Date.now()} ${RUN_TAG}`);
+	await root.locator('[data-create]').click();
+	await expect(status).toHaveText(UNCERTAIN_RESULT);
+	expect(posts).toBe(1);
+	await expect.poll(() => Promise.resolve(gets > baselineGets ? 1 : 0), { timeout: 10000 }).toBe(1);
+	await expect(page.locator('[data-secret-dialog]')).not.toBeVisible();
+	expect(posts).toBe(1);
+	await page.unroute('**/xnetvn-agent-hub-wp/v1/keys**');
+});
+
+test('UI-KY-07 a lost rotate answer shows the exact uncertain-result copy and sends no second request', async ({ page }) => {
+	await loginAs(page, 'editor');
+	await page.goto('/wp-admin/profile.php');
+	const ownerId = await myId(page);
+	let rotatePosts = 0;
+	let reloads = 0;
+	await page.route('**/xnetvn-agent-hub-wp/v1/keys**', async route => {
+		const method = route.request().method();
+		if (method === 'GET') {
+			reloads += 1;
+			await route.fulfill({
+				status: 200,
+				headers: { 'Content-Type': 'application/json', 'X-WP-Total': '1' },
+				body: JSON.stringify(syntheticRows('UI-KY rotate lost', 1, ownerId)),
+			});
+			return;
+		}
+		if (method === 'POST' && new URL(route.request().url()).pathname.endsWith('/rotate')) {
+			rotatePosts += 1;
+			await route.abort('failed');
+			return;
+		}
+		await route.continue();
+	});
+	await page.reload();
+	const root = page.locator('.xnetvn-agent-hub[data-view="keys"]');
+	await expect(root.locator('[data-keys] tr').first()).toContainText('UI-KY rotate lost row 0');
+	const status = root.locator('.xnetvn-status');
+	const baselineReloads = reloads;
+	await root.locator('[data-keys] tr').first().getByRole('button', { name: 'Rotate key' }).click();
+	const action = root.locator('[data-action-dialog]');
+	await action.getByRole('button', { name: 'Confirm', exact: true }).click();
+	await expect(status).toHaveText(UNCERTAIN_RESULT);
+	expect(rotatePosts).toBe(1);
+	await expect.poll(() => Promise.resolve(reloads > baselineReloads ? 1 : 0), { timeout: 10000 }).toBe(1);
+	await expect.poll(() => Promise.resolve(rotatePosts), { timeout: 3000 }).toBe(1);
+	await expect(page.locator('[data-secret-dialog]')).not.toBeVisible();
+	expect(rotatePosts).toBe(1);
+	await page.unroute('**/xnetvn-agent-hub-wp/v1/keys**');
+});
+
+test('UI-KY-08 pagehide, Back and a failed request leave no key material behind', async ({ page }) => {
+	await loginAs(page, 'editor');
+	await page.goto('/wp-admin/profile.php');
+	const root = page.locator('.xnetvn-agent-hub[data-view="keys"]');
+	await expect(root).toBeVisible();
+	await revokeOwnLeftovers(page);
+	await root.locator('[data-field="name"]').fill(`UI-KY back ${Date.now()} ${RUN_TAG}`);
+	await root.locator('[data-create]').click();
+	const dialog = page.locator('[data-secret-dialog]');
+	await expect(dialog).toBeVisible();
+	const secret = dialog.locator('[data-secret]');
+	expect(await secret.evaluate(node => node.value.length > 0)).toBe(true);
+	await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+	// pagehide clears secret state and unmounts the Modal through React, leaving no key in the DOM.
+	await expect(dialog).not.toBeVisible();
+	await expect(page.locator('[data-secret-dialog]')).toHaveCount(0);
+	await expect(page.locator('[data-secret]')).toHaveCount(0);
+	expect(await pageHoldsKeyMaterial(page)).toBe(false);
+
+	await page.goto('/wp-admin/admin.php?page=xnetvn-agent-hub-wp-help');
+	await page.goBack();
+	await expect(page.locator('.xnetvn-agent-hub[data-view="keys"]')).toBeVisible();
+	expect(await pageHoldsKeyMaterial(page)).toBe(false);
+
+	await page.route('**/xnetvn-agent-hub-wp/v1/keys', async route => {
+		if (route.request().method() === 'POST') {
+			await route.fulfill({ status: 500, headers: { 'Content-Type': 'application/json' }, body: '{}' });
+			return;
+		}
+		await route.continue();
+	});
+	await root.locator('[data-field="name"]').fill(`UI-KY failed ${Date.now()} ${RUN_TAG}`);
+	await root.locator('[data-create]').click();
+	await expect(page.locator('[data-secret-dialog]')).not.toBeVisible();
+	expect(await pageHoldsKeyMaterial(page)).toBe(false);
+	await page.unroute('**/xnetvn-agent-hub-wp/v1/keys');
+});
+
+test('UI-KY-09 Enter in the key section does not submit the profile form and every button is type button', async ({ page }) => {
+	await loginAs(page, 'editor');
+	await page.goto('/wp-admin/profile.php');
+	const root = page.locator('.xnetvn-agent-hub[data-view="keys"]');
+	await expect(root).toBeVisible();
+	await expect(root.locator('form')).toHaveCount(0);
+	expect(await root.evaluate(node => Boolean(node.closest('form#your-profile')))).toBe(true);
+	const types = await root.locator('button').evaluateAll(nodes => nodes.map(node => node.getAttribute('type')));
+	expect(types.length).toBeGreaterThan(0);
+	expect(types.every(type => type === 'button')).toBe(true);
+
+	const requests = [];
+	const navigations = [];
+	page.on('request', request => {
+		if (request.method() !== 'GET') {
+			requests.push(`${request.method()} ${new URL(request.url()).pathname}`);
+		}
+	});
+	page.on('framenavigated', frame => {
+		if (frame === page.mainFrame()) {
+			navigations.push(frame.url());
+		}
+	});
+	await root.locator('[data-field="name"]').fill(`UI-KY enter ${Date.now()}`);
+	await root.locator('[data-field="name"]').press('Enter');
+	await page.waitForTimeout(400);
+	expect(navigations).toEqual([]);
+	expect(requests).toEqual([]);
+	await expect(page).toHaveURL(/\/wp-admin\/profile\.php$/);
+	await expect(root.locator('[data-field="expires_in_days"]')).toBeVisible();
+});
+
+test('UI-KY-10 rotation and revocation ask for confirmation before any mutation', async ({ page }) => {
+	await loginAs(page, 'editor');
+	await page.goto('/wp-admin/profile.php');
+	const root = page.locator('.xnetvn-agent-hub[data-view="keys"]');
+	await expect(root).toBeVisible();
+	await revokeOwnLeftovers(page);
+	const name = `UI-KY confirm ${Date.now()} ${RUN_TAG}`;
+	await root.locator('[data-field="name"]').fill(name);
+	await root.locator('[data-create]').click();
+	const dialog = page.locator('[data-secret-dialog]');
+	await expect(dialog).toBeVisible();
+	await dialog.locator('[data-saved]').click();
+	await expect(dialog).not.toBeVisible();
+
+	const row = root.locator('[data-keys] tr').filter({ hasText: name });
+	await expect(row).toBeVisible();
+	const mutations = [];
+	page.on('request', request => {
+		const path = new URL(request.url()).pathname;
+		if (request.method() !== 'GET' && path.includes('/v1/keys/')) {
+			mutations.push(`${request.method()} ${path}`);
+		}
+	});
+	const action = root.locator('[data-action-dialog]');
+	await row.getByRole('button', { name: 'Rotate key' }).click();
+	await expect(action).toBeVisible();
+	await expect(action.locator('[data-action-message]')).toContainText(`Rotate "${name}"?`);
+	expect(mutations).toEqual([]);
+	await action.getByRole('button', { name: 'Cancel', exact: true }).click();
+	await expect(action).not.toBeVisible();
+	expect(mutations).toEqual([]);
+
+	await row.getByRole('button', { name: 'Revoke key' }).click();
+	await expect(action).toBeVisible();
+	await expect(action.locator('[data-action-message]')).toContainText(`Revoke "${name}"?`);
+	expect(mutations).toEqual([]);
+	await action.getByRole('button', { name: 'Cancel', exact: true }).click();
+	await expect(action).not.toBeVisible();
+	expect(mutations).toEqual([]);
+
+	await row.getByRole('button', { name: 'Revoke key' }).click();
+	await action.getByRole('button', { name: 'Confirm', exact: true }).click();
+	await expect(row).toContainText('revoked');
+});
+
+test('UI-KY-11 the protected notice keeps its refusal reason and links to user-new.php only with create_users', async ({ page }) => {
+	await loginFresh(page, 'administrator');
+	await page.goto('/wp-admin/profile.php');
+	const notice = page.locator('[data-protected-personal-notice]');
+	await expect(notice).toBeVisible();
+	await expect(notice).toContainText('MCP keys are not available for this account.');
+	await expect(notice).toContainText('Administrators cannot hold a key');
+	const link = notice.locator('a[href*="user-new.php"]');
+	await expect(link).toHaveCount(1);
+	await expect(link).toHaveAttribute('href', /\/wp-admin\/user-new\.php$/);
+	await expect(page.locator('.xnetvn-agent-hub[data-view="keys"]')).toHaveCount(0);
+
+	await loginFresh(page, 'editor');
+	await page.goto('/wp-admin/profile.php');
+	await expect(page.locator('.xnetvn-agent-hub[data-view="keys"]')).toBeVisible();
+	await expect(page.locator('[data-protected-personal-notice]')).toHaveCount(0);
+	await expect(page.locator('.xnetvn-agent-hub a[href*="user-new.php"], [data-protected-personal-notice] a[href*="user-new.php"]')).toHaveCount(0);
+});
+
+test('UI-KY-12 the key dialog shows the baseline warning and the sentence that the key is never shown again', async ({ page }) => {
+	await loginAs(page, 'editor');
+	await page.goto('/wp-admin/profile.php');
+	const root = page.locator('.xnetvn-agent-hub[data-view="keys"]');
+	await expect(root).toBeVisible();
+	await root.locator('[data-field="name"]').fill(`UI-KY copy ${Date.now()} ${RUN_TAG}`);
+	await root.locator('[data-create]').click();
+	const dialog = page.locator('[data-secret-dialog]');
+	await expect(dialog).toBeVisible();
+	await expect(dialog).toContainText('Save your new key now');
+	await expect(dialog).toContainText('This key is shown once. Closing this window clears it. Copy it now and store it securely.');
+	await expect(dialog).toContainText('This key cannot be shown again: the key is never shown again after the dialog closes.');
+	await expect(dialog.getByRole('button', { name: 'Copy key', exact: true })).toHaveCount(1);
+	await expect(dialog.getByRole('button', { name: 'I have saved the key', exact: true })).toHaveCount(1);
+	await dialog.getByRole('button', { name: 'I have saved the key', exact: true }).click();
+	await expect(dialog).not.toBeVisible();
+});
+
+test('UI-KY-13 the profile create form shows the default expiry min(90, max_key_lifetime_days)', async ({ page }) => {
+	await loginAs(page, 'administrator');
+	await page.goto('/wp-admin/admin.php?page=xnetvn-agent-hub-wp-settings');
+	const root = page.locator('.xnetvn-agent-hub[data-view="settings"]');
+	await expect(root).toBeVisible();
+	const maxDays = await page.evaluate(async () => {
+		const response = await fetch('/wp-json/xnetvn-agent-hub-wp/v1/settings', {
+			headers: { 'X-WP-Nonce': window.xnetvnAgentHubConfig.nonce },
+		});
+		const body = await response.json();
+		return Number(body.max_key_lifetime_days);
+	});
+	expect(Number.isInteger(maxDays) && maxDays > 0).toBe(true);
+
+	await loginFresh(page, 'editor');
+	await page.goto('/wp-admin/profile.php');
+	const hub = page.locator('.xnetvn-agent-hub[data-view="keys"]');
+	await expect(hub).toBeVisible();
+	const expected = Math.min(90, maxDays);
+	const days = hub.locator('[data-field="expires_in_days"]');
+	await expect(days).toHaveValue(String(expected));
+	await expect(days).toHaveAttribute('max', String(maxDays));
+	await expect(hub.locator('[data-default-expiry]')).toContainText(`Keys expire after ${expected} days by default`);
+	await expect(hub.locator('[data-default-expiry]')).toContainText(`the longest allowed lifetime is ${maxDays} days`);
 });

@@ -62,6 +62,11 @@ test('UI-FX-01 fixture actors log in with separate ownership and quota', async (
 	const hub = await hubFor(page, 'keys');
 	await expect(hub.locator('[data-create]')).toHaveCount(0);
 	await expect(hub.locator('[data-protected-personal-notice]')).toBeVisible();
+	// The Keys view uses the same P08 shell tab bar; no tab roles and no personal site-keys strip exist.
+	const nav = page.locator('nav.xnetvn-tabs');
+	await expect(nav, 'section navigation on keys').toBeVisible();
+	await expect(nav.locator('a'), 'section links on keys').toHaveCount(6);
+	await expect(page.locator('[role="tablist"], [role="tab"]')).toHaveCount(0);
 	await expect(page.locator('[data-view="site-keys"]')).toHaveCount(0);
 	const totals = await keyTotals(page, 'all=true&per_page=100&state=all');
 	expect(totals.status).toBe(200);
@@ -69,10 +74,13 @@ test('UI-FX-01 fixture actors log in with separate ownership and quota', async (
 	for (const [owner, active] of Object.entries(totals.activeByOwner)) {
 		expect(active, `active keys for owner ${owner}`).toBeLessThanOrEqual(10);
 	}
-	// The P08 shell section navigation is one labelled nav with six links on Overview, Tools and Help.
+	// The shell section navigation is one labelled nav with six links on every management view.
 	for (const url of [
 		'/wp-admin/admin.php?page=xnetvn-agent-hub-wp',
+		'/wp-admin/admin.php?page=xnetvn-agent-hub-wp-keys',
+		'/wp-admin/admin.php?page=xnetvn-agent-hub-wp-activity',
 		'/wp-admin/admin.php?page=xnetvn-agent-hub-wp-tools',
+		'/wp-admin/admin.php?page=xnetvn-agent-hub-wp-settings',
 		'/wp-admin/admin.php?page=xnetvn-agent-hub-wp-help',
 	]) {
 		await page.goto(url);
@@ -112,19 +120,17 @@ test('UI-FX-02 settings change restores the exact prior value', async ({ page })
 	const original = await field.inputValue();
 	const next = original === '29' ? '28' : '29';
 	await field.fill(next);
+	const firstSave = page.waitForResponse(response => response.url().includes('/wp-json/xnetvn-agent-hub-wp/v1/settings') && response.request().method() === 'PUT', { timeout: 15000 });
 	await form.getByRole('button', { name: 'Save settings' }).click();
-	// The save posts back to this page with settings-updated=true; wait for that
-	// navigation so it is settled before the reload and the next login.
-	await page.waitForURL(url => url.searchParams.get('settings-updated') === 'true');
+	expect((await firstSave).status()).toBe(200);
 	await expect(field).toHaveValue(next);
 	await page.reload();
 	await expect(page.locator('#xnetvn-setting-rate_limit_key_per_min')).toHaveValue(next);
-	// Reopen the clean settings URL so the second save has its own
-	// settings-updated=true navigation to wait for.
 	const restoredForm = await hubFor(page, 'settings');
 	await restoredForm.locator('#xnetvn-setting-rate_limit_key_per_min').fill(original);
+	const secondSave = page.waitForResponse(response => response.url().includes('/wp-json/xnetvn-agent-hub-wp/v1/settings') && response.request().method() === 'PUT', { timeout: 15000 });
 	await restoredForm.getByRole('button', { name: 'Save settings' }).click();
-	await page.waitForURL(url => url.searchParams.get('settings-updated') === 'true');
+	expect((await secondSave).status()).toBe(200);
 	await expect(page.locator('#xnetvn-setting-rate_limit_key_per_min')).toHaveValue(original);
 
 	await loginFresh(page, 'subscriber');

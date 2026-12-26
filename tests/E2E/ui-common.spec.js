@@ -20,6 +20,7 @@ const VIEW_URL = {
 	settings: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-settings',
 	help: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-help',
 };
+const ALL_VIEWS = ['overview', 'keys', 'activity', 'tools', 'settings', 'help'];
 
 /** Synthetic read-only rows for the owned keys listing. Never a secret. */
 function syntheticKeys(pageNumber, prefix) {
@@ -42,12 +43,9 @@ function syntheticKeys(pageNumber, prefix) {
 	return rows;
 }
 
-const SHELL_VIEWS = ['overview', 'tools', 'help'];
-const LEGACY_VIEWS = ['keys', 'activity', 'settings'];
-
 test('UI-COM-01 unified navigation marks the current view and keeps one heading', async ({ page }) => {
 	await loginAs(page, 'administrator');
-	for (const view of SHELL_VIEWS) {
+	for (const view of ALL_VIEWS) {
 		await page.goto(VIEW_URL[view]);
 		const wrap = page.locator(`#wpbody-content .wrap .xnetvn-agent-hub[data-view="${view}"]`);
 		await expect(wrap, `shell wrap on ${view}`).toBeVisible();
@@ -63,19 +61,6 @@ test('UI-COM-01 unified navigation marks the current view and keeps one heading'
 		await expect(current).toHaveAttribute('aria-current', 'page');
 		await expect(current).toHaveAttribute('href', new RegExp(VIEW_URL[view].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(#|$)'));
 	}
-	// Keys, Activity and Settings keep the legacy PHP navigation until P09 joins them to the shell.
-	for (const view of LEGACY_VIEWS) {
-		await page.goto(VIEW_URL[view]);
-		const wrap = page.locator('#wpbody-content .wrap');
-		await expect(wrap).toBeVisible();
-		await expect(wrap.locator('h1')).toHaveCount(1);
-		const nav = wrap.locator('nav.xnetvn-nav');
-		await expect(nav, `navigation on ${view}`).toBeVisible();
-		await expect(nav.locator('a')).toHaveCount(6);
-		const current = nav.locator('a[aria-current="page"]');
-		await expect(current, `current link on ${view}`).toHaveCount(1);
-		await expect(current).toHaveAttribute('href', new RegExp(VIEW_URL[view].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(#|$)'));
-	}
 	await page.goto('/wp-admin/profile.php');
 	await expect(page.locator('[data-protected-personal-notice]')).toBeVisible();
 	await expect(page.locator('.xnetvn-agent-hub[data-view="keys"]')).toHaveCount(0);
@@ -83,6 +68,7 @@ test('UI-COM-01 unified navigation marks the current view and keeps one heading'
 	await page.goto('/wp-admin/profile.php');
 	await expect(page.locator('.xnetvn-agent-hub[data-view="keys"]')).toBeVisible();
 	await expect(page.locator('nav.xnetvn-nav')).toHaveCount(0);
+	await expect(page.locator('nav.xnetvn-tabs')).toHaveCount(0);
 });
 
 test('UI-COM-04 plugin styles stay inside the hub and assets stay scoped', async ({ page }) => {
@@ -115,8 +101,8 @@ test('UI-COM-04 plugin styles stay inside the hub and assets stay scoped', async
 		}
 		return { missing: false, bad: bad.slice(0, 20) };
 	};
-	// The P08 shell screens load the built assets/admin stylesheet.
-	for (const view of SHELL_VIEWS) {
+	// Every hub screen loads the one built assets/admin stylesheet; the legacy stylesheet is gone.
+	for (const view of ALL_VIEWS) {
 		await page.goto(VIEW_URL[view]);
 		const hub = page.locator(`.xnetvn-agent-hub[data-view="${view}"]`);
 		await expect(hub, `hub root on ${view}`).toBeVisible();
@@ -125,16 +111,8 @@ test('UI-COM-04 plugin styles stay inside the hub and assets stay scoped', async
 		const inspected = await links.first().evaluate(scopeProblems);
 		expect(inspected.missing, `built stylesheet readable on ${view}`).toBe(false);
 		expect(inspected.bad, `built stylesheet scope on ${view}`).toEqual([]);
+		await expect(page.locator('link#xnetvn-agent-hub-wp-admin-css'), `legacy stylesheet link on ${view}`).toHaveCount(0);
 	}
-	// Keys, Activity and Settings keep the legacy stylesheet until P09 removes it.
-	await page.goto(VIEW_URL.keys);
-	const hub = page.locator('.xnetvn-agent-hub[data-view="keys"]');
-	await expect(hub).toBeVisible();
-	const legacyLink = page.locator('link#xnetvn-agent-hub-wp-admin-css');
-	await expect(legacyLink).toHaveCount(1);
-	const legacy = await legacyLink.evaluate(scopeProblems);
-	expect(legacy.missing, 'legacy stylesheet readable on keys').toBe(false);
-	expect(legacy.bad, 'legacy stylesheet scope on keys').toEqual([]);
 	await page.goto('/wp-admin/edit.php');
 	expect(await page.evaluate(() => typeof window.xnetvnAgentHubConfig)).toBe('undefined');
 	await expect(page.locator('.xnetvn-agent-hub')).toHaveCount(0);

@@ -60,9 +60,20 @@ const ADMIN_COLOR_SCHEMES = ['fresh', 'light', 'midnight'];
 const VIEWS = [
 	{ name: 'overview', url: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp', root: '.xnetvn-agent-hub[data-view="overview"]' },
 	{ name: 'keys', url: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-keys', root: '.xnetvn-agent-hub[data-view="keys"]' },
+	{ name: 'activity', url: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-activity', root: '.xnetvn-agent-hub[data-view="activity"]' },
 	{ name: 'tools', url: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-tools', root: '.xnetvn-agent-hub[data-view="tools"]' },
+	{ name: 'settings', url: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-settings', root: '.xnetvn-agent-hub[data-view="settings"]' },
 	{ name: 'help', url: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-help', root: '.xnetvn-agent-hub[data-view="help"]' },
 ];
+/** A visible, enabled control of each view that must stay inside the viewport when focused. */
+const FOCUS_SELECTOR = {
+	overview: '[data-copy-endpoint]',
+	keys: '[data-filter="state"]',
+	activity: '[data-apply]',
+	tools: '#xnetvn-tool-search',
+	settings: '[data-field="max_keys_per_user"] input',
+	help: '[data-copy-endpoint]',
+};
 
 /** The measurements of the whole run, written to the artifacts directory. */
 const EVIDENCE = { base_url_host: new URL(BASE_URL).host, variants: [] };
@@ -356,6 +367,14 @@ async function axeViolations(page) {
 async function measureView(page, view, prepare) {
 	await page.goto(view.url);
 	await expect(page.locator(view.root), `the hub root of ${view.name}`).toBeVisible();
+	if (view.name === 'keys' || view.name === 'activity') {
+		// Measure the settled React screen, not the loading placeholder.
+		await expect(page.locator(`${view.root} [data-loading]`)).toBeHidden({ timeout: 15000 });
+	}
+	if (view.name === 'settings') {
+		// The settings form appears once the REST read of the stored values settles.
+		await expect(page.locator(`${view.root} [data-field="enabled"]`)).toBeVisible({ timeout: 15000 });
+	}
 	if (prepare) {
 		await prepare(page, view);
 	}
@@ -654,18 +673,16 @@ test('UI-MANUAL-04 the colour scheme of the browser and the forced colours keep 
 	}
 });
 
-test('UI-MANUAL-06 the four required widths keep the P08 screens readable and focused', { tag: '@ui-manual' }, async ({ browser }, testInfo) => {
+test('UI-MANUAL-06 the four required widths keep every hub screen readable and focused', { tag: '@ui-manual' }, async ({ browser }, testInfo) => {
 	const project = testInfo.project.name;
 	const page = await openContext(browser, { viewport: REFERENCE_VIEWPORT });
 	try {
-		const measured = ['overview', 'tools', 'help'];
 		for (const size of A11Y_WIDTHS) {
 			await page.setViewportSize(size);
 			const measurements = [];
-			for (const view of VIEWS.filter( item => measured.includes( item.name ) )) {
+			for (const view of VIEWS) {
 				const measurement = await measureView( page, view );
-				const focusSelector = view.name === 'tools' ? '#xnetvn-tool-search' : '[data-copy-endpoint]';
-				const focused = await page.locator( `${ view.root } ${ focusSelector }` ).evaluate( node => {
+				const focused = await page.locator( `${ view.root } ${ FOCUS_SELECTOR[view.name] }` ).first().evaluate( node => {
 					node.focus();
 					const active = document.activeElement;
 					const rect = node.getBoundingClientRect();

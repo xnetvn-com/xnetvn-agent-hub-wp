@@ -20,7 +20,7 @@ const VIEWS = {
 	keys: { url: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-keys', root: '.xnetvn-agent-hub[data-view="keys"]' },
 	activity: { url: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-activity', root: '.xnetvn-agent-hub[data-view="activity"]' },
 	tools: { url: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-tools', root: '.xnetvn-agent-hub[data-view="tools"]' },
-	settings: { url: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-settings', root: 'form.xnetvn-agent-hub' },
+	settings: { url: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-settings', root: '.xnetvn-agent-hub[data-view="settings"]' },
 	help: { url: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-help', root: '.xnetvn-agent-hub' },
 	profile: { url: '/wp-admin/profile.php', root: '.xnetvn-agent-hub[data-view="keys"]' },
 };
@@ -97,16 +97,32 @@ async function hubFor(page, view) {
  * registers test hooks itself; call it from the suite's own afterEach.
  */
 async function installSecretCleanup(page) {
-	await page.evaluate(() => {
+	await page.evaluate(async () => {
 		const clear = () => {
-			document.querySelectorAll('[data-secret], input[type="password"]').forEach(node => { node.value = ''; });
-			document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+			document.querySelectorAll('[data-secret], input[type="password"]').forEach(node => {
+				if (node && typeof node.value === 'string') {
+					node.value = '';
+				}
+			});
+			document.querySelectorAll('dialog[open]').forEach(dialog => {
+				try {
+					dialog.close();
+				} catch (error) {
+					// The dialog closed between the query and the call.
+				}
+			});
 		};
 		if (window.__xnetvnSecretCleanup) {
 			window.removeEventListener('pagehide', window.__xnetvnSecretCleanup);
 		}
 		window.__xnetvnSecretCleanup = clear;
 		window.addEventListener('pagehide', clear);
+		// The pagehide event makes the app clear its secret state and unmount the Modal through React.
+		// Never detach a portal node directly: React must own the removal of its own DOM.
+		window.dispatchEvent(new Event('pagehide'));
+		clear();
+		// Let React flush the pagehide state update before the failure snapshot is collected.
+		await new Promise(resolve => setTimeout(resolve, 25));
 		clear();
 	}).catch(() => {});
 }
