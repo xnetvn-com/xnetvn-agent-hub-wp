@@ -300,7 +300,10 @@
 	}
 	.xnetvn-agent-hub .xnetvn-help,
 	.xnetvn-agent-hub .xnetvn-outcome,
-	.xnetvn-agent-hub .xnetvn-step-state {
+	.xnetvn-agent-hub .xnetvn-step-state,
+	.xnetvn-agent-hub .xnetvn-warning,
+	.xnetvn-agent-hub .xnetvn-field-error,
+	.xnetvn-agent-hub .xnetvn-settings-error {
 		color: CanvasText;
 	}
 	.xnetvn-agent-hub input[type],
@@ -473,4 +476,99 @@
 	color: #1d2327;
 	font-weight: 600;
 	overflow-wrap: anywhere;
+}
+
+/* Settings screen. */
+.xnetvn-agent-hub .xnetvn-settings {
+	margin: 0 0 var(--xnetvn-gap);
+	max-width: 100%;
+}
+.xnetvn-agent-hub .xnetvn-settings-group {
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	margin: 0 0 var(--xnetvn-gap);
+	padding: 8px 12px 12px;
+	max-width: 100%;
+}
+.xnetvn-agent-hub .xnetvn-settings-group > h2 {
+	margin: 0 0 4px;
+	font-size: 1.1em;
+}
+.xnetvn-agent-hub .xnetvn-settings .xnetvn-group-help,
+.xnetvn-agent-hub .xnetvn-settings .xnetvn-settings-note {
+	color: #50575e;
+	margin: 0 0 12px;
+	max-width: 70ch;
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-settings .xnetvn-field {
+	margin: 0 0 16px;
+	max-width: 100%;
+	min-width: 0;
+}
+.xnetvn-agent-hub .xnetvn-settings .xnetvn-field label {
+	font-weight: 600;
+	margin: 0 0 4px;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-settings .xnetvn-choice {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin: 0 0 4px;
+	font-weight: 600;
+}
+.xnetvn-agent-hub .xnetvn-settings input[type="number"] {
+	width: 12rem;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+.xnetvn-agent-hub .xnetvn-settings select {
+	width: 24rem;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+.xnetvn-agent-hub .xnetvn-settings textarea {
+	width: 100%;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+.xnetvn-agent-hub .xnetvn-settings input[type="checkbox"] {
+	width: auto;
+	max-width: none;
+}
+.xnetvn-agent-hub .xnetvn-settings .xnetvn-role-mode {
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	margin: 0 0 12px;
+	padding: 8px 12px;
+	max-width: 100%;
+	box-sizing: border-box;
+}
+.xnetvn-agent-hub .xnetvn-settings .xnetvn-warning {
+	color: #8a2424;
+	margin: 0 0 8px;
+	max-width: 70ch;
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-settings .xnetvn-field-error {
+	color: #8a2424;
+	font-weight: 600;
+	margin: 4px 0 0;
+	max-width: 70ch;
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-settings .xnetvn-settings-error {
+	border-inline-start: 4px solid currentColor;
+	padding-inline-start: 12px;
+	margin: 0 0 var(--xnetvn-gap);
+	max-width: 70ch;
+	overflow-wrap: anywhere;
+}
+.xnetvn-agent-hub .xnetvn-settings-actions {
+	margin: 0 0 var(--xnetvn-gap);
+}
+.xnetvn-agent-hub .xnetvn-settings-actions .button {
+	margin: 0;
 }

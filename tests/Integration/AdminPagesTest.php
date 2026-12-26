@@ -135,13 +135,14 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		}
 	}
 
-	/** Legacy screens use the readable admin assets. */
+	/** Built screens load the committed bundle from the plugin directory. */
 	public function test_assets_use_readable_source_files(): void {
 		$dir = sys_get_temp_dir() . '/xnv-admin-' . wp_generate_password( 8, false, false );
-		wp_mkdir_p( $dir . '/assets' );
+		wp_mkdir_p( $dir . '/assets/admin' );
 		// phpcs:disable WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents,WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Temporary fixture outside the repository.
-		file_put_contents( $dir . '/assets/admin.js', '' );
-		file_put_contents( $dir . '/assets/admin.css', '' );
+		file_put_contents( $dir . '/assets/admin/index.js', '' );
+		file_put_contents( $dir . '/assets/admin/index.css', '' );
+		file_put_contents( $dir . '/assets/admin/index.asset.php', "<?php return array( 'dependencies' => array(), 'version' => 'fixture-version' );" );
 		file_put_contents( $dir . '/xnetvn-agent-hub-wp.php', '<?php' );
 		try {
 			$settings = new WpSiteSettings();
@@ -149,25 +150,28 @@ final class AdminPagesTest extends WP_UnitTestCase {
 			$registry->add_pack( new SystemPack( new DefinitionFactory(), $registry, new RequestScope(), new SchemaBuilder() ) );
 			$registry->load_packs();
 			$pages = new Pages( $dir . '/xnetvn-agent-hub-wp.php', $settings, $registry );
-			wp_dequeue_script( self::ASSET_HANDLE );
-			wp_dequeue_style( self::ASSET_HANDLE );
+			wp_dequeue_script( self::APP_HANDLE );
+			wp_dequeue_style( self::APP_HANDLE );
 			// Deregister both handles so WordPress registers the temp-directory URLs instead of a preceding URL.
-			wp_deregister_script( self::ASSET_HANDLE );
-			wp_deregister_style( self::ASSET_HANDLE );
+			wp_deregister_script( self::APP_HANDLE );
+			wp_deregister_style( self::APP_HANDLE );
 			$pages->assets( 'agent-hub_page_xnetvn-agent-hub-wp-settings' );
-			self::assertStringEndsWith( '/assets/admin.js', wp_scripts()->registered[ self::ASSET_HANDLE ]->src );
-			self::assertStringEndsWith( '/assets/admin.css', wp_styles()->registered[ self::ASSET_HANDLE ]->src );
+			self::assertStringEndsWith( '/assets/admin/index.js', wp_scripts()->registered[ self::APP_HANDLE ]->src );
+			self::assertStringEndsWith( '/assets/admin/index.css', wp_styles()->registered[ self::APP_HANDLE ]->src );
+			self::assertSame( 'fixture-version', wp_scripts()->registered[ self::APP_HANDLE ]->ver );
 		} finally {
-			wp_delete_file( $dir . '/assets/admin.js' );
-			wp_delete_file( $dir . '/assets/admin.css' );
+			wp_delete_file( $dir . '/assets/admin/index.js' );
+			wp_delete_file( $dir . '/assets/admin/index.css' );
+			wp_delete_file( $dir . '/assets/admin/index.asset.php' );
 			wp_delete_file( $dir . '/xnetvn-agent-hub-wp.php' );
+			rmdir( $dir . '/assets/admin' );
 			rmdir( $dir . '/assets' );
 			rmdir( $dir );
 			// Leave both handles dequeued and deregistered so the next test registers its own URL.
-			wp_dequeue_script( self::ASSET_HANDLE );
-			wp_dequeue_style( self::ASSET_HANDLE );
-			wp_deregister_script( self::ASSET_HANDLE );
-			wp_deregister_style( self::ASSET_HANDLE );
+			wp_dequeue_script( self::APP_HANDLE );
+			wp_dequeue_style( self::APP_HANDLE );
+			wp_deregister_script( self::APP_HANDLE );
+			wp_deregister_style( self::APP_HANDLE );
 		}
 		// phpcs:enable
 	}
@@ -218,10 +222,10 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		self::assertStringContainsString( 'Enable JavaScript', $html, 'the no-JavaScript message is present' );
 	}
 
-	/** Unified navigation marks the legacy views; the React shell owns Overview, Tools and Help. */
+	/** Unified navigation marks every React view through the shared shell. */
 	public function test_render_includes_unified_navigation_with_current(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		foreach ( array( 'overview', 'keys', 'activity', 'tools', 'help' ) as $view ) {
+		foreach ( array( 'overview', 'keys', 'activity', 'tools', 'settings', 'help' ) as $view ) {
 			ob_start();
 			$this->pages()->render( $view );
 			$html = ob_get_clean();
@@ -229,15 +233,6 @@ final class AdminPagesTest extends WP_UnitTestCase {
 			self::assertStringNotContainsString( '<nav class="xnetvn-nav"', $html, "the React shell replaces the legacy navigation on {$view}" );
 			self::assertStringNotContainsString( '<h1>', $html, "the shell title is rendered by the React bundle on {$view}" );
 			self::assertStringContainsString( 'Enable JavaScript', $html, "no-JavaScript message on {$view}" );
-		}
-		foreach ( array( 'settings' ) as $view ) {
-			ob_start();
-			$this->pages()->render( $view );
-			$html = ob_get_clean();
-			self::assertSame( 1, substr_count( $html, '<h1>' ), "one heading on {$view}" );
-			self::assertStringContainsString( '<nav class="xnetvn-nav"', $html );
-			self::assertSame( 6, substr_count( $html, '<li><a ' ), "six navigation links on {$view}" );
-			self::assertSame( 1, substr_count( $html, 'aria-current="page"' ), "one current link on {$view}" );
 		}
 		$owner = self::factory()->user->create_and_get( array( 'role' => 'editor' ) );
 		wp_set_current_user( $owner->ID );
@@ -251,7 +246,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 	/** Async sections expose loading, error with retry, empty and live regions. */
 	public function test_render_exposes_read_state_regions(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		foreach ( array( 'overview', 'keys', 'activity', 'tools', 'help' ) as $view ) {
+		foreach ( array( 'overview', 'keys', 'activity', 'tools', 'settings', 'help' ) as $view ) {
 			ob_start();
 			$this->pages()->render( $view );
 			$react = ob_get_clean();
@@ -262,7 +257,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned built bundle.
 		$bundle = file_get_contents( dirname( __DIR__, 2 ) . '/assets/admin/index.js' );
 		self::assertIsString( $bundle );
-		foreach ( array( 'data-loading', 'data-error', 'data-retry', 'data-empty', 'data-timezone', 'data-activity' ) as $marker ) {
+		foreach ( array( 'data-loading', 'data-error', 'data-retry', 'data-empty', 'data-timezone', 'data-activity', 'xnetvn-settings-group', 'data-field-error', 'data-save' ) as $marker ) {
 			self::assertStringContainsString( $marker, $bundle, "the built bundle keeps {$marker}" );
 		}
 	}
@@ -320,7 +315,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		self::assertStringContainsString( 'data-retry', $js );
 	}
 
-	/** Settings API sanitization preserves unknown-policy boundaries and explicit types. */
+	/** Settings API sanitization preserves unknown-policy boundaries and the React screen has no legacy form. */
 	public function test_settings_form_validation_and_nonce(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$pages = $this->pages();
@@ -338,60 +333,83 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		self::assertSame( 10, get_option( WpSiteSettings::OPTION, WpSiteSettings::DEFAULTS )['max_keys_per_user'] );
 		$invalid = $pages->sanitize_settings( array( 'unknown_policy' => '1' ) );
 		self::assertArrayNotHasKey( 'unknown_policy', $invalid );
-		ob_start();
-		$pages->render( 'settings' );
-		$html = ob_get_clean();
-		self::assertStringContainsString( 'name="_wpnonce"', $html );
-		self::assertStringContainsString( 'options.php', $html );
+		$html = $this->capture( static fn() => $pages->render( 'settings' ) );
+		self::assertStringContainsString( 'class="xnetvn-agent-hub" data-view="settings" aria-busy="false"', $html );
+		self::assertStringContainsString( 'Enable JavaScript', $html );
+		self::assertStringNotContainsString( '<form', $html, 'the React Settings screen never posts a native form' );
+		self::assertStringNotContainsString( 'options.php', $html, 'no legacy Settings API action survives' );
+		self::assertStringNotContainsString( 'name="_wpnonce"', $html, 'no hidden legacy nonce field' );
+		self::assertSame( 0, substr_count( $html, '<h1>' ), 'the shell heading is rendered by the built bundle' );
 	}
 
-	/** Settings fields ship in open groups, once each, with labels, help text and published bounds. */
+	/** Settings metadata ships open groups, every stored field once, labels, help and bounds. */
 	public function test_settings_form_groups_every_stored_field_once_with_help_and_bounds(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$pages = $this->pages();
 		$pages->settings_api();
-		ob_start();
-		$pages->render( 'settings' );
-		$html = ob_get_clean();
-		self::assertIsString( $html );
+		$settings = $this->localized_settings_config( $pages );
+		self::assertCount( 6, $settings['groups'] );
+		self::assertSame( array( 'access', 'network', 'limits', 'audit', 'notifications', 'media' ), array_column( $settings['groups'], 'id' ) );
+		self::assertSame( array( 'Access', 'Network', 'Limits', 'Audit and data', 'Notifications', 'Media' ), array_column( $settings['groups'], 'title' ) );
 
-		preg_match_all( '/name="xnetvn_agent_hub_wp_settings\[([a-z0-9_]+)\]"/', $html, $matches );
-		$rendered = array_values(
-			array_filter( $matches[1], static fn( $rendered_name ): bool => 'allowed_roles_override_mode' !== $rendered_name )
-		);
+		$fields = array();
+		foreach ( $settings['groups'] as $group ) {
+			self::assertNotSame( '', $group['help'], 'the group explains its purpose' );
+			foreach ( $group['fields'] as $field ) {
+				$fields[ $field['name'] ] = $field;
+			}
+		}
 		$expected = array_keys( WpSiteSettings::DEFAULTS );
+		$found    = array_keys( $fields );
 		sort( $expected );
-		$found = array_values( array_unique( $rendered ) );
 		sort( $found );
 		self::assertSame( $expected, $found, 'every stored setting is grouped exactly once' );
-		self::assertSame( 2, count( array_filter( $matches[1], static fn( $rendered_name ): bool => 'allowed_roles_override_mode' === $rendered_name ) ), 'the mode control renders once with its hidden zero' );
 
 		$warned = array( 'trusted_proxy_headers', 'trusted_proxy_cidrs', 'fallback_header_enabled', 'delete_data_on_uninstall' );
 		foreach ( WpSiteSettings::DEFAULTS as $name => $default ) {
-			$occurrences = count( array_filter( $rendered, static fn( $rendered_name ): bool => $name === $rendered_name ) );
-			self::assertSame( is_bool( $default ) ? 2 : 1, $occurrences, "field {$name} renders once (a checkbox adds its hidden zero)" );
-			self::assertStringContainsString( '<label for="xnetvn-setting-' . $name . '">', $html, "field {$name} keeps a label" );
-			self::assertStringContainsString( 'id="xnetvn-help-' . $name . '"', $html, "field {$name} keeps help text" );
-			$reference = in_array( $name, $warned, true )
-				? 'aria-describedby="xnetvn-help-' . $name . ' xnetvn-warning-' . $name . '"'
-				: 'aria-describedby="xnetvn-help-' . $name . '"';
-			self::assertStringContainsString( $reference, $html, "field {$name} references its help text" );
-			if ( is_int( $default ) ) {
-				$range = WpSiteSettings::numeric_range( $name );
-				self::assertMatchesRegularExpression( '/<input type="number"[^>]*id="xnetvn-setting-' . $name . '"[^>]*>/', $html, "field {$name} is numeric" );
-				self::assertStringContainsString( 'min="' . $range[0] . '"', $html, "field {$name} keeps its documented minimum" );
-				self::assertStringContainsString( 'max="' . $range[1] . '"', $html, "field {$name} keeps its documented maximum" );
+			$field = $fields[ $name ];
+			self::assertNotSame( '', $field['label'], "field {$name} keeps a label" );
+			self::assertNotSame( '', $field['help'], "field {$name} keeps help text" );
+			if ( in_array( $name, $warned, true ) ) {
+				self::assertNotSame( '', $field['warning'], "field {$name} explains its risk" );
+			} else {
+				self::assertSame( '', $field['warning'], "field {$name} has no extra warning" );
 			}
 			if ( is_bool( $default ) ) {
-				self::assertStringContainsString( '<input type="hidden" name="xnetvn_agent_hub_wp_settings[' . $name . ']" value="0">', $html, "checkbox {$name} keeps the hidden zero" );
+				self::assertSame( 'boolean', $field['type'] );
+			} elseif ( is_int( $default ) ) {
+				$range = WpSiteSettings::numeric_range( $name );
+				self::assertSame( 'integer', $field['type'] );
+				self::assertSame( $range[0], $field['min'], "field {$name} keeps its documented minimum" );
+				self::assertSame( $range[1], $field['max'], "field {$name} keeps its documented maximum" );
+			} elseif ( 'tier_ceiling' === $name ) {
+				self::assertSame( 'select', $field['type'] );
+				self::assertSame( array( 'read', 'write', 'destructive' ), $field['options'] );
+			} else {
+				self::assertSame( 'list', $field['type'] );
 			}
 		}
-
-		foreach ( array( 'Access', 'Network', 'Limits', 'Audit and data', 'Notifications', 'Media' ) as $group ) {
-			self::assertSame( 1, substr_count( $html, '<legend>' . $group . '</legend>' ), "group {$group} renders once" );
+		self::assertSame( 'Data upload maximum bytes', $fields['media_data_max_bytes']['label'] );
+		self::assertSame( 'Maximum image pixels', $fields['media_pixels_max']['label'] );
+		self::assertStringContainsString( 'write level includes moving posts to the trash', strtolower( $settings['trashNote'] ) );
+		self::assertStringContainsString( 'empty list denies every role', $settings['roleModeHelp'] );
+		self::assertNotSame( '', $settings['roleModeLabel'] );
+		self::assertNotSame( '', $settings['listNote'] );
+		foreach ( $expected as $name ) {
+			self::assertArrayHasKey( $name, $settings['fields'], "stored value for {$name}" );
 		}
-		self::assertSame( 6, substr_count( $html, '<fieldset class="xnetvn-settings-group"' ), 'six open groups replace the flat list' );
+
+		$html = $this->capture( static fn() => $pages->render( 'settings' ) );
+		self::assertStringContainsString( 'data-view="settings"', $html );
+		self::assertStringNotContainsString( 'name="xnetvn_agent_hub_wp_settings[', $html, 'no legacy Settings API inputs' );
 		self::assertStringNotContainsString( '<details', $html, 'no group hides behind a collapsed control' );
+
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned built bundle.
+		$bundle = file_get_contents( dirname( __DIR__, 2 ) . '/assets/admin/index.js' );
+		self::assertIsString( $bundle );
+		foreach ( array( 'xnetvn-settings-group', 'data-save', 'data-field-error', 'xnetvn-help-', 'xnetvn-warning-', 'beforeunload', 'allowed_roles_override_mode' ) as $marker ) {
+			self::assertStringContainsString( $marker, $bundle, "the built bundle keeps {$marker}" );
+		}
 	}
 
 	/** The role override control exposes three states without changing the stored policy. */
@@ -399,24 +417,14 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$pages = $this->pages();
 		$pages->settings_api();
-
-		$mode_pattern = '/<input type="checkbox" id="xnetvn-setting-allowed_roles_override_mode" name="xnetvn_agent_hub_wp_settings\[allowed_roles_override_mode\]" value="1"\s+aria-describedby="xnetvn-help-allowed_roles_override-mode">/';
-		ob_start();
-		$pages->render( 'settings' );
-		$off = ob_get_clean();
-		self::assertIsString( $off );
-		self::assertStringContainsString( 'id="xnetvn-help-allowed_roles_override-mode"', $off, 'the mode control explains its three states' );
-		self::assertMatchesRegularExpression( $mode_pattern, $off, 'the mode control is described' );
-		self::assertStringNotContainsString( 'value="1" checked aria-describedby="xnetvn-help-allowed_roles_override-mode"', $off, 'the default keeps the custom role list disabled' );
-		self::assertStringContainsString( '<input type="hidden" name="xnetvn_agent_hub_wp_settings[allowed_roles_override_mode]" value="0">', $off, 'the mode control keeps the hidden zero' );
+		$off = $this->localized_settings_config( $pages );
+		self::assertNull( $off['fields']['allowed_roles_override'], 'the default keeps the custom role list off' );
+		self::assertStringContainsString( 'Off keeps the default WordPress roles', $off['roleModeHelp'] );
+		self::assertStringContainsString( 'denies every role', $off['roleModeHelp'] );
 
 		update_option( WpSiteSettings::OPTION, array( 'allowed_roles_override' => array( 'editor' ) ), false );
-		ob_start();
-		$pages->render( 'settings' );
-		$list = ob_get_clean();
-		self::assertIsString( $list );
-		self::assertMatchesRegularExpression( '/value="1"\s+checked=\'checked\' aria-describedby="xnetvn-help-allowed_roles_override-mode">/', $list );
-		self::assertStringContainsString( '>editor</textarea>', $list );
+		$list = $this->localized_settings_config( $pages );
+		self::assertSame( array( 'editor' ), $list['fields']['allowed_roles_override'] );
 
 		self::assertNull(
 			$pages->sanitize_settings(
@@ -491,14 +499,25 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$pages = $this->pages();
 		$pages->settings_api();
-		ob_start();
-		$pages->render( 'settings' );
-		$html = ob_get_clean();
-		self::assertIsString( $html );
-		foreach ( array( 'trusted_proxy_headers', 'trusted_proxy_cidrs', 'fallback_header_enabled', 'delete_data_on_uninstall' ) as $name ) {
-			self::assertStringContainsString( 'id="xnetvn-warning-' . $name . '"', $html, "field {$name} explains its risk" );
-			self::assertStringContainsString( 'aria-describedby="xnetvn-help-' . $name . ' xnetvn-warning-' . $name . '"', $html, "field {$name} references its risk" );
+		$settings = $this->localized_settings_config( $pages );
+		$fields   = array();
+		foreach ( $settings['groups'] as $group ) {
+			foreach ( $group['fields'] as $field ) {
+				$fields[ $field['name'] ] = $field;
+			}
 		}
+		$warned = array( 'trusted_proxy_headers', 'trusted_proxy_cidrs', 'fallback_header_enabled', 'delete_data_on_uninstall' );
+		foreach ( $fields as $name => $field ) {
+			if ( in_array( $name, $warned, true ) ) {
+				self::assertNotSame( '', $field['warning'], "field {$name} explains its risk" );
+			} else {
+				self::assertSame( '', $field['warning'], "field {$name} needs no warning" );
+			}
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned built bundle.
+		$bundle = file_get_contents( dirname( __DIR__, 2 ) . '/assets/admin/index.js' );
+		self::assertIsString( $bundle );
+		self::assertStringContainsString( 'xnetvn-warning-', $bundle, 'warnings render beside the field' );
 	}
 
 	/** Tools is rendered by the React shell with the retained lookup markers in the bundle. */
@@ -712,6 +731,34 @@ final class AdminPagesTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Read the Settings screen metadata from the localized script payload.
+	 *
+	 * @param Pages $pages Page provider.
+	 * @return array<string,mixed> Settings configuration passed to the React bundle.
+	 */
+	private function localized_settings_config( Pages $pages ): array {
+		foreach ( array( self::ASSET_HANDLE, self::APP_HANDLE ) as $handle ) {
+			wp_dequeue_script( $handle );
+			wp_deregister_script( $handle );
+			wp_dequeue_style( $handle );
+			wp_deregister_style( $handle );
+		}
+		$pages->assets( 'agent-hub_page_xnetvn-agent-hub-wp-settings' );
+		$data = wp_scripts()->get_data( self::APP_HANDLE, 'data' );
+		self::assertIsString( $data );
+		$prefix = 'var xnetvnAgentHubConfig = ';
+		$start  = strpos( $data, $prefix );
+		self::assertIsInt( $start, 'the settings config is localized' );
+		$json = substr( $data, $start + strlen( $prefix ) );
+		$json = preg_replace( '/;\s*$/', '', $json );
+		self::assertIsString( $json );
+		$config = json_decode( $json, true );
+		self::assertIsArray( $config );
+		self::assertArrayHasKey( 'settings', $config );
+		return $config['settings'];
+	}
+
+	/**
 	 * Enqueue the assets of one screen, then return what that screen prints as admin notices.
 	 *
 	 * @param Pages  $pages  Page provider.
@@ -790,22 +837,6 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		self::assertStringNotContainsString( 'broken', $html, 'the stored value is never echoed' );
 	}
 
-	/** Corrupt settings replace the personal key fields with the notice. */
-	public function test_corrupt_settings_replace_create_fields_with_a_notice(): void {
-		$owner = self::factory()->user->create( array( 'role' => 'editor' ) );
-		wp_set_current_user( $owner );
-		$pages  = $this->pages();
-		$create = new \ReflectionMethod( $pages, 'create_fields' );
-		$this->store_corrupt_settings( 'broken' );
-		// The use capability is denied while the settings are corrupt, so no page reaches this method in that state.
-		$html = $this->capture( static fn() => $create->invoke( $pages, $owner ) );
-		self::assertSame( 1, substr_count( $html, self::CORRUPT_NOTICE ), 'one notice replaces the fields' );
-		self::assertStringContainsString( 'role="alert"', $html, 'the notice is announced' );
-		self::assertStringNotContainsString( 'data-create-group', $html, 'no partial field group is left open' );
-		self::assertStringNotContainsString( 'data-create', $html, 'no key can be created' );
-		self::assertStringNotContainsString( 'broken', $html, 'the stored value is never echoed' );
-	}
-
 	/** Valid settings keep the script and print no notice on the profile and every plugin page. */
 	public function test_healthy_settings_show_no_notice(): void {
 		$admin  = self::factory()->user->create_and_get( array( 'role' => 'administrator' ) );
@@ -822,8 +853,8 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		wp_set_current_user( $admin->ID );
 		foreach ( $this->plugin_hooks() as $hook => $view ) {
 			self::assertSame( '', $this->notices_for( $pages, $hook ), "no notice on {$view}" );
-			$handle = in_array( $view, array( 'overview', 'keys', 'activity', 'tools', 'help' ), true ) ? self::APP_HANDLE : self::ASSET_HANDLE;
-			self::assertTrue( wp_script_is( $handle, 'enqueued' ), "{$view} keeps its script" );
+			self::assertTrue( wp_script_is( self::APP_HANDLE, 'enqueued' ), "{$view} keeps its script" );
+			self::assertFalse( wp_script_is( self::ASSET_HANDLE, 'enqueued' ), "{$view} drops the legacy script" );
 			self::assertStringNotContainsString( self::CORRUPT_NOTICE, $this->capture( static fn() => $pages->render( $view ) ), "no notice in {$view}" );
 		}
 	}

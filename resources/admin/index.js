@@ -11,6 +11,7 @@ import { Shell } from './shell.js';
 import { Overview } from './overview.js';
 import { Keys } from './keys.js';
 import { Activity } from './activity.js';
+import { Settings } from './settings.js';
 import { Tools } from './tools.js';
 import { Help } from './help.js';
 
@@ -64,6 +65,8 @@ function App( { view, allOwners = false, ownerId = 0 } ) {
 		content = h( Keys, { announce, standalone: false, allOwners, ownerId } );
 	} else if ( view === 'activity' ) {
 		content = h( Activity, { announce } );
+	} else if ( view === 'settings' ) {
+		content = h( Settings, { announce } );
 	} else if ( view === 'tools' ) {
 		content = h( Tools, { status } );
 	} else if ( view === 'help' ) {

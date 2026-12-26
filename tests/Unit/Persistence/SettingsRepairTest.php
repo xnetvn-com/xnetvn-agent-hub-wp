@@ -12,6 +12,7 @@ namespace XNetVN\AgentHubWP\Tests\Unit\Persistence;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
+use XNetVN\AgentHubWP\Persistence\SettingsValidationException;
 use XNetVN\AgentHubWP\Persistence\WpSiteSettings;
 
 /** Uses no service or WordPress bootstrap. */
@@ -26,6 +27,29 @@ final class SettingsRepairTest extends TestCase {
 	protected function tearDown(): void {
 		Monkey\tearDown();
 		parent::tearDown();
+	}
+
+	/** Invalid explicit updates report fixed field-keyed messages and never echo submitted values. */
+	public function test_invalid_update_reports_field_keyed_params_without_values(): void {
+		try {
+			( new WpSiteSettings() )->prepare_update(
+				array(
+					'allowed_origins'   => array( 'example.com' ),
+					'max_keys_per_user' => 0,
+				)
+			);
+			self::fail( 'Invalid settings must be rejected.' );
+		} catch ( SettingsValidationException $exception ) {
+			self::assertSame(
+				array(
+					'allowed_origins'   => 'Invalid allowed origin.',
+					'max_keys_per_user' => 'Invalid numeric setting.',
+				),
+				$exception->params()
+			);
+			$encoded = json_encode( $exception->params(), JSON_THROW_ON_ERROR ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Unit assertion over fixed messages.
+			self::assertStringNotContainsString( 'example.com', $encoded );
+		}
 	}
 
 	/** An unrelated partial preference must not rebuild an unknown security policy. */
