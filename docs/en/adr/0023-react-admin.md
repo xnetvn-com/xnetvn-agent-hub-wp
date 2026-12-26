@@ -243,7 +243,11 @@ under
   protected account; `has_eligible_account` is therefore computed as "at
   least one bounded candidate account on this site passes
   `DelegationEligibility::check()`", which lets the Overview checklist show
-  the item open and done from real state.
+  the item open and done from real state. The candidate window is the first
+  100 account IDs in ascending order (or up to 100 per role when an override
+  list is configured), so on a site with more than 100 candidates an eligible
+  account outside the window can leave the field false; the field is a status
+  hint, not an exhaustive account audit.
 
 ## Consequences
 

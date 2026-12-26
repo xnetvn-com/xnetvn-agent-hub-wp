@@ -36,7 +36,7 @@ const CATALOG = [
  * @param {number} ms Delay.
  * @return {Promise<void>} Resolves after the delay.
  */
-function settle( ms = 300 ) {
+function settle( ms = 500 ) {
 	return new Promise( resolve => setTimeout( resolve, ms ) );
 }
 
@@ -98,11 +98,14 @@ test( 'overview renders the shell, five checklist items and status facts', async
 	const root = document.querySelector( '.xnetvn-agent-hub[data-view="overview"]' );
 	expect( root.querySelectorAll( 'h1' ) ).toHaveLength( 1 );
 	expect( root.querySelector( 'h1' ).textContent ).toBe( 'Overview' );
-	const tabs = root.querySelectorAll( '[role="tablist"] [role="tab"]' );
-	expect( tabs ).toHaveLength( 6 );
-	expect( root.querySelectorAll( '[role="tablist"] a' ) ).toHaveLength( 6 );
-	const current = root.querySelector( '[role="tab"][aria-selected="true"]' );
-	expect( current.getAttribute( 'aria-current' ) ).toBe( 'page' );
+	const nav = root.querySelector( 'nav.xnetvn-tabs' );
+	expect( nav ).not.toBeNull();
+	expect( nav.getAttribute( 'aria-label' ) ).toBe( 'Agent Hub sections' );
+	expect( nav.querySelectorAll( 'a' ) ).toHaveLength( 6 );
+	expect( root.querySelectorAll( '[role="tablist"], [role="tab"], [aria-selected]' ) ).toHaveLength( 0 );
+	const current = nav.querySelector( 'a[aria-current="page"]' );
+	expect( current ).not.toBeNull();
+	expect( current.textContent ).toBe( 'Overview' );
 	expect( current.getAttribute( 'href' ) ).toBe( 'http://example.test/wp-admin/admin.php?page=xnetvn-agent-hub-wp' );
 	expect( root.querySelector( '.xnetvn-server-state' ).textContent ).toBe( 'Server is enabled.' );
 	const steps = root.querySelectorAll( '[data-getting-started] > li' );
@@ -110,6 +113,10 @@ test( 'overview renders the shell, five checklist items and status facts', async
 	for ( const id of [ 'adapter', 'server', 'account', 'key', 'application' ] ) {
 		expect( root.querySelector( `[data-checklist-item="${ id }"]` ).getAttribute( 'data-state' ) ).toBe( 'done' );
 	}
+	expect( root.querySelector( '[data-checklist-item="account"]' ).textContent ).toContain( 'Open its profile page.' );
+	expect( root.querySelector( '[data-checklist-item="account"] a' ).textContent ).toBe( 'profile' );
+	expect( root.querySelector( '[data-checklist-item="key"]' ).textContent ).toContain( 'Manage keys on the Keys page.' );
+	expect( root.querySelector( '[data-checklist-item="application"]' ).textContent ).toContain( 'Read the Help page.' );
 	expect( root.querySelector( '[data-status-connection]' ).textContent ).toContain( 'HTTPS' );
 	expect( root.querySelector( '[data-status-site]' ).textContent ).toContain( 'Registered abilities' );
 	expect( root.querySelector( '#xnetvn-endpoint' ).value ).toContain( '/xnetvn-agent-hub-wp/mcp' );
@@ -226,8 +233,16 @@ test( 'help renders four steps, the endpoint sample and troubleshooting without 
 	const root = document.querySelector( '.xnetvn-agent-hub[data-view="help"]' );
 	expect( root.querySelector( 'h1' ).textContent ).toBe( 'Help' );
 	expect( root.querySelectorAll( '[data-help-steps] > li' ) ).toHaveLength( 4 );
+	const stepText = [...root.querySelectorAll( '[data-help-steps] > li' )].map( item => item.textContent );
+	expect( stepText[0] ).toContain( 'On your profile, create a key' );
+	expect( stepText[2] ).toContain( 'Manage scopes and revocation on the Keys page.' );
+	expect( stepText[3] ).toContain( 'read the Connection on Overview and match the failure below in Troubleshooting.' );
+	expect( root.querySelector( '.xnetvn-help-guide' ).textContent ).toContain( 'Revoke an affected key on the Keys page.' );
 	expect( root.querySelector( '#xnetvn-help-endpoint' ).value ).toContain( '/xnetvn-agent-hub-wp/mcp' );
-	const sample = root.querySelector( '[data-help-sample]' ).textContent;
+	const sampleNode = root.querySelector( '[data-help-sample]' );
+	expect( sampleNode.getAttribute( 'tabindex' ) ).toBe( '0' );
+	expect( sampleNode.getAttribute( 'role' ) ).toBe( 'region' );
+	const sample = sampleNode.textContent;
 	expect( sample ).toContain( 'MCP_API_KEY' );
 	expect( sample ).toContain( 'REDACTED' );
 	expect( sample ).not.toMatch( /Bearer\s+[A-Za-z0-9._~-]{8,}/ );

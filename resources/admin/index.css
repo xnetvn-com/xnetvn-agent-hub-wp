@@ -44,7 +44,7 @@
 	border-bottom: 3px solid transparent;
 	overflow-wrap: anywhere;
 }
-.xnetvn-agent-hub .xnetvn-tab[aria-selected="true"] {
+.xnetvn-agent-hub .xnetvn-tab[aria-current="page"] {
 	font-weight: 700;
 	border-bottom-color: currentColor;
 }

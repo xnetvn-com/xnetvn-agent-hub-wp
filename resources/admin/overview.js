@@ -1,7 +1,7 @@
 /**
  * Overview screen: five-item checklist, endpoint copy, status facts and header diagnostic.
  */
-import { createElement as h, useEffect, useRef, useState } from '@wordpress/element';
+import { createElement as h, createInterpolateElement, useEffect, useRef, useState } from '@wordpress/element';
 import { Button } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { announceMessage, config, copyReadonlyValue, isSessionError, request } from './client.js';
@@ -22,19 +22,26 @@ const CHECKLIST = {
 	},
 	account: {
 		title: __( 'Editor account', 'xnetvn-agent-hub-wp' ),
-		open: __( 'An account with fewer permissions can hold a key. Open its', 'xnetvn-agent-hub-wp' ),
-		done: __( 'An account with fewer permissions can hold a key. Open its', 'xnetvn-agent-hub-wp' ),
+		open: __( 'An account with fewer permissions can hold a key. Open its <a>profile</a> page.', 'xnetvn-agent-hub-wp' ),
+		done: __( 'An account with fewer permissions can hold a key. Open its <a>profile</a> page.', 'xnetvn-agent-hub-wp' ),
 	},
 	key: {
 		title: __( 'Key', 'xnetvn-agent-hub-wp' ),
-		open: __( 'Create an active key on the', 'xnetvn-agent-hub-wp' ),
-		done: __( 'An active key exists. Manage keys on the', 'xnetvn-agent-hub-wp' ),
+		open: __( 'Create an active key on the <a>Keys</a> page.', 'xnetvn-agent-hub-wp' ),
+		done: __( 'An active key exists. Manage keys on the <a>Keys</a> page.', 'xnetvn-agent-hub-wp' ),
 	},
 	application: {
 		title: __( 'Application', 'xnetvn-agent-hub-wp' ),
-		open: __( 'Connect an application and read the', 'xnetvn-agent-hub-wp' ),
-		done: __( 'An active key has been used. Read the', 'xnetvn-agent-hub-wp' ),
+		open: __( 'Connect an application and read the <a>Help</a> page.', 'xnetvn-agent-hub-wp' ),
+		done: __( 'An active key has been used. Read the <a>Help</a> page.', 'xnetvn-agent-hub-wp' ),
 	},
+};
+
+/** Link targets used by the whole-sentence checklist strings. */
+const CHECKLIST_LINKS = {
+	account: profileUrl(),
+	key: pageUrl( 'keys' ),
+	application: pageUrl( 'help' ),
 };
 
 /**
@@ -48,22 +55,17 @@ function checklistItem( state ) {
 	const label = state.done
 		? __( 'Done', 'xnetvn-agent-hub-wp' )
 		: __( 'Open', 'xnetvn-agent-hub-wp' );
+	const text = state.done ? copy.done : copy.open;
+	const description = CHECKLIST_LINKS[ state.id ]
+		? createInterpolateElement( text, { a: h( 'a', { href: CHECKLIST_LINKS[ state.id ] } ) } )
+		: text;
 	const children = [
 		h( 'span', { key: 'state', className: 'xnetvn-step-state' }, label ),
 		' ',
 		h( 'strong', { key: 'title' }, copy.title ),
 		' ',
-		copy.done ? copy.done : copy.open,
+		h( 'span', { key: 'description' }, description ),
 	];
-	if ( state.id === 'account' ) {
-		children.push( ' ', h( 'a', { key: 'profile', href: profileUrl() }, __( 'profile', 'xnetvn-agent-hub-wp' ) ), ' ', __( 'page.', 'xnetvn-agent-hub-wp' ) );
-	}
-	if ( state.id === 'key' ) {
-		children.push( ' ', h( 'a', { key: 'keys', href: pageUrl( 'keys' ) }, __( 'Keys', 'xnetvn-agent-hub-wp' ) ), ' ', __( 'page.', 'xnetvn-agent-hub-wp' ) );
-	}
-	if ( state.id === 'application' ) {
-		children.push( ' ', h( 'a', { key: 'help', href: pageUrl( 'help' ) }, __( 'Help', 'xnetvn-agent-hub-wp' ) ), ' ', __( 'page.', 'xnetvn-agent-hub-wp' ) );
-	}
 	return h(
 		'li',
 		{

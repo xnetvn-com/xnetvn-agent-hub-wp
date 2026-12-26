@@ -70,7 +70,7 @@ Mọi công cụ phải thuộc đúng 1 trong 3 cấp độ:
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/audit`: Truy vấn nhật ký kiểm toán có phân trang.
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/settings`: Lấy cấu hình toàn site.
   - `PUT /wp-json/xnetvn-agent-hub-wp/v1/settings`: Cập nhật các trường cấu hình site; yêu cầu được trộn với cấu hình hiện tại.
-  - `GET /wp-json/xnetvn-agent-hub-wp/v1/status`: Đọc các dữ kiện trạng thái cho màn hình Overview, gồm `enabled`, `has_eligible_account`, `active_key_count` và `has_used_key` chỉ dưới dạng boolean và số đếm. `has_eligible_account` ở cấp site: đúng khi có ít nhất một tài khoản ứng viên trong giới hạn qua kiểm tra delegation của tài khoản bảo vệ, không phải tư cách của người gọi hiện tại.
+  - `GET /wp-json/xnetvn-agent-hub-wp/v1/status`: Đọc các dữ kiện trạng thái cho màn hình Overview, gồm `enabled`, `has_eligible_account`, `active_key_count` và `has_used_key` chỉ dưới dạng boolean và số đếm. `has_eligible_account` ở cấp site: đúng khi có ít nhất một tài khoản ứng viên trong giới hạn qua kiểm tra delegation của tài khoản bảo vệ, không phải tư cách của người gọi hiện tại. Cửa sổ giới hạn là 100 ID tài khoản ứng viên đầu tiên theo thứ tự tăng dần (tối đa 100 mỗi vai trò khi có danh sách ghi đè), nên một tài khoản đủ điều kiện nằm ngoài 100 ứng viên có thể khiến trường này là false; hãy xem đây là gợi ý trạng thái, không phải kiểm toán đầy đủ.
 
 ### 3.2 Quy Chuẩn Mã Phản Hồi HTTP (Status Codes)
 - `200 OK`: Yêu cầu thành công, có dữ liệu trả về.

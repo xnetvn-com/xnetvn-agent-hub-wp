@@ -52,12 +52,14 @@ test('UI-COM-01 unified navigation marks the current view and keeps one heading'
 		const wrap = page.locator(`#wpbody-content .wrap .xnetvn-agent-hub[data-view="${view}"]`);
 		await expect(wrap, `shell wrap on ${view}`).toBeVisible();
 		await expect(wrap.locator('h1'), `heading count on ${view}`).toHaveCount(1);
-		const tabbar = wrap.locator('[role="tablist"]');
-		await expect(tabbar, `tab bar on ${view}`).toBeVisible();
-		await expect(tabbar.locator('a'), `tab count on ${view}`).toHaveCount(6);
+		const nav = wrap.locator('nav.xnetvn-tabs');
+		await expect(nav, `section navigation on ${view}`).toBeVisible();
+		await expect(nav, `navigation label on ${view}`).toHaveAttribute('aria-label', 'Agent Hub sections');
+		await expect(nav.locator('a'), `section count on ${view}`).toHaveCount(6);
+		await expect(wrap.locator('[role="tablist"], [role="tab"]'), `no tab roles on ${view}`).toHaveCount(0);
 		await expect(wrap.locator('nav.xnetvn-nav'), `legacy nav on ${view}`).toHaveCount(0);
-		const current = tabbar.locator('a[role="tab"][aria-selected="true"]');
-		await expect(current, `current tab on ${view}`).toHaveCount(1);
+		const current = nav.locator('a[aria-current="page"]');
+		await expect(current, `current link on ${view}`).toHaveCount(1);
 		await expect(current).toHaveAttribute('aria-current', 'page');
 		await expect(current).toHaveAttribute('href', new RegExp(VIEW_URL[view].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(#|$)'));
 	}

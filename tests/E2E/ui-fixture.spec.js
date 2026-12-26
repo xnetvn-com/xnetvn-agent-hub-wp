@@ -69,17 +69,20 @@ test('UI-FX-01 fixture actors log in with separate ownership and quota', async (
 	for (const [owner, active] of Object.entries(totals.activeByOwner)) {
 		expect(active, `active keys for owner ${owner}`).toBeLessThanOrEqual(10);
 	}
-	// The P08 shell tab bar shows one [role="tablist"] with six tabs on Overview, Tools and Help.
+	// The P08 shell section navigation is one labelled nav with six links on Overview, Tools and Help.
 	for (const url of [
 		'/wp-admin/admin.php?page=xnetvn-agent-hub-wp',
 		'/wp-admin/admin.php?page=xnetvn-agent-hub-wp-tools',
 		'/wp-admin/admin.php?page=xnetvn-agent-hub-wp-help',
 	]) {
 		await page.goto(url);
-		const tabbar = page.locator('[role="tablist"]');
-		await expect(tabbar, `tab bar on ${url}`).toHaveCount(1);
-		await expect(tabbar, `visible tab bar on ${url}`).toBeVisible();
-		await expect(tabbar.locator('a'), `tabs on ${url}`).toHaveCount(6);
+		const nav = page.locator('nav.xnetvn-tabs');
+		await expect(nav, `section navigation on ${url}`).toHaveCount(1);
+		await expect(nav, `visible section navigation on ${url}`).toBeVisible();
+		await expect(nav, `navigation label on ${url}`).toHaveAttribute('aria-label', 'Agent Hub sections');
+		await expect(nav.locator('a'), `section links on ${url}`).toHaveCount(6);
+		await expect(nav.locator('a[aria-current="page"]'), `current section link on ${url}`).toHaveCount(1);
+		await expect(page.locator('[role="tablist"], [role="tab"]'), `no tab roles on ${url}`).toHaveCount(0);
 	}
 
 	await loginFresh(page, 'editor');

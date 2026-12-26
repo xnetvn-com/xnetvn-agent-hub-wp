@@ -237,7 +237,11 @@ dưới
   chối như tài khoản bảo vệ; do đó `has_eligible_account` được tính là "ít nhất
   một tài khoản ứng viên có giới hạn trên site này qua
   `DelegationEligibility::check()`", để danh sách kiểm Overview hiện mục đó
-  mở và hoàn tất từ trạng thái thật.
+  mở và hoàn tất từ trạng thái thật. Cửa sổ ứng viên là 100 ID tài khoản đầu
+  tiên theo thứ tự tăng dần (hoặc tối đa 100 mỗi vai trò khi cấu hình danh
+  sách ghi đè), nên trên site có hơn 100 ứng viên, một tài khoản đủ điều kiện
+  ngoài cửa sổ có thể khiến trường này là false; trường này chỉ là gợi ý trạng
+  thái, không phải kiểm toán tài khoản đầy đủ.
 
 ## Hệ quả
 

@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-const { loginAs, hubFor, installSecretCleanup, assertSafeArtifacts } = require('./ui-helpers');
+const { loginAs, hubFor, installSecretCleanup, assertSafeArtifacts, WCAG_TAGS, A11Y_WIDTHS } = require('./ui-helpers');
 
 /**
  * UI-TL tools catalog lookup by name and risk tier.
@@ -180,25 +180,24 @@ test('UI-TL-03 catalog lists metadata without any run action or MCP call', async
 	expect(await root.getByRole('link', { name: /run/i }).count(), 'no Run link').toBe(0);
 	await expect(root).toContainText('Execution always rechecks');
 	expect(mcpCalls, 'no MCP request from the catalog page').toEqual([]);
-	// Keyboard, viewports and contrast hold on the lookup controls.
-	for (const size of [{ width: 1440, height: 900 }, { width: 768, height: 900 }, { width: 390, height: 844 }]) {
+	// Keyboard, viewports and contrast hold on the lookup controls at all four widths.
+	for (const size of A11Y_WIDTHS) {
 		await page.setViewportSize(size);
-		const resized = page.locator('.xnetvn-agent-hub[data-view="tools"]');
-		await expect(resized.locator('#xnetvn-tool-search')).toBeVisible();
+		const resized = await hubFor(page, 'tools');
+		await expect(resized.locator('#xnetvn-tool-search'), `search at ${size.width}px`).toBeVisible();
 		const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 		expect(overflow, `body overflow at ${size.width}px`).toBeLessThanOrEqual(1);
+		await resized.locator('#xnetvn-tool-search').focus();
+		await expect(resized.locator('#xnetvn-tool-search'), `focus at ${size.width}px`).toBeFocused();
+		const focused = await resized.locator('#xnetvn-tool-search').evaluate(node => {
+			const rect = node.getBoundingClientRect();
+			return rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.left >= 0
+				&& rect.right <= document.documentElement.clientWidth + 1;
+		});
+		expect(focused, `focus stays in view at ${size.width}px`).toBe(true);
+		const results = await new AxeBuilder({ page }).include('.xnetvn-agent-hub[data-view="tools"]').withTags(WCAG_TAGS).analyze();
+		expect(results.violations.map(violation => violation.id), `axe violations at ${size.width}px`).toEqual([]);
 	}
-	await page.setViewportSize({ width: 320, height: 800 });
-	const narrow = page.locator('.xnetvn-agent-hub[data-view="tools"]');
-	await expect(narrow.locator('#xnetvn-tool-search')).toBeVisible();
-	const overflow320 = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-	expect(overflow320, 'body overflow at 320px').toBeLessThanOrEqual(1);
-	await page.setViewportSize({ width: 1440, height: 900 });
-	const settled = page.locator('.xnetvn-agent-hub[data-view="tools"]');
-	await settled.locator('#xnetvn-tool-search').focus();
-	await expect(settled.locator('#xnetvn-tool-search')).toBeFocused();
-	const results = await new AxeBuilder({ page }).include('.xnetvn-agent-hub[data-view="tools"]').withTags(['wcag2a', 'wcag2aa']).analyze();
-	expect(results.violations.map(violation => violation.id)).toEqual([]);
 	if (ARTIFACTS_DIR) {
 		await assertSafeArtifacts(ARTIFACTS_DIR);
 	}

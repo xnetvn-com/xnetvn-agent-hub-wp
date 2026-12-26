@@ -4,7 +4,7 @@
  * Static guidance only: no form, no outbound request and no configuration file export.
  * Samples name the MCP_API_KEY variable or REDACTED, never a real value.
  */
-import { createElement as h, useEffect, useRef, useState } from '@wordpress/element';
+import { createElement as h, createInterpolateElement, useEffect, useRef, useState } from '@wordpress/element';
 import { Button } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { announceMessage, config, copyReadonlyValue } from './client.js';
@@ -69,10 +69,10 @@ export function Help( { status } ) {
 			h(
 				'li',
 				null,
-				__( 'On your', 'xnetvn-agent-hub-wp' ),
-				' ',
-				h( 'a', { href: profileUrl() }, __( 'profile', 'xnetvn-agent-hub-wp' ) ),
-				__( ', create a key with the lowest tier and toolsets you need. Scopes only narrow what your WordPress permissions already allow.', 'xnetvn-agent-hub-wp' )
+				createInterpolateElement(
+					__( 'On your <a>profile</a>, create a key with the lowest tier and toolsets you need. Scopes only narrow what your WordPress permissions already allow.', 'xnetvn-agent-hub-wp' ),
+					{ a: h( 'a', { href: profileUrl() } ) }
+				)
 			),
 			h(
 				'li',
@@ -82,20 +82,18 @@ export function Help( { status } ) {
 			h(
 				'li',
 				null,
-				__( 'Configure your client with the MCP endpoint below and send the key in the Authorization header as a Bearer token, for example from the MCP_API_KEY environment variable. Manage scopes and revocation on the', 'xnetvn-agent-hub-wp' ),
-				' ',
-				h( 'a', { href: pageUrl( 'keys' ) }, __( 'Keys', 'xnetvn-agent-hub-wp' ) ),
-				' ',
-				__( 'page.', 'xnetvn-agent-hub-wp' )
+				createInterpolateElement(
+					__( 'Configure your client with the MCP endpoint below and send the key in the Authorization header as a Bearer token, for example from the MCP_API_KEY environment variable. Manage scopes and revocation on the <a>Keys</a> page.', 'xnetvn-agent-hub-wp' ),
+					{ a: h( 'a', { href: pageUrl( 'keys' ) } ) }
+				)
 			),
 			h(
 				'li',
 				null,
-				__( 'Check the connection from your client; when it is not ready, read the Connection on', 'xnetvn-agent-hub-wp' ),
-				' ',
-				h( 'a', { href: pageUrl( 'overview' ) }, __( 'Overview', 'xnetvn-agent-hub-wp' ) ),
-				' ',
-				__( 'and match the failure below in Troubleshooting.', 'xnetvn-agent-hub-wp' )
+				createInterpolateElement(
+					__( 'Check the connection from your client; when it is not ready, read the Connection on <a>Overview</a> and match the failure below in Troubleshooting.', 'xnetvn-agent-hub-wp' ),
+					{ a: h( 'a', { href: pageUrl( 'overview' ) } ) }
+				)
 			)
 		),
 		h(
@@ -130,7 +128,13 @@ export function Help( { status } ) {
 		h( 'h2', null, __( 'Configuration sample', 'xnetvn-agent-hub-wp' ) ),
 		h(
 			'pre',
-			{ className: 'xnetvn-help-sample', 'data-help-sample': '' },
+			{
+				className: 'xnetvn-help-sample',
+				'data-help-sample': '',
+				tabIndex: 0,
+				role: 'region',
+				'aria-label': __( 'Configuration sample', 'xnetvn-agent-hub-wp' ),
+			},
 			h( 'code', null, sample )
 		),
 		h( 'h2', null, __( 'Troubleshooting', 'xnetvn-agent-hub-wp' ) ),
@@ -162,11 +166,10 @@ export function Help( { status } ) {
 		h(
 			'p',
 			null,
-			__( 'Revoke an affected key on the', 'xnetvn-agent-hub-wp' ),
-			' ',
-			h( 'a', { href: pageUrl( 'keys' ) }, __( 'Keys', 'xnetvn-agent-hub-wp' ) ),
-			' ',
-			__( 'page. New requests are checked against current owner permissions and revocation state. Do not paste keys into logs or support reports.', 'xnetvn-agent-hub-wp' )
+			createInterpolateElement(
+				__( 'Revoke an affected key on the <a>Keys</a> page. New requests are checked against current owner permissions and revocation state. Do not paste keys into logs or support reports.', 'xnetvn-agent-hub-wp' ),
+				{ a: h( 'a', { href: pageUrl( 'keys' ) } ) }
+			)
 		),
 		h( 'h2', null, __( 'Private security reports', 'xnetvn-agent-hub-wp' ) ),
 		h( 'p', null, h( 'a', { href: 'mailto:security@xnetvn.net' }, 'security@xnetvn.net' ) ),

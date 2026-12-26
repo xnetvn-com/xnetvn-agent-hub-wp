@@ -53,7 +53,7 @@ Target: the xNetVN Agent Hub WP administration interface targets the internation
 
 ## 4. Management Pages (Six Views)
 
-The React shell in `resources/admin/` renders Overview, Tools and Help with one title, the server state line and the six-tab horizontal bar (`[role="tablist"]` with `role="tab"` links, one tab with `aria-selected="true"` and `aria-current="page"`). Keys, Activity and Settings keep the legacy PHP markup in `src/Admin/Pages.php` until P09 (`FR_v1.0_2026-12-24_02`) joins them to the same tab bar. All six views require the management capability; denied actors receive a denial message and no management content, and every view keeps one top-level heading.
+The React shell in `resources/admin/` renders Overview, Tools and Help with one title, the server state line and a horizontal section navigation (`<nav aria-label="Agent Hub sections">` with six links and `aria-current="page"` on the current one). The navigation uses plain links, not `tablist`/`tab` roles, because these are full-page destinations rather than an in-page tab interface. Keys, Activity and Settings keep the legacy PHP markup in `src/Admin/Pages.php` until P09 (`FR_v1.0_2026-12-24_02`) joins them to the same navigation bar. All six views require the management capability; denied actors receive a denial message and no management content, and every view keeps one top-level heading.
 
 | View | Admin route | Flow and key controls |
 |---|---|---|

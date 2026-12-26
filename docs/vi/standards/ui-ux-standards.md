@@ -53,7 +53,7 @@ Mục tiêu: giao diện quản trị của xNetVN Agent Hub WP hướng tới t
 
 ## 4. Các Trang Quản Trị (Sáu Giao Diện)
 
-Vỏ React trong `resources/admin/` kết xuất Overview, Tools và Help với một tiêu đề, dòng trạng thái máy chủ và thanh sáu tab ngang (`[role="tablist"]` với liên kết `role="tab"`, một tab có `aria-selected="true"` và `aria-current="page"`). Keys, Activity và Settings giữ markup PHP cũ trong `src/Admin/Pages.php` cho đến khi P09 (`FR_v1.0_2026-12-24_02`) đưa chúng vào cùng thanh tab. Cả sáu giao diện đều yêu cầu quyền quản trị; tài khoản bị từ chối chỉ nhận thông báo từ chối, không thấy nội dung quản trị, và mỗi giao diện giữ một tiêu đề chính.
+Vỏ React trong `resources/admin/` kết xuất Overview, Tools và Help với một tiêu đề, dòng trạng thái máy chủ và thanh điều hướng mục ngang (`<nav aria-label="Agent Hub sections">` với sáu liên kết và `aria-current="page"` trên mục hiện tại). Thanh điều hướng dùng liên kết thường, không dùng vai trò `tablist`/`tab`, vì đây là các trang đích đầy đủ chứ không phải giao diện tab trong một trang. Keys, Activity và Settings giữ markup PHP cũ trong `src/Admin/Pages.php` cho đến khi P09 (`FR_v1.0_2026-12-24_02`) đưa chúng vào cùng thanh điều hướng. Cả sáu giao diện đều yêu cầu quyền quản trị; tài khoản bị từ chối chỉ nhận thông báo từ chối, không thấy nội dung quản trị, và mỗi giao diện giữ một tiêu đề chính.
 
 | Giao diện | Đường dẫn quản trị | Luồng và điều khiển chính |
 |---|---|---|

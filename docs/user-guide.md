@@ -31,9 +31,9 @@ A new installation ships with the MCP server disabled and a `write` site ceiling
 6. Return to **Agent Hub > Overview** and use **Check Authorization header** to confirm the web server passes the header to PHP.
 7. Ask the client to call `xnetvn/get-session-info` to see the identity, scope and remaining budget it actually has.
 
-The Agent Hub screens share one horizontal tab bar: Overview, Keys, Activity, Tools, Settings and Help. Overview also shows the connection and site status facts, each missing value marked Unavailable.
+The Agent Hub screens share one horizontal section navigation bar: Overview, Keys, Activity, Tools, Settings and Help. Overview also shows the connection and site status facts, each missing value marked Unavailable.
 
-![Overview screen with the five-item getting started checklist, tab bar and MCP endpoint](../.wordpress-org/screenshot-1.png)
+![Overview screen with the five-item getting started checklist, section navigation bar and MCP endpoint](../.wordpress-org/screenshot-1.png)
 
 ## Settings reference
 

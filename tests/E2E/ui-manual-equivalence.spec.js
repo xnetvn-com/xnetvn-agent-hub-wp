@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-const { loginAs, assertSafeArtifacts } = require('./ui-helpers');
+const { loginAs, assertSafeArtifacts, WCAG_TAGS, A11Y_WIDTHS } = require('./ui-helpers');
 
 /**
  * Machine-measured equivalent of the manual acceptance list of UI-04.
@@ -60,6 +60,8 @@ const ADMIN_COLOR_SCHEMES = ['fresh', 'light', 'midnight'];
 const VIEWS = [
 	{ name: 'overview', url: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp', root: '.xnetvn-agent-hub[data-view="overview"]' },
 	{ name: 'keys', url: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-keys', root: '.xnetvn-agent-hub[data-view="keys"]' },
+	{ name: 'tools', url: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-tools', root: '.xnetvn-agent-hub[data-view="tools"]' },
+	{ name: 'help', url: '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-help', root: '.xnetvn-agent-hub[data-view="help"]' },
 ];
 
 /** The measurements of the whole run, written to the artifacts directory. */
@@ -332,7 +334,7 @@ async function measureMotion(page, root) {
  * @return {Promise<object[]>} The violations, empty when the view is clean.
  */
 async function axeViolations(page) {
-	const results = await new AxeBuilder({ page }).include(HUB).withTags(['wcag2a', 'wcag2aa']).analyze();
+	const results = await new AxeBuilder({ page }).include(HUB).withTags(WCAG_TAGS).analyze();
 	return results.violations.map(violation => ({
 		id: violation.id,
 		help: violation.help,
@@ -645,6 +647,43 @@ test('UI-MANUAL-04 the colour scheme of the browser and the forced colours keep 
 			for (const measurement of report.views) {
 				expectNoLayoutDefect(measurement);
 				expectReadableContrast(measurement);
+			}
+		}
+	} finally {
+		await page.context().close();
+	}
+});
+
+test('UI-MANUAL-06 the four required widths keep the P08 screens readable and focused', { tag: '@ui-manual' }, async ({ browser }, testInfo) => {
+	const project = testInfo.project.name;
+	const page = await openContext(browser, { viewport: REFERENCE_VIEWPORT });
+	try {
+		const measured = ['overview', 'tools', 'help'];
+		for (const size of A11Y_WIDTHS) {
+			await page.setViewportSize(size);
+			const measurements = [];
+			for (const view of VIEWS.filter( item => measured.includes( item.name ) )) {
+				const measurement = await measureView( page, view );
+				const focusSelector = view.name === 'tools' ? '#xnetvn-tool-search' : '[data-copy-endpoint]';
+				const focused = await page.locator( `${ view.root } ${ focusSelector }` ).evaluate( node => {
+					node.focus();
+					const active = document.activeElement;
+					const rect = node.getBoundingClientRect();
+					return active === node && rect.width > 0 && rect.height > 0 && rect.top >= 0 && rect.left >= 0
+						&& rect.right <= document.documentElement.clientWidth + 1;
+				} );
+				expect( focused, `focus stays in view on ${ view.name } at ${ size.width }px` ).toBe( true );
+				measurements.push( measurement );
+				await shoot( page, project, `width-${ size.width }-${ view.name }` );
+			}
+			record( `width-${ size.width }`, project, {
+				description: `the required ${ size.width }x${ size.height } viewport`,
+				viewport: size,
+				views: measurements,
+			} );
+			for ( const measurement of measurements ) {
+				expectNoLayoutDefect( measurement );
+				expectReadableContrast( measurement );
 			}
 		}
 	} finally {

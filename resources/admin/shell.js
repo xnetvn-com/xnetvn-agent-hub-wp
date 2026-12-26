@@ -1,7 +1,7 @@
 /**
  * Shared shell of the Agent Hub admin React screens.
  *
- * Renders one title, the server state line and the horizontal tab bar.
+ * Renders one title, the server state line and the horizontal section navigation.
  */
 import { createElement as h } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
@@ -30,11 +30,11 @@ export function profileUrl() {
 }
 
 /**
- * The six shell tabs in display order.
+ * The six shell sections in display order.
  *
- * @return {Array<{view: string, title: string, url: string}>} Tabs.
+ * @return {Array<{view: string, title: string, url: string}>} Sections.
  */
-export function tabItems() {
+export function sectionItems() {
 	return [
 		{ view: 'overview', title: __( 'Overview', 'xnetvn-agent-hub-wp' ) },
 		{ view: 'keys', title: __( 'Keys', 'xnetvn-agent-hub-wp' ) },
@@ -52,8 +52,8 @@ export function tabItems() {
  * @return {string} Translated title.
  */
 export function viewTitle( view ) {
-	const tab = tabItems().find( item => item.view === view );
-	return tab ? tab.title : __( 'Agent Hub', 'xnetvn-agent-hub-wp' );
+	const section = sectionItems().find( item => item.view === view );
+	return section ? section.title : __( 'Agent Hub', 'xnetvn-agent-hub-wp' );
 }
 
 /**
@@ -92,13 +92,13 @@ export function setRootBusy( view, busy ) {
 }
 
 /**
- * Render the shell with the view content below the tab bar.
+ * Render the shell with the view content below the section navigation.
  *
  * @param {{view: string, status: Object, message: string, children: any}} props Shell props.
  * @return {Object} Element tree.
  */
 export function Shell( { view, status, message, children } ) {
-	const tabs = tabItems();
+	const sections = sectionItems();
 	return h(
 		'div',
 		{ className: 'xnetvn-shell' },
@@ -108,20 +108,17 @@ export function Shell( { view, status, message, children } ) {
 			'nav',
 			{
 				className: 'xnetvn-tabs',
-				role: 'tablist',
 				'aria-label': __( 'Agent Hub sections', 'xnetvn-agent-hub-wp' ),
 			},
-			tabs.map( tab => h(
+			sections.map( section => h(
 				'a',
 				{
-					key: tab.view,
+					key: section.view,
 					className: 'xnetvn-tab',
-					role: 'tab',
-					href: tab.url,
-					'aria-selected': tab.view === view ? 'true' : 'false',
-					'aria-current': tab.view === view ? 'page' : undefined,
+					href: section.url,
+					'aria-current': section.view === view ? 'page' : undefined,
 				},
-				tab.title
+				section.title
 			) )
 		),
 		h( 'p', { className: 'xnetvn-status', role: 'status', 'aria-live': 'polite' }, message ),
