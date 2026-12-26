@@ -12,8 +12,10 @@ namespace XNetVN\AgentHubWP\Tests\Integration;
 use WP_UnitTestCase;
 use XNetVN\AgentHubWP\Abilities\Registry;
 use XNetVN\AgentHubWP\Abilities\OutputPipeline;
+use XNetVN\AgentHubWP\Contracts\SiteSettings;
 use XNetVN\AgentHubWP\Http\RequestScope;
 use XNetVN\AgentHubWP\Mcp\ServerGateway;
+use XNetVN\AgentHubWP\Persistence\StorageException;
 use XNetVN\AgentHubWP\Policy\Policy;
 use XNetVN\AgentHubWP\Policy\SafeMcpEnvelope;
 use XNetVN\AgentHubWP\Tests\Support\MemorySettings;
@@ -262,6 +264,59 @@ final class ServerGatewayTest extends WP_UnitTestCase {
 		$normalized = $gateway->normalize_denied( new \WP_REST_Response( $payload, 400 ), rest_get_server(), $http );
 		self::assertSame( 400, $normalized->get_status() );
 		self::assertSame( $payload, $normalized->get_data() );
+	}
+
+	/**
+	 * A stored disable stops the adapter default server; unreadable settings keep the upstream default.
+	 */
+	public function test_default_server_honours_stored_disable_and_falls_back_when_settings_unreadable(): void {
+		$request  = new RequestScope();
+		$policy   = new MemorySettings( array( 'enabled' => true ) );
+		$registry = new Registry( new Policy( $policy ), $request, new OutputPipeline( $policy ) );
+		$disabled = new MemorySettings( array( 'disable_adapter_default_server' => true ) );
+		$gateway  = new ServerGateway( $registry, $request, $disabled, static fn(): ?string => '0.7.0' );
+		self::assertFalse( $gateway->default_server( true ) );
+		self::assertFalse( $gateway->default_server( false ) );
+		$enabled = new MemorySettings( array( 'disable_adapter_default_server' => false ) );
+		$gateway = new ServerGateway( $registry, $request, $enabled, static fn(): ?string => '0.7.0' );
+		self::assertTrue( $gateway->default_server( true ) );
+		self::assertFalse( $gateway->default_server( false ) );
+		$unreadable = new class() implements SiteSettings {
+			/**
+			 * Fail every read like an unavailable persisted settings option.
+			 *
+			 * @param string $name Setting name.
+			 * @return mixed
+			 * @throws StorageException Always for this fixture.
+			 */
+			public function get( string $name ): mixed {
+				throw new StorageException( 'Site settings are unavailable.' );
+			}
+			// phpcs:disable Squiz.Commenting.FunctionComment.InvalidNoReturn -- Fixture methods always throw.
+			/**
+			 * Fail every snapshot read like an unavailable persisted settings option.
+			 *
+			 * @return array<string,mixed>
+			 * @throws StorageException Always for this fixture.
+			 */
+			public function all(): array {
+				throw new StorageException( 'Site settings are unavailable.' );
+			}
+			/**
+			 * Fail every update like an unavailable persisted settings option.
+			 *
+			 * @param array<string,mixed> $changes Changes.
+			 * @return array<string,mixed>
+			 * @throws StorageException Always for this fixture.
+			 */
+			public function update( array $changes ): array {
+				throw new StorageException( 'Site settings are unavailable.' );
+			}
+			// phpcs:enable Squiz.Commenting.FunctionComment.InvalidNoReturn
+		};
+		$gateway    = new ServerGateway( $registry, $request, $unreadable, static fn(): ?string => '0.7.0' );
+		self::assertTrue( $gateway->default_server( true ) );
+		self::assertFalse( $gateway->default_server( false ) );
 	}
 
 	/**
