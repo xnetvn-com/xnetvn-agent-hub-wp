@@ -15,6 +15,9 @@ use XNetVN\AgentHubWP\Auth\KeyGenerator;
 use XNetVN\AgentHubWP\Auth\PepperStore;
 use XNetVN\AgentHubWP\Contracts\AbilityCatalog;
 use XNetVN\AgentHubWP\Contracts\RateLimiter;
+use XNetVN\AgentHubWP\Domain\RiskTier;
+use XNetVN\AgentHubWP\Domain\Scope;
+use XNetVN\AgentHubWP\Persistence\StorageException;
 use XNetVN\AgentHubWP\Persistence\WpdbKeyRepository;
 use XNetVN\AgentHubWP\Persistence\WpOwnerLock;
 use XNetVN\AgentHubWP\Persistence\Schema;
@@ -189,6 +192,84 @@ final class RotationAtomicityTest extends WP_UnitTestCase {
 		self::assertNotFalse( $this->db->query( $this->db->prepare( 'ALTER TABLE %i ENGINE=MyISAM', $this->db->prefix . 'xnetvn_agent_hub_wp_keys' ) ) );
 		self::assertWPError( $this->service->rotate( $old->key->id, array() ) );
 		self::assertSame( 1, $this->keys->count_active_for_user( $this->owner ) );
+	}
+
+	/** A session with autocommit disabled is refused without committing the caller's work. */
+	public function test_autocommit_zero_is_refused_without_implicit_commit(): void {
+		$old = $this->service->create( $this->owner, array( 'name' => 'AutoCommit original' ) );
+		self::assertNotWPError( $old );
+		$other = new \wpdb( DB_USER, DB_PASSWORD, DB_NAME, DB_HOST );
+		$other->set_prefix( $this->db->prefix );
+		$other->set_blog_id( 1 );
+		try {
+			self::assertNotFalse( $this->db->query( 'SET SESSION autocommit = 0' ) );
+			self::assertNotFalse( $this->db->query( $this->db->prepare( 'UPDATE %i SET name = %s WHERE id = %d', $this->db->prefix . 'xnetvn_agent_hub_wp_keys', 'AutoCommit uncommitted', $old->key->id ) ) );
+			$result = $this->service->rotate( $old->key->id, array() );
+			self::assertWPError( $result );
+			self::assertSame( 'xnetvn_agent_hub_wp_unavailable', $result->get_error_code() );
+			self::assertSame( 503, $result->get_error_data()['status'] );
+			self::assertSame( 'AutoCommit original', ( new WpdbKeyRepository( $other, $this->clock ) )->find_by_id( $old->key->id )->name );
+			self::assertSame( 1, ( new WpdbKeyRepository( $other, $this->clock ) )->count_active_for_user( $this->owner ) );
+			self::assertSame( 'AutoCommit uncommitted', $this->keys->find_by_id( $old->key->id )->name );
+			self::assertSame( '0', (string) $this->db->get_var( 'SELECT @@session.autocommit' ) );
+		} finally {
+			$other->close();
+			$this->db->query( 'ROLLBACK' );
+			$this->db->query( 'SET SESSION autocommit = 1' );
+		}
+		self::assertSame( '1', (string) $this->db->get_var( 'SELECT @@session.autocommit' ) );
+		self::assertSame( 1, $this->keys->count_active_for_user( $this->owner ) );
+	}
+
+	/** The repository refuses a non-mysqli handle and invalid rotation arguments before any query. */
+	public function test_rotation_repository_refuses_non_mysqli_handle_and_invalid_arguments(): void {
+		$old = $this->service->create(
+			$this->owner,
+			array(
+				'name'            => 'Guard',
+				'expires_in_days' => null,
+			)
+		);
+		self::assertNotWPError( $old );
+		$generated = ( new KeyGenerator() )->generate();
+		$hash      = str_repeat( 'a', 64 );
+		$grace     = new Scope(
+			$old->key->scope->tier_max,
+			$old->key->scope->toolsets,
+			$old->key->scope->ability_allow,
+			$old->key->scope->ability_deny,
+			$old->key->scope->ip_allowlist,
+			new \DateTimeImmutable( '@' . ( $this->clock->now() + HOUR_IN_SECONDS ) )
+		);
+		$stub      = new class() extends \wpdb {
+			/** Avoid a database connection for the non-mysqli handle guard. */
+			public function __construct() {
+			}
+			/**
+			 * Report a handle that is not a mysqli connection.
+			 *
+			 * @param string $name Property name.
+			 * @return mixed
+			 */
+			public function __get( $name ) { // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.MethodNameInvalid -- Mirror the core wpdb magic accessor.
+				return 'dbh' === $name ? new \stdClass() : null;
+			}
+		};
+		$cases     = array(
+			'non-mysqli handle'    => fn() => ( new WpdbKeyRepository( $stub, $this->clock ) )->insert_rotation( $old->key, $grace, $generated->id, $hash, 1 ),
+			'missing grace expiry' => fn() => $this->keys->insert_rotation( $old->key, $old->key->scope, $generated->id, $hash, 1 ),
+			'non-narrower grace'   => fn() => $this->keys->insert_rotation( $old->key, new Scope( RiskTier::Write, $old->key->scope->toolsets, array(), array(), array(), $grace->expires_at ), $generated->id, $hash, 1 ),
+			'grace payload change' => fn() => $this->keys->insert_rotation( $old->key, new Scope( $old->key->scope->tier_max, $old->key->scope->toolsets, array(), array( 'xnetvn/get-post' ), array(), $grace->expires_at ), $generated->id, $hash, 1 ),
+			'invalid source IP'    => fn() => $this->keys->insert_rotation( $old->key, $grace, $generated->id, $hash, 1, '999.999.999.999' ),
+		);
+		foreach ( $cases as $label => $case ) {
+			try {
+				$case();
+				self::fail( 'Expected rotation refusal for ' . $label . '.' );
+			} catch ( StorageException $error ) {
+				self::assertSame( 'Credential rotation is unavailable.', $error->getMessage(), $label );
+			}
+		}
 	}
 
 	/**
