@@ -1,12 +1,12 @@
 /**
  * Overview screen: five-item checklist, endpoint copy, status facts and header diagnostic.
  */
-import { createElement as h, useRef, useState } from '@wordpress/element';
+import { createElement as h, useEffect, useRef, useState } from '@wordpress/element';
 import { Button } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { announceMessage, config, copyReadonlyValue, isSessionError, request } from './api.js';
 import { checklistState, formatCleanup, formatFact, statusFacts } from './helpers.js';
-import { pageUrl, profileUrl } from './shell.js';
+import { pageUrl, profileUrl, setRootBusy } from './shell.js';
 
 /** Copy for the five checklist items with their real state. */
 const CHECKLIST = {
@@ -101,6 +101,9 @@ export function Overview( { status, onRetry, announce } ) {
 	const endpointInput = useRef( null );
 	const [ headerPending, setHeaderPending ] = useState( false );
 	const [ headerText, setHeaderText ] = useState( '' );
+	useEffect( () => {
+		setRootBusy( 'overview', status.loading );
+	}, [ status.loading ] );
 	const data = status.data && typeof status.data === 'object' ? status.data : null;
 	const derived = statusFacts( data );
 	const items = checklistState( data );

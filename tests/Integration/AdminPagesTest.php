@@ -211,16 +211,19 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		self::assertStringContainsString( 'Enable JavaScript', $html, 'the no-JavaScript message is present' );
 	}
 
-	/** Unified navigation marks the legacy views; the React shell owns Overview. */
+	/** Unified navigation marks the legacy views; the React shell owns Overview, Tools and Help. */
 	public function test_render_includes_unified_navigation_with_current(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		ob_start();
-		$this->pages()->render( 'overview' );
-		$overview = ob_get_clean();
-		self::assertStringContainsString( 'class="xnetvn-agent-hub" data-view="overview"', $overview );
-		self::assertStringNotContainsString( '<nav class="xnetvn-nav"', $overview, 'the React shell replaces the legacy navigation' );
-		self::assertStringNotContainsString( '<h1>', $overview, 'the shell title is rendered by the React bundle' );
-		foreach ( array( 'keys', 'activity', 'tools', 'settings', 'help' ) as $view ) {
+		foreach ( array( 'overview', 'tools', 'help' ) as $view ) {
+			ob_start();
+			$this->pages()->render( $view );
+			$html = ob_get_clean();
+			self::assertStringContainsString( 'class="xnetvn-agent-hub" data-view="' . $view . '"', $html, "mount root on {$view}" );
+			self::assertStringNotContainsString( '<nav class="xnetvn-nav"', $html, "the React shell replaces the legacy navigation on {$view}" );
+			self::assertStringNotContainsString( '<h1>', $html, "the shell title is rendered by the React bundle on {$view}" );
+			self::assertStringContainsString( 'Enable JavaScript', $html, "no-JavaScript message on {$view}" );
+		}
+		foreach ( array( 'keys', 'activity', 'settings' ) as $view ) {
 			ob_start();
 			$this->pages()->render( $view );
 			$html = ob_get_clean();
@@ -241,13 +244,15 @@ final class AdminPagesTest extends WP_UnitTestCase {
 	/** Async sections expose loading, error with retry, empty and live regions. */
 	public function test_render_exposes_read_state_regions(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		ob_start();
-		$this->pages()->render( 'overview' );
-		$overview = ob_get_clean();
-		self::assertStringContainsString( 'data-view="overview"', $overview );
-		self::assertStringContainsString( 'aria-busy="false"', $overview );
-		self::assertStringContainsString( 'Enable JavaScript', $overview );
-		foreach ( array( 'keys', 'activity', 'tools' ) as $view ) {
+		foreach ( array( 'overview', 'tools', 'help' ) as $view ) {
+			ob_start();
+			$this->pages()->render( $view );
+			$react = ob_get_clean();
+			self::assertStringContainsString( 'data-view="' . $view . '"', $react, "mount root on {$view}" );
+			self::assertStringContainsString( 'aria-busy="false"', $react, "settled busy flag on {$view}" );
+			self::assertStringContainsString( 'Enable JavaScript', $react, "no-JavaScript message on {$view}" );
+		}
+		foreach ( array( 'keys', 'activity' ) as $view ) {
 			ob_start();
 			$this->pages()->render( $view );
 			$html = ob_get_clean();
@@ -497,36 +502,24 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		}
 	}
 
-	/** Tools lookup controls filter the in-memory catalog without new requests. */
-	public function test_tools_view_renders_labeled_lookup_controls(): void {
+	/** Tools is rendered by the React shell with the retained lookup markers in the bundle. */
+	public function test_tools_view_is_rendered_by_the_react_shell(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		ob_start();
 		$this->pages()->render( 'tools' );
 		$html = ob_get_clean();
 		self::assertIsString( $html );
-		self::assertStringContainsString( '<label for="xnetvn-tool-search">', $html );
-		self::assertStringContainsString( 'id="xnetvn-tool-search"', $html );
-		self::assertStringContainsString( 'type="search"', $html );
-		self::assertStringContainsString( '<label for="xnetvn-tool-toolset">', $html );
-		self::assertStringContainsString( 'id="xnetvn-tool-toolset"', $html );
-		self::assertStringContainsString( '<label for="xnetvn-tool-tier">', $html );
-		foreach ( array( 'all', 'read', 'write', 'destructive' ) as $tier ) {
-			self::assertStringContainsString( 'value="' . $tier . '"', $html, "tier option {$tier}" );
-		}
-		self::assertStringNotContainsString( 'value="admin"', $html, 'the removed admin tier option is absent' );
-		self::assertStringContainsString( 'data-clear', $html );
-		self::assertStringContainsString( 'type="button"', $html );
-		self::assertStringContainsString( 'Clear filters', $html );
-		self::assertStringContainsString( 'data-tools-count', $html );
-		self::assertStringContainsString( 'role="status"', $html );
-		self::assertStringContainsString( 'data-tools-no-results', $html );
-		self::assertStringContainsString( 'No matching tools', $html );
-		self::assertStringContainsString( 'data-tools', $html );
-		self::assertStringContainsString( 'Execution always rechecks', $html );
-		self::assertStringNotContainsString( '<form', $html );
-		self::assertStringNotContainsString( '>Run<', $html );
+		self::assertStringContainsString( 'class="xnetvn-agent-hub" data-view="tools"', $html, 'tools mount root' );
+		self::assertStringContainsString( 'Enable JavaScript', $html, 'no-JavaScript message' );
+		self::assertStringNotContainsString( 'data-tools-count', $html, 'the legacy PHP filter markup is gone' );
 		self::assertStringNotContainsString( '/mcp', $html );
-		foreach ( array( 'overview', 'keys', 'activity' ) as $view ) {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned built bundle.
+		$bundle = file_get_contents( dirname( __DIR__, 2 ) . '/assets/admin/index.js' );
+		self::assertIsString( $bundle );
+		foreach ( array( 'xnetvn-tool-search', 'xnetvn-tool-toolset', 'xnetvn-tool-tier', 'data-tools-count', 'data-tools-no-results', 'data-tools', 'data-clear', 'Execution always rechecks' ) as $marker ) {
+			self::assertStringContainsString( $marker, $bundle, "the built bundle keeps {$marker}" );
+		}
+		foreach ( array( 'keys', 'activity', 'settings', 'overview', 'help' ) as $view ) {
 			ob_start();
 			$this->pages()->render( $view );
 			$other = ob_get_clean();
@@ -535,7 +528,27 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		}
 	}
 
-	/** Tools filtering stays client-side with sorted text-only rendering. */
+	/** React Tools helpers filter client-side and never call MCP. */
+	public function test_react_tools_source_filters_without_new_requests(): void {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned React source files.
+		$helpers = file_get_contents( dirname( __DIR__, 2 ) . '/resources/admin/helpers.js' );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned React source files.
+		$tools = file_get_contents( dirname( __DIR__, 2 ) . '/resources/admin/tools.js' );
+		self::assertIsString( $helpers );
+		self::assertIsString( $tools );
+		self::assertStringContainsString( 'toLowerCase', $helpers );
+		self::assertStringContainsString( 'localeCompare', $helpers );
+		self::assertStringContainsString( 'matchesQuery', $helpers );
+		self::assertStringContainsString( 'Technical details', $tools );
+		self::assertSame( 1, substr_count( $tools, "'/tools'" ), 'one catalog GET feeds the in-memory copy' );
+		self::assertStringNotContainsString( '/mcp', $tools, 'filtering never calls MCP' );
+		foreach ( array( 'read', 'write', 'destructive' ) as $tier ) {
+			self::assertStringContainsString( "value: '{$tier}'", $tools, "tier option {$tier}" );
+		}
+		self::assertStringNotContainsString( "value: 'admin'", $tools, 'the removed admin tier option is absent' );
+	}
+
+	/** Legacy Tools filtering in assets/admin.js stays unused but intact until P09 removes the old assets. */
 	public function test_admin_js_filters_tools_without_new_requests(): void {
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned plugin script.
 		$js = file_get_contents( dirname( __DIR__, 2 ) . '/assets/admin.js' );
@@ -582,65 +595,68 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		}
 	}
 
-	/** Help guides four connection steps with safe profile, keys and overview links. */
-	public function test_help_renders_four_guided_steps_with_safe_links(): void {
+	/** Help is rendered by the React shell with the four guided steps and safe links in the bundle. */
+	public function test_help_screen_is_rendered_by_the_react_shell(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		ob_start();
 		$this->pages()->render( 'help' );
 		$html = ob_get_clean();
 		self::assertIsString( $html );
-		self::assertStringContainsString( 'Connect a client', $html );
-		self::assertSame( 1, preg_match( '/<ol[^>]*data-help-steps[^>]*>(.*?)<\/ol>/s', $html, $steps ), 'one guided steps list' );
-		self::assertSame( 4, substr_count( $steps[1], '<li>' ), 'four guided steps' );
-		self::assertStringContainsString( 'profile.php', $html, 'the steps link the profile' );
-		self::assertStringContainsString( 'page=xnetvn-agent-hub-wp-keys', $html, 'the steps link the keys page' );
-		self::assertStringContainsString( 'page=xnetvn-agent-hub-wp"', $html, 'the steps link the overview page' );
+		self::assertStringContainsString( 'class="xnetvn-agent-hub" data-view="help"', $html, 'help mount root' );
+		self::assertStringContainsString( 'Enable JavaScript', $html, 'no-JavaScript message' );
+		self::assertStringNotContainsString( 'data-help-steps', $html, 'the legacy PHP guidance is gone' );
 		self::assertStringNotContainsString( 'xnv_', $html, 'no raw token in the markup' );
-		self::assertStringNotContainsString( '<form', $html, 'guidance never posts' );
-		self::assertStringNotContainsString( 'type="password"', $html, 'no key field on help' );
-	}
-
-	/** Help exposes a readonly endpoint with copy and a credential-free sample. */
-	public function test_help_renders_readonly_endpoint_with_copy_and_clean_sample(): void {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		ob_start();
-		$this->pages()->render( 'help' );
-		$html = ob_get_clean();
-		self::assertIsString( $html );
-		self::assertStringContainsString( 'id="xnetvn-help-endpoint"', $html );
-		self::assertStringContainsString( 'readonly', $html );
-		self::assertStringContainsString( 'data-copy-endpoint', $html );
-		self::assertStringContainsString( 'Copy endpoint', $html );
-		self::assertStringContainsString( 'data-help-status', $html );
-		self::assertStringContainsString( 'role="status"', $html );
-		self::assertStringContainsString( 'data-help-sample', $html );
-		self::assertStringContainsString( 'MCP_API_KEY', $html, 'the sample names the variable, never a value' );
-		self::assertStringContainsString( 'REDACTED', $html, 'revoked values read as redacted' );
-		self::assertStringContainsString( '/xnetvn-agent-hub-wp/mcp', $html, 'the sample targets the MCP route' );
-		self::assertStringNotContainsString( 'xnv_', $html, 'no raw token in the sample' );
-		self::assertStringNotContainsString( '<form', $html, 'copy never posts' );
-		self::assertStringNotContainsString( 'download=', $html, 'no config download' );
-	}
-
-	/** Help troubleshooting names each failure with management and MCP actions. */
-	public function test_help_troubleshooting_covers_common_failures(): void {
-		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		ob_start();
-		$this->pages()->render( 'help' );
-		$html = ob_get_clean();
-		self::assertIsString( $html );
-		self::assertStringContainsString( 'Troubleshooting', $html );
-		foreach ( array( '401', '403', '429', '503' ) as $code ) {
-			self::assertStringContainsString( $code, $html, "troubleshooting names {$code}" );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned built bundle.
+		$bundle = file_get_contents( dirname( __DIR__, 2 ) . '/assets/admin/index.js' );
+		self::assertIsString( $bundle );
+		foreach ( array( 'data-help-steps', 'data-help-issue', 'data-help-sample', 'data-help-status', 'xnetvn-help-endpoint', 'data-copy-endpoint', 'MCP_API_KEY', 'REDACTED', 'security@xnetvn.net', '/xnetvn-agent-hub-wp/mcp' ) as $marker ) {
+			self::assertStringContainsString( $marker, $bundle, "the built bundle keeps {$marker}" );
 		}
-		self::assertGreaterThanOrEqual( 4, substr_count( $html, '<details' ), 'one disclosure per failure' );
-		self::assertStringContainsString( 'Reload', $html, 'management sessions reload and log in again' );
-		self::assertStringContainsString( 'MCP', $html, 'failures separate management from MCP identity' );
-		self::assertStringContainsString( 'security@xnetvn.net', $html, 'private reports stay off the page' );
-		self::assertStringContainsString( 'page=xnetvn-agent-hub-wp-keys', $html, 'revocation links the keys page' );
-		self::assertStringContainsString( 'untrusted', $html, 'site content stays untrusted data' );
-		self::assertStringNotContainsString( '<form', $html, 'no support request form' );
-		self::assertStringNotContainsString( 'xnv_', $html, 'no raw token in the guidance' );
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned React source file.
+		$source = file_get_contents( dirname( __DIR__, 2 ) . '/resources/admin/help.js' );
+		self::assertIsString( $source );
+		self::assertSame( 4, preg_match_all( '/^\t\tissue\(/m', $source ), 'four troubleshooting cases are wired' );
+		foreach ( array( '401', '403', '429', '503' ) as $code ) {
+			self::assertStringContainsString( "'{$code}'", $source, "troubleshooting names {$code}" );
+		}
+		self::assertStringContainsString( 'Reload', $source, 'management sessions reload and log in again' );
+		self::assertStringContainsString( 'untrusted', $source, 'site content stays untrusted data' );
+		self::assertStringNotContainsString( '<form', $source, 'guidance never posts' );
+		self::assertStringNotContainsString( 'type="password"', $source, 'no key field on help' );
+		self::assertStringNotContainsString( 'download', $source, 'no config download' );
+	}
+
+	/** Help exposes the readonly endpoint, copy control and a credential-free sample in the bundle. */
+	public function test_help_renders_readonly_endpoint_with_copy_and_clean_sample(): void {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned built bundle.
+		$bundle = file_get_contents( dirname( __DIR__, 2 ) . '/assets/admin/index.js' );
+		self::assertIsString( $bundle );
+		self::assertStringContainsString( 'xnetvn-help-endpoint', $bundle );
+		self::assertStringContainsString( 'data-copy-endpoint', $bundle );
+		self::assertStringContainsString( 'Copy endpoint', $bundle );
+		self::assertStringContainsString( 'data-help-status', $bundle );
+		self::assertStringContainsString( 'data-help-sample', $bundle );
+		self::assertStringContainsString( 'MCP_API_KEY', $bundle, 'the sample names the variable, never a value' );
+		self::assertStringContainsString( 'REDACTED', $bundle, 'revoked values read as redacted' );
+		self::assertStringContainsString( '/xnetvn-agent-hub-wp/mcp', $bundle, 'the sample targets the MCP route' );
+		self::assertStringNotContainsString( 'xnv_', $bundle, 'no raw token in the bundle' );
+		self::assertStringNotContainsString( '<form', $bundle, 'copy never posts' );
+	}
+
+	/** Help troubleshooting keeps management and MCP actions separate in the bundle. */
+	public function test_help_troubleshooting_covers_common_failures(): void {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Read only the owned built bundle.
+		$bundle = file_get_contents( dirname( __DIR__, 2 ) . '/assets/admin/index.js' );
+		self::assertIsString( $bundle );
+		self::assertStringContainsString( 'Troubleshooting', $bundle );
+		foreach ( array( '401', '403', '429', '503' ) as $code ) {
+			self::assertStringContainsString( $code, $bundle, "troubleshooting names {$code}" );
+		}
+		self::assertStringContainsString( 'Reload', $bundle, 'management sessions reload and log in again' );
+		self::assertStringContainsString( 'MCP', $bundle, 'failures separate management from MCP identity' );
+		self::assertStringContainsString( 'security@xnetvn.net', $bundle, 'private reports stay off the page' );
+		self::assertStringContainsString( 'untrusted', $bundle, 'site content stays untrusted data' );
+		self::assertStringNotContainsString( 'xnv_', $bundle, 'no raw token in the guidance' );
 	}
 
 	/** Help copy reuses the readonly helper without a second clipboard path. */
@@ -806,7 +822,7 @@ final class AdminPagesTest extends WP_UnitTestCase {
 		wp_set_current_user( $admin->ID );
 		foreach ( $this->plugin_hooks() as $hook => $view ) {
 			self::assertSame( '', $this->notices_for( $pages, $hook ), "no notice on {$view}" );
-			$handle = 'overview' === $view ? self::APP_HANDLE : self::ASSET_HANDLE;
+			$handle = in_array( $view, array( 'overview', 'tools', 'help' ), true ) ? self::APP_HANDLE : self::ASSET_HANDLE;
 			self::assertTrue( wp_script_is( $handle, 'enqueued' ), "{$view} keeps its script" );
 			self::assertStringNotContainsString( self::CORRUPT_NOTICE, $this->capture( static fn() => $pages->render( $view ) ), "no notice in {$view}" );
 		}

@@ -8,6 +8,8 @@ import { createElement as h, render, useEffect, useState } from '@wordpress/elem
 import { request } from './api.js';
 import { Shell } from './shell.js';
 import { Overview } from './overview.js';
+import { Tools } from './tools.js';
+import { Help } from './help.js';
 
 /**
  * Load the shared status once and expose it to the shell and the screen.
@@ -55,6 +57,10 @@ function App( { view } ) {
 	let content = null;
 	if ( view === 'overview' ) {
 		content = h( Overview, { status, onRetry: reload, announce } );
+	} else if ( view === 'tools' ) {
+		content = h( Tools, { status } );
+	} else if ( view === 'help' ) {
+		content = h( Help, { status } );
 	}
 	return h( Shell, { view, status, message }, content );
 }

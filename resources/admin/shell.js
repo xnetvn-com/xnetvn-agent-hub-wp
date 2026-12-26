@@ -3,7 +3,7 @@
  *
  * Renders one title, the server state line and the horizontal tab bar.
  */
-import { createElement as h, useEffect } from '@wordpress/element';
+import { createElement as h } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { config } from './api.js';
 
@@ -79,19 +79,25 @@ function serverStateText( status ) {
 }
 
 /**
+ * Mark the mounted view root busy or settled.
+ *
+ * @param {string}  view View name.
+ * @param {boolean} busy Busy flag.
+ */
+export function setRootBusy( view, busy ) {
+	const root = document.querySelector( `.xnetvn-agent-hub[data-view="${ view }"]` );
+	if ( root ) {
+		root.setAttribute( 'aria-busy', busy ? 'true' : 'false' );
+	}
+}
+
+/**
  * Render the shell with the view content below the tab bar.
  *
  * @param {{view: string, status: Object, message: string, children: any}} props Shell props.
  * @return {Object} Element tree.
  */
 export function Shell( { view, status, message, children } ) {
-	useEffect( () => {
-		const root = document.querySelector( `.xnetvn-agent-hub[data-view="${ view }"]` );
-		if ( root ) {
-			root.setAttribute( 'aria-busy', status.loading ? 'true' : 'false' );
-		}
-	}, [ view, status.loading ] );
-
 	const tabs = tabItems();
 	return h(
 		'div',

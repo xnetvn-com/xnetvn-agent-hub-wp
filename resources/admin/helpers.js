@@ -55,6 +55,59 @@ export function checklistState( facts ) {
 }
 
 /**
+ * Check one catalog entry against a trimmed lowercase query.
+ *
+ * The query is a plain substring over the stable text fields, never a regular
+ * expression, so catalog text cannot become code.
+ *
+ * @param {Object} item  Catalog entry.
+ * @param {string} query Trimmed lowercase search text.
+ * @return {boolean} Whether the entry matches.
+ */
+export function matchesQuery( item, query ) {
+	if ( query === '' ) {
+		return true;
+	}
+	return [ item.name, item.tool_name, item.label, item.description ]
+		.some( field => typeof field === 'string' && field.toLowerCase().includes( query ) );
+}
+
+/**
+ * Filter and sort the in-memory tool catalog without any request.
+ *
+ * @param {Array<Object>} catalog  Tool metadata.
+ * @param {string}        search   Search text.
+ * @param {string}        toolset  Toolset filter value.
+ * @param {string}        tier     Risk tier filter value.
+ * @return {Array<Object>} Matching tools sorted by name.
+ */
+export function filterTools( catalog, search, toolset, tier ) {
+	const query = typeof search === 'string' ? search.trim().toLowerCase() : '';
+	return ( Array.isArray( catalog ) ? catalog : [] )
+		.filter( item => item
+			&& ( toolset === 'all' || item.toolset === toolset )
+			&& ( tier === 'all' || item.tier === tier )
+			&& matchesQuery( item, query ) )
+		.sort( ( left, right ) => String( left.name ).localeCompare( String( right.name ) ) );
+}
+
+/**
+ * Return the unique toolsets of a catalog in stable order.
+ *
+ * @param {Array<Object>} catalog Tool metadata.
+ * @return {Array<string>} Sorted toolset values.
+ */
+export function catalogToolsets( catalog ) {
+	const sets = new Set();
+	( Array.isArray( catalog ) ? catalog : [] ).forEach( item => {
+		if ( item && typeof item.toolset === 'string' && item.toolset !== '' ) {
+			sets.add( item.toolset );
+		}
+	} );
+	return Array.from( sets ).sort();
+}
+
+/**
  * Build the Overview connection and site fact rows.
  *
  * @param {Object} facts Status response object.

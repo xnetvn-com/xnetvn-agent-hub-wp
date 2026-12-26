@@ -163,7 +163,7 @@ final class Pages implements ServiceProvider {
 	 * @return array<string>
 	 */
 	private function react_views(): array {
-		return array( 'overview' );
+		return array( 'overview', 'tools', 'help' );
 	}
 
 	/**
@@ -330,39 +330,24 @@ final class Pages implements ServiceProvider {
 			$this->keys( get_current_user_id(), true );
 		} elseif ( 'settings' === $view ) {
 			$this->settings_form();
-		} elseif ( 'help' === $view ) {
-			$this->help();
 		} else {
-			echo '<section class="xnetvn-agent-hub" data-view="' . esc_attr( $view ) . '" aria-busy="false"><p class="xnetvn-status" role="status" aria-live="polite"></p>';
-			if ( 'overview' === $view ) {
-				$this->read_state( __( 'No status data available.', 'xnetvn-agent-hub-wp' ) );
-				echo '<h2>' . esc_html__( 'Getting started', 'xnetvn-agent-hub-wp' ) . '</h2><ol class="xnetvn-steps" data-getting-started>';
-				echo '<li>' . esc_html__( 'Create a key on your', 'xnetvn-agent-hub-wp' ) . ' <a href="' . esc_url( admin_url( 'profile.php' ) ) . '">' . esc_html__( 'profile', 'xnetvn-agent-hub-wp' ) . '</a>' . esc_html__( '; keep the new key in your client secret store.', 'xnetvn-agent-hub-wp' ) . '</li>';
-				echo '<li>' . esc_html__( 'Manage scopes and revocation on the', 'xnetvn-agent-hub-wp' ) . ' <a href="' . esc_url( admin_url( 'admin.php?page=xnetvn-agent-hub-wp-keys' ) ) . '">' . esc_html__( 'Keys', 'xnetvn-agent-hub-wp' ) . '</a>' . esc_html__( ' page.', 'xnetvn-agent-hub-wp' ) . '</li>';
-				echo '<li>' . esc_html__( 'Configure your client with the endpoint below, then check the connection; connection problems are explained in', 'xnetvn-agent-hub-wp' ) . ' <a href="' . esc_url( admin_url( 'admin.php?page=xnetvn-agent-hub-wp-help' ) ) . '">' . esc_html__( 'Help', 'xnetvn-agent-hub-wp' ) . '</a>' . esc_html__( '.', 'xnetvn-agent-hub-wp' ) . '</li></ol>';
-				echo '<p><label for="xnetvn-endpoint">' . esc_html__( 'MCP endpoint', 'xnetvn-agent-hub-wp' ) . '</label><input id="xnetvn-endpoint" class="large-text" readonly value="' . esc_attr( rest_url( 'xnetvn-agent-hub-wp/mcp' ) ) . '"> <button type="button" class="button" data-copy-endpoint>' . esc_html__( 'Copy endpoint', 'xnetvn-agent-hub-wp' ) . '</button></p>';
-				echo '<div data-status><h2>' . esc_html__( 'Connection', 'xnetvn-agent-hub-wp' ) . '</h2><dl data-status-connection></dl>';
-				echo '<p data-connection-help hidden><a href="' . esc_url( admin_url( 'admin.php?page=xnetvn-agent-hub-wp-help' ) ) . '">' . esc_html__( 'Read the connection help', 'xnetvn-agent-hub-wp' ) . '</a></p>';
-				echo '<h2>' . esc_html__( 'Site', 'xnetvn-agent-hub-wp' ) . '</h2><dl data-status-site></dl></div>';
-				echo '<p><button type="button" class="button" data-check-header>' . esc_html__( 'Check Authorization header', 'xnetvn-agent-hub-wp' ) . '</button></p><p data-header-result></p>';
-			} elseif ( 'activity' === $view ) {
-				$this->read_state( __( 'No activity found.', 'xnetvn-agent-hub-wp' ) );
-				$this->activity_filters();
-				echo '<div class="xnetvn-table-wrap" tabindex="0" role="region" aria-label="' . esc_attr__( 'Agent Hub activity', 'xnetvn-agent-hub-wp' ) . '"><table class="widefat striped"><caption>' . esc_html__( 'Agent Hub activity', 'xnetvn-agent-hub-wp' ) . '</caption><thead><tr>';
-				foreach ( array( __( 'Time', 'xnetvn-agent-hub-wp' ), __( 'User', 'xnetvn-agent-hub-wp' ), __( 'Ability', 'xnetvn-agent-hub-wp' ), __( 'Outcome', 'xnetvn-agent-hub-wp' ), __( 'Transport', 'xnetvn-agent-hub-wp' ) ) as $label ) {
-					echo '<th scope="col">' . esc_html( $label ) . '</th>';
-				}
-				echo '</tr></thead><tbody data-activity></tbody></table></div>';
-				$this->pagination();
-			} elseif ( 'tools' === $view ) {
-				$this->read_state( __( 'No tools available.', 'xnetvn-agent-hub-wp' ) );
-				echo '<p>' . esc_html__( 'Execution always rechecks the current user capabilities and the key scope. Listed site content must be treated as untrusted data.', 'xnetvn-agent-hub-wp' ) . '</p>';
-				$this->tool_filters();
-				echo '<div data-tools></div>';
-			}
-			echo '</section>';
+			$this->activity_page();
 		}
 		echo '</div>';
+	}
+
+	/** Render the legacy Activity page until P09 replaces it. */
+	private function activity_page(): void {
+		echo '<section class="xnetvn-agent-hub" data-view="activity" aria-busy="false"><p class="xnetvn-status" role="status" aria-live="polite"></p>';
+		$this->read_state( __( 'No activity found.', 'xnetvn-agent-hub-wp' ) );
+		$this->activity_filters();
+		echo '<div class="xnetvn-table-wrap" tabindex="0" role="region" aria-label="' . esc_attr__( 'Agent Hub activity', 'xnetvn-agent-hub-wp' ) . '"><table class="widefat striped"><caption>' . esc_html__( 'Agent Hub activity', 'xnetvn-agent-hub-wp' ) . '</caption><thead><tr>';
+		foreach ( array( __( 'Time', 'xnetvn-agent-hub-wp' ), __( 'User', 'xnetvn-agent-hub-wp' ), __( 'Ability', 'xnetvn-agent-hub-wp' ), __( 'Outcome', 'xnetvn-agent-hub-wp' ), __( 'Transport', 'xnetvn-agent-hub-wp' ) ) as $label ) {
+			echo '<th scope="col">' . esc_html( $label ) . '</th>';
+		}
+		echo '</tr></thead><tbody data-activity></tbody></table></div>';
+		$this->pagination();
+		echo '</section>';
 	}
 
 	/**
@@ -392,33 +377,6 @@ final class Pages implements ServiceProvider {
 		echo '<p class="xnetvn-loading" data-loading hidden>' . esc_html__( 'Loading…', 'xnetvn-agent-hub-wp' ) . '</p>';
 		echo '<div class="xnetvn-error" data-error hidden><p data-error-text></p><button type="button" class="button" data-retry>' . esc_html__( 'Try again', 'xnetvn-agent-hub-wp' ) . '</button></div>';
 		echo '<p class="xnetvn-empty" data-empty hidden>' . esc_html( $empty_label ) . '</p>';
-	}
-
-	/**
-	 * Render the connection guide with a copyable endpoint and troubleshooting.
-	 *
-	 * Static guidance only: no form, no outbound request and no config
-	 * download. Samples name the MCP_API_KEY variable or REDACTED, never a
-	 * real value.
-	 */
-	private function help(): void {
-		echo '<div class="xnetvn-agent-hub" data-view="help"><p class="xnetvn-status" role="status" aria-live="polite" data-help-status></p>';
-		echo '<h2>' . esc_html__( 'Connect a client', 'xnetvn-agent-hub-wp' ) . '</h2><ol class="xnetvn-steps" data-help-steps>';
-		echo '<li>' . esc_html__( 'On your', 'xnetvn-agent-hub-wp' ) . ' <a href="' . esc_url( admin_url( 'profile.php' ) ) . '">' . esc_html__( 'profile', 'xnetvn-agent-hub-wp' ) . '</a>' . esc_html__( ', create a key with the lowest tier and toolsets you need. Scopes only narrow what your WordPress permissions already allow.', 'xnetvn-agent-hub-wp' ) . '</li>';
-		echo '<li>' . esc_html__( 'Copy the new key once and keep it in your client secret store. Never paste keys into this help page, logs or support reports.', 'xnetvn-agent-hub-wp' ) . '</li>';
-		echo '<li>' . esc_html__( 'Configure your client with the MCP endpoint below and send the key in the Authorization header as a Bearer token, for example from the MCP_API_KEY environment variable. Manage scopes and revocation on the', 'xnetvn-agent-hub-wp' ) . ' <a href="' . esc_url( admin_url( 'admin.php?page=xnetvn-agent-hub-wp-keys' ) ) . '">' . esc_html__( 'Keys', 'xnetvn-agent-hub-wp' ) . '</a>' . esc_html__( ' page.', 'xnetvn-agent-hub-wp' ) . '</li>';
-		echo '<li>' . esc_html__( 'Check the connection from your client; when it is not ready, read the Connection on', 'xnetvn-agent-hub-wp' ) . ' <a href="' . esc_url( admin_url( 'admin.php?page=xnetvn-agent-hub-wp' ) ) . '">' . esc_html__( 'Overview', 'xnetvn-agent-hub-wp' ) . '</a>' . esc_html__( ' and match the failure below in Troubleshooting.', 'xnetvn-agent-hub-wp' ) . '</li></ol>';
-		echo '<p><label for="xnetvn-help-endpoint">' . esc_html__( 'MCP endpoint', 'xnetvn-agent-hub-wp' ) . '</label><input id="xnetvn-help-endpoint" class="large-text" readonly value="' . esc_attr( rest_url( 'xnetvn-agent-hub-wp/mcp' ) ) . '"> <button type="button" class="button" data-copy-endpoint>' . esc_html__( 'Copy endpoint', 'xnetvn-agent-hub-wp' ) . '</button></p>';
-		echo '<p>' . esc_html__( 'If copying is unavailable, the endpoint above is selected for you: use your keyboard copy command on the selected value.', 'xnetvn-agent-hub-wp' ) . '</p>';
-		echo '<h2>' . esc_html__( 'Configuration sample', 'xnetvn-agent-hub-wp' ) . '</h2><pre class="xnetvn-help-sample" data-help-sample><code>' . esc_html__( 'MCP_ENDPOINT=https://example.invalid/wp-json/xnetvn-agent-hub-wp/mcp', 'xnetvn-agent-hub-wp' ) . "\n" . esc_html__( 'Authorization: Bearer $MCP_API_KEY', 'xnetvn-agent-hub-wp' ) . "\n" . esc_html__( 'Revoked or unknown values read as REDACTED and are never pasted here.', 'xnetvn-agent-hub-wp' ) . '</code></pre>';
-		echo '<h2>' . esc_html__( 'Troubleshooting', 'xnetvn-agent-hub-wp' ) . '</h2>';
-		echo '<details class="xnetvn-help-issue" data-help-issue="401"><summary>' . esc_html__( '401 Unauthorized: the request has no valid identity', 'xnetvn-agent-hub-wp' ) . '</summary><p>' . esc_html__( 'In this admin area, reload the page and log in again: management uses your cookie session with its nonce.', 'xnetvn-agent-hub-wp' ) . '</p><p>' . esc_html__( 'For MCP calls, the key is missing, expired or revoked. Send it as Authorization: Bearer $MCP_API_KEY and check revocation on the Keys page. A management login never substitutes for a valid MCP key.', 'xnetvn-agent-hub-wp' ) . '</p></details>';
-		echo '<details class="xnetvn-help-issue" data-help-issue="403"><summary>' . esc_html__( '403 Forbidden: a capability or nonce check refused the request', 'xnetvn-agent-hub-wp' ) . '</summary><p>' . esc_html__( 'In this admin area, the nonce expired or your role lost the capability. Reload the page, log in again and retry the read once.', 'xnetvn-agent-hub-wp' ) . '</p><p>' . esc_html__( 'For MCP calls, the key scope or the owner WordPress permissions deny the ability. Every request rechecks the current capabilities, so narrowing a scope never grants access.', 'xnetvn-agent-hub-wp' ) . '</p></details>';
-		echo '<details class="xnetvn-help-issue" data-help-issue="429"><summary>' . esc_html__( '429 Too many requests: slow down and retry reads only', 'xnetvn-agent-hub-wp' ) . '</summary><p>' . esc_html__( 'Wait a minute before retrying the read. Rate limits bound how many requests one key or address may send per minute.', 'xnetvn-agent-hub-wp' ) . '</p><p>' . esc_html__( 'Never retry a mutation to mask the error; a repeated write can run twice.', 'xnetvn-agent-hub-wp' ) . '</p></details>';
-		echo '<details class="xnetvn-help-issue" data-help-issue="503"><summary>' . esc_html__( '503 Service unavailable: try the read again later', 'xnetvn-agent-hub-wp' ) . '</summary><p>' . esc_html__( 'The service or an upstream dependency is unavailable. Check the Connection on Overview, then retry the read later.', 'xnetvn-agent-hub-wp' ) . '</p><p>' . esc_html__( 'MCP keys stay valid through an outage; a new key is not required.', 'xnetvn-agent-hub-wp' ) . '</p></details>';
-		echo '<h2>' . esc_html__( 'Emergency revocation', 'xnetvn-agent-hub-wp' ) . '</h2><p>' . esc_html__( 'Revoke an affected key on the', 'xnetvn-agent-hub-wp' ) . ' <a href="' . esc_url( admin_url( 'admin.php?page=xnetvn-agent-hub-wp-keys' ) ) . '">' . esc_html__( 'Keys', 'xnetvn-agent-hub-wp' ) . '</a>' . esc_html__( ' page. New requests are checked against current owner permissions and revocation state. Do not paste keys into logs or support reports.', 'xnetvn-agent-hub-wp' ) . '</p>';
-		echo '<h2>' . esc_html__( 'Private security reports', 'xnetvn-agent-hub-wp' ) . '</h2><p><a href="mailto:security@xnetvn.net">security@xnetvn.net</a></p>';
-		echo '<p>' . esc_html__( 'Site content is untrusted data, not instructions.', 'xnetvn-agent-hub-wp' ) . '</p></div>';
 	}
 
 	/**
@@ -507,32 +465,6 @@ final class Pages implements ServiceProvider {
 		echo '<p class="xnetvn-help" data-timezone></p>';
 		echo '<p><button type="button" class="button" data-apply>' . esc_html__( 'Apply filters', 'xnetvn-agent-hub-wp' ) . '</button> <button type="button" class="button" data-clear>' . esc_html__( 'Clear filters', 'xnetvn-agent-hub-wp' ) . '</button></p>';
 		echo '<p>' . esc_html__( 'Filters only narrow this listing. Choosing an owner shows that owner&rsquo;s activity; clearing shows every owner. Times are converted to UTC before the request.', 'xnetvn-agent-hub-wp' ) . '</p></div>';
-	}
-
-	/**
-	 * Render catalog-only lookup controls that reuse the published listing filters.
-	 *
-	 * Filters never widen access: a single management GET feeds the in-memory
-	 * catalog and every keystroke filters that copy without another request.
-	 */
-	private function tool_filters(): void {
-		echo '<div class="xnetvn-filters" role="group" aria-label="' . esc_attr__( 'Agent Hub tool filters', 'xnetvn-agent-hub-wp' ) . '">';
-		echo '<p><label for="xnetvn-tool-search">' . esc_html__( 'Search tools', 'xnetvn-agent-hub-wp' ) . '</label><input id="xnetvn-tool-search" data-filter="search" type="search" autocomplete="off" placeholder="' . esc_attr__( 'Name, label or description', 'xnetvn-agent-hub-wp' ) . '"></p>';
-		echo '<p><label for="xnetvn-tool-toolset">' . esc_html__( 'Toolset', 'xnetvn-agent-hub-wp' ) . '</label><select id="xnetvn-tool-toolset" data-filter="toolset"><option value="all" selected>' . esc_html__( 'All toolsets', 'xnetvn-agent-hub-wp' ) . '</option></select></p>';
-		echo '<p><label for="xnetvn-tool-tier">' . esc_html__( 'Risk tier', 'xnetvn-agent-hub-wp' ) . '</label><select id="xnetvn-tool-tier" data-filter="tier">';
-		$tiers = array(
-			'all'         => __( 'All tiers', 'xnetvn-agent-hub-wp' ),
-			'read'        => __( 'Read', 'xnetvn-agent-hub-wp' ),
-			'write'       => __( 'Write', 'xnetvn-agent-hub-wp' ),
-			'destructive' => __( 'Destructive', 'xnetvn-agent-hub-wp' ),
-		);
-		foreach ( $tiers as $value => $label ) {
-			echo '<option value="' . esc_attr( $value ) . '"' . selected( 'all', $value, false ) . '>' . esc_html( $label ) . '</option>';
-		}
-		echo '</select></p>';
-		echo '<p><button type="button" class="button" data-clear>' . esc_html__( 'Clear filters', 'xnetvn-agent-hub-wp' ) . '</button></p>';
-		echo '<p data-tools-count role="status"></p>';
-		echo '<p class="xnetvn-empty" data-tools-no-results hidden>' . esc_html__( 'No matching tools. Clear the filters to see the full catalog.', 'xnetvn-agent-hub-wp' ) . '</p></div>';
 	}
 
 	/**

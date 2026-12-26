@@ -293,10 +293,10 @@ test('UI-TL-07 tools announce loading until the catalog read settles', async ({ 
 	const root = page.locator('.xnetvn-agent-hub[data-view="tools"]');
 	await expect(root).toBeVisible();
 	await expect(root.locator('[data-loading]')).toBeVisible();
-	expect(await root.getAttribute('aria-busy'), 'busy while loading').toBe('true');
+	await expect(root, 'busy while loading').toHaveAttribute('aria-busy', 'true');
 	release();
 	await expect(root.locator('[data-loading]')).toBeHidden();
-	expect(await root.getAttribute('aria-busy'), 'settled after load').toBe('false');
+	await expect(root, 'settled after load').toHaveAttribute('aria-busy', 'false');
 	await expect(root.locator('[data-tools] article')).toHaveCount(5);
 	expect(errors, 'no client script error').toEqual([]);
 });
