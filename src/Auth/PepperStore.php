@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace XNetVN\AgentHubWP\Auth;
 
 use XNetVN\AgentHubWP\Persistence\StorageException;
+use XNetVN\AgentHubWP\Persistence\StoredOption;
 
 /** Atomic add/readback prevents competing initializers from choosing different peppers. */
 final class PepperStore {
@@ -22,7 +23,7 @@ final class PepperStore {
 	 * @throws StorageException For unavailable or corrupted material.
 	 */
 	public function current(): Pepper {
-		$data = get_option( self::OPTION, null );
+		$data = StoredOption::read( self::OPTION, null );
 		if ( null === $data ) {
 			// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Persist random pepper bytes, never executable code.
 			add_option(
@@ -34,7 +35,7 @@ final class PepperStore {
 				'',
 				false
 			);
-			$data = get_option( self::OPTION, null );
+			$data = StoredOption::read( self::OPTION, null );
 		}
 		if ( ! is_array( $data ) || ! isset( $data['id'], $data['value'] ) || ! is_int( $data['id'] ) || ! is_string( $data['value'] ) ) {
 			throw new StorageException( 'Credential pepper is unavailable.' );

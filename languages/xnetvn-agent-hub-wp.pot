@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-26T03:10:41+07:00\n"
+"POT-Creation-Date: 2026-12-26T06:07:25+07:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: xnetvn-agent-hub-wp\n"
@@ -67,878 +67,882 @@ msgstr ""
 msgid "Private scoped WordPress management capabilities."
 msgstr ""
 
-#: src/Admin/Pages.php:57
+#: src/Admin/Pages.php:58
 msgid "Agent Hub"
 msgstr ""
 
-#: src/Admin/Pages.php:76
+#: src/Admin/Pages.php:77
 msgid "Agent Hub API Keys"
 msgstr ""
 
-#: src/Admin/Pages.php:84
+#: src/Admin/Pages.php:85
 msgid "Email me about key creation, administrator revocation, expiry and unusual use."
 msgstr ""
 
-#: src/Admin/Pages.php:202
+#: src/Admin/Pages.php:206
 msgid "Settings were not saved. Check the field types, roles, origins and CIDR ranges."
 msgstr ""
 
-#: src/Admin/Pages.php:214
+#: src/Admin/Pages.php:211
+msgid "Agent Hub settings could not be read, so nothing was saved. Go back and try again."
+msgstr ""
+
+#: src/Admin/Pages.php:229
 msgid "You cannot manage Agent Hub."
 msgstr ""
 
-#: src/Admin/Pages.php:227
+#: src/Admin/Pages.php:242
 msgid "No status data available."
 msgstr ""
 
-#: src/Admin/Pages.php:228
+#: src/Admin/Pages.php:243
 msgid "Getting started"
 msgstr ""
 
-#: src/Admin/Pages.php:229
+#: src/Admin/Pages.php:244
 msgid "Create a key on your"
 msgstr ""
 
-#: src/Admin/Pages.php:229
-#: src/Admin/Pages.php:296
+#: src/Admin/Pages.php:244
+#: src/Admin/Pages.php:311
 msgid "profile"
 msgstr ""
 
-#: src/Admin/Pages.php:229
+#: src/Admin/Pages.php:244
 msgid "; keep the new key in your client secret store."
 msgstr ""
 
-#: src/Admin/Pages.php:230
+#: src/Admin/Pages.php:245
 msgid "Manage scopes and revocation on the"
 msgstr ""
 
-#: src/Admin/Pages.php:230
-#: src/Admin/Pages.php:298
-#: src/Admin/Pages.php:308
-#: src/Admin/Pages.php:616
+#: src/Admin/Pages.php:245
+#: src/Admin/Pages.php:313
+#: src/Admin/Pages.php:323
+#: src/Admin/Pages.php:631
 msgid "Keys"
 msgstr ""
 
-#: src/Admin/Pages.php:230
-#: src/Admin/Pages.php:298
+#: src/Admin/Pages.php:245
+#: src/Admin/Pages.php:313
 msgid " page."
 msgstr ""
 
-#: src/Admin/Pages.php:231
+#: src/Admin/Pages.php:246
 msgid "Configure your client with the endpoint below, then check the connection; connection problems are explained in"
 msgstr ""
 
-#: src/Admin/Pages.php:231
-#: src/Admin/Pages.php:620
+#: src/Admin/Pages.php:246
+#: src/Admin/Pages.php:635
 msgid "Help"
 msgstr ""
 
-#: src/Admin/Pages.php:231
+#: src/Admin/Pages.php:246
 msgid "."
 msgstr ""
 
-#: src/Admin/Pages.php:232
-#: src/Admin/Pages.php:300
+#: src/Admin/Pages.php:247
+#: src/Admin/Pages.php:315
 msgid "MCP endpoint"
 msgstr ""
 
-#: src/Admin/Pages.php:232
-#: src/Admin/Pages.php:300
+#: src/Admin/Pages.php:247
+#: src/Admin/Pages.php:315
 msgid "Copy endpoint"
 msgstr ""
 
-#: src/Admin/Pages.php:233
+#: src/Admin/Pages.php:248
 msgid "Connection"
 msgstr ""
 
-#: src/Admin/Pages.php:234
+#: src/Admin/Pages.php:249
 msgid "Read the connection help"
 msgstr ""
 
-#: src/Admin/Pages.php:235
+#: src/Admin/Pages.php:250
 msgid "Site"
 msgstr ""
 
-#: src/Admin/Pages.php:236
+#: src/Admin/Pages.php:251
 msgid "Check Authorization header"
 msgstr ""
 
-#: src/Admin/Pages.php:238
+#: src/Admin/Pages.php:253
 #: assets/admin.js:696
 msgid "No activity found."
 msgstr ""
 
-#: src/Admin/Pages.php:240
+#: src/Admin/Pages.php:255
 #: src/Audit/PrivacyExporter.php:63
 msgid "Agent Hub activity"
 msgstr ""
 
-#: src/Admin/Pages.php:241
+#: src/Admin/Pages.php:256
 msgid "Time"
 msgstr ""
 
-#: src/Admin/Pages.php:241
+#: src/Admin/Pages.php:256
 msgid "User"
 msgstr ""
 
-#: src/Admin/Pages.php:241
-#: src/Admin/Pages.php:379
+#: src/Admin/Pages.php:256
+#: src/Admin/Pages.php:394
 msgid "Ability"
 msgstr ""
 
-#: src/Admin/Pages.php:241
-#: src/Admin/Pages.php:380
+#: src/Admin/Pages.php:256
+#: src/Admin/Pages.php:395
 msgid "Outcome"
 msgstr ""
 
-#: src/Admin/Pages.php:241
+#: src/Admin/Pages.php:256
 msgid "Transport"
 msgstr ""
 
-#: src/Admin/Pages.php:247
+#: src/Admin/Pages.php:262
 msgid "No tools available."
 msgstr ""
 
-#: src/Admin/Pages.php:248
+#: src/Admin/Pages.php:263
 msgid "Execution always rechecks the current user capabilities and the key scope. Listed site content must be treated as untrusted data."
 msgstr ""
 
-#: src/Admin/Pages.php:263
+#: src/Admin/Pages.php:278
 msgid "Agent Hub sections"
 msgstr ""
 
-#: src/Admin/Pages.php:281
+#: src/Admin/Pages.php:296
 msgid "Loading…"
 msgstr ""
 
-#: src/Admin/Pages.php:282
+#: src/Admin/Pages.php:297
 msgid "Try again"
 msgstr ""
 
-#: src/Admin/Pages.php:295
+#: src/Admin/Pages.php:310
 msgid "Connect a client"
 msgstr ""
 
-#: src/Admin/Pages.php:296
+#: src/Admin/Pages.php:311
 msgid "On your"
 msgstr ""
 
-#: src/Admin/Pages.php:296
+#: src/Admin/Pages.php:311
 msgid ", create a key with the lowest tier and toolsets you need. Scopes only narrow what your WordPress permissions already allow."
 msgstr ""
 
-#: src/Admin/Pages.php:297
+#: src/Admin/Pages.php:312
 msgid "Copy the new key once and keep it in your client secret store. Never paste keys into this help page, logs or support reports."
 msgstr ""
 
-#: src/Admin/Pages.php:298
+#: src/Admin/Pages.php:313
 msgid "Configure your client with the MCP endpoint below and send the key in the Authorization header as a Bearer token, for example from the MCP_API_KEY environment variable. Manage scopes and revocation on the"
 msgstr ""
 
-#: src/Admin/Pages.php:299
+#: src/Admin/Pages.php:314
 msgid "Check the connection from your client; when it is not ready, read the Connection on"
 msgstr ""
 
-#: src/Admin/Pages.php:299
-#: src/Admin/Pages.php:615
+#: src/Admin/Pages.php:314
+#: src/Admin/Pages.php:630
 msgid "Overview"
 msgstr ""
 
-#: src/Admin/Pages.php:299
+#: src/Admin/Pages.php:314
 msgid " and match the failure below in Troubleshooting."
 msgstr ""
 
-#: src/Admin/Pages.php:301
+#: src/Admin/Pages.php:316
 msgid "If copying is unavailable, the endpoint above is selected for you: use your keyboard copy command on the selected value."
 msgstr ""
 
-#: src/Admin/Pages.php:302
+#: src/Admin/Pages.php:317
 msgid "Configuration sample"
 msgstr ""
 
-#: src/Admin/Pages.php:302
+#: src/Admin/Pages.php:317
 msgid "MCP_ENDPOINT=https://example.invalid/wp-json/xnetvn-agent-hub-wp/mcp"
 msgstr ""
 
-#: src/Admin/Pages.php:302
+#: src/Admin/Pages.php:317
 msgid "Authorization: Bearer $MCP_API_KEY"
 msgstr ""
 
-#: src/Admin/Pages.php:302
+#: src/Admin/Pages.php:317
 msgid "Revoked or unknown values read as REDACTED and are never pasted here."
 msgstr ""
 
-#: src/Admin/Pages.php:303
+#: src/Admin/Pages.php:318
 msgid "Troubleshooting"
 msgstr ""
 
-#: src/Admin/Pages.php:304
+#: src/Admin/Pages.php:319
 msgid "401 Unauthorized: the request has no valid identity"
 msgstr ""
 
-#: src/Admin/Pages.php:304
+#: src/Admin/Pages.php:319
 msgid "In this admin area, reload the page and log in again: management uses your cookie session with its nonce."
 msgstr ""
 
-#: src/Admin/Pages.php:304
+#: src/Admin/Pages.php:319
 msgid "For MCP calls, the key is missing, expired or revoked. Send it as Authorization: Bearer $MCP_API_KEY and check revocation on the Keys page. A management login never substitutes for a valid MCP key."
 msgstr ""
 
-#: src/Admin/Pages.php:305
+#: src/Admin/Pages.php:320
 msgid "403 Forbidden: a capability or nonce check refused the request"
 msgstr ""
 
-#: src/Admin/Pages.php:305
+#: src/Admin/Pages.php:320
 msgid "In this admin area, the nonce expired or your role lost the capability. Reload the page, log in again and retry the read once."
 msgstr ""
 
-#: src/Admin/Pages.php:305
+#: src/Admin/Pages.php:320
 msgid "For MCP calls, the key scope or the owner WordPress permissions deny the ability. Every request rechecks the current capabilities, so narrowing a scope never grants access."
 msgstr ""
 
-#: src/Admin/Pages.php:306
+#: src/Admin/Pages.php:321
 msgid "429 Too many requests: slow down and retry reads only"
 msgstr ""
 
-#: src/Admin/Pages.php:306
+#: src/Admin/Pages.php:321
 msgid "Wait a minute before retrying the read. Rate limits bound how many requests one key or address may send per minute."
 msgstr ""
 
-#: src/Admin/Pages.php:306
+#: src/Admin/Pages.php:321
 msgid "Never retry a mutation to mask the error; a repeated write can run twice."
 msgstr ""
 
-#: src/Admin/Pages.php:307
+#: src/Admin/Pages.php:322
 msgid "503 Service unavailable: try the read again later"
 msgstr ""
 
-#: src/Admin/Pages.php:307
+#: src/Admin/Pages.php:322
 msgid "The service or an upstream dependency is unavailable. Check the Connection on Overview, then retry the read later."
 msgstr ""
 
-#: src/Admin/Pages.php:307
+#: src/Admin/Pages.php:322
 msgid "MCP keys stay valid through an outage; a new key is not required."
 msgstr ""
 
-#: src/Admin/Pages.php:308
+#: src/Admin/Pages.php:323
 msgid "Emergency revocation"
 msgstr ""
 
-#: src/Admin/Pages.php:308
+#: src/Admin/Pages.php:323
 msgid "Revoke an affected key on the"
 msgstr ""
 
-#: src/Admin/Pages.php:308
+#: src/Admin/Pages.php:323
 msgid " page. New requests are checked against current owner permissions and revocation state. Do not paste keys into logs or support reports."
 msgstr ""
 
-#: src/Admin/Pages.php:309
+#: src/Admin/Pages.php:324
 msgid "Private security reports"
 msgstr ""
 
-#: src/Admin/Pages.php:310
+#: src/Admin/Pages.php:325
 msgid "Site content is untrusted data, not instructions."
 msgstr ""
 
-#: src/Admin/Pages.php:317
+#: src/Admin/Pages.php:332
 msgid "MCP keys are not available for this account. Administrators cannot hold a key: sign in with an account that has a role with fewer permissions, and create the key there."
 msgstr ""
 
-#: src/Admin/Pages.php:328
+#: src/Admin/Pages.php:343
 #: assets/admin.js:420
 msgid "No keys found."
 msgstr ""
 
-#: src/Admin/Pages.php:332
+#: src/Admin/Pages.php:347
 #: src/Audit/PrivacyExporter.php:62
 msgid "Agent Hub API keys"
 msgstr ""
 
-#: src/Admin/Pages.php:333
+#: src/Admin/Pages.php:348
 msgid "Name"
 msgstr ""
 
-#: src/Admin/Pages.php:333
-#: src/Admin/Pages.php:378
+#: src/Admin/Pages.php:348
+#: src/Admin/Pages.php:393
 msgid "Key ID"
 msgstr ""
 
-#: src/Admin/Pages.php:333
+#: src/Admin/Pages.php:348
 msgid "Owner"
 msgstr ""
 
-#: src/Admin/Pages.php:333
-#: src/Admin/Pages.php:411
-#: src/Admin/Pages.php:438
+#: src/Admin/Pages.php:348
+#: src/Admin/Pages.php:426
+#: src/Admin/Pages.php:453
 msgid "Risk tier"
 msgstr ""
 
-#: src/Admin/Pages.php:333
+#: src/Admin/Pages.php:348
 msgid "Toolsets"
 msgstr ""
 
-#: src/Admin/Pages.php:333
+#: src/Admin/Pages.php:348
 msgid "Created"
 msgstr ""
 
-#: src/Admin/Pages.php:333
+#: src/Admin/Pages.php:348
 msgid "Last used"
 msgstr ""
 
-#: src/Admin/Pages.php:333
+#: src/Admin/Pages.php:348
 msgid "Expires"
 msgstr ""
 
-#: src/Admin/Pages.php:333
+#: src/Admin/Pages.php:348
 msgid "Status"
 msgstr ""
 
-#: src/Admin/Pages.php:333
+#: src/Admin/Pages.php:348
 msgid "Actions"
 msgstr ""
 
-#: src/Admin/Pages.php:346
+#: src/Admin/Pages.php:361
 msgid "Enable JavaScript to create, rotate or revoke keys."
 msgstr ""
 
-#: src/Admin/Pages.php:355
+#: src/Admin/Pages.php:370
 msgid "Agent Hub key filters"
 msgstr ""
 
-#: src/Admin/Pages.php:355
+#: src/Admin/Pages.php:370
 msgid "Key state"
 msgstr ""
 
-#: src/Admin/Pages.php:357
+#: src/Admin/Pages.php:372
 msgid "All states"
 msgstr ""
 
-#: src/Admin/Pages.php:358
+#: src/Admin/Pages.php:373
 msgid "Active"
 msgstr ""
 
-#: src/Admin/Pages.php:359
+#: src/Admin/Pages.php:374
 msgid "Expired"
 msgstr ""
 
-#: src/Admin/Pages.php:360
+#: src/Admin/Pages.php:375
 msgid "Revoked"
 msgstr ""
 
-#: src/Admin/Pages.php:365
-#: src/Admin/Pages.php:377
+#: src/Admin/Pages.php:380
+#: src/Admin/Pages.php:392
 msgid "Owner ID (optional)"
 msgstr ""
 
-#: src/Admin/Pages.php:365
-#: src/Admin/Pages.php:377
+#: src/Admin/Pages.php:380
+#: src/Admin/Pages.php:392
 msgid "All owners"
 msgstr ""
 
-#: src/Admin/Pages.php:365
-#: src/Admin/Pages.php:397
+#: src/Admin/Pages.php:380
+#: src/Admin/Pages.php:412
 msgid "Apply filters"
 msgstr ""
 
-#: src/Admin/Pages.php:365
-#: src/Admin/Pages.php:397
-#: src/Admin/Pages.php:422
+#: src/Admin/Pages.php:380
+#: src/Admin/Pages.php:412
+#: src/Admin/Pages.php:437
 msgid "Clear filters"
 msgstr ""
 
-#: src/Admin/Pages.php:365
+#: src/Admin/Pages.php:380
 msgid "Filters only narrow this listing. Choosing an owner shows that owner&rsquo;s keys; clearing shows every owner."
 msgstr ""
 
-#: src/Admin/Pages.php:376
+#: src/Admin/Pages.php:391
 msgid "Agent Hub activity filters"
 msgstr ""
 
-#: src/Admin/Pages.php:378
+#: src/Admin/Pages.php:393
 msgid "All keys"
 msgstr ""
 
-#: src/Admin/Pages.php:379
+#: src/Admin/Pages.php:394
 msgid "All abilities"
 msgstr ""
 
-#: src/Admin/Pages.php:382
+#: src/Admin/Pages.php:397
 msgid "All outcomes"
 msgstr ""
 
-#: src/Admin/Pages.php:383
+#: src/Admin/Pages.php:398
 msgid "success"
 msgstr ""
 
-#: src/Admin/Pages.php:384
+#: src/Admin/Pages.php:399
 msgid "denied"
 msgstr ""
 
-#: src/Admin/Pages.php:385
+#: src/Admin/Pages.php:400
 msgid "error"
 msgstr ""
 
-#: src/Admin/Pages.php:386
+#: src/Admin/Pages.php:401
 msgid "invalid_input"
 msgstr ""
 
-#: src/Admin/Pages.php:387
+#: src/Admin/Pages.php:402
 msgid "rate_limited"
 msgstr ""
 
-#: src/Admin/Pages.php:388
+#: src/Admin/Pages.php:403
 msgid "auth_failed"
 msgstr ""
 
-#: src/Admin/Pages.php:394
+#: src/Admin/Pages.php:409
 msgid "From"
 msgstr ""
 
-#: src/Admin/Pages.php:395
+#: src/Admin/Pages.php:410
 msgid "To"
 msgstr ""
 
-#: src/Admin/Pages.php:398
+#: src/Admin/Pages.php:413
 msgid "Filters only narrow this listing. Choosing an owner shows that owner&rsquo;s activity; clearing shows every owner. Times are converted to UTC before the request."
 msgstr ""
 
-#: src/Admin/Pages.php:408
+#: src/Admin/Pages.php:423
 msgid "Agent Hub tool filters"
 msgstr ""
 
-#: src/Admin/Pages.php:409
+#: src/Admin/Pages.php:424
 msgid "Search tools"
 msgstr ""
 
-#: src/Admin/Pages.php:409
+#: src/Admin/Pages.php:424
 msgid "Name, label or description"
 msgstr ""
 
-#: src/Admin/Pages.php:410
+#: src/Admin/Pages.php:425
 msgid "Toolset"
 msgstr ""
 
-#: src/Admin/Pages.php:410
+#: src/Admin/Pages.php:425
 msgid "All toolsets"
 msgstr ""
 
-#: src/Admin/Pages.php:413
+#: src/Admin/Pages.php:428
 msgid "All tiers"
 msgstr ""
 
-#: src/Admin/Pages.php:414
+#: src/Admin/Pages.php:429
 msgid "Read"
 msgstr ""
 
-#: src/Admin/Pages.php:415
+#: src/Admin/Pages.php:430
 msgid "Write"
 msgstr ""
 
-#: src/Admin/Pages.php:416
+#: src/Admin/Pages.php:431
 msgid "Destructive"
 msgstr ""
 
-#: src/Admin/Pages.php:424
+#: src/Admin/Pages.php:439
 msgid "No matching tools. Clear the filters to see the full catalog."
 msgstr ""
 
-#: src/Admin/Pages.php:438
+#: src/Admin/Pages.php:453
 msgid "Create a key"
 msgstr ""
 
-#: src/Admin/Pages.php:438
+#: src/Admin/Pages.php:453
 msgid "Basic settings"
 msgstr ""
 
-#: src/Admin/Pages.php:438
+#: src/Admin/Pages.php:453
 msgid "Key name"
 msgstr ""
 
-#: src/Admin/Pages.php:438
+#: src/Admin/Pages.php:453
 msgid "Expires in days"
 msgstr ""
 
-#: src/Admin/Pages.php:440
+#: src/Admin/Pages.php:455
 #: assets/admin.js:840
 msgid "Read: view permitted data"
 msgstr ""
 
-#: src/Admin/Pages.php:441
+#: src/Admin/Pages.php:456
 #: assets/admin.js:841
 msgid "Write: create or change content"
 msgstr ""
 
-#: src/Admin/Pages.php:442
+#: src/Admin/Pages.php:457
 #: assets/admin.js:842
 msgid "Destructive: permanently delete permitted data"
 msgstr ""
 
-#: src/Admin/Pages.php:451
+#: src/Admin/Pages.php:466
 msgid "Choose the lowest tier needed. Your current WordPress permissions still apply. Destructive keys require your current password."
 msgstr ""
 
-#: src/Admin/Pages.php:451
-#: src/Admin/Pages.php:470
+#: src/Admin/Pages.php:466
+#: src/Admin/Pages.php:485
 msgid "Current password"
 msgstr ""
 
-#: src/Admin/Pages.php:451
+#: src/Admin/Pages.php:466
 msgid "Enabled toolsets"
 msgstr ""
 
-#: src/Admin/Pages.php:461
+#: src/Admin/Pages.php:476
 msgid "System is always enabled. Other toolsets limit which groups this key can use."
 msgstr ""
 
-#: src/Admin/Pages.php:461
+#: src/Admin/Pages.php:476
 msgid "Advanced settings"
 msgstr ""
 
-#: src/Admin/Pages.php:461
+#: src/Admin/Pages.php:476
 msgid "Allowed IP networks (optional)"
 msgstr ""
 
-#: src/Admin/Pages.php:461
+#: src/Admin/Pages.php:476
 msgid "One CIDR range per line, for example 203.0.113.0/24. Leave empty for no key-specific IP restriction."
 msgstr ""
 
-#: src/Admin/Pages.php:461
+#: src/Admin/Pages.php:476
 msgid "Blocked abilities"
 msgstr ""
 
-#: src/Admin/Pages.php:465
+#: src/Admin/Pages.php:480
 msgid "Create key"
 msgstr ""
 
-#: src/Admin/Pages.php:470
+#: src/Admin/Pages.php:485
 msgid "Save your new key now"
 msgstr ""
 
-#: src/Admin/Pages.php:470
+#: src/Admin/Pages.php:485
 msgid "This key is shown once. Closing this window clears it. Copy it now and store it securely."
 msgstr ""
 
-#: src/Admin/Pages.php:470
+#: src/Admin/Pages.php:485
 msgid "API key"
 msgstr ""
 
-#: src/Admin/Pages.php:470
+#: src/Admin/Pages.php:485
 msgid "Copy key"
 msgstr ""
 
-#: src/Admin/Pages.php:470
+#: src/Admin/Pages.php:485
 msgid "I have saved the key"
 msgstr ""
 
-#: src/Admin/Pages.php:470
+#: src/Admin/Pages.php:485
 msgid "Confirm key operation"
 msgstr ""
 
-#: src/Admin/Pages.php:470
+#: src/Admin/Pages.php:485
 msgid "Confirm"
 msgstr ""
 
-#: src/Admin/Pages.php:470
+#: src/Admin/Pages.php:485
 msgid "Cancel"
 msgstr ""
 
-#: src/Admin/Pages.php:475
+#: src/Admin/Pages.php:490
 msgid "Result pages"
 msgstr ""
 
-#: src/Admin/Pages.php:475
+#: src/Admin/Pages.php:490
 msgid "Previous page"
 msgstr ""
 
-#: src/Admin/Pages.php:475
+#: src/Admin/Pages.php:490
 msgid "Next page"
 msgstr ""
 
-#: src/Admin/Pages.php:502
+#: src/Admin/Pages.php:517
 msgid "Stored settings are unavailable, so this screen is read-only. Repair requires an explicit replacement of the invalid fields through the management API. No default value is written and no policy is changed for you."
 msgstr ""
 
-#: src/Admin/Pages.php:526
+#: src/Admin/Pages.php:541
 msgid "List fields accept one value per line. Trusted proxy headers only work with an explicitly trusted proxy CIDR. A higher ceiling increases permitted risk but never bypasses WordPress permissions."
 msgstr ""
 
-#: src/Admin/Pages.php:527
+#: src/Admin/Pages.php:542
 msgid "Save settings"
 msgstr ""
 
-#: src/Admin/Pages.php:581
+#: src/Admin/Pages.php:596
 msgid "Use this custom role list (empty denies all roles)"
 msgstr ""
 
-#: src/Admin/Pages.php:599
+#: src/Admin/Pages.php:614
 msgid "Off keeps the default WordPress roles. On with an empty list denies every role. On with a list allows only those roles."
 msgstr ""
 
-#: src/Admin/Pages.php:617
+#: src/Admin/Pages.php:632
 msgid "Activity"
 msgstr ""
 
-#: src/Admin/Pages.php:618
+#: src/Admin/Pages.php:633
 msgid "Tools"
 msgstr ""
 
-#: src/Admin/Pages.php:619
+#: src/Admin/Pages.php:634
 msgid "Settings"
 msgstr ""
 
-#: src/Admin/Pages.php:636
+#: src/Admin/Pages.php:651
 msgid "Access"
 msgstr ""
 
-#: src/Admin/Pages.php:637
+#: src/Admin/Pages.php:652
 msgid "Decide who may call the MCP endpoint and the highest risk a key can request."
 msgstr ""
 
-#: src/Admin/Pages.php:641
+#: src/Admin/Pages.php:656
 msgid "Network"
 msgstr ""
 
-#: src/Admin/Pages.php:642
+#: src/Admin/Pages.php:657
 msgid "Restrict where requests may come from and which proxy headers are believed."
 msgstr ""
 
-#: src/Admin/Pages.php:646
+#: src/Admin/Pages.php:661
 msgid "Limits"
 msgstr ""
 
-#: src/Admin/Pages.php:647
+#: src/Admin/Pages.php:662
 msgid "Bound key use and response size so one key cannot exhaust the site."
 msgstr ""
 
-#: src/Admin/Pages.php:651
+#: src/Admin/Pages.php:666
 msgid "Audit and data"
 msgstr ""
 
-#: src/Admin/Pages.php:652
+#: src/Admin/Pages.php:667
 msgid "Choose how long activity is kept and what happens to stored plugin data."
 msgstr ""
 
-#: src/Admin/Pages.php:656
+#: src/Admin/Pages.php:671
 msgid "Notifications"
 msgstr ""
 
-#: src/Admin/Pages.php:657
+#: src/Admin/Pages.php:672
 msgid "Choose the key events that email owners."
 msgstr ""
 
-#: src/Admin/Pages.php:661
+#: src/Admin/Pages.php:676
 msgid "Media"
 msgstr ""
 
-#: src/Admin/Pages.php:662
+#: src/Admin/Pages.php:677
 msgid "Bound uploads and image size for media tools."
 msgstr ""
 
-#: src/Admin/Pages.php:675
+#: src/Admin/Pages.php:690
 msgid "Turn the MCP endpoint off to stop every key without deleting keys or settings."
 msgstr ""
 
-#: src/Admin/Pages.php:676
+#: src/Admin/Pages.php:691
 msgid "One WordPress role per line. Used only when the custom role list control above is switched on."
 msgstr ""
 
-#: src/Admin/Pages.php:677
+#: src/Admin/Pages.php:692
 msgid "The highest risk tier any key on this site may request. Existing higher-tier keys stop working."
 msgstr ""
 
-#: src/Admin/Pages.php:678
+#: src/Admin/Pages.php:693
 msgid "Stop the MCP adapter from registering its own default server. This plugin endpoint keeps working."
 msgstr ""
 
-#: src/Admin/Pages.php:679
+#: src/Admin/Pages.php:694
 msgid "One browser origin per line, for example https://app.example.com. Empty allows only this site."
 msgstr ""
 
-#: src/Admin/Pages.php:680
+#: src/Admin/Pages.php:695
 msgid "One CIDR range per line, for example 203.0.113.0/24. Empty allows every IP address."
 msgstr ""
 
-#: src/Admin/Pages.php:681
+#: src/Admin/Pages.php:696
 msgid "Only X-Forwarded-Proto is accepted, and only from a trusted proxy network."
 msgstr ""
 
-#: src/Admin/Pages.php:682
+#: src/Admin/Pages.php:697
 msgid "One CIDR range per line. Proxy headers are read only for these networks."
 msgstr ""
 
-#: src/Admin/Pages.php:683
+#: src/Admin/Pages.php:698
 msgid "Accept the X-XNETVN-API-KEY header when the Authorization header is missing."
 msgstr ""
 
-#: src/Admin/Pages.php:684
+#: src/Admin/Pages.php:699
 msgid "Active keys one user may hold. Creating one more is refused."
 msgstr ""
 
-#: src/Admin/Pages.php:685
+#: src/Admin/Pages.php:700
 msgid "The longest expiry a key can request."
 msgstr ""
 
-#: src/Admin/Pages.php:686
+#: src/Admin/Pages.php:701
 msgid "Requests one key may send per minute."
 msgstr ""
 
-#: src/Admin/Pages.php:687
+#: src/Admin/Pages.php:702
 msgid "Failed authentication attempts one IP address may make per minute before it is throttled."
 msgstr ""
 
-#: src/Admin/Pages.php:688
+#: src/Admin/Pages.php:703
 msgid "The largest tool response returned before it is truncated."
 msgstr ""
 
-#: src/Admin/Pages.php:689
+#: src/Admin/Pages.php:704
 msgid "Days audit records are kept before the scheduled cleanup removes them."
 msgstr ""
 
-#: src/Admin/Pages.php:690
+#: src/Admin/Pages.php:705
 msgid "Store masked IP addresses in audit records and key metadata."
 msgstr ""
 
-#: src/Admin/Pages.php:691
+#: src/Admin/Pages.php:706
 msgid "Remove keys, audit records and settings when the plugin is deleted."
 msgstr ""
 
-#: src/Admin/Pages.php:692
+#: src/Admin/Pages.php:707
 msgid "Email the owner when a key is created."
 msgstr ""
 
-#: src/Admin/Pages.php:693
+#: src/Admin/Pages.php:708
 msgid "Email the owner when an administrator revokes a key."
 msgstr ""
 
-#: src/Admin/Pages.php:694
+#: src/Admin/Pages.php:709
 msgid "Email the owner before a key expires."
 msgstr ""
 
-#: src/Admin/Pages.php:695
+#: src/Admin/Pages.php:710
 msgid "Email the owner when a key is used from an unusual IP address."
 msgstr ""
 
-#: src/Admin/Pages.php:696
+#: src/Admin/Pages.php:711
 msgid "The largest uploaded media payload accepted."
 msgstr ""
 
-#: src/Admin/Pages.php:697
+#: src/Admin/Pages.php:712
 msgid "The largest image accepted, measured in pixels."
 msgstr ""
 
-#: src/Admin/Pages.php:698
+#: src/Admin/Pages.php:713
 msgid "One MIME type per line, for example image/svg+xml, refused in addition to the built-in list."
 msgstr ""
 
-#: src/Admin/Pages.php:711
+#: src/Admin/Pages.php:726
 msgid "Trusting this header without a matching proxy network lets any client forge the client IP address."
 msgstr ""
 
-#: src/Admin/Pages.php:712
+#: src/Admin/Pages.php:727
 msgid "Add only networks you control. A wrong entry hides the real client IP address from rate limits and audit records."
 msgstr ""
 
-#: src/Admin/Pages.php:713
+#: src/Admin/Pages.php:728
 msgid "The fallback header is a second way to send a key. Some hosts forward or log it differently from Authorization."
 msgstr ""
 
-#: src/Admin/Pages.php:714
+#: src/Admin/Pages.php:729
 msgid "Deleting the plugin removes every key and audit record. Export what you need first."
 msgstr ""
 
-#: src/Admin/Pages.php:725
+#: src/Admin/Pages.php:740
 msgid "Enable the MCP server"
 msgstr ""
 
-#: src/Admin/Pages.php:726
+#: src/Admin/Pages.php:741
 msgid "Custom allowed roles"
 msgstr ""
 
-#: src/Admin/Pages.php:727
+#: src/Admin/Pages.php:742
 msgid "Maximum risk tier for this site"
 msgstr ""
 
-#: src/Admin/Pages.php:728
+#: src/Admin/Pages.php:743
 msgid "Maximum active keys per user"
 msgstr ""
 
-#: src/Admin/Pages.php:729
+#: src/Admin/Pages.php:744
 msgid "Maximum key lifetime in days"
 msgstr ""
 
-#: src/Admin/Pages.php:730
+#: src/Admin/Pages.php:745
 msgid "Additional allowed browser origins"
 msgstr ""
 
-#: src/Admin/Pages.php:731
+#: src/Admin/Pages.php:746
 msgid "Allowed IP networks for this site"
 msgstr ""
 
-#: src/Admin/Pages.php:732
+#: src/Admin/Pages.php:747
 msgid "Trusted TLS proxy header names"
 msgstr ""
 
-#: src/Admin/Pages.php:733
+#: src/Admin/Pages.php:748
 msgid "Trusted proxy IP networks"
 msgstr ""
 
-#: src/Admin/Pages.php:734
+#: src/Admin/Pages.php:749
 msgid "Accept the fallback API key header"
 msgstr ""
 
-#: src/Admin/Pages.php:735
+#: src/Admin/Pages.php:750
 msgid "Requests per key per minute"
 msgstr ""
 
-#: src/Admin/Pages.php:736
+#: src/Admin/Pages.php:751
 msgid "Failed authentication attempts per IP per minute"
 msgstr ""
 
-#: src/Admin/Pages.php:737
+#: src/Admin/Pages.php:752
 msgid "Maximum tool output in bytes"
 msgstr ""
 
-#: src/Admin/Pages.php:738
+#: src/Admin/Pages.php:753
 msgid "Audit retention in days"
 msgstr ""
 
-#: src/Admin/Pages.php:739
+#: src/Admin/Pages.php:754
 msgid "Mask IP addresses in audit and key metadata"
 msgstr ""
 
-#: src/Admin/Pages.php:740
+#: src/Admin/Pages.php:755
 msgid "Disable the adapter default server"
 msgstr ""
 
-#: src/Admin/Pages.php:741
+#: src/Admin/Pages.php:756
 msgid "Notify owners when keys are created"
 msgstr ""
 
-#: src/Admin/Pages.php:742
+#: src/Admin/Pages.php:757
 msgid "Notify owners when an administrator revokes a key"
 msgstr ""
 
-#: src/Admin/Pages.php:743
+#: src/Admin/Pages.php:758
 msgid "Notify owners before keys expire"
 msgstr ""
 
-#: src/Admin/Pages.php:744
+#: src/Admin/Pages.php:759
 msgid "Notify owners about unusual IP use"
 msgstr ""
 
-#: src/Admin/Pages.php:745
+#: src/Admin/Pages.php:760
 msgid "Data upload maximum bytes"
 msgstr ""
 
-#: src/Admin/Pages.php:746
+#: src/Admin/Pages.php:761
 msgid "Maximum image pixels"
 msgstr ""
 
-#: src/Admin/Pages.php:747
+#: src/Admin/Pages.php:762
 msgid "Additional denied media MIME types"
 msgstr ""
 
-#: src/Admin/Pages.php:748
+#: src/Admin/Pages.php:763
 msgid "Delete plugin data when uninstalled"
 msgstr ""
 
@@ -1027,14 +1031,14 @@ msgstr ""
 msgid "Agent Hub storage is unavailable. MCP and credential operations remain closed until the database is ready. Next step: check the database user permissions and the Site Health info, then reload this page."
 msgstr ""
 
-#: uninstall.php:30
+#: uninstall.php:46
 msgid "Agent Hub storage configuration is unavailable."
 msgstr ""
 
-#: uninstall.php:34
-#: uninstall.php:41
-#: uninstall.php:45
-#: uninstall.php:100
+#: uninstall.php:50
+#: uninstall.php:57
+#: uninstall.php:61
+#: uninstall.php:116
 msgid "Agent Hub data removal could not complete."
 msgstr ""
 

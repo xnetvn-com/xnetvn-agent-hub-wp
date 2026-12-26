@@ -41,4 +41,4 @@
 - When the plugin is removed through the Plugins administration menu or the `wp plugin delete` command:
   - **Default:** The `uninstall.php` process completely deletes all database tables (`wp_xnetvn_agent_hub_wp_keys`, `wp_xnetvn_agent_hub_wp_audit`), the Pepper key and all related options.
   - **Data Preservation:** If the Administrator disabled `delete_data_on_uninstall` (enabled by default) on the Settings page, all table data remains intact for subsequent reactivation.
-  - **Unreadable Choice:** If the stored `delete_data_on_uninstall` choice cannot be read, the data is kept as well. A choice that can be read is followed even when another stored setting is invalid. On a network, one site that keeps its data also keeps the notification preferences of all users.
+  - **Unreadable Choice:** If the stored `delete_data_on_uninstall` choice cannot be read, the data is kept as well. A choice that can be read is followed even when another stored setting is invalid. Uninstall also keeps the data when it cannot confirm that no settings are stored. On a network, one site that keeps its data also keeps the notification preferences of all users.

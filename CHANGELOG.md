@@ -34,6 +34,7 @@ Changes use Semantic Versioning and the Keep a Changelog format.
 - Store plugin data in two tables per site, keys and audit. Schema version 4 adds no `site_keys` table and no `principal_type`, `credential_ref` or `blog_id` audit column; a development site that ran version 3 keeps its unused table and columns until they are removed by hand.
 
 ### Fixed
+- Confirm that a plugin option is really missing before its default value is used or a first value is created, and ask for a complete replacement when the stored settings contain an unknown field.
 - Show the read-only notice instead of the WordPress critical error page when the stored settings are corrupt: the profile page, the user edit page and every Agent Hub page load completely, leave out the script that needs those settings, and tell users who can edit posts that the settings need a repair. The notice never names a stored value, and showing it writes nothing.
 - Keep stored settings that cannot be read: the plugin writes the default settings only when none are stored, and uninstall keeps the data when the stored uninstall choice cannot be read.
 - Keep a banned account's recovery snapshot until the restored roles and direct capabilities have been re-read and verified, so a refused or partial unban no longer destroys the only record needed to repair the account; a verified success still clears it exactly once.
