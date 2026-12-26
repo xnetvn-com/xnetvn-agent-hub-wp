@@ -48,6 +48,7 @@ Changes use Semantic Versioning and the Keep a Changelog format.
 - Reject a post `date` that PHP cannot parse before converting it to `date_gmt`, so an invalid calendar value returns `invalid_params` and leaves the stored post date unchanged.
 - Keep activation independent of the MCP Adapter: the plugin no longer declares the hard `Requires Plugins` header, so a site without the adapter can activate it, see the requirement notice, and keep MCP disabled until a supported adapter is active.
 - Unslash the last-used user agent once at the request boundary, so a user agent containing quotes or backslashes is stored consistently with the audit row instead of keeping WordPress slashes.
+- Keep the reviewed sanitized invalid-input tool error response and the single invalid_input audit outcome for MCP calls whose arguments fail schema validation on supported MCP Adapter 0.7.x releases, without exposing tool metadata.
 
 ### Security
 - Harden management REST nonce input handling: a present `X-WP-Nonce` header must contain exactly one nonempty string and never falls back to a parameter; an absent header may use one nonempty string `_wpnonce`; sanitizer-changing values are rejected and only the unchanged candidate reaches `wp_verify_nonce()`. Cookie, capability, owner and error-vocabulary boundaries are unchanged, and no vulnerability is claimed.

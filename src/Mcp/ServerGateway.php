@@ -338,6 +338,22 @@ final class ServerGateway implements ServiceProvider {
 					)
 				);
 			}
+		} elseif ( null !== $definition ) {
+			$data = $response->get_data();
+			if ( ! is_array( $data ) ) {
+				$encoded = wp_json_encode( $data );
+				$data    = is_string( $encoded ) ? json_decode( $encoded, true, 32 ) : null;
+			}
+			if ( is_array( $data ) && isset( $data['id'] ) && ! isset( $data['error'] ) && isset( $data['result'] ) && is_array( $data['result'] ) && ErrorMapper::is_adapter_invalid_input( $data['result'], $definition->descriptor()->name ) ) {
+				$response->set_status( 200 );
+				$response->set_data(
+					array(
+						'jsonrpc' => '2.0',
+						'id'      => $data['id'],
+						'result'  => ErrorMapper::invalid_input(),
+					)
+				);
+			}
 		}
 		return $response;
 	}
