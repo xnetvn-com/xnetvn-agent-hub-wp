@@ -591,4 +591,8 @@
 	.xnetvn-agent-hub .xnetvn-settings .xnetvn-settings-error {
 		color: CanvasText;
 	}
+	/* WordPress 7.1 colours notice links through div.notice a; keep the forced-colours link token. */
+	.xnetvn-agent-hub div.notice a {
+		color: LinkText;
+	}
 }
