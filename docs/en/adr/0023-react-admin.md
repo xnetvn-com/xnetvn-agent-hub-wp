@@ -232,11 +232,10 @@ under
   and are registered as handle `xnetvn-agent-hub-wp-admin-app`. Keys, Activity,
   Settings and the profile screens keep the legacy `assets/admin.js` and
   `assets/admin.css` pair without the `.min` siblings until P09 replaces them.
-- `bin/minify-assets.sh`, `assets/admin.min.js` and `assets/admin.min.css` are
-  deleted. Packaging copies `resources` through `.distignore` (test files
-  excluded) and `bin/verify-zip.sh` requires `resources/admin` and
-  `assets/admin`; the CI `tooling` job rebuilds the bundle and fails on a diff
-  under `assets/admin`.
+- The previous minified admin asset pair and its helper script are deleted.
+  Packaging copies `resources` through `.distignore` (test files excluded) and
+  `bin/verify-zip.sh` requires `resources/admin` and `assets/admin`; the CI
+  `tooling` job rebuilds the bundle and fails on a diff under `assets/admin`.
 - `GET /status` gains `enabled`, `has_eligible_account`, `active_key_count`
   and `has_used_key`. The ticket wording "the current user's delegation
   eligibility" cannot be true for any `/status` caller because every caller
@@ -270,5 +269,5 @@ The P07 work made no repository change; its spike and evidence stay outside
 the repository. P08's repository changes are on its feature branch and roll
 back with a revert of that branch: the build script, pins, lockfile, copied
 build output, packaging/CI edits and React screens leave together, and the
-deleted `.min` files and `bin/minify-assets.sh` return with the revert. No
+deleted minified files and their helper script return with the revert. No
 stored data changes.

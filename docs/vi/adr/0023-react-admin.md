@@ -226,8 +226,8 @@ dưới
   và được đăng ký với handle `xnetvn-agent-hub-wp-admin-app`. Keys, Activity,
   Settings và các màn hình hồ sơ giữ cặp `assets/admin.js` và
   `assets/admin.css` cũ không còn tệp `.min` cho đến khi P09 thay chúng.
-- `bin/minify-assets.sh`, `assets/admin.min.js` và `assets/admin.min.css` bị
-  xóa. Đóng gói chép `resources` qua `.distignore` (bỏ tệp kiểm thử) và
+- Cặp tài nguyên quản trị thu nhỏ trước đây và script phụ trợ của nó bị xóa.
+  Đóng gói chép `resources` qua `.distignore` (bỏ tệp kiểm thử) và
   `bin/verify-zip.sh` yêu cầu `resources/admin` và `assets/admin`; job CI
   `tooling` build lại bundle và thất bại nếu `assets/admin` có khác biệt.
 - `GET /status` thêm `enabled`, `has_eligible_account`, `active_key_count` và
@@ -261,5 +261,5 @@ dưới
 Công việc P07 không thay đổi kho; spike và bằng chứng của nó nằm ngoài kho.
 Thay đổi kho của P08 nằm trên nhánh tính năng và hoàn tác bằng revert nhánh
 đó: script build, ghim, lockfile, đầu ra build đã chép, sửa đóng gói/CI và các
-màn hình React đi cùng nhau, còn các tệp `.min` và `bin/minify-assets.sh` đã
-xóa quay lại theo revert. Không có dữ liệu lưu trữ nào thay đổi.
+màn hình React đi cùng nhau, còn các tệp thu nhỏ và script phụ trợ đã xóa
+quay lại theo revert. Không có dữ liệu lưu trữ nào thay đổi.
