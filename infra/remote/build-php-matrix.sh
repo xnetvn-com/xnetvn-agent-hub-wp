@@ -14,6 +14,11 @@ mkdir -p "$matrix_dir"
 cd /work
 manifest=tests/Fixtures/php-matrix.json
 [[ -f "$manifest" && ! -L "$manifest" ]] || { printf 'PHP matrix manifest is missing.\n' >&2; exit 2; }
+# The built CLI runtimes load this minimal configuration through PHPRC in
+# run-integration.sh so notices and deprecations go to stderr and never
+# pollute JSON captured from stdout by owned test helpers.
+[[ ! -L "$matrix_dir/php.ini" ]] || { printf 'PHP matrix ini path must not be a link.\n' >&2; exit 2; }
+printf 'display_errors = stderr\n' > "$matrix_dir/php.ini"
 filter="${1:-}"
 if [[ -n "$filter" && ! "$filter" =~ ^[0-9]+\.[0-9]+$ ]]; then
   printf 'Usage: build-php-matrix.sh [<major.minor>]\n' >&2
