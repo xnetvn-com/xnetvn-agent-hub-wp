@@ -23,7 +23,8 @@ fi
 # Dependencies are installed inside this disposable project container, never the host.
 DEBIAN_FRONTEND=noninteractive apt-get update > "$matrix_dir/dependencies.log" 2>&1
 DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends \
-  libcurl4-openssl-dev libssl-dev pkg-config libxml2-dev libonig-dev zlib1g-dev >> "$matrix_dir/dependencies.log" 2>&1
+  libcurl4-openssl-dev libssl-dev pkg-config libxml2-dev libonig-dev zlib1g-dev \
+  libpng-dev libjpeg-dev >> "$matrix_dir/dependencies.log" 2>&1
 
 # PHP 7.4 (and any line that fails against the system OpenSSL 3) is built
 # against a private OpenSSL 1.1.1w static library. Official source and checksum
@@ -87,7 +88,7 @@ assert_runtime() {
     return 1
   fi
   "$binary" -n -r '
-    $required = array("mysqli", "curl", "openssl", "mbstring", "libxml", "dom", "filter", "tokenizer", "pcre");
+    $required = array("mysqli", "curl", "openssl", "mbstring", "libxml", "dom", "filter", "tokenizer", "pcre", "fileinfo", "gd");
     $missing = array_values(array_filter($required, static fn(string $name): bool => ! extension_loaded($name)));
     if ($missing) {
       fwrite(STDERR, "Missing extensions: " . implode(",", $missing) . PHP_EOL);
@@ -139,6 +140,7 @@ while IFS='|' read -r line version url sha256 path; do
       --with-libxml --enable-dom --enable-xml --enable-xmlreader --enable-xmlwriter \
       --enable-filter --enable-tokenizer --enable-json --enable-ctype \
       --enable-phar --enable-posix --enable-session --with-zlib \
+      --enable-fileinfo --enable-gd --with-jpeg --enable-exif --enable-simplexml \
       > configure.log 2>&1
     make -j1 > build.log 2>&1
   )
