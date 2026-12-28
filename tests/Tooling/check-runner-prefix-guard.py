@@ -857,6 +857,202 @@ def check_runner_cases(root: Path, results: Results) -> None:
     )
 
 
+
+
+def check_script_self_tests_and_static(root: Path, results: Results) -> None:
+    """Run the two script self-tests and assert the F1-F6 static contracts."""
+    scripts = {
+        'run-requirement-cases': root / 'infra' / 'remote' / 'run-requirement-cases.sh',
+        'run-compat-matrix': root / 'infra' / 'remote' / 'run-compat-matrix.sh',
+    }
+    env = {k: v for k, v in os.environ.items() if k != 'XNETVN_RTL'}
+    env['LC_ALL'] = 'C'
+    for name, script in scripts.items():
+        if not script.is_file():
+            results.record(f'{name} --self-test', False, f'{script} is absent')
+            continue
+        try:
+            proc = subprocess.run(
+                ['bash', str(script), '--self-test'],
+                cwd=str(root),
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=120,
+                check=False,
+            )
+            ok = proc.returncode == 0
+            detail = f'rc={proc.returncode} stderr={proc.stderr[-400:]!r}'
+        except subprocess.TimeoutExpired:
+            ok = False
+            detail = 'timed out after 120s'
+            proc = None
+        results.record(f'{name} --self-test', ok, detail)
+        if proc is not None:
+            try:
+                extra = subprocess.run(
+                    ['bash', str(script), '--self-test', 'extra'],
+                    cwd=str(root),
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                    check=False,
+                )
+                results.record(
+                    f'{name} --self-test rejects extra args',
+                    extra.returncode == 2,
+                    f'rc={extra.returncode}',
+                )
+            except subprocess.TimeoutExpired:
+                results.record(f'{name} --self-test rejects extra args', False, 'timed out')
+        if name == 'run-requirement-cases':
+            argv = ['bash', str(script)]
+        else:
+            argv = ['bash', str(script), '--verify-only']
+        try:
+            no_rtl = subprocess.run(
+                argv,
+                cwd=str(root),
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            results.record(
+                f'{name} requires XNETVN_RTL=1',
+                no_rtl.returncode == 2,
+                f'rc={no_rtl.returncode}',
+            )
+        except subprocess.TimeoutExpired:
+            results.record(f'{name} requires XNETVN_RTL=1', False, 'timed out')
+
+    req = scripts['run-requirement-cases'].read_text(encoding='utf-8')
+    compat = scripts['run-compat-matrix'].read_text(encoding='utf-8')
+    bootstrap = (root / 'tests' / 'Integration' / 'bootstrap.php').read_text(encoding='utf-8')
+    namespace = (root / 'tests' / 'Tooling' / 'rtl-single-namespace.cjs').read_text(encoding='utf-8')
+
+    f1_markers = ['flock -n 9', 'requirement-cases.lock', 'unexplained_f1_tables',
+                  'unexplained_ever_detected', 'stop_mutations', 'xnetvn_agent_hub_wp_keys',
+                  'xnetvn_agent_hub_wp_audit', 'f1_cleanup_run', 'f1_reconcile_tables',
+                  'f1_preflight', '--self-test']
+    missing = [m for m in f1_markers if m not in req]
+    results.record('F1 requirement ownership static markers', not missing, f'missing {missing}')
+
+    mask_errors = []
+    if 'error_reporting(' in bootstrap or 'set_error_handler(' in bootstrap or '~E_DEPRECATED' in bootstrap:
+        mask_errors.append('bootstrap has a global deprecation mask or handler')
+    if '-d error_reporting=' in compat or 'auto_prepend_file' in compat or '~E_DEPRECATED' in compat or 'E_ALL & ~E_DEPRECATED' in compat:
+        mask_errors.append('compat matrix has a global mask or prepend handler')
+    results.record('F2 no global deprecation mask or handler', not mask_errors, '; '.join(mask_errors))
+
+    f2_markers = ['is_plugin_diagnostic_line', 'parse_smoke_value_file', 'smoke_diagnostics_clear',
+                  'run_wp_cli_smoke', 'XNETVN_SMOKE_RESULT_FILE', 'plugin_smoke_log_lines',
+                  'phar_deprecation_lines', 'plugin_deprecation_visible', 'plugin_warning_visible']
+    missing = [m for m in f2_markers if m not in compat]
+    results.record('F2 shared smoke parser and diagnostic predicate', not missing, f'missing {missing}')
+
+    f3_markers = ['resolved_adapter', 'validate_supported', 'summary verified',
+                  'run_verifier "$matrix_dir" "$plan_file" "$core_file" "$php_manifest" "$campaign_file" "$commit" "$digest"']
+    missing = [m for m in f3_markers if m not in compat]
+    results.record('F3 canonical triple verifier wiring', not missing, f'missing {missing}')
+
+    f4_markers = ['with_matrix_lock_at', 'wpnetwork-live-receipt.json', 'validate_network_receipt',
+                  'init_campaign_at', 'stamp_revision_at', 'main_file_sha256', '--verify-network',
+                  'source_digest']
+    missing = [m for m in f4_markers if m not in compat]
+    results.record('F4 lock, campaign and network receipt wiring', not missing, f'missing {missing}')
+
+    f5_markers = ['act_generate_prefix', 'p69a', 'p72a', '^p(?:69|72)a[0-9a-f]{8}_$',
+                  'plugin list --name=xnetvn-agent-hub-wp --field=status',
+                  'plugin activate xnetvn-agent-hub-wp', '/usr/local/bin/wp',
+                  '--path="$act_root/site"', 'activation_exit', 'activation_attempted',
+                  'activation_inactive_start', 'activation_active_after', 'activation_smoke_ok',
+                  'activation_cleanup_ok', 'xnetvn_agent_hub_wp_site_keys']
+    missing = [m for m in f5_markers if m not in compat]
+    forbidden = [m for m in ('wp plugin deactivate', 'wp plugin uninstall', 'wp db reset', 'wp db drop')
+                 if m in compat]
+    results.record(
+        'F5 activation static contracts',
+        not missing and not forbidden,
+        f'missing {missing} forbidden {forbidden}',
+    )
+
+    f6_errors = []
+    if "read('.agents/skills/xahw-mcp-testing/references/runbook.md')" not in namespace:
+        f6_errors.append('current runbook path missing')
+    if '.agents/skills/xnetvn-mcp-testing/references/runbook.md' in namespace:
+        f6_errors.append('old runbook path still present')
+    if 'assert.throws(() => guidance(' not in namespace:
+        f6_errors.append('guidance mutant assertion missing')
+    if len([line for line in namespace.splitlines() if 'xahw-mcp-testing/references/runbook.md' in line]) != 1:
+        f6_errors.append('runbook path appears on more than one line')
+    results.record('F6 runbook path static contract', not f6_errors, '; '.join(f6_errors))
+
+    node = shutil.which('node')
+    if node is None:
+        results.record('F6 namespace checker isolated copy', False, 'node not found')
+        return
+    scratch = Path(tempfile.mkdtemp(prefix='namespace-checker-'))
+    try:
+        required = [
+            'tests/Tooling/rtl-single-namespace.cjs',
+            'compose.yaml',
+            'compose.ui-network.yaml',
+            'tests/E2E/ui-network-fixture.php',
+            'tests/E2E/role-seo-network-fixture.php',
+            'tests/E2E/playwright.remote.config.js',
+            'infra/remote/run-role-seo-network.sh',
+            '.agents/instructions/mcp-test-debug.instructions.md',
+            '.agents/evals/test-debug-scenarios.json',
+            '.agents/skills/xahw-mcp-testing/references/runbook.md',
+        ]
+        errors = []
+        for rel in required:
+            src = root / rel
+            dst = scratch / rel
+            if not src.is_file():
+                errors.append(f'missing source {rel}')
+                continue
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+        if errors:
+            results.record('F6 namespace checker isolated copy', False, '; '.join(errors))
+            return
+        proc = subprocess.run(
+            [node, str(scratch / 'tests/Tooling/rtl-single-namespace.cjs')],
+            cwd=str(scratch),
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT,
+            check=False,
+        )
+        if proc.returncode != 0:
+            results.record('F6 namespace checker isolated copy', False, f'rc={proc.returncode} {proc.stderr[-300:]!r}')
+            return
+        (scratch / '.agents/skills/xahw-mcp-testing/references/runbook.md').unlink()
+        missing_proc = subprocess.run(
+            [node, str(scratch / 'tests/Tooling/rtl-single-namespace.cjs')],
+            cwd=str(scratch),
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT,
+            check=False,
+        )
+        combined = missing_proc.stdout + missing_proc.stderr
+        ok = missing_proc.returncode != 0 and 'Missing input: .agents/skills/xahw-mcp-testing/references/runbook.md' in combined
+        results.record(
+            'F6 namespace checker isolated copy',
+            ok,
+            f'missing-input rc={missing_proc.returncode} output={combined[-300:]!r}',
+        )
+    except subprocess.TimeoutExpired:
+        results.record('F6 namespace checker isolated copy', False, 'timed out')
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
 def run_real_configs(root: Path) -> int:
     helper = root / "infra" / "remote" / "assert-disposable-prefix.sh"
     if not helper.is_file():
@@ -907,6 +1103,7 @@ def main(argv: list[str] | None = None) -> int:
     check_helper_cases(root, results)
     check_php_outside_scrubbed_path(root, results)
     check_runner_cases(root, results)
+    check_script_self_tests_and_static(root, results)
     print(
         "check-runner-prefix-guard self-test: "
         f"{results.passed} passed, {results.failed} failed, {results.blocked} blocked."
