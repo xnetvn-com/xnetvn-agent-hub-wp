@@ -30,7 +30,8 @@ if [[ -n "${XNETVN_PHP_BINARY:-}" && -f infra/remote/write-test-config.php ]]; t
   "$php_binary" infra/remote/write-test-config.php "$version"
 fi
 bash infra/remote/assert-disposable-prefix.sh --version "$version" --config "$WP_TESTS_DIR/wp-tests-config.php"
-if [[ -n "${XNETVN_PHP_BINARY:-}" && -f /work/.local/php-matrix/php.ini && ! -L /work/.local/php-matrix/php.ini ]]; then
-  export PHPRC=/work/.local/php-matrix/php.ini
+php_ini="$PWD/.local/php-matrix/php.ini"
+if [[ -n "${XNETVN_PHP_BINARY:-}" && -f "$php_ini" && ! -L "$php_ini" ]]; then
+  export PHPRC="$php_ini"
 fi
 exec "$php_binary" vendor/bin/phpunit -c phpunit.integration.xml.dist "$@"
