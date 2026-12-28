@@ -1993,8 +1993,12 @@ init_campaign_body() {
 
 run_baseline_body() {
   [[ "${MATRIX_LOCK_HELD:-}" == '1' ]] || { printf '--run-baseline requires the held matrix lock.\n' >&2; exit 3; }
-  local commit digest final_adapter backup_root backup_main live_main baseline_restored='false'
+  local commit digest live_main
   local pair_rc=0
+  final_adapter=''
+  backup_root=''
+  backup_main=''
+  baseline_restored='false'
   commit="$(current_commit)"
   [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { printf 'A tested git commit is required.\n' >&2; exit 2; }
   digest="$(source_digest)"
@@ -2092,6 +2096,7 @@ PY
   if [[ "$pair_rc" -ne 0 ]]; then
     exit 1
   fi
+  trap - EXIT INT TERM
   printf 'Baseline pair passed and adapter %s was restored and verified.\n' "$final_adapter"
 }
 
