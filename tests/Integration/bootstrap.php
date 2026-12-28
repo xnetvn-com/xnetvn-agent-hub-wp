@@ -36,5 +36,13 @@ tests_add_filter(
 );
 require $xnetvn_agent_hub_wp_tests_dir . '/includes/bootstrap.php';
 
+// PHP 8.5 deprecates functions used by owned test helpers; keep the suite
+// free of test-helper deprecation output without changing supported runtime
+// behavior.
+if ( PHP_VERSION_ID >= 80500 ) {
+	// phpcs:ignore WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_error_reporting, WordPress.PHP.DiscouragedPHPFunctions.runtime_configuration_error_reporting -- PHP 8.5 test-helper compatibility; no path or configuration value is printed.
+	error_reporting( E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED );
+}
+
 // No integration fixture may deliver email outside the isolated local test environment.
 add_filter( 'pre_wp_mail', '__return_true', PHP_INT_MAX );
