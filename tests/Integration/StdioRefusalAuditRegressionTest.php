@@ -15,6 +15,7 @@ use XNetVN\AgentHubWP\Abilities\OutputPipeline;
 use XNetVN\AgentHubWP\Abilities\Registry;
 use XNetVN\AgentHubWP\Audit\AuditLogger;
 use XNetVN\AgentHubWP\Contracts\AbilitySpec;
+use XNetVN\AgentHubWP\Contracts\AuditRepository;
 use XNetVN\AgentHubWP\Contracts\RequestContext;
 use XNetVN\AgentHubWP\Domain\AuthContext;
 use XNetVN\AgentHubWP\Domain\RateLimitResult;
@@ -179,6 +180,246 @@ final class StdioRefusalAuditRegressionTest extends WP_UnitTestCase {
 			$request_ids[ $row['request_id'] ] = true;
 		}
 		self::assertCount( 4, $request_ids, 'Each STDIO call receives a fresh correlation id.' );
+	}
+
+	/** A full STDIO batch persists before the next message arrives, leaving the tail to flush. */
+	public function test_stdio_audit_crosses_batch_boundary(): void {
+		$fixture     = $this->fixture();
+		$gateway     = $fixture['gateway'];
+		$logger      = $fixture['logger'];
+		$unavailable = 0;
+		$listener    = static function () use ( &$unavailable ): void {
+			++$unavailable;
+		};
+		add_action( 'xnetvn_agent_hub_wp_audit_unavailable', $listener );
+		try {
+			$this->initialize_session( $gateway );
+			$invalid = array(
+				'title'          => array( 'nested' => true ),
+				'bogus_argument' => true,
+			);
+			for ( $index = 0; $index < 1001; $index++ ) {
+				$gateway->handle_stdio_line( $this->call_line( 101 + $index, self::REFUSED_TOOL, $invalid ) );
+			}
+			self::assertSame( 1000, $this->audit_count(), 'A full STDIO batch persists before the next message is processed.' );
+			$logger->flush();
+			$rows        = $this->audit_rows();
+			$request_ids = array();
+			self::assertCount( 1001, $rows );
+			foreach ( $rows as $row ) {
+				self::assertSame( 'denied', $row['outcome'] );
+				self::assertSame( self::REFUSED_ABILITY, $row['ability'] );
+				self::assertSame( 'stdio', $row['transport'] );
+				$request_ids[ $row['request_id'] ] = true;
+			}
+			self::assertCount( 1001, $request_ids, 'Every STDIO refusal keeps a distinct correlation id.' );
+			self::assertSame( 0, $unavailable, 'Healthy rollover persistence never signals audit_unavailable.' );
+			$logger->flush();
+			self::assertSame( 1001, $this->audit_count(), 'A second flush writes no duplicate rows.' );
+			self::assertSame( 0, $unavailable );
+		} finally {
+			remove_action( 'xnetvn_agent_hub_wp_audit_unavailable', $listener );
+		}
+	}
+
+	/** Counting persistence proves exact STDIO rollover timelines at every boundary. */
+	public function test_stdio_rollover_matrix_persists_each_event_once(): void {
+		$this->assert_stdio_rollover( 999, array() );
+		$this->assert_stdio_rollover( 1000, array() );
+		$this->assert_stdio_rollover( 1001, array() );
+		$this->assert_stdio_rollover( 2001, array() );
+		$this->assert_stdio_rollover( 1001, array( 998, 999, 1000 ) );
+		$this->assert_stdio_rollover( 2001, array( 998, 999, 1000, 1998, 1999, 2000 ) );
+	}
+
+	/** Allowed calls sharing a full STDIO batch survive alongside refusals across rollover. */
+	public function test_stdio_gateway_mixed_boundary_keeps_allowed_and_refused_rows(): void {
+		$fixture     = $this->fixture();
+		$gateway     = $fixture['gateway'];
+		$logger      = $fixture['logger'];
+		$unavailable = 0;
+		$listener    = static function () use ( &$unavailable ): void {
+			++$unavailable;
+		};
+		add_action( 'xnetvn_agent_hub_wp_audit_unavailable', $listener );
+		try {
+			$this->initialize_session( $gateway );
+			$refused_args = array(
+				'title'          => 'submitted title value',
+				'bogus_argument' => true,
+			);
+			$refused_out  = '';
+			for ( $position = 1; $position <= 1001; $position++ ) {
+				if ( 999 === $position || 1000 === $position ) {
+					$allowed = $gateway->handle_stdio_line( $this->call_line( 1000 + $position, self::ALLOWED_TOOL, new \stdClass() ) );
+					$decoded = json_decode( $allowed, true, 32, JSON_THROW_ON_ERROR );
+					self::assertIsArray( $decoded );
+					self::assertArrayHasKey( 'result', $decoded );
+					self::assertArrayNotHasKey( 'error', $decoded );
+					continue;
+				}
+				$refused_out = $gateway->handle_stdio_line( $this->call_line( 1000 + $position, self::REFUSED_TOOL, $refused_args ) );
+			}
+			$refused_data = json_decode( $refused_out, true, 32, JSON_THROW_ON_ERROR );
+			self::assertIsArray( $refused_data );
+			self::assertSame( -32602, $refused_data['error']['code'] );
+			self::assertSame( 'Tool not found: ' . self::REFUSED_TOOL, $refused_data['error']['message'] );
+			self::assertSame( 1000, $this->audit_count(), 'The full mixed STDIO batch persists before call 1,001.' );
+			$logger->flush();
+			$rows        = $this->audit_rows();
+			$request_ids = array();
+			$denied      = 0;
+			$success     = 0;
+			self::assertCount( 1001, $rows );
+			foreach ( $rows as $row ) {
+				self::assertSame( 'stdio', $row['transport'] );
+				$request_ids[ $row['request_id'] ] = true;
+				if ( 'denied' === $row['outcome'] ) {
+					++$denied;
+					self::assertSame( self::REFUSED_ABILITY, $row['ability'] );
+					$keys = json_decode( (string) $row['arg_keys'], true, 32, JSON_THROW_ON_ERROR );
+					self::assertIsArray( $keys );
+					self::assertSame( array( 'bogus_argument', 'title' ), $keys );
+					self::assertStringNotContainsString( 'submitted title value', (string) $row['arg_keys'] );
+				} elseif ( 'success' === $row['outcome'] ) {
+					++$success;
+					self::assertSame( self::ALLOWED_ABILITY, $row['ability'] );
+				} else {
+					self::fail( 'Unexpected STDIO audit outcome.' );
+				}
+			}
+			self::assertSame( 999, $denied );
+			self::assertSame( 2, $success );
+			self::assertCount( 1001, $request_ids );
+			self::assertSame( 0, $unavailable );
+		} finally {
+			remove_action( 'xnetvn_agent_hub_wp_audit_unavailable', $listener );
+		}
+	}
+
+	/** Preparation persists a full STDIO batch even when no audited event follows. */
+	public function test_stdio_full_batch_rolls_over_on_prepare_without_next_event(): void {
+		$settings    = new MemorySettings(
+			array(
+				'enabled'      => true,
+				'tier_ceiling' => 'read',
+				'anonymize_ip' => true,
+			)
+		);
+		$request     = $this->request_context( 'stdio' );
+		$repository  = $this->counting_repository();
+		$logger      = new AuditLogger( $repository, $request, $settings, $this->clock );
+		$unavailable = 0;
+		$listener    = static function () use ( &$unavailable ): void {
+			++$unavailable;
+		};
+		add_action( 'xnetvn_agent_hub_wp_audit_unavailable', $listener );
+		try {
+			for ( $index = 0; $index < 1000; $index++ ) {
+				$logger->prepare_stdio_call();
+				$logger->stdio_denied( self::REFUSED_ABILITY, array( 'title' ) );
+			}
+			self::assertSame( array(), $repository->batches, 'A full buffer waits until the next preparation.' );
+			$logger->prepare_stdio_call();
+			self::assertSame( array( 1000 ), $repository->batches, 'Preparation persists a full batch before any following event.' );
+			$logger->flush();
+			self::assertSame( array( 1000 ), $repository->batches, 'An empty buffer adds no shutdown INSERT.' );
+			self::assertCount( 1000, $repository->rows );
+			self::assertSame( 0, $unavailable );
+			$logger->flush();
+			self::assertSame( array( 1000 ), $repository->batches );
+			self::assertCount( 1000, $repository->rows );
+			self::assertSame( 0, $unavailable );
+		} finally {
+			remove_action( 'xnetvn_agent_hub_wp_audit_unavailable', $listener );
+		}
+	}
+
+	/** Direct append rolls over a full buffer without losing same-message deduplication. */
+	public function test_stdio_direct_append_rolls_over_and_keeps_deduplication(): void {
+		$settings    = new MemorySettings(
+			array(
+				'enabled'      => true,
+				'tier_ceiling' => 'read',
+				'anonymize_ip' => true,
+			)
+		);
+		$request     = $this->request_context( 'stdio' );
+		$repository  = $this->counting_repository();
+		$logger      = new AuditLogger( $repository, $request, $settings, $this->clock );
+		$unavailable = 0;
+		$listener    = static function () use ( &$unavailable ): void {
+			++$unavailable;
+		};
+		add_action( 'xnetvn_agent_hub_wp_audit_unavailable', $listener );
+		try {
+			for ( $index = 0; $index < 1000; $index++ ) {
+				$logger->prepare_stdio_call();
+				$logger->stdio_denied( self::REFUSED_ABILITY, array( 'title' ) );
+			}
+			self::assertSame( array(), $repository->batches );
+			$logger->denied( self::REFUSED_ABILITY, array( 'title' ) );
+			self::assertSame( array( 1000 ), $repository->batches, 'Direct append rolls over the full buffer before adding the next event.' );
+			$logger->stdio_denied( self::REFUSED_ABILITY, array( 'title' ) );
+			$logger->flush();
+			self::assertSame( array( 1000, 1 ), $repository->batches );
+			self::assertCount( 1001, $repository->rows, 'Same-message stdio_denied adds no duplicate after direct overflow.' );
+			foreach ( $repository->rows as $row ) {
+				self::assertSame( 'denied', $row['outcome'] );
+				self::assertSame( self::REFUSED_ABILITY, $row['ability'] );
+			}
+			self::assertSame( 0, $unavailable );
+			$logger->flush();
+			self::assertSame( array( 1000, 1 ), $repository->batches );
+			self::assertCount( 1001, $repository->rows );
+			self::assertSame( 0, $unavailable );
+		} finally {
+			remove_action( 'xnetvn_agent_hub_wp_audit_unavailable', $listener );
+		}
+	}
+
+	/** A failed STDIO rollover write signals once and is not retried on later flushes. */
+	public function test_stdio_rollover_write_failure_signals_once_and_does_not_retry(): void {
+		$settings    = new MemorySettings(
+			array(
+				'enabled'      => true,
+				'tier_ceiling' => 'read',
+				'anonymize_ip' => true,
+			)
+		);
+		$request     = $this->request_context( 'stdio' );
+		$repository  = $this->counting_repository( true );
+		$logger      = new AuditLogger( $repository, $request, $settings, $this->clock );
+		$unavailable = 0;
+		$listener    = static function () use ( &$unavailable ): void {
+			++$unavailable;
+		};
+		add_action( 'xnetvn_agent_hub_wp_audit_unavailable', $listener );
+		try {
+			for ( $index = 0; $index < 1000; $index++ ) {
+				$logger->prepare_stdio_call();
+				$logger->stdio_denied( self::REFUSED_ABILITY, array( 'title' ) );
+			}
+			self::assertSame( array(), $repository->attempts );
+			$logger->prepare_stdio_call();
+			self::assertSame( array( 1000 ), $repository->attempts, 'The rollover batch is attempted once.' );
+			self::assertSame( array(), $repository->batches );
+			self::assertCount( 0, $repository->rows );
+			self::assertSame( 1, $unavailable, 'A failed rollover write signals audit_unavailable once.' );
+			$logger->stdio_denied( self::REFUSED_ABILITY, array( 'title' ) );
+			$logger->flush();
+			self::assertSame( array( 1000, 1 ), $repository->attempts, 'The failed batch is not retried.' );
+			self::assertSame( array( 1 ), $repository->batches );
+			self::assertCount( 1, $repository->rows );
+			self::assertSame( 1, $unavailable );
+			$logger->flush();
+			self::assertSame( array( 1000, 1 ), $repository->attempts );
+			self::assertSame( array( 1 ), $repository->batches );
+			self::assertCount( 1, $repository->rows );
+			self::assertSame( 1, $unavailable, 'A second flush does not retry the failed rollover or signal again.' );
+		} finally {
+			remove_action( 'xnetvn_agent_hub_wp_audit_unavailable', $listener );
+		}
 	}
 
 	/** Deeply nested policy-refused arguments still normalize and audit once. */
@@ -697,6 +938,182 @@ final class StdioRefusalAuditRegressionTest extends WP_UnitTestCase {
 		);
 		self::assertSame( $unknown_canonical, $refused_canonical );
 		self::assertSame( 'Tool not found: <tool>', $refused_canonical['message'] );
+	}
+
+	/**
+	 * Drive one logger-level STDIO session and assert rollover timelines and rows.
+	 *
+	 * @param int            $count           Audited call count.
+	 * @param array<int,int> $allowed_indices Zero-based event indices that are allowed calls.
+	 */
+	private function assert_stdio_rollover( int $count, array $allowed_indices ): void {
+		$settings    = new MemorySettings(
+			array(
+				'enabled'      => true,
+				'tier_ceiling' => 'read',
+				'anonymize_ip' => true,
+			)
+		);
+		$request     = $this->request_context( 'stdio' );
+		$repository  = $this->counting_repository();
+		$logger      = new AuditLogger( $repository, $request, $settings, $this->clock );
+		$unavailable = 0;
+		$listener    = static function () use ( &$unavailable ): void {
+			++$unavailable;
+		};
+		add_action( 'xnetvn_agent_hub_wp_audit_unavailable', $listener );
+		try {
+			for ( $index = 0; $index < $count; $index++ ) {
+				$logger->prepare_stdio_call();
+				$expected_persisted = array_fill( 0, intdiv( $index, 1000 ), 1000 );
+				self::assertSame( $expected_persisted, $repository->batches, 'A full STDIO batch persists before the next event is recorded.' );
+				if ( in_array( $index, $allowed_indices, true ) ) {
+					$logger->finished( self::ALLOWED_ABILITY, 'success' );
+				} else {
+					$logger->stdio_denied( self::REFUSED_ABILITY, array( 'title' ) );
+				}
+			}
+			$rollovers       = intdiv( $count - 1, 1000 );
+			$expected_before = array_fill( 0, $rollovers, 1000 );
+			$expected_tail   = $count - ( 1000 * $rollovers );
+			self::assertSame( $expected_before, $repository->batches, 'No partial batch is inserted before flush.' );
+			$logger->flush();
+			self::assertSame( array_merge( $expected_before, array( $expected_tail ) ), $repository->batches, 'Flush persists the remaining tail once.' );
+			self::assertSame( $repository->batches, $repository->attempts, 'Healthy persistence attempts each batch exactly once.' );
+			self::assertCount( $count, $repository->rows );
+			$request_ids  = array();
+			$denied_rows  = 0;
+			$success_rows = 0;
+			foreach ( $repository->rows as $row ) {
+				self::assertSame( 'stdio', $row['transport'] );
+				self::assertMatchesRegularExpression( '/\A[a-f0-9]{16}\z/', (string) $row['request_id'] );
+				$request_ids[ (string) $row['request_id'] ] = true;
+				self::assertIsArray( $row['arg_keys'] );
+				if ( 'denied' === $row['outcome'] ) {
+					++$denied_rows;
+					self::assertSame( self::REFUSED_ABILITY, $row['ability'] );
+					self::assertSame( array( 'title' ), $row['arg_keys'] );
+				} elseif ( 'success' === $row['outcome'] ) {
+					++$success_rows;
+					self::assertSame( self::ALLOWED_ABILITY, $row['ability'] );
+					self::assertSame( array(), $row['arg_keys'] );
+				} else {
+					self::fail( 'Unexpected STDIO audit outcome.' );
+				}
+			}
+			$allowed_count = count( $allowed_indices );
+			self::assertSame( $allowed_count, $success_rows );
+			self::assertSame( $count - $allowed_count, $denied_rows );
+			self::assertCount( $count, $request_ids );
+			foreach ( $repository->batches as $size ) {
+				self::assertGreaterThanOrEqual( 1, $size );
+				self::assertLessThanOrEqual( 1000, $size );
+			}
+			self::assertSame( 0, $unavailable, 'Healthy STDIO rollover never emits audit_unavailable.' );
+			$batch_count = count( $repository->batches );
+			$attempts    = $repository->attempts;
+			$row_count   = count( $repository->rows );
+			$logger->flush();
+			self::assertCount( $batch_count, $repository->batches, 'A second flush writes no new batch.' );
+			self::assertSame( $attempts, $repository->attempts, 'A second flush attempts no new write.' );
+			self::assertCount( $row_count, $repository->rows, 'A second flush writes no new row.' );
+			self::assertSame( 0, $unavailable );
+		} finally {
+			remove_action( 'xnetvn_agent_hub_wp_audit_unavailable', $listener );
+		}
+	}
+
+	/**
+	 * Build an AuditRepository double that records every attempted and successful batch.
+	 *
+	 * @param bool $fail_first Whether the first insertion throws.
+	 * @return AuditRepository
+	 */
+	private function counting_repository( bool $fail_first = false ): AuditRepository {
+		return new class( $fail_first ) implements AuditRepository {
+			/**
+			 * Recorded successful batch sizes.
+			 *
+			 * @var array<int,int>
+			 */
+			public array $batches = array();
+			/**
+			 * Recorded successful rows.
+			 *
+			 * @var array<int,array<string,mixed>>
+			 */
+			public array $rows = array();
+			/**
+			 * Recorded attempted batch sizes.
+			 *
+			 * @var array<int,int>
+			 */
+			public array $attempts = array();
+			/**
+			 * Number of insertion attempts.
+			 *
+			 * @var int
+			 */
+			public int $insert_calls = 0;
+			/**
+			 * Whether the first insertion throws.
+			 *
+			 * @var bool
+			 */
+			private bool $fail_first;
+			/**
+			 * Bind the failure mode.
+			 *
+			 * @param bool $fail_first Whether the first insertion throws.
+			 */
+			public function __construct( bool $fail_first = false ) {
+				$this->fail_first = $fail_first;
+			}
+			/**
+			 * Record one batch without touching a database.
+			 *
+			 * @param array<array<string,mixed>> $events Events.
+			 * @return int
+			 * @throws \RuntimeException When configured to fail the first insertion.
+			 */
+			public function insert_batch( array $events ): int {
+				$this->attempts[] = count( $events );
+				++$this->insert_calls;
+				if ( $this->fail_first && 1 === $this->insert_calls ) {
+					throw new \RuntimeException( 'Simulated storage failure.' );
+				}
+				$this->batches[] = count( $events );
+				foreach ( $events as $event ) {
+					$this->rows[] = $event;
+				}
+				return count( $events );
+			}
+			/**
+			 * Return an empty page.
+			 *
+			 * @param array<string,mixed> $filter Filters.
+			 * @param int                 $page Page.
+			 * @return array{items:array<array<string,mixed>>,total:int,page:int,per_page:int}
+			 */
+			public function query( array $filter = array(), int $page = 1 ): array {
+				return array(
+					'items'    => array(),
+					'total'    => 0,
+					'page'     => $page,
+					'per_page' => 20,
+				);
+			}
+			/**
+			 * Delete nothing.
+			 *
+			 * @param string $cutoff UTC cutoff.
+			 * @param int    $limit Maximum rows.
+			 * @return int
+			 */
+			public function purge_older_than( string $cutoff, int $limit ): int {
+				return 0;
+			}
+		};
 	}
 
 	/** Remove global plugin logger/gateway callbacks so only this test instance records. */
