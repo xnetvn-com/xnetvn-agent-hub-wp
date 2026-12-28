@@ -2100,7 +2100,7 @@ PY
 # ---------------------------------------------------------------------------
 probe_smoke_visibility_body() {
   [[ "${MATRIX_LOCK_HELD:-}" == '1' ]] || { printf 'probe requires the held matrix lock.\n' >&2; exit 3; }
-  local commit digest core_version binary php_actual php_ini act_root prefix
+  local commit digest core_version binary php_actual php_ini prefix
   commit="$(current_commit)"
   digest="$(source_digest)"
   [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { printf 'A tested git commit is required.\n' >&2; exit 2; }
@@ -2123,18 +2123,21 @@ PY
   prefix="$(act_generate_prefix "$core_version")" || exit 1
   act_root="$(mktemp -d /work/.local/compat-matrix-act-XXXXXX)" || exit 1
   chmod 0700 "$act_root"
-  local probe_done='false'
+  probe_done='false'
   probe_cleanup() {
     local st=$?
     trap - EXIT INT TERM
     set +e
-    if [[ "$probe_done" != 'true' && -f "$act_root/owned-state.json" ]]; then
+    if [[ "${probe_done:-false}" == 'true' ]]; then
+      exit "$st"
+    fi
+    if [[ -n "${act_root:-}" && -f "$act_root/owned-state.json" ]]; then
       act_reconcile_phase "$act_root" "$core_version" "$prefix" 4 "$binary" "$php_ini" >/dev/null || true
       if [[ -n "$(act_state_list "$act_root/owned-state.json" owned_tables 2>/dev/null || true)" ]]; then
         act_db_drop "$act_root" "$core_version" "$prefix" "$binary" "$php_ini" "$act_root/owned-state.json" || true
       fi
     fi
-    if [[ "$act_root" == /work/.local/compat-matrix-act-* && -d "$act_root" && ! -L "$act_root" ]]; then
+    if [[ -n "${act_root:-}" && "$act_root" == /work/.local/compat-matrix-act-* && -d "$act_root" && ! -L "$act_root" ]]; then
       rm -rf -- "$act_root" || true
     fi
     exit "$st"
@@ -2185,8 +2188,8 @@ define( 'DB_PASSWORD', getenv( 'XNETVN_ACT_DB_PASS' ) );
 define( 'DB_HOST', getenv( 'XNETVN_ACT_DB_HOST' ) );
 define( 'DB_CHARSET', 'utf8mb4' );
 define( 'DB_COLLATE', '' );
-define( 'WP_DEBUG', false );
-define( 'WP_DEBUG_DISPLAY', false );
+define( 'WP_DEBUG', true );
+define( 'WP_DEBUG_DISPLAY', true );
 define( 'WP_DEBUG_LOG', false );
 define( 'WP_ENVIRONMENT_TYPE', 'local' );
 define( 'WP_HTTP_BLOCK_EXTERNAL', true );
@@ -2241,6 +2244,7 @@ PHP
     act_db_drop "$act_root" "$core_version" "$prefix" "$binary" "$php_ini" "$act_root/owned-state.json" || ok='false'
   fi
   probe_done='true'
+  trap - EXIT INT TERM
   rm -rf -- "$act_root"
   if [[ "$ok" != 'true' ]]; then
     printf 'Diagnostic visibility probe failed.\n' >&2
@@ -2269,12 +2273,14 @@ PY
   [[ -f "$php_ini" && ! -L "$php_ini" ]] || php_ini=''
   probe_dir="$(mktemp -d /work/.local/compat-matrix-lifecycle-probe-XXXXXX)" || exit 1
   chmod 0700 "$probe_dir"
-  local probe_done='false'
+  probe_done='false'
   lifecycle_cleanup() {
     local st=$?
     trap - EXIT INT TERM
     set +e
-    rm -rf -- "$probe_dir" 2>/dev/null || true
+    if [[ -n "${probe_dir:-}" && "$probe_dir" == /work/.local/compat-matrix-lifecycle-probe-* && -d "$probe_dir" && ! -L "$probe_dir" ]]; then
+      rm -rf -- "$probe_dir" 2>/dev/null || true
+    fi
     exit "$st"
   }
   trap lifecycle_cleanup EXIT
@@ -2339,6 +2345,7 @@ PHP
   printf 'probe_lifecycle: warning_exit=%s warning_visible=%s deprecation_exit=%s deprecation_visible=%s\n' \
     "$warn_rc" "$warn_ok" "$dep_rc" "$dep_ok"
   probe_done='true'
+  trap - EXIT INT TERM
   rm -rf -- "$probe_dir"
   if [[ "$warn_ok" != 'true' || "$dep_ok" != 'true' ]]; then
     printf 'Lifecycle diagnostic visibility probe failed.\n' >&2
