@@ -54,7 +54,7 @@
   - Hệ thống áp dụng cơ chế thắt nút (throttling): Chỉ ghi nhận thời gian `last_used_at` vào cơ sở dữ liệu tối đa **1 lần mỗi 5 phút** cho mỗi khóa API.
   - Ngăn chặn hàng triệu lệnh `UPDATE` liên tục khi AI Agent gọi công cụ với tần suất cao.
 - **Nhật ký kiểm toán theo lô (Batch Audit Inserts):**
-  - Gom toàn bộ sự kiện kiểm toán trong request và thực thi duy nhất 1 câu lệnh `INSERT INTO ... VALUES (...), (...)` tại shutdown hook.
+  - Yêu cầu HTTP thực thi một câu lệnh `INSERT INTO ... VALUES (...), (...)` hàng loạt tại shutdown hook. Phiên STDIO đệm tối đa 1.000 sự kiện kiểm toán và ghi một lô đầy đủ tối đa 1.000 dòng trước thông điệp STDIO kế tiếp hoặc trước khi vượt quá sức chứa, rồi thực thi một `INSERT INTO ... VALUES (...), (...)` hàng loạt tại shutdown cho bộ đệm còn lại không rỗng, kể cả lô đầy đủ 1.000 sự kiện khi không có thông điệp nào sau đó; bộ đệm rỗng không ghi `INSERT`; khi lưu trữ khỏe mạnh sự kiện STDIO không bị bỏ khi đạt sức chứa; và cách xử lý khi ghi thất bại giữ nguyên.
 
 ### 3.3 Phân Tách Cụm Đọc/Ghi (Read/Write Splitting)
 - Đối với hệ thống có lưu lượng lớn, sử dụng giải pháp như AWS Aurora MySQL hoặc ProxySQL:
