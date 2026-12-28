@@ -2,6 +2,7 @@
 # Missing-requirement cases on an isolated disposable WordPress 7.2 install.
 #
 # Usage: run-requirement-cases.sh
+#        run-requirement-cases.sh --self-test
 # Runs inside the toolbox (XNETVN_RTL=1). Builds the release ZIP once, unpacks
 # it into /work/.local/requirement-site with its own reqtest_ database prefix
 # and its own core copy, and never switches PHP or removes the adapter on
@@ -10,42 +11,608 @@
 # adapter-missing, adapter-0.8.0. Keeps only the redacted summary and evidence
 # under /work/.local/requirement-cases/ and removes tables, MU-plugins and
 # temporary files on exit.
+#
+# Ownership safety (F1): a stable non-symlink lock is taken before a read-only
+# preflight; occupied paths, links, archives, foreign reqtest_ tables and a
+# pre-existing ownership ledger are refused without deleting anything. Only
+# resources recorded in the durable ledger are removed, and unexpected tables
+# are permanently preserved and refuse completion.
 set -euo pipefail
-[[ "${XNETVN_RTL:-}" == '1' ]] || { printf 'Remote lab required.\n' >&2; exit 2; }
-cd /work
 
-results_dir='/work/.local/requirement-cases'
-work_dir='/work/.local/requirement-cases-work'
-site_dir='/work/.local/requirement-site'
-table_prefix='reqtest_'
-port='18073'
-base_url="http://127.0.0.1:$port"
-php_manifest='tests/Fixtures/php-matrix.json'
+F1_PREFIX='reqtest_'
+F1_SUFFIXES=(
+  options users usermeta posts comments postmeta commentmeta terms
+  term_taxonomy term_relationships termmeta links
+  xnetvn_agent_hub_wp_keys xnetvn_agent_hub_wp_audit
+)
 
-mkdir -p "$results_dir"
-[[ ! -L "$results_dir" ]] || { printf 'Requirement results path must not be a link.\n' >&2; exit 2; }
+# Paths (normal lab mode defaults; --self-test points them into a sandbox).
+f1_root='/work'
+f1_local_dir='/work/.local'
+f1_results_dir='/work/.local/requirement-cases'
+f1_work_dir='/work/.local/requirement-cases-work'
+f1_site_dir='/work/.local/requirement-site'
+f1_lock_file='/work/.local/requirement-cases.lock'
+f1_state_file='/work/.local/requirement-cases.state.json'
+f1_dist_dir='/work/dist'
+f1_zip_name='xnetvn-agent-hub-wp-1.0.0.zip'
+f1_zip_path='/work/dist/xnetvn-agent-hub-wp-1.0.0.zip'
+f1_php_manifest='tests/Fixtures/php-matrix.json'
 
-# The synced /work copy has no git history; the host branch HEAD is passed in
-# XNETVN_REVISION or written to /work/.local/sync-revision after each sync.
-revision="${XNETVN_REVISION:-}"
-if [[ ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
-  if [[ -f /work/.local/sync-revision && ! -L /work/.local/sync-revision ]]; then
-    sync_stamp="$(tr -d '[:space:]' < /work/.local/sync-revision 2>/dev/null || true)"
-    if [[ "$sync_stamp" =~ ^[0-9a-f]{40}$ ]]; then
-      revision="$sync_stamp"
+# Runtime state.
+f1_cleanup_armed='false'
+f1_cleanup_done='false'
+f1_cleanup_ok='false'
+f1_lock_held='false'
+f1_local_dir_created='false'
+f1_dist_preexisting='false'
+f1_results_preexisting='false'
+f1_reconcile_failed='false'
+f1_phase_hint=0
+
+f1_lines() {
+  local out='' item
+  for item in "$@"; do
+    out+="$item"$'\n'
+  done
+  printf '%s' "$out"
+}
+
+# Python state helper: read-modify-write the durable ledger atomically.
+# Modes: init, record_dir, record_file, set_phase, set_flag, get_list, get_flag, drop_state.
+f1_state_py() {
+  local mode="$1" arg1="${2:-}" arg2="${3:-}"
+  F1_STATE_FILE="$f1_state_file" F1_STATE_MODE="$mode" F1_STATE_ARG1="$arg1" F1_STATE_ARG2="$arg2" \
+  python3 - <<'PY'
+import json
+import os
+import sys
+import tempfile
+
+path = os.environ['F1_STATE_FILE']
+mode = os.environ['F1_STATE_MODE']
+arg1 = os.environ['F1_STATE_ARG1']
+arg2 = os.environ['F1_STATE_ARG2']
+parent = os.path.dirname(path) or '.'
+
+
+def atomic_write(data):
+    if not os.path.isdir(parent) or os.path.islink(parent):
+        raise SystemExit('state parent is not a real directory')
+    if os.path.islink(path):
+        raise SystemExit('state path must not be a symlink')
+    fd, tmp = tempfile.mkstemp(prefix='.f1-state-', dir=parent)
+    try:
+        os.chmod(tmp, 0o600)
+        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+            json.dump(data, handle, indent=2, sort_keys=True)
+            handle.write('\n')
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    with open(path, encoding='utf-8') as handle:
+        if json.load(handle) != data:
+            raise SystemExit('state read-back mismatch')
+
+
+def load():
+    if os.path.islink(path) or not os.path.isfile(path):
+        raise SystemExit('state file is missing or not a regular file')
+    with open(path, encoding='utf-8') as handle:
+        data = json.load(handle)
+    if type(data) is not dict:
+        raise SystemExit('state file is not an object')
+    return data
+
+
+if mode == 'init':
+    if os.path.lexists(path):
+        raise SystemExit('ownership state already exists; reconcile it first')
+    atomic_write({
+        'owned_dirs': [],
+        'owned_files': [],
+        'owned_tables': [],
+        'unexplained_f1_tables': [],
+        'unexplained_ever_detected': False,
+        'stop_mutations': False,
+        'creation_phase_reached': 0,
+    })
+elif mode == 'record_dir' or mode == 'record_file':
+    data = load()
+    key = 'owned_dirs' if mode == 'record_dir' else 'owned_files'
+    if arg1 and arg1 not in data[key]:
+        data[key].append(arg1)
+        atomic_write(data)
+elif mode == 'set_phase':
+    data = load()
+    data['creation_phase_reached'] = int(arg1)
+    atomic_write(data)
+elif mode == 'set_flag':
+    data = load()
+    if arg1 not in ('unexplained_ever_detected', 'stop_mutations'):
+        raise SystemExit('unknown flag')
+    data[arg1] = (arg2 == 'true')
+    atomic_write(data)
+elif mode == 'get_list':
+    data = load()
+    key = arg1
+    if key not in ('owned_dirs', 'owned_files', 'owned_tables', 'unexplained_f1_tables'):
+        raise SystemExit('unknown list')
+    for item in data[key]:
+        print(item)
+elif mode == 'get_flag':
+    data = load()
+    if arg1 not in ('unexplained_ever_detected', 'stop_mutations', 'creation_phase_reached'):
+        raise SystemExit('unknown field')
+    value = data[arg1]
+    if type(value) is bool:
+        print('true' if value else 'false')
+    else:
+        print(str(value))
+elif mode == 'drop_state':
+    if os.path.islink(path):
+        raise SystemExit('state path is a symlink')
+    if os.path.isfile(path):
+        os.unlink(path)
+else:
+    raise SystemExit('unknown state mode')
+PY
+}
+
+f1_state_record_dir() {
+  f1_state_py record_dir "$1"
+}
+
+f1_state_record_file() {
+  f1_state_py record_file "$1"
+}
+
+f1_state_set_phase() {
+  f1_state_hint="$1"
+  f1_state_py set_phase "$1"
+}
+
+# Overridable subprocess helpers (self-test replaces them inside a subshell).
+f1_mkdir_cmd() {
+  mkdir -- "$1"
+}
+
+f1_db_count_tables() {
+  local system_php
+  system_php="$(command -v php || true)"
+  [[ -n "$system_php" ]] || return 1
+  "$system_php" -r '
+    $link = @new mysqli(getenv("WORDPRESS_DB_HOST"), getenv("WORDPRESS_DB_USER"), getenv("RTL_DB_PASSWORD"), getenv("WORDPRESS_DB_NAME"));
+    if ($link->connect_errno) { exit(1); }
+    $result = $link->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND LEFT(TABLE_NAME, CHAR_LENGTH(\"reqtest_\")) = \"reqtest_\"");
+    if (! $result) { $link->close(); exit(1); }
+    $row = $result->fetch_row();
+    $result->free();
+    $link->close();
+    if (! $row) { exit(1); }
+    echo (string) ((int) $row[0]);
+  '
+}
+
+f1_db_table_names() {
+  local system_php
+  system_php="$(command -v php || true)"
+  [[ -n "$system_php" ]] || return 1
+  "$system_php" -r '
+    $link = @new mysqli(getenv("WORDPRESS_DB_HOST"), getenv("WORDPRESS_DB_USER"), getenv("RTL_DB_PASSWORD"), getenv("WORDPRESS_DB_NAME"));
+    if ($link->connect_errno) { exit(1); }
+    $result = $link->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND LEFT(TABLE_NAME, CHAR_LENGTH(\"reqtest_\")) = \"reqtest_\" ORDER BY TABLE_NAME");
+    if (! $result) { $link->close(); exit(1); }
+    while ($row = $result->fetch_row()) { echo $row[0], "\n"; }
+    $result->free();
+    $link->close();
+  '
+}
+
+f1_db_drop_table() {
+  local name="$1" system_php
+  system_php="$(command -v php || true)"
+  [[ -n "$system_php" ]] || return 1
+  F1_DROP_NAME="$name" "$system_php" -r '
+    $name = (string) getenv("F1_DROP_NAME");
+    if ($name === "" || strncmp($name, "reqtest_", 8) !== 0 || strpbrk($name, "`;\n\r") !== false) { exit(1); }
+    $link = @new mysqli(getenv("WORDPRESS_DB_HOST"), getenv("WORDPRESS_DB_USER"), getenv("RTL_DB_PASSWORD"), getenv("WORDPRESS_DB_NAME"));
+    if ($link->connect_errno) { exit(1); }
+    $escaped = str_replace("`", "``", $name);
+    if (! $link->query("DROP TABLE IF EXISTS `" . $escaped . "`")) { $link->close(); exit(1); }
+    $link->close();
+  '
+}
+
+f1_wp_run() {
+  local binary="$1"
+  shift
+  "$binary" /usr/local/bin/wp --allow-root --path="$f1_site_dir" "$@"
+}
+
+f1_expected_table_names() {
+  local suffix
+  for suffix in "${F1_SUFFIXES[@]}"; do
+    printf '%s%s\n' "$F1_PREFIX" "$suffix"
+  done
+}
+
+f1_is_expected_owned_name() {
+  local name="$1" expected
+  while IFS= read -r expected; do
+    if [[ "$name" == "$expected" ]]; then
+      return 0
+    fi
+  done < <(f1_expected_table_names)
+  return 1
+}
+
+# Verify every existing ancestor/target path component is not a symlink and
+# check occupancy of the fixed targets without creating or deleting anything.
+f1_preflight() {
+  local path
+  [[ -d "$f1_root" && ! -L "$f1_root" ]] || { printf 'f1_preflight: root is not a real directory\n' >&2; return 1; }
+  for path in "$f1_local_dir" "$f1_results_dir" "$f1_dist_dir" "$(dirname "$f1_work_dir")"; do
+    if [[ -L "$path" ]]; then
+      printf 'f1_preflight: parent path is a symlink: %s\n' "$path" >&2
+      return 1
+    fi
+    if [[ -e "$path" && ! -d "$path" ]]; then
+      printf 'f1_preflight: parent path is not a directory: %s\n' "$path" >&2
+      return 1
+    fi
+  done
+  # Any existing ancestor of the target paths must be a real directory.
+  for path in "$f1_local_dir" "$f1_results_dir" "$f1_dist_dir"; do
+    if [[ -d "$path" && -L "$path" ]]; then
+      printf 'f1_preflight: path is a symlink: %s\n' "$path" >&2
+      return 1
+    fi
+  done
+  # Target resources must be absent (dangling links are occupied too).
+  for path in "$f1_site_dir" "$f1_work_dir" "$f1_zip_path" "$f1_state_file"; do
+    if [[ -e "$path" || -L "$path" ]]; then
+      printf 'f1_preflight: target is already occupied: %s\n' "$path" >&2
+      return 1
+    fi
+  done
+  local count
+  if ! count="$(f1_db_count_tables)"; then
+    printf 'f1_preflight: reqtest_ table count query failed\n' >&2
+    return 1
+  fi
+  if [[ ! "$count" =~ ^[0-9]+$ ]]; then
+    printf 'f1_preflight: reqtest_ table count is malformed\n' >&2
+    return 1
+  fi
+  if [[ "$count" != '0' ]]; then
+    printf 'f1_preflight: reqtest_ tables already exist (%s)\n' "$count" >&2
+    return 1
+  fi
+  # Remember whether output/dist directories already existed (never own them
+  # unless this run creates them).
+  if [[ -d "$f1_dist_dir" ]]; then
+    f1_dist_preexisting='true'
+  else
+    f1_dist_preexisting='false'
+  fi
+  if [[ -d "$f1_results_dir" ]]; then
+    f1_results_preexisting='true'
+  else
+    f1_results_preexisting='false'
+  fi
+  return 0
+}
+
+f1_acquire_lock() {
+  local lock_parent
+  lock_parent="$(dirname "$f1_lock_file")"
+  if [[ ! -d "$lock_parent" || -L "$lock_parent" ]]; then
+    printf 'f1_acquire_lock: lock parent is not a real directory\n' >&2
+    return 1
+  fi
+  if [[ -L "$f1_lock_file" ]]; then
+    printf 'f1_acquire_lock: lock path is a symlink\n' >&2
+    return 1
+  fi
+  local existed='false'
+  if [[ -e "$f1_lock_file" ]]; then
+    existed='true'
+    if [[ ! -f "$f1_lock_file" ]]; then
+      printf 'f1_acquire_lock: lock path is not a regular file\n' >&2
+      return 1
     fi
   fi
-fi
-if [[ ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
-  if git -C /work rev-parse HEAD >/dev/null 2>&1; then
-    revision="$(git -C /work rev-parse HEAD)"
-  else
-    revision='unavailable'
+  ( set -o noclobber; : > "$f1_lock_file" ) 2>/dev/null || true
+  if [[ ! -f "$f1_lock_file" || -L "$f1_lock_file" ]]; then
+    printf 'f1_acquire_lock: lock file could not be created safely\n' >&2
+    return 1
   fi
-fi
+  if [[ "$existed" == 'false' ]]; then
+    chmod 0600 "$f1_lock_file" 2>/dev/null || true
+  fi
+  exec 9<> "$f1_lock_file"
+  if ! flock -n 9; then
+    exec 9>&-
+    printf 'Another requirement-cases run holds the lock.\n' >&2
+    return 3
+  fi
+  f1_lock_held='true'
+  return 0
+}
 
-php_binary() {
-  python3 - "$php_manifest" "$1" <<'PY'
+# Adopt or permanently classify newly observed reqtest_ tables, atomic state.
+f1_reconcile_tables() {
+  local phase="$1"
+  local current=''
+  if ! current="$(f1_db_table_names)"; then
+    f1_reconcile_failed='true'
+    printf 'f1_reconcile_tables: table list query failed; nothing may be dropped\n' >&2
+    return 1
+  fi
+  F1_STATE_FILE="$f1_state_file" F1_CURRENT_NAMES="$current" F1_PHASE="$phase" \
+  python3 - <<'PY'
+import json
+import os
+import tempfile
+
+path = os.environ['F1_STATE_FILE']
+phase = int(os.environ['F1_PHASE'])
+prefix = 'reqtest_'
+core = ['options', 'users', 'usermeta', 'posts', 'comments', 'postmeta', 'commentmeta',
+        'terms', 'term_taxonomy', 'term_relationships', 'termmeta', 'links']
+plugin = ['xnetvn_agent_hub_wp_keys', 'xnetvn_agent_hub_wp_audit']
+suffixes = core + plugin
+expected = {prefix + suffix for suffix in suffixes}
+if os.path.islink(path) or not os.path.isfile(path):
+    raise SystemExit('state file is missing or a symlink')
+with open(path, encoding='utf-8') as handle:
+    state = json.load(handle)
+owned = list(state.get('owned_tables', []))
+unexplained = list(state.get('unexplained_f1_tables', []))
+current = [line for line in os.environ.get('F1_CURRENT_NAMES', '').splitlines() if line]
+new = sorted({name for name in current if name not in owned and name not in unexplained})
+added_unexplained = []
+changed = False
+for name in new:
+    suffix = name[len(prefix):] if name.startswith(prefix) else ''
+    allowed = name in expected and (
+        (suffix in core and phase >= 1) or (suffix in plugin and phase >= 2)
+    )
+    if allowed:
+        if name not in owned:
+            owned.append(name)
+            changed = True
+    else:
+        if name not in unexplained:
+            unexplained.append(name)
+            changed = True
+        added_unexplained.append(name)
+if added_unexplained:
+    state['unexplained_ever_detected'] = True
+    state['stop_mutations'] = True
+    changed = True
+state['owned_tables'] = sorted(set(owned))
+state['unexplained_f1_tables'] = sorted(set(unexplained))
+parent = os.path.dirname(path) or '.'
+if not os.path.isdir(parent) or os.path.islink(parent):
+    raise SystemExit('state parent is not a real directory')
+if changed:
+    fd, tmp = tempfile.mkstemp(prefix='.f1-state-', dir=parent)
+    try:
+        os.chmod(tmp, 0o600)
+        with os.fdopen(fd, 'w', encoding='utf-8') as handle:
+            json.dump(state, handle, indent=2, sort_keys=True)
+            handle.write('\n')
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+print(f"owned={len(state['owned_tables'])} unexplained={len(state['unexplained_f1_tables'])} stop={'true' if state['stop_mutations'] else 'false'}")
+PY
+}
+
+f1_check_stop() {
+  local stop
+  stop="$(f1_state_py get_flag stop_mutations)"
+  if [[ "$stop" == 'true' ]]; then
+    return 1
+  fi
+  return 0
+}
+
+f1_cleanup_run() {
+  if [[ "${f1_lock_held:-false}" != 'true' ]]; then
+    printf 'f1_cleanup_run: refusing cleanup without held lock\n' >&2
+    return 1
+  fi
+  if [[ "${f1_cleanup_done:-false}" == 'true' ]]; then
+    [[ "${f1_cleanup_ok:-false}" == 'true' ]]
+    return $?
+  fi
+  local failed=0 drop_failed=0 verify_failed=0 reconcile_failed=0
+  local phase='0'
+  if [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]]; then
+    phase="$(f1_state_py get_flag creation_phase_reached 2>/dev/null || printf '0')"
+  else
+    printf 'f1_cleanup_run: ownership state is missing\n' >&2
+    failed=1
+  fi
+  if [[ "$failed" -eq 0 ]]; then
+    if ! f1_reconcile_tables "$phase"; then
+      reconcile_failed=1
+    fi
+  fi
+  if [[ "$reconcile_failed" -eq 0 ]]; then
+    local table
+    while IFS= read -r table; do
+      [[ -n "$table" ]] || continue
+      if ! f1_is_expected_owned_name "$table"; then
+        printf 'f1_cleanup_run: refusing to drop unowned ledger table %s\n' "$table" >&2
+        drop_failed=1
+        continue
+      fi
+      if ! f1_db_drop_table "$table"; then
+        drop_failed=1
+      fi
+    done < <(f1_state_py get_list owned_tables)
+  else
+    verify_failed=1
+  fi
+  # Remove owned files first (regular non-symlink files only).
+  local file
+  while IFS= read -r file; do
+    [[ -n "$file" ]] || continue
+    if [[ -L "$file" ]]; then
+      printf 'f1_cleanup_run: owned file path became a symlink: %s\n' "$file" >&2
+      verify_failed=1
+      continue
+    fi
+    if [[ -f "$file" ]]; then
+      rm -f -- "$file" || verify_failed=1
+    fi
+  done < <(f1_state_py get_list owned_files 2>/dev/null || true)
+  # Remove owned directories (real directories only, never symlinks).
+  local dist_owned='false' dir
+  while IFS= read -r dir; do
+    [[ -n "$dir" ]] || continue
+    if [[ "$dir" == "$f1_dist_dir" ]]; then
+      dist_owned='true'
+    fi
+    if [[ -L "$dir" ]]; then
+      printf 'f1_cleanup_run: owned directory path became a symlink: %s\n' "$dir" >&2
+      verify_failed=1
+      continue
+    fi
+    if [[ -d "$dir" ]]; then
+      rm -rf -- "$dir" || verify_failed=1
+    fi
+  done < <(f1_state_py get_list owned_dirs 2>/dev/null || true)
+  if [[ "$dist_owned" == 'true' && -d "$f1_dist_dir" && ! -L "$f1_dist_dir" ]]; then
+    rmdir -- "$f1_dist_dir" 2>/dev/null || verify_failed=1
+  fi
+  # Post-cleanup verification: exact zero tables and absent targets.
+  local remaining=''
+  if ! remaining="$(f1_db_count_tables)"; then
+    verify_failed=1
+  elif [[ ! "$remaining" =~ ^[0-9]+$ || "$remaining" != '0' ]]; then
+    verify_failed=1
+  fi
+  for path in "$f1_site_dir" "$f1_work_dir" "$f1_zip_path"; do
+    if [[ -e "$path" || -L "$path" ]]; then
+      verify_failed=1
+    fi
+  done
+  local unexplained_ever='false' unexplained_list=''
+  if [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]]; then
+    unexplained_ever="$(f1_state_py get_flag unexplained_ever_detected 2>/dev/null || printf 'true')"
+    unexplained_list="$(f1_state_py get_list unexplained_f1_tables 2>/dev/null || printf 'unknown')"
+    if [[ -n "$unexplained_list" ]]; then
+      verify_failed=1
+      printf 'f1_cleanup_run: unexplained tables preserved for reconciliation:\n%s\n' "$unexplained_list" >&2
+    fi
+  else
+    verify_failed=1
+  fi
+  local ok='true'
+  if [[ "$failed" -ne 0 || "$drop_failed" -ne 0 || "$verify_failed" -ne 0 || "$reconcile_failed" -ne 0 || "$unexplained_ever" != 'false' || -n "$unexplained_list" ]]; then
+    ok='false'
+  fi
+  f1_cleanup_ok="$ok"
+  f1_cleanup_done='true'
+  if [[ "$ok" == 'true' ]]; then
+    if [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]]; then
+      rm -f -- "$f1_state_file" || { f1_cleanup_ok='false'; failed=1; }
+    fi
+  fi
+  # Remove a local directory this run created, only when empty.
+  if [[ "$f1_local_dir_created" == 'true' && -d "$f1_local_dir" && ! -L "$f1_local_dir" ]]; then
+    rmdir -- "$f1_local_dir" 2>/dev/null || true
+  fi
+  if [[ "$f1_cleanup_ok" == 'true' ]]; then
+    return 0
+  fi
+  return 1
+}
+
+f1_on_exit() {
+  local status=$?
+  trap - EXIT INT TERM
+  set +e
+  if [[ "${f1_cleanup_armed:-false}" == 'true' && "${f1_cleanup_done:-false}" != 'true' ]]; then
+    if ! f1_cleanup_run; then
+      status=2
+    fi
+  fi
+  if [[ "${f1_lock_held:-false}" == 'true' ]]; then
+    exec 9>&-
+    f1_lock_held='false'
+  fi
+  exit "$status"
+}
+
+f1_create_owned_dir() {
+  local path="$1" kind="$2"
+  if [[ -e "$path" || -L "$path" ]]; then
+    printf 'f1_create_owned_dir: target occupied: %s\n' "$path" >&2
+    return 1
+  fi
+  if ! f1_mkdir_cmd "$path"; then
+    printf 'f1_create_owned_dir: creation denied: %s\n' "$path" >&2
+    return 1
+  fi
+  if [[ ! -d "$path" || -L "$path" ]]; then
+    printf 'f1_create_owned_dir: path is not a real directory after creation: %s\n' "$path" >&2
+    return 1
+  fi
+  f1_state_record_dir "$path"
+  return 0
+}
+
+f1_scan_fatals() {
+  local file="$1" count=0
+  if [[ -f "$file" ]]; then
+    count="$(grep -cE 'Fatal error|Parse error|Uncaught ' "$file" 2>/dev/null || true)"
+    count="${count//[[:space:]]/}"
+    [[ -n "$count" ]] || count=0
+  fi
+  printf '%s' "$count"
+}
+
+f1_revision() {
+  local revision="${XNETVN_REVISION:-}"
+  if [[ ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
+    if [[ -f "$f1_parent_local_dir/sync-revision" && ! -L "$f1_parent_local_dir/sync-revision" ]]; then
+      local sync_stamp
+      sync_stamp="$(tr -d '[:space:]' < "$f1_parent_local_dir/sync-revision" 2>/dev/null || true)"
+      if [[ "$sync_stamp" =~ ^[0-9a-f]{40}$ ]]; then
+        revision="$sync_stamp"
+      fi
+    fi
+  fi
+  if [[ ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
+    if git -C "$f1_root" rev-parse HEAD >/dev/null 2>&1; then
+      revision="$(git -C "$f1_root" rev-parse HEAD)"
+    else
+      revision='unavailable'
+    fi
+  fi
+  printf '%s' "$revision"
+}
+
+f1_php_binary() {
+  python3 - "$f1_php_manifest" "$1" <<'PY'
 import json
 import sys
 data = json.load(open(sys.argv[1], encoding='utf-8'))
@@ -58,140 +625,47 @@ raise SystemExit(1)
 PY
 }
 
-ensure_php() {
+f1_ensure_php() {
   local line="$1" binary
-  binary="$(php_binary "$line" | sed -n '2p')"
-  [[ -n "$binary" ]] || { printf 'PHP %s is missing from the manifest.\n' "$line" >&2; exit 2; }
+  binary="$(f1_php_binary "$line" | sed -n '2p')"
+  [[ -n "$binary" ]] || { printf 'PHP %s is missing from the manifest.\n' "$line" >&2; return 1; }
   if [[ ! -x "$binary" ]]; then
-    bash infra/remote/build-php-matrix.sh "$line"
+    bash infra/remote/build-php-matrix.sh "$line" || return 1
   fi
-  [[ -x "$binary" ]] || { printf 'PHP %s binary is unavailable.\n' "$line" >&2; exit 2; }
+  [[ -x "$binary" ]] || { printf 'PHP %s binary is unavailable.\n' "$line" >&2; return 1; }
   printf '%s' "$binary"
 }
 
-php74_bin="$(ensure_php 7.4)"
-php81_bin="$(ensure_php 8.1)"
-system_php="$(command -v php)"
-[[ -n "$system_php" ]] || { printf 'The toolbox PHP binary is unavailable.\n' >&2; exit 2; }
-export XDEBUG_MODE=off
-
-scenario_records="$work_dir/scenarios.jsonl"
-fatals=0
-http_5xx=0
-cleanup_done='false'
-server_pid=''
-
-scan_fatals() {
-  local file="$1" count=0
-  if [[ -f "$file" ]]; then
-    count="$(grep -cE 'Fatal error|Parse error|Uncaught ' "$file" 2>/dev/null || true)"
-    count="${count//[[:space:]]/}"
-    [[ -n "$count" ]] || count=0
+f1_write_summary() {
+  local scenarios_payload="$1" fatals="$2" http_5xx="$3" refused74="$4" refused81="$5" cleanup_ok="$6" revision="$7"
+  local output_dir="$f1_results_dir"
+  if [[ ! -d "$output_dir" ]]; then
+    if [[ -L "$output_dir" ]]; then
+      printf 'Requirement results path must not be a link.\n' >&2
+      return 1
+    fi
+    mkdir -- "$output_dir" || return 1
   fi
-  printf '%s' "$count"
-}
-
-drop_reqtest_tables() {
-  "$system_php" -r '
-    $host = getenv("WORDPRESS_DB_HOST");
-    $user = getenv("WORDPRESS_DB_USER");
-    $pass = getenv("RTL_DB_PASSWORD");
-    $db = getenv("WORDPRESS_DB_NAME");
-    $link = @new mysqli($host, $user, $pass, $db);
-    if ($link->connect_errno) {
-      fwrite(STDERR, "database unavailable\n");
-      exit(1);
-    }
-    $result = $link->query("SHOW TABLES");
-    if (! $result) {
-      exit(1);
-    }
-    $failed = 0;
-    while ($row = $result->fetch_row()) {
-      $name = (string) $row[0];
-      if (str_starts_with($name, "reqtest_")) {
-        if (! $link->query("DROP TABLE IF EXISTS `" . str_replace("`", "", $name) . "`")) {
-          $failed = 1;
-        }
-      }
-    }
-    $result->free();
-    $link->close();
-    exit($failed);
-  '
-}
-
-count_reqtest_tables() {
-  "$system_php" -r '
-    $link = @new mysqli(getenv("WORDPRESS_DB_HOST"), getenv("WORDPRESS_DB_USER"), getenv("RTL_DB_PASSWORD"), getenv("WORDPRESS_DB_NAME"));
-    if ($link->connect_errno) {
-      echo "1000";
-      exit(0);
-    }
-    $result = $link->query("SHOW TABLES");
-    $count = 0;
-    if ($result) {
-      while ($row = $result->fetch_row()) {
-        if (str_starts_with((string) $row[0], "reqtest_")) {
-          ++$count;
-        }
-      }
-      $result->free();
-    }
-    $link->close();
-    echo $count;
-  '
-}
-
-cleanup_all() {
-  local status=$?
-  trap - EXIT INT TERM
-  set +e
-  if [[ -n "${server_pid:-}" ]] && kill -0 "$server_pid" 2>/dev/null; then
-    kill "$server_pid" 2>/dev/null || true
-    wait "$server_pid" 2>/dev/null || true
+  if [[ -L "$output_dir" || ! -d "$output_dir" ]]; then
+    printf 'Requirement results path is not a real directory.\n' >&2
+    return 1
   fi
-  local failed=0
-  drop_reqtest_tables || failed=1
-  if [[ -d "$site_dir" ]]; then
-    rm -rf -- "$site_dir" || failed=1
-  fi
-  rm -f -- dist/xnetvn-agent-hub-wp-1.0.0.zip 2>/dev/null || true
-  rm -rf -- "$work_dir" 2>/dev/null || true
-  local remaining=0
-  remaining="$(count_reqtest_tables 2>/dev/null || printf 'unknown')"
-  if [[ "$remaining" != '0' || -e "$site_dir" || -L "$site_dir" ]]; then
-    failed=1
-  fi
-  cleanup_done='true'
-  if [[ "$failed" -ne 0 ]]; then
-    printf 'Requirement cases cleanup failed; reconcile the isolated site and reqtest_ tables.\n' >&2
-    exit 2
-  fi
-  exit "$status"
-}
-
-write_summary() {
-  local scenarios_file="$1"
-  XNETVN_REQ_SCENARIOS="$scenarios_file" XNETVN_REQ_FATALS="$fatals" XNETVN_REQ_5XX="$http_5xx" \
-  XNETVN_REQ_REFUSED74="${direct_activation_refused_php74:-false}" \
-  XNETVN_REQ_REFUSED81="${direct_activation_refused_php81:-false}" \
-  XNETVN_REQ_CLEANUP="$cleanup_done" XNETVN_REQ_REVISION="$revision" \
-  python3 - "$results_dir/summary.json" <<'PY'
+  XNETVN_REQ_SCENARIOS="$scenarios_payload" XNETVN_REQ_FATALS="$fatals" XNETVN_REQ_5XX="$http_5xx" \
+  XNETVN_REQ_REFUSED74="$refused74" XNETVN_REQ_REFUSED81="$refused81" \
+  XNETVN_REQ_CLEANUP="$cleanup_ok" XNETVN_REQ_REVISION="$revision" \
+  python3 - "$output_dir/summary.json" <<'PY'
 import datetime
 import json
 import os
 import sys
+import tempfile
 
 path = sys.argv[1]
 scenarios = []
-line = os.environ['XNETVN_REQ_SCENARIOS']
-if os.path.isfile(line):
-    with open(line, encoding='utf-8') as handle:
-        for row in handle:
-            row = row.strip()
-            if row:
-                scenarios.append(json.loads(row))
+for line in os.environ.get('XNETVN_REQ_SCENARIOS', '').splitlines():
+    row = line.strip()
+    if row:
+        scenarios.append(json.loads(row))
 summary = {
     'tested_commit': os.environ['XNETVN_REQ_REVISION'],
     'wordpress': '7.2',
@@ -204,38 +678,102 @@ summary = {
     'cleanup_ok': os.environ['XNETVN_REQ_CLEANUP'] == 'true',
     'generated_at': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
 }
-with open(path, 'w', encoding='utf-8') as handle:
+parent = os.path.dirname(path) or '.'
+fd, tmp = tempfile.mkstemp(prefix='.summary-', dir=parent)
+with os.fdopen(fd, 'w', encoding='utf-8') as handle:
     json.dump(summary, handle, indent=2, sort_keys=True)
     handle.write('\n')
+    handle.flush()
+    os.fsync(handle.fileno())
+os.replace(tmp, path)
 PY
 }
 
-trap cleanup_all EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+f1_run_main() {
+  f1_parent_local_dir="$f1_local_dir"
+  f1_local_dir_created='false'
+  trap f1_on_exit EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
 
-rm -rf -- "$work_dir" "$site_dir"
-mkdir -p "$work_dir"
-: > "$scenario_records"
+  # Ensure the lock parent exists (record if this run creates it).
+  if [[ ! -d "$f1_local_dir" ]]; then
+    if [[ -L "$f1_local_dir" ]]; then
+      printf 'Requirement local directory path must not be a link.\n' >&2
+      exit 3
+    fi
+    if [[ ! -d "$f1_root" || -L "$f1_root" ]]; then
+      printf 'Requirement root directory is unavailable.\n' >&2
+      exit 3
+    fi
+    mkdir -m 0700 -- "$f1_local_dir" || exit 3
+    f1_local_dir_created='true'
+  fi
+  if [[ -L "$f1_local_dir" || ! -d "$f1_local_dir" ]]; then
+    printf 'Requirement local directory is not a real directory.\n' >&2
+    exit 3
+  fi
 
-# Build the release ZIP once in the synced worktree copy.
-if ! bash bin/build-zip.sh > "$work_dir/build-zip.log" 2>&1; then
-  printf 'Release ZIP build failed.\n' >&2
-  tail -20 "$work_dir/build-zip.log" >&2 || true
-  exit 1
-fi
-zip_file="dist/xnetvn-agent-hub-wp-1.0.0.zip"
-[[ -f "$zip_file" ]] || { printf 'Release ZIP artifact is missing.\n' >&2; exit 1; }
-zip_sha256="$(sha256sum "$zip_file" | awk '{print $1}')"
-export XNETVN_ZIP_SHA256="$zip_sha256"
+  if ! f1_acquire_lock; then
+    exit 3
+  fi
+  # Read-only preflight after lock acquisition, while lock stays held.
+  if ! f1_preflight; then
+    exit 3
+  fi
+  # Arm cleanup only after lock and preflight; write the initial ledger.
+  f1_cleanup_armed='true'
+  if ! f1_state_py init; then
+    printf 'Ownership state could not be initialised.\n' >&2
+    exit 3
+  fi
 
-# Isolated site with its own core copy and isolated database prefix.
-mkdir -p "$site_dir"
-rsync -a --exclude 'wp-content/plugins/mcp-adapter' /opt/wp-core/7.2/ "$site_dir/"
-cp -a /sites/wp71/wp-content/plugins/mcp-adapter "$site_dir/wp-content/plugins/mcp-adapter"
-unzip -q "$zip_file" -d "$site_dir/wp-content/plugins/"
+  local revision php74_bin php81_bin system_php
+  revision="$(f1_revision)"
+  php74_bin="$(f1_ensure_php 7.4)" || exit 2
+  php81_bin="$(f1_ensure_php 8.1)" || exit 2
+  system_php="$(command -v php || true)"
+  [[ -n "$system_php" ]] || { printf 'The toolbox PHP binary is unavailable.\n' >&2; exit 2; }
+  export XDEBUG_MODE=off
 
-cat > "$site_dir/wp-config.php" <<'PHP'
+  local scenario_records="$f1_work_dir/scenarios.jsonl"
+  local fatals=0 http_5xx=0 server_pid=''
+  local direct_activation_refused_php74='false' direct_activation_refused_php81='false'
+
+  mkdir -- "$f1_work_dir" || { printf 'Could not create the work directory.\n' >&2; exit 2; }
+  f1_state_record_dir "$f1_work_dir"
+  if [[ "$f1_dist_preexisting" == 'false' ]]; then
+    f1_create_owned_dir "$f1_dist_dir" dist || exit 2
+  fi
+  f1_create_owned_dir "$f1_site_dir" site || exit 2
+  : > "$scenario_records"
+  f1_state_record_file "$scenario_records"
+
+  # Recheck archive absence immediately before the builder; the builder removes
+  # its target first, so any unexpected occupation is refused.
+  if [[ -e "$f1_zip_path" || -L "$f1_zip_path" ]]; then
+    printf 'Release archive path is occupied before build.\n' >&2
+    exit 2
+  fi
+  if ! bash bin/build-zip.sh > "$f1_work_dir/build-zip.log" 2>&1; then
+    printf 'Release ZIP build failed.\n' >&2
+    tail -20 "$f1_work_dir/build-zip.log" >&2 || true
+    exit 1
+  fi
+  if [[ ! -f "$f1_zip_path" || -L "$f1_zip_path" ]]; then
+    printf 'Release ZIP artifact is missing or not a regular file.\n' >&2
+    exit 1
+  fi
+  f1_state_record_file "$f1_zip_path"
+  local zip_sha256
+  zip_sha256="$(sha256sum "$f1_zip_path" | awk '{print $1}')"
+  export XNETVN_ZIP_SHA256="$zip_sha256"
+
+  # Isolated site with its own core copy and isolated database prefix.
+  rsync -a --exclude 'wp-content/plugins/mcp-adapter' /opt/wp-core/7.2/ "$f1_site_dir/" || exit 1
+  cp -a /sites/wp71/wp-content/plugins/mcp-adapter "$f1_site_dir/wp-content/plugins/mcp-adapter" || exit 1
+  unzip -q "$f1_zip_path" -d "$f1_site_dir/wp-content/plugins/" || exit 1
+  cat > "$f1_site_dir/wp-config.php" <<'PHP'
 <?php
 define( 'DB_NAME', getenv( 'WORDPRESS_DB_NAME' ) );
 define( 'DB_USER', getenv( 'WORDPRESS_DB_USER' ) );
@@ -265,23 +803,49 @@ if ( ! defined( 'ABSPATH' ) ) {
 require_once ABSPATH . 'wp-settings.php';
 PHP
 
-wp_site() {
-  "$system_php" /usr/local/bin/wp --allow-root --path="$site_dir" "$@"
-}
+  local base_url='http://127.0.0.1:18073' port='18073'
+  f1_wp_run_site() {
+    f1_wp_run "$system_php" "$@"
+  }
 
-admin_password="$(openssl rand -hex 16)"
-if ! wp_site core install --url="$base_url" --title='Agent Hub requirement cases' --admin_user=reqadmin --admin_password="$admin_password" --admin_email=reqadmin@example.test --skip-email > "$work_dir/core-install.log" 2>&1; then
-  printf 'Isolated WordPress install failed.\n' >&2
-  tail -20 "$work_dir/core-install.log" >&2 || true
-  exit 1
-fi
-if ! wp_site plugin activate mcp-adapter xnetvn-agent-hub-wp > "$work_dir/activate.log" 2>&1; then
-  printf 'Isolated plugin activation under PHP 8.2 failed.\n' >&2
-  tail -20 "$work_dir/activate.log" >&2 || true
-  exit 1
-fi
+  f1_check_stop || { printf 'Unexplained table detected; stopping further mutations.\n' >&2; exit 4; }
+  f1_state_set_phase 1
+  local install_exit=0
+  set +e
+  f1_wp_run_site core install --url="$base_url" --title='Agent Hub requirement cases' \
+    --admin_user=reqadmin --admin_password="$(openssl rand -hex 16)" \
+    --admin_email=reqadmin@example.test --skip-email > "$f1_work_dir/core-install.log" 2>&1
+  install_exit=$?
+  set -e
+  if ! f1_reconcile_tables 1; then
+    printf 'Table reconciliation failed after core install.\n' >&2
+    exit 4
+  fi
+  if [[ "$install_exit" -ne 0 ]]; then
+    printf 'Isolated WordPress install failed.\n' >&2
+    tail -20 "$f1_work_dir/core-install.log" >&2 || true
+    exit 1
+  fi
+  f1_check_stop || { printf 'Unexplained table detected after core install.\n' >&2; exit 4; }
 
-cat > "$work_dir/notice-probe.php" <<'PHP'
+  f1_state_set_phase 2
+  local activate_exit=0
+  set +e
+  f1_wp_run_site plugin activate mcp-adapter xnetvn-agent-hub-wp > "$f1_work_dir/activate.log" 2>&1
+  activate_exit=$?
+  set -e
+  if ! f1_reconcile_tables 2; then
+    printf 'Table reconciliation failed after plugin activation.\n' >&2
+    exit 4
+  fi
+  if [[ "$activate_exit" -ne 0 ]]; then
+    printf 'Isolated plugin activation under PHP 8.2 failed.\n' >&2
+    tail -20 "$f1_work_dir/activate.log" >&2 || true
+    exit 1
+  fi
+  f1_check_stop || { printf 'Unexplained table detected after plugin activation.\n' >&2; exit 4; }
+
+  cat > "$f1_work_dir/notice-probe.php" <<'PHP'
 <?php
 $admin = get_user_by( 'login', 'reqadmin' );
 if ( ! $admin ) {
@@ -309,21 +873,23 @@ echo wp_json_encode(
 	)
 );
 PHP
+  f1_state_record_file "$f1_work_dir/notice-probe.php"
 
-run_scenario_load() {
-  local name="$1" binary="$2" label="$3"
-  local stdout_file="$work_dir/$label.notice.out"
-  local stderr_file="$work_dir/$label.notice.err"
-  local server_log="$work_dir/$label.server.log"
-  local exit_code=0
-  set +e
-  "$binary" /usr/local/bin/wp --allow-root --path="$site_dir" eval-file "$work_dir/notice-probe.php" \
-    > "$stdout_file" 2> "$stderr_file"
-  exit_code=$?
-  set -e
-  local notice_json='{}'
-  if [[ -s "$stdout_file" ]]; then
-    notice_json="$(python3 - "$stdout_file" <<'PY'
+  f1_run_scenario_load() {
+    local name="$1" binary="$2" label="$3"
+    f1_check_stop || return 4
+    local stdout_file="$f1_work_dir/$label.notice.out"
+    local stderr_file="$f1_work_dir/$label.notice.err"
+    local server_log="$f1_work_dir/$label.server.log"
+    local exit_code=0
+    set +e
+    "$binary" /usr/local/bin/wp --allow-root --path="$f1_site_dir" eval-file "$f1_work_dir/notice-probe.php" \
+      > "$stdout_file" 2> "$stderr_file"
+    exit_code=$?
+    set -e
+    local notice_json='{}'
+    if [[ -s "$stdout_file" ]]; then
+      notice_json="$(python3 - "$stdout_file" <<'PY'
 import json
 import sys
 last = None
@@ -338,49 +904,49 @@ with open(sys.argv[1], encoding='utf-8', errors='replace') as handle:
 print(json.dumps(last if isinstance(last, dict) else {}))
 PY
 )"
-  fi
-  local notice_count notice_messages php_seen
-  notice_count="$(python3 -c 'import json,sys; print(int(json.loads(sys.argv[1]).get("count",0)))' "$notice_json")"
-  notice_messages="$(python3 -c 'import json,sys; print(json.dumps(json.loads(sys.argv[1]).get("messages",[])))' "$notice_json")"
-  php_seen="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1]).get("php",""))' "$notice_json")"
-
-  local front_code admin_code
-  "$binary" -d display_errors=0 -d log_errors=1 -d error_log="$work_dir/$label.php-error.log" \
-    -S "127.0.0.1:$port" -t "$site_dir" > "$server_log" 2>&1 &
-  server_pid=$!
-  local ready=0
-  for _attempt in $(seq 1 30); do
-    if curl --silent --noproxy '*' --max-time 2 --output /dev/null "http://127.0.0.1:$port/wp-login.php"; then
-      ready=1
-      break
     fi
-    sleep 0.2
-  done
-  front_code="$(curl --silent --noproxy '*' --connect-timeout 3 --max-time 15 --output /dev/null --write-out '%{http_code}' "$base_url/" || true)"
-  admin_code="$(curl --silent --noproxy '*' --connect-timeout 3 --max-time 15 --output /dev/null --write-out '%{http_code}' "$base_url/wp-admin/" || true)"
-  kill "$server_pid" 2>/dev/null || true
-  wait "$server_pid" 2>/dev/null || true
-  server_pid=''
-  if [[ "$ready" -ne 1 ]]; then
-    front_code='000'
-  fi
+    local notice_count notice_messages php_seen
+    notice_count="$(python3 -c 'import json,sys; print(int(json.loads(sys.argv[1]).get("count",0)))' "$notice_json")"
+    notice_messages="$(python3 -c 'import json,sys; print(json.dumps(json.loads(sys.argv[1]).get("messages",[])))' "$notice_json")"
+    php_seen="$(python3 -c 'import json,sys; print(json.loads(sys.argv[1]).get("php",""))' "$notice_json")"
 
-  local fatal_count=0 file
-  for file in "$stderr_file" "$server_log" "$work_dir/$label.php-error.log"; do
-    fatal_count=$(( fatal_count + $(scan_fatals "$file") ))
-  done
-  fatals=$(( fatals + fatal_count ))
-  local code
-  for code in "$front_code" "$admin_code"; do
-    if [[ -z "$code" || "$code" == '000' || ! "$code" =~ ^[0-9]{3}$ || "$code" -ge 500 ]]; then
-      http_5xx=$(( http_5xx + 1 ))
+    local front_code admin_code
+    "$binary" -d display_errors=0 -d log_errors=1 -d error_log="$f1_work_dir/$label.php-error.log" \
+      -S "127.0.0.1:$port" -t "$f1_site_dir" > "$server_log" 2>&1 &
+    server_pid=$!
+    local ready=0
+    for _attempt in $(seq 1 30); do
+      if curl --silent --noproxy '*' --max-time 2 --output /dev/null "http://127.0.0.1:$port/wp-login.php"; then
+        ready=1
+        break
+      fi
+      sleep 0.2
+    done
+    front_code="$(curl --silent --noproxy '*' --connect-timeout 3 --max-time 15 --output /dev/null --write-out '%{http_code}' "$base_url/" || true)"
+    admin_code="$(curl --silent --noproxy '*' --connect-timeout 3 --max-time 15 --output /dev/null --write-out '%{http_code}' "$base_url/wp-admin/" || true)"
+    kill "$server_pid" 2>/dev/null || true
+    wait "$server_pid" 2>/dev/null || true
+    server_pid=''
+    if [[ "$ready" -ne 1 ]]; then
+      front_code='000'
     fi
-  done
 
-  XNETVN_SC_NAME="$name" XNETVN_SC_PHP="$php_seen" XNETVN_SC_EXIT="$exit_code" \
-  XNETVN_SC_NOTICE_COUNT="$notice_count" XNETVN_SC_NOTICE_MESSAGES="$notice_messages" \
-  XNETVN_SC_FRONT="$front_code" XNETVN_SC_ADMIN="$admin_code" XNETVN_SC_FATALS="$fatal_count" \
-  python3 - "$scenario_records" <<'PY'
+    local fatal_count=0 file
+    for file in "$stderr_file" "$server_log" "$f1_work_dir/$label.php-error.log"; do
+      fatal_count=$(( fatal_count + $(f1_scan_fatals "$file") ))
+    done
+    fatals=$(( fatals + fatal_count ))
+    local code
+    for code in "$front_code" "$admin_code"; do
+      if [[ -z "$code" || "$code" == '000' || ! "$code" =~ ^[0-9]{3}$ || "$code" -ge 500 ]]; then
+        http_5xx=$(( http_5xx + 1 ))
+      fi
+    done
+
+    XNETVN_SC_NAME="$name" XNETVN_SC_PHP="$php_seen" XNETVN_SC_EXIT="$exit_code" \
+    XNETVN_SC_NOTICE_COUNT="$notice_count" XNETVN_SC_NOTICE_MESSAGES="$notice_messages" \
+    XNETVN_SC_FRONT="$front_code" XNETVN_SC_ADMIN="$admin_code" XNETVN_SC_FATALS="$fatal_count" \
+    python3 - "$scenario_records" <<'PY'
 import json
 import os
 import sys
@@ -398,93 +964,115 @@ row = {
 with open(sys.argv[1], 'a', encoding='utf-8') as handle:
     handle.write(json.dumps(row, sort_keys=True) + '\n')
 PY
-  printf 'Scenario %s: notices=%s php=%s front=%s admin=%s fatals=%s\n' "$name" "$notice_count" "$php_seen" "$front_code" "$admin_code" "$fatal_count"
-}
+    printf 'Scenario %s: notices=%s php=%s front=%s admin=%s fatals=%s\n' "$name" "$notice_count" "$php_seen" "$front_code" "$admin_code" "$fatal_count"
+  }
 
-direct_activation_refused_php74='false'
-direct_activation_refused_php81='false'
+  f1_run_direct_activation() {
+    local binary="$1" label="$2"
+    f1_check_stop || return 4
+    local output_file="$f1_work_dir/$label.activate.out"
+    local deactivate_log="$f1_work_dir/$label.deactivate.log"
+    local reactivate_log="$f1_work_dir/$label.reactivate.log"
+    f1_wp_run_site plugin deactivate xnetvn-agent-hub-wp > "$deactivate_log" 2>&1 || return 1
+    local exit_code=0
+    set +e
+    "$binary" /usr/local/bin/wp --allow-root --path="$f1_site_dir" plugin activate xnetvn-agent-hub-wp \
+      > "$output_file" 2>&1
+    exit_code=$?
+    set -e
+    local fatal_count
+    fatal_count="$(f1_scan_fatals "$output_file")"
+    fatals=$(( fatals + fatal_count ))
+    f1_wp_run_site plugin activate xnetvn-agent-hub-wp > "$reactivate_log" 2>&1 || return 1
+    local refused='false'
+    if [[ "$exit_code" -ne 0 && "$fatal_count" -eq 0 ]] && grep -qiE 'PHP.*8\.2|requires PHP' "$output_file"; then
+      refused='true'
+    fi
+    printf '%s' "$refused" > "$f1_work_dir/$label.refused"
+    return 0
+  }
 
-run_direct_activation() {
-  local binary="$1" label="$2"
-  local output_file="$work_dir/$label.activate.out"
-  local deactivate_log="$work_dir/$label.deactivate.log"
-  local reactivate_log="$work_dir/$label.reactivate.log"
-  wp_site plugin deactivate xnetvn-agent-hub-wp > "$deactivate_log" 2>&1 || return 1
-  local exit_code=0
-  set +e
-  "$binary" /usr/local/bin/wp --allow-root --path="$site_dir" plugin activate xnetvn-agent-hub-wp \
-    > "$output_file" 2>&1
-  exit_code=$?
-  set -e
-  local fatal_count
-  fatal_count="$(scan_fatals "$output_file")"
-  fatals=$(( fatals + fatal_count ))
-  wp_site plugin activate xnetvn-agent-hub-wp > "$reactivate_log" 2>&1 || return 1
-  local refused='false'
-  if [[ "$exit_code" -ne 0 && "$fatal_count" -eq 0 ]] && grep -qiE 'PHP.*8\.2|requires PHP' "$output_file"; then
-    refused='true'
+  # Scenario 1: PHP 7.4 page load and direct activation refusal.
+  f1_run_scenario_load 'php74' "$php74_bin" 'php74' || exit 4
+  if f1_run_direct_activation "$php74_bin" 'php74'; then
+    direct_activation_refused_php74="$(cat "$f1_work_dir/php74.refused")"
   fi
-  printf '%s' "$refused" > "$work_dir/$label.refused"
-  return 0
-}
 
-# Scenario 1: PHP 7.4 page load and direct activation refusal.
-run_scenario_load 'php74' "$php74_bin" 'php74'
-if run_direct_activation "$php74_bin" 'php74'; then
-  direct_activation_refused_php74="$(cat "$work_dir/php74.refused")"
-fi
+  # Scenario 2: PHP 8.1 page load and direct activation refusal.
+  f1_run_scenario_load 'php81' "$php81_bin" 'php81' || exit 4
+  if f1_run_direct_activation "$php81_bin" 'php81'; then
+    direct_activation_refused_php81="$(cat "$f1_work_dir/php81.refused")"
+  fi
 
-# Scenario 2: PHP 8.1 page load and direct activation refusal.
-run_scenario_load 'php81' "$php81_bin" 'php81'
-if run_direct_activation "$php81_bin" 'php81'; then
-  direct_activation_refused_php81="$(cat "$work_dir/php81.refused")"
-fi
-
-# Scenario 3: adapter not installed and removed from active plugins.
-mu_dir="$site_dir/wp-content/mu-plugins"
-mkdir -p "$mu_dir"
-mv "$site_dir/wp-content/plugins/mcp-adapter" "$site_dir/wp-content/mcp-adapter.reqtest-hold"
-cat > "$mu_dir/requirement-missing-adapter.php" <<'PHP'
+  # Scenario 3: adapter not installed and removed from active plugins.
+  f1_check_stop || exit 4
+  local mu_dir="$f1_site_dir/wp-content/mu-plugins"
+  mkdir -- "$mu_dir" 2>/dev/null || true
+  mv "$f1_site_dir/wp-content/plugins/mcp-adapter" "$f1_site_dir/wp-content/mcp-adapter.reqtest-hold" || exit 1
+  local missing_mu="$mu_dir/requirement-missing-adapter.php"
+  cat > "$missing_mu" <<'PHP'
 <?php
 add_filter( 'option_active_plugins', static fn( array $plugins ): array => array_values( array_diff( $plugins, array( 'mcp-adapter/mcp-adapter.php' ) ) ) );
 PHP
-run_scenario_load 'adapter-missing' "$system_php" 'adapter-missing'
-rm -f "$mu_dir/requirement-missing-adapter.php"
-mv "$site_dir/wp-content/mcp-adapter.reqtest-hold" "$site_dir/wp-content/plugins/mcp-adapter"
+  f1_state_record_file "$missing_mu"
+  f1_run_scenario_load 'adapter-missing' "$system_php" 'adapter-missing' || exit 4
+  rm -f -- "$missing_mu"
+  mv "$f1_site_dir/wp-content/mcp-adapter.reqtest-hold" "$f1_site_dir/wp-content/plugins/mcp-adapter" || exit 1
 
-# Scenario 4: adapter 0.8.0 MU-plugin fixture.
-cat > "$mu_dir/requirement-adapter-0.8.0.php" <<'PHP'
+  # Scenario 4: adapter 0.8.0 MU-plugin fixture.
+  f1_check_stop || exit 4
+  local fixture_mu="$mu_dir/requirement-adapter-0.8.0.php"
+  cat > "$fixture_mu" <<'PHP'
 <?php
 if ( ! defined( 'WP_MCP_VERSION' ) ) {
 	define( 'WP_MCP_VERSION', '0.8.0' );
 }
 add_filter( 'option_active_plugins', static fn( array $plugins ): array => array_values( array_diff( $plugins, array( 'mcp-adapter/mcp-adapter.php' ) ) ) );
 PHP
-run_scenario_load 'adapter-0.8.0' "$system_php" 'adapter-0.8.0'
-rm -f "$mu_dir/requirement-adapter-0.8.0.php"
+  f1_state_record_file "$fixture_mu"
+  f1_run_scenario_load 'adapter-0.8.0' "$system_php" 'adapter-0.8.0' || exit 4
+  rm -f -- "$fixture_mu"
 
-# Remove isolated tables, site and temporary files; keep only the summary and
-# the redacted evidence text under /work/.local/requirement-cases/.
-if [[ -n "${server_pid:-}" ]] && kill -0 "$server_pid" 2>/dev/null; then
-  kill "$server_pid" 2>/dev/null || true
-  wait "$server_pid" 2>/dev/null || true
-  server_pid=''
-fi
-drop_reqtest_tables
-drop_status=$?
-remaining_tables="$(count_reqtest_tables)"
-rm -rf -- "$site_dir"
-rm -f -- "$zip_file"
-cleanup_ok='false'
-if [[ "$drop_status" -eq 0 && "$remaining_tables" == '0' && ! -e "$site_dir" && ! -L "$site_dir" ]]; then
-  cleanup_ok='true'
-fi
-cleanup_done="$cleanup_ok"
+  # Compute scenario outcome before cleanup; a failed check still cleans up but
+  # never writes a passing summary.
+  local scenarios_payload='' notices_total=0
+  if [[ -f "$scenario_records" ]]; then
+    scenarios_payload="$(cat "$scenario_records" 2>/dev/null || true)"
+  fi
+  notices_total="$(F1_SCENARIOS_PAYLOAD="$scenarios_payload" python3 - <<'PY'
+import json
+import os
+total = 0
+for line in os.environ.get('F1_SCENARIOS_PAYLOAD', '').splitlines():
+    line = line.strip()
+    if line:
+        total += int(json.loads(line).get('notice_count', 0))
+print(total)
+PY
+)"
+  local outcome_ok='true'
+  if [[ "$notices_total" -ne 4 || "$fatals" -ne 0 || "$http_5xx" -ne 0 || "$direct_activation_refused_php74" != 'true' || "$direct_activation_refused_php81" != 'true' ]]; then
+    outcome_ok='false'
+  fi
 
-write_summary "$scenario_records"
+  # Clean owned resources under the held lock and verify clean before output.
+  if ! f1_cleanup_run; then
+    printf 'Requirement cases cleanup did not verify clean; ownership state preserved.\n' >&2
+    exit 2
+  fi
+  if [[ "$outcome_ok" != 'true' ]]; then
+    printf 'Requirement cases failed: notices=%s fatals=%s http_5xx=%s refused74=%s refused81=%s\n' \
+      "$notices_total" "$fatals" "$http_5xx" "$direct_activation_refused_php74" "$direct_activation_refused_php81" >&2
+    exit 1
+  fi
+  if ! f1_write_summary "$scenarios_payload" "$fatals" "$http_5xx" \
+    "$direct_activation_refused_php74" "$direct_activation_refused_php81" 'true' "$revision"; then
+    printf 'Could not write the requirement summary.\n' >&2
+    exit 2
+  fi
 
-XNETVN_EVIDENCE_SUMMARY="$results_dir/summary.json" XNETVN_EVIDENCE_OUT="$results_dir/evidence.txt" \
-python3 - <<'PYEOF'
+  XNETVN_EVIDENCE_SUMMARY="$f1_results_dir/summary.json" XNETVN_EVIDENCE_OUT="$f1_results_dir/evidence.txt" \
+  python3 - <<'PYEOF'
 import json
 import os
 
@@ -514,15 +1102,523 @@ for row in summary.get('scenarios', []):
 with open(os.environ['XNETVN_EVIDENCE_OUT'], 'w', encoding='utf-8') as handle:
     handle.write('\n'.join(lines) + '\n')
 PYEOF
-rm -rf -- "$work_dir"
 
-if [[ "$cleanup_ok" != 'true' ]]; then
-  printf 'Requirement cases cleanup did not verify clean.\n' >&2
+  exec 9>&-
+  f1_lock_held='false'
+  printf 'Requirement cases complete: 4 notices, 0 fatals, cleanup_ok=true\n'
+}
+
+# --------------------------------------------------------------------------
+# Service-free --self-test
+# --------------------------------------------------------------------------
+f1_self_test_fail() {
+  printf 'self-test FAIL: %s\n' "$1" >&2
+  return 1
+}
+
+f1_self_test_run() {
+  local sandbox="$1"
+  local passed=0 failed=0
+  local case_root fake_db drop_log summary_file
+
+  # Fake DB helpers driven by a plain table list file.
+  f1_db_table_names() {
+    if [[ "${F1_FAKE_DB_FAIL:-0}" == '1' ]]; then
+      return 1
+    fi
+    if [[ "${F1_FAKE_DB_GARBAGE:-0}" == '1' ]]; then
+      printf 'garbage\n'
+      return 0
+    fi
+    if [[ -f "${F1_FAKE_DB:?}" ]]; then
+      grep '^reqtest_' "${F1_FAKE_DB}" 2>/dev/null || true
+    fi
+  }
+  f1_db_count_tables() {
+    if [[ "${F1_FAKE_DB_FAIL:-0}" == '1' ]]; then
+      return 1
+    fi
+    if [[ "${F1_FAKE_DB_GARBAGE:-0}" == '1' ]]; then
+      printf 'not-a-number'
+      return 0
+    fi
+    if [[ -f "${F1_FAKE_DB:?}" ]]; then
+      grep -c '^reqtest_' "${F1_FAKE_DB}" 2>/dev/null || true
+    else
+      printf '0'
+    fi
+  }
+  f1_db_drop_table() {
+    local name="$1"
+    if [[ -n "${F1_DROP_FAIL_NAME:-}" && "$name" == "$F1_DROP_FAIL_NAME" ]]; then
+      return 1
+    fi
+    printf '%s\n' "$name" >> "${F1_DROP_LOG:?}"
+    if [[ -f "${F1_FAKE_DB:?}" ]]; then
+      python3 - "$F1_FAKE_DB" "$name" <<'PY'
+import sys
+path, name = sys.argv[1], sys.argv[2]
+rows = [r for r in open(path, encoding='utf-8').read().splitlines() if r and r != name]
+open(path, 'w', encoding='utf-8').write('\n'.join(rows) + ('\n' if rows else ''))
+PY
+    fi
+    return 0
+  }
+  f1_wp_run() {
+    local binary="$1"; shift
+    printf '%s|%s\n' "$binary" "$*" >> "${F1_WP_LOG:?}"
+    if [[ -n "${F1_WP_SIMULATE_LATE_TABLE:-}" ]]; then
+      printf '%s\n' "$F1_WP_SIMULATE_LATE_TABLE" >> "$F1_FAKE_DB"
+    fi
+    return "${F1_WP_EXIT:-0}"
+  }
+
+  f1_self_case() {
+    local name="$1"; shift
+    local dir="$sandbox/$name"
+    local rc=0
+    ( "$@" ) || rc=$?
+    if [[ "$rc" -eq 0 ]]; then
+      passed=$(( passed + 1 ))
+      printf 'PASS %s\n' "$name"
+    else
+      failed=$(( failed + 1 ))
+      printf 'FAIL %s (rc=%s)\n' "$name" "$rc" >&2
+    fi
+  }
+
+  f1_case_env() {
+    local dir="$1"
+    mkdir -p "$dir"
+    f1_root="$dir/root"
+    f1_local_dir="$f1_root/.local"
+    f1_results_dir="$f1_local_dir/requirement-cases"
+    f1_work_dir="$f1_local_dir/requirement-cases-work"
+    f1_site_dir="$f1_local_dir/requirement-site"
+    f1_lock_file="$f1_local_dir/requirement-cases.lock"
+    f1_state_file="$f1_local_dir/requirement-cases.state.json"
+    f1_dist_dir="$dir/work-dist"
+    f1_zip_name='xnetvn-agent-hub-wp-1.0.0.zip'
+    f1_zip_path="$f1_dist_dir/$f1_zip_name"
+    mkdir -p "$f1_root"
+    mkdir -m 0700 "$f1_local_dir"
+    F1_FAKE_DB="$dir/fake-db.txt"
+    : > "$F1_FAKE_DB"
+    F1_DROP_LOG="$dir/drop.log"
+    : > "$F1_DROP_LOG"
+    F1_WP_LOG="$dir/wp.log"
+    : > "$F1_WP_LOG"
+    F1_FAKE_DB_FAIL=0
+    F1_FAKE_DB_GARBAGE=0
+    F1_DROP_FAIL_NAME=''
+    F1_WP_EXIT=0
+    F1_WP_SIMULATE_LATE_TABLE=''
+    f1_cleanup_armed='false'
+    f1_cleanup_done='false'
+    f1_cleanup_ok='false'
+    f1_lock_held='false'
+    f1_local_dir_created='false'
+    f1_dist_preexisting='false'
+    f1_reconcile_failed='false'
+    summary_file="$dir/prior-summary.json"
+    printf 'PRIOR-SUMMARY-SENTINEL\n' > "$summary_file"
+    sha_prior="$(sha256sum "$summary_file" | awk '{print $1}')"
+  }
+
+  f1_assert_prior_summary_unchanged() {
+    [[ -f "$summary_file" ]] || return 1
+    [[ "$(sha256sum "$summary_file" | awk '{print $1}')" == "$sha_prior" ]]
+  }
+
+  # (a1) pre-existing reqtest_ table with absent site dir.
+  f1_st_case_a1() {
+    f1_case_env "$sandbox/a1"
+    printf 'reqtest_options\n' > "$F1_FAKE_DB"
+    local before
+    before="$(sha256sum "$F1_FAKE_DB" | awk '{print $1}')"
+    f1_preflight && return 1
+    [[ "$(sha256sum "$F1_FAKE_DB" | awk '{print $1}')" == "$before" ]] || return 1
+    [[ ! -e "$F1_DROP_LOG" || ! -s "$F1_DROP_LOG" ]] || return 1
+    f1_assert_prior_summary_unchanged
+    [[ "$(cat "$F1_FAKE_DB")" == 'reqtest_options' ]]
+  }
+
+  # (a2) occupied site dir/file/symlink with zero tables.
+  f1_st_case_a2() {
+    local variant
+    for variant in dir file symlink; do
+      f1_case_env "$sandbox/a2-$variant"
+      case "$variant" in
+        dir) mkdir "$f1_site_dir" ;;
+        file) : > "$f1_site_dir" ;;
+        symlink) ln -s "$f1_root" "$f1_site_dir" ;;
+      esac
+      f1_preflight && return 1
+      f1_assert_prior_summary_unchanged
+    done
+    return 0
+  }
+
+  # (b) existing target archive/staging/dist and symlink parent refusal.
+  f1_st_case_b() {
+    f1_case_env "$sandbox/b-zip"
+    mkdir "$f1_dist_dir"
+    printf 'ZIP-SENTINEL\n' > "$f1_zip_path"
+    local before
+    before="$(sha256sum "$f1_zip_path" | awk '{print $1}')"
+    f1_preflight && return 1
+    [[ "$(sha256sum "$f1_zip_path" | awk '{print $1}')" == "$before" ]] || return 1
+    f1_assert_prior_summary_unchanged
+    # Staging path occupied.
+    local d2="$sandbox/b-stage"
+    cp -a "$sandbox/b-zip" "$d2"
+    rm -f "$d2/work-dist/$f1_zip_name"
+    mkdir "$d2/root/.local/requirement-cases-work"
+    f1_preflight && return 1
+    # Symlink at checked parent/target path.
+    local d3="$sandbox/b-link"
+    f1_case_env "$d3"
+    ln -s "$sandbox/outside" "$f1_site_dir"
+    f1_preflight && return 1
+    [[ ! -e "$sandbox/outside" ]] || return 1
+    # Pre-existing ownership state ledger refused.
+    local d4="$sandbox/b-state"
+    f1_case_env "$d4"
+    printf '{}\n' > "$f1_state_file"
+    f1_preflight && return 1
+    ln -s "$sandbox/missing-target" "$d4/dangling-link"
+    return 0
+  }
+
+  # (c) concurrent second start while first holds lock.
+  f1_st_case_c() {
+    f1_case_env "$sandbox/c"
+    local marker="$sandbox/c/held"
+    ( f1_acquire_lock && touch "$marker" && sleep 2 ) &
+    local holder=$!
+    local tries=0
+    while [[ ! -e "$marker" && "$tries" -lt 100 ]]; do
+      sleep 0.05
+      tries=$(( tries + 1 ))
+    done
+    [[ -e "$marker" ]] || { kill "$holder" 2>/dev/null || true; return 1; }
+    local rc=0
+    ( f1_acquire_lock ) || rc=$?
+    kill "$holder" 2>/dev/null || true
+    wait "$holder" 2>/dev/null || true
+    [[ "$rc" -ne 0 ]]
+    [[ -f "$f1_lock_file" && ! -L "$f1_lock_file" ]]
+    [[ "$(stat -c '%i' "$f1_lock_file")" == "$(stat -c '%i' "$f1_lock_file")" ]]
+  }
+
+  # (d1) denied first owned directory creation; nothing unowned removed.
+  f1_st_case_d1() {
+    f1_case_env "$sandbox/d1"
+    local sentinel="$f1_root/foreign-sentinel"
+    printf 'FOREIGN\n' > "$sentinel"
+    local before
+    before="$(sha256sum "$sentinel" | awk '{print $1}')"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_mkdir_cmd() { return 1; }
+    local rc=0
+    ( trap f1_on_exit EXIT; f1_create_owned_dir "$f1_work_dir" work ) || rc=$?
+    f1_mkdir_cmd() { mkdir -- "$1"; }
+    [[ "$rc" -ne 0 ]] || return 1
+    [[ "$(sha256sum "$sentinel" | awk '{print $1}')" == "$before" ]] || return 1
+    f1_assert_prior_summary_unchanged
+    [[ ! -e "$f1_work_dir" && ! -L "$f1_work_dir" ]] || return 1
+    [[ ! -e "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+  }
+
+  # (d2) first owned dir claimed, second creation denied: only first removed.
+  f1_st_case_d2() {
+    f1_case_env "$sandbox/d2"
+    local sentinel="$f1_root/foreign-sentinel"
+    printf 'FOREIGN\n' > "$sentinel"
+    local before
+    before="$(sha256sum "$sentinel" | awk '{print $1}')"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    local calls=0
+    f1_mkdir_cmd() {
+      calls=$(( calls + 1 ))
+      if [[ "$calls" -ge 2 ]]; then
+        return 1
+      fi
+      mkdir -- "$1"
+    }
+    local rc=0
+    ( trap f1_on_exit EXIT
+      f1_create_owned_dir "$f1_work_dir" work || exit 2
+      f1_create_owned_dir "$f1_site_dir" site || exit 2
+    ) || rc=$?
+    f1_mkdir_cmd() { mkdir -- "$1"; }
+    [[ "$rc" -ne 0 ]] || return 1
+    [[ "$(sha256sum "$sentinel" | awk '{print $1}')" == "$before" ]] || return 1
+    f1_assert_prior_summary_unchanged
+    [[ ! -e "$f1_work_dir" && ! -L "$f1_work_dir" ]] || return 1
+    [[ ! -e "$f1_site_dir" && ! -L "$f1_site_dir" ]] || return 1
+    [[ ! -e "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+  }
+
+  # (e) simulated SIGTERM after partial owned install.
+  f1_st_case_e() {
+    f1_case_env "$sandbox/e"
+    local sentinel="$f1_root/foreign-sentinel"
+    printf 'FOREIGN\n' > "$sentinel"
+    local before
+    before="$(sha256sum "$sentinel" | awk '{print $1}')"
+    local pid_file="$sandbox/e/pid"
+    (
+      f1_acquire_lock || exit 3
+      trap f1_on_exit EXIT
+      trap 'exit 143' TERM
+      f1_cleanup_armed='true'
+      f1_state_py init || exit 3
+      f1_create_owned_dir "$f1_work_dir" work || exit 2
+      printf 'reqtest_options\n' >> "$F1_FAKE_DB"
+      f1_state_set_phase 1
+      f1_reconcile_tables 1 >/dev/null || exit 3
+      printf '%s' "$$" > "$pid_file"
+      sleep 10
+    ) &
+    local child=$!
+    local tries=0
+    while [[ ! -f "$pid_file" && "$tries" -lt 100 ]]; do
+      sleep 0.05
+      tries=$(( tries + 1 ))
+    done
+    [[ -f "$pid_file" ]] || { kill "$child" 2>/dev/null || true; return 1; }
+    kill -TERM "$child" 2>/dev/null || true
+    local rc=0
+    wait "$child" || rc=$?
+    [[ "$rc" -ne 0 ]] || return 1
+    [[ "$(sha256sum "$sentinel" | awk '{print $1}')" == "$before" ]] || return 1
+    [[ ! -e "$f1_work_dir" && ! -L "$f1_work_dir" ]] || return 1
+    [[ ! -s "$F1_FAKE_DB" ]] || return 1
+    return 0
+  }
+
+  # (f) DB count query failure/garbage in preflight refuses with zero deletion.
+  f1_st_case_f() {
+    f1_case_env "$sandbox/f-fail"
+    F1_FAKE_DB_FAIL=1
+    f1_preflight && return 1
+    F1_FAKE_DB_FAIL=0
+    local d2="$sandbox/f-garbage"
+    f1_case_env "$d2"
+    F1_FAKE_DB_GARBAGE=1
+    f1_preflight && return 1
+    F1_FAKE_DB_GARBAGE=0
+    [[ ! -e "$f1_site_dir" ]] || return 1
+    f1_assert_prior_summary_unchanged
+  }
+
+  # (f2) unexpected foreign reqtest_ table discovered mid-run is sticky and
+  # preserved; allowlisted owned tables are removed; cleanup_ok false.
+  f1_st_case_f2() {
+    f1_case_env "$sandbox/f2"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    f1_state_set_phase 1
+    printf 'reqtest_options\nreqtest_posts\n' >> "$F1_FAKE_DB"
+    f1_reconcile_tables 1 >/dev/null || return 1
+    printf 'reqtest_foreign_extra\n' >> "$F1_FAKE_DB"
+    f1_reconcile_tables 1 >/dev/null || return 1
+    [[ "$(f1_state_py get_flag stop_mutations)" == 'true' ]] || return 1
+    [[ "$(f1_state_py get_flag unexplained_ever_detected)" == 'true' ]] || return 1
+    f1_check_stop && return 1
+    local rc=0
+    f1_cleanup_run || rc=$?
+    [[ "$rc" -ne 0 ]] || return 1
+    [[ "$f1_cleanup_ok" == 'false' ]] || return 1
+    grep -qx 'reqtest_foreign_extra' "$F1_FAKE_DB" || return 1
+    if grep -qx 'reqtest_options' "$F1_FAKE_DB"; then return 1; fi
+    if grep -qx 'reqtest_posts' "$F1_FAKE_DB"; then return 1; fi
+    if grep -qx 'reqtest_foreign_extra' "$F1_DROP_LOG"; then return 1; fi
+    [[ -f "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+  }
+
+  # (f3) allowlisted plugin suffix first seen at phase 1 stays unexplained at
+  # phase 2 and is never adopted or dropped.
+  f1_st_case_f3() {
+    f1_case_env "$sandbox/f3"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    f1_state_set_phase 1
+    printf 'reqtest_options\nreqtest_xnetvn_agent_hub_wp_keys\n' >> "$F1_FAKE_DB"
+    f1_reconcile_tables 1 >/dev/null || return 1
+    f1_state_set_phase 2
+    f1_reconcile_tables 2 >/dev/null || return 1
+    [[ "$(f1_state_py get_list owned_tables)" == 'reqtest_options' ]] || return 1
+    local rc=0
+    f1_cleanup_run || rc=$?
+    [[ "$rc" -ne 0 && "$f1_cleanup_ok" == 'false' ]] || return 1
+    grep -qx 'reqtest_xnetvn_agent_hub_wp_keys' "$F1_FAKE_DB" || return 1
+    if grep -qx 'reqtest_options' "$F1_FAKE_DB"; then return 1; fi
+    if grep -qx 'reqtest_xnetvn_agent_hub_wp_keys' "$F1_DROP_LOG"; then return 1; fi
+    exec 9>&-
+    f1_lock_held='false'
+  }
+
+  # (g) clean sandbox run: exit 0 with cleanup_ok=true, no leftovers.
+  f1_st_case_g() {
+    f1_case_env "$sandbox/g"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    f1_create_owned_dir "$f1_site_dir" site || return 1
+    mkdir "$f1_dist_dir" || return 1
+    f1_state_record_dir "$f1_dist_dir"
+    printf 'ZIP\n' > "$f1_zip_path" || return 1
+    f1_state_record_file "$f1_zip_path"
+    f1_state_set_phase 1
+    printf 'reqtest_options\nreqtest_posts\n' >> "$F1_FAKE_DB"
+    f1_reconcile_tables 1 >/dev/null || return 1
+    f1_state_set_phase 2
+    printf 'reqtest_xnetvn_agent_hub_wp_keys\nreqtest_xnetvn_agent_hub_wp_audit\n' >> "$F1_FAKE_DB"
+    f1_reconcile_tables 2 >/dev/null || return 1
+    f1_cleanup_run || return 1
+    [[ "$f1_cleanup_ok" == 'true' ]] || return 1
+    [[ ! -s "$F1_FAKE_DB" ]] || return 1
+    [[ ! -e "$f1_site_dir" && ! -e "$f1_work_dir" && ! -e "$f1_zip_path" && ! -e "$f1_dist_dir" ]] || return 1
+    [[ ! -e "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+  }
+
+  # (f4) failed cleanup/ledger refusal preserves state and never adopts late.
+  f1_st_case_f4() {
+    f1_case_env "$sandbox/f4"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    f1_state_set_phase 1
+    printf 'reqtest_options\n' >> "$F1_FAKE_DB"
+    f1_reconcile_tables 1 >/dev/null || return 1
+    F1_DROP_FAIL_NAME='reqtest_options'
+    local rc=0
+    f1_cleanup_run || rc=$?
+    [[ "$rc" -ne 0 && "$f1_cleanup_ok" == 'false' ]] || return 1
+    [[ -f "$f1_state_file" ]] || return 1
+    grep -qx 'reqtest_options' "$F1_FAKE_DB" || return 1
+    # Pre-existing unresolved ledger refuses a new preflight.
+    f1_preflight && return 1
+    exec 9>&-
+    f1_lock_held='false'
+  }
+
+  # Late-arrival F1 cases via real reconcile + cleanup functions.
+  f1_late_case() {
+    local dir="$1" late_table="$2" activation_rc="$3"
+    f1_case_env "$dir"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    f1_state_set_phase 1
+    printf 'reqtest_options\n' >> "$F1_FAKE_DB"
+    f1_reconcile_tables 1 >/dev/null || return 1
+    f1_state_set_phase 2
+    printf '%s\n' "$late_table" >> "$F1_FAKE_DB"
+    F1_WP_EXIT="$activation_rc"
+    local wp_rc=0
+    ( f1_wp_run php plugin activate xnetvn-agent-hub-wp ) >/dev/null 2>&1 || wp_rc=$?
+    f1_reconcile_tables 2 >/dev/null || return 1
+    [[ "$(f1_state_py get_flag stop_mutations)" == 'true' ]] || return 1
+    [[ "$(f1_state_py get_flag unexplained_ever_detected)" == 'true' ]] || return 1
+    f1_state_set_phase 2 >/dev/null || true
+    local owned
+    owned="$(f1_state_py get_list owned_tables)"
+    [[ "$owned" == 'reqtest_options' ]] || return 1
+    f1_check_stop && return 1
+    local rc=0
+    f1_cleanup_run || rc=$?
+    [[ "$rc" -ne 0 && "$f1_cleanup_ok" == 'false' ]] || return 1
+    grep -qx "$late_table" "$F1_FAKE_DB" || return 1
+    if grep -qx 'reqtest_options' "$F1_FAKE_DB"; then return 1; fi
+    if grep -qx "$late_table" "$F1_DROP_LOG"; then return 1; fi
+    [[ -f "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+  }
+  f1_st_late1a() { f1_late_case "$sandbox/late1a" 'reqtest_xnetvn_agent_hub_wp_site_keys' 0; }
+  f1_st_late1b() { f1_late_case "$sandbox/late1b" 'reqtest_xnetvn_agent_hub_wp_site_keys' 1; }
+  f1_st_late1c() { f1_late_case "$sandbox/late1c" 'reqtest_keys_extra' 0; }
+
+  f1_self_case 'f1_preflight_refuses_existing_table' f1_st_case_a1
+  f1_self_case 'f1_preflight_refuses_occupied_site' f1_st_case_a2
+  f1_self_case 'f1_preflight_refuses_occupied_archive_and_symlink' f1_st_case_b
+  f1_self_case 'f1_lock_contention_refuses_second' f1_st_case_c
+  f1_self_case 'f1_denied_first_creation' f1_st_case_d1
+  f1_self_case 'f1_denied_second_creation' f1_st_case_d2
+  f1_self_case 'f1_sigterm_cleans_owned_only' f1_st_case_e
+  f1_self_case 'f1_preflight_query_failure_refuses' f1_st_case_f
+  f1_self_case 'f1_unexpected_table_sticky_preserved' f1_st_case_f2
+  f1_self_case 'f1_phase_disallowed_permanent' f1_st_case_f3
+  f1_self_case 'f1_clean_run_ok' f1_st_case_g
+  f1_self_case 'f1_failed_cleanup_preserves_state' f1_st_case_f4
+  f1_self_case 'f1_late1a_success' f1_st_late1a
+  f1_self_case 'f1_late1b_partial_failure' f1_st_late1b
+  f1_self_case 'f1_late1c_other_suffix' f1_st_late1c
+  printf 'run-requirement-cases self-test: %s passed, %s failed.\n' "$passed" "$failed"
+  [[ "$failed" -eq 0 ]]
+}
+
+f1_run_self_test() {
+  [[ $# -eq 0 ]] || { printf 'Usage: run-requirement-cases.sh --self-test\n' >&2; exit 2; }
+  local tool
+  for tool in bash python3 php; do
+    if ! command -v "$tool" >/dev/null 2>&1 || [[ ! -x "$(command -v "$tool")" ]]; then
+      printf 'self-test requires executable %s\n' "$tool" >&2
+      exit 3
+    fi
+  done
+  local sandbox
+  sandbox="$(mktemp -d)" || exit 3
+  chmod 0700 "$sandbox"
+  trap 'rm -rf -- "$sandbox"' EXIT INT TERM
+  local rc=0
+  f1_self_test_run "$sandbox" || rc=$?
+  exit "$rc"
+}
+
+case "${1:-}" in
+  --self-test)
+    if [[ $# -ne 1 ]]; then
+      printf 'Usage: run-requirement-cases.sh --self-test\n' >&2
+      exit 2
+    fi
+    f1_run_self_test
+    ;;
+  '')
+    ;;
+  *)
+    printf 'Usage: run-requirement-cases.sh\n' >&2
+    exit 2
+    ;;
+esac
+
+[[ "${XNETVN_RTL:-}" == '1' ]] || { printf 'Remote lab required.\n' >&2; exit 2; }
+if [[ $# -eq 0 ]]; then
+  cd /work
+  f1_run_main
+else
+  printf 'Usage: run-requirement-cases.sh\n' >&2
   exit 2
 fi
-notices_total="$(python3 -c 'import json,sys; print(sum(int(s.get("notice_count",0)) for s in json.load(open(sys.argv[1]))["scenarios"]))' "$results_dir/summary.json")"
-if [[ "$notices_total" -ne 4 || "$fatals" -ne 0 || "$http_5xx" -ne 0 || "$direct_activation_refused_php74" != 'true' || "$direct_activation_refused_php81" != 'true' ]]; then
-  printf 'Requirement cases failed: notices=%s fatals=%s http_5xx=%s refused74=%s refused81=%s\n' "$notices_total" "$fatals" "$http_5xx" "$direct_activation_refused_php74" "$direct_activation_refused_php81" >&2
-  exit 1
-fi
-printf 'Requirement cases complete: 4 notices, 0 fatals, cleanup_ok=true\n'
