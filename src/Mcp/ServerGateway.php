@@ -41,6 +41,21 @@ final class ServerGateway implements ServiceProvider {
 	 * @var bool
 	 */
 	private bool $created = false;
+	/** STDIO server instance for plugin STDIO boundary, or null.
+	 *
+	 * @var object|null
+	 */
+	private ?object $stdio_server = null;
+	/** Adapter wire orchestrator retained for one STDIO session, or null.
+	 *
+	 * @var object|null
+	 */
+	private ?object $stdio_orchestrator = null;
+	/** Retained 2025-11-25 initialize params for one STDIO session, or null.
+	 *
+	 * @var array<string, mixed>|null
+	 */
+	private ?array $stdio_client_params = null;
 	/**
 	 * Bind the reviewed registry and current request boundary.
 	 *
@@ -67,6 +82,7 @@ final class ServerGateway implements ServiceProvider {
 		add_filter( 'rest_pre_dispatch', array( $this, 'input_guard' ), 5, 3 );
 		add_filter( 'rest_post_dispatch', array( $this, 'normalize_denied' ), 20, 3 );
 		add_action( 'admin_init', array( $this, 'dependency_notice' ) );
+		add_action( 'init', array( $this, 'wrap_stdio_command' ), 30 );
 	}
 	/**
 	 * Read dependency status through the sole adapter boundary.
@@ -104,7 +120,7 @@ final class ServerGateway implements ServiceProvider {
 			if ( true !== $this->settings->get( 'enabled' ) ) {
 				return;
 			}
-			$result        = call_user_func_array(
+			$result             = call_user_func_array(
 				array( $adapter, 'create_server' ),
 				array(
 					self::SERVER_ID,
@@ -122,10 +138,239 @@ final class ServerGateway implements ServiceProvider {
 					fn(): bool => $this->admits_request(),
 				)
 			);
-			$this->created = ! is_wp_error( $result );
+			$this->created      = ! is_wp_error( $result );
+			$this->stdio_server = null;
+			if ( $this->created ) {
+				try {
+					if ( is_callable( array( $adapter, 'get_server' ) ) ) {
+						$server = call_user_func( array( $adapter, 'get_server' ), self::SERVER_ID );
+						if ( is_object( $server ) && $this->owned( $server ) ) {
+							$this->stdio_server = $server;
+						}
+					}
+				} catch ( \Throwable ) {
+					$this->stdio_server = null;
+				}
+			}
 		} catch ( \Throwable ) {
 			$this->created = false;
 		}
+	}
+
+	/** Replace the adapter STDIO serve leaf command for this plugin's server only. */
+	public function wrap_stdio_command(): void {
+		if ( ! defined( 'WP_CLI' ) || ! constant( 'WP_CLI' ) || 'stdio' !== $this->request->transport() || true !== $this->settings->get( 'enabled' ) || array() !== Requirements::adapter_failures( ( $this->version )() ) ) {
+			return;
+		}
+		$wp_cli = 'WP_CLI';
+		if ( ! class_exists( $wp_cli ) || ! is_callable( array( $wp_cli, 'add_command' ) ) ) {
+			return;
+		}
+		call_user_func(
+			array( $wp_cli, 'add_command' ),
+			'mcp-adapter serve',
+			array( $this, 'stdio_serve_command' ),
+			array(
+				'shortdesc' => 'Serve the xNetVN MCP server over STDIO.',
+				'synopsis'  => '[--server=<server-id>]',
+			)
+		);
+	}
+
+	/**
+	 * Serve the scoped MCP server over STDIO.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--server=<server-id>]
+	 * : The ID of the MCP server to serve.
+	 *
+	 * @when after_wp_load
+	 * @synopsis [--server=<server-id>]
+	 *
+	 * @param array<string, mixed> $args       Positional arguments.
+	 * @param array<string, mixed> $assoc_args Named options.
+	 */
+	public function stdio_serve_command( array $args, array $assoc_args ): void {
+		$server_id = $assoc_args['server'] ?? null;
+		$server    = null;
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Adapter STDIO enable filter parity.
+		$stdio_enabled = (bool) apply_filters( 'mcp_adapter_enable_stdio_transport', true );
+		if ( is_string( $server_id ) && self::SERVER_ID === $server_id && 'stdio' === $this->request->transport() && $stdio_enabled && true === $this->settings->get( 'enabled' ) && Requirements::adapter_failures( ( $this->version )() ) === array() ) {
+			$adapter_class = 'WP\\MCP\\Core\\McpAdapter';
+			if ( class_exists( $adapter_class ) && is_callable( array( $adapter_class, 'instance' ) ) ) {
+				$registry = call_user_func( array( $adapter_class, 'instance' ) );
+				if ( is_object( $registry ) && is_callable( array( $registry, 'get_server' ) ) ) {
+					$candidate = call_user_func( array( $registry, 'get_server' ), $server_id );
+					if ( is_object( $candidate ) && $this->owned( $candidate ) ) {
+						$server = $candidate;
+					}
+				}
+			}
+		}
+		if ( null === $server ) {
+			$cmd_class = 'WP\\MCP\\Cli\\McpCommand';
+			if ( class_exists( $cmd_class ) ) {
+				$cmd = new $cmd_class();
+				if ( is_callable( array( $cmd, 'serve' ) ) ) {
+					call_user_func( array( $cmd, 'serve' ), $args, $assoc_args );
+				}
+			}
+			return;
+		}
+		$this->stdio_server        = $server;
+		$this->stdio_orchestrator  = null;
+		$this->stdio_client_params = null;
+
+		while ( true ) {
+			$line = fgets( STDIN );
+			if ( false === $line ) {
+				break;
+			}
+			$line = rtrim( $line, "\r\n" );
+			if ( '' === $line ) {
+				continue;
+			}
+			try {
+				$out = $this->handle_stdio_line( $line );
+			} catch ( \Throwable ) {
+				$out = $this->encode_stdio_response( self::call_static( $this->error_factory_class(), 'internal_error', array( null, 'Internal error' ) ) );
+			}
+			if ( '' === $out ) {
+				continue;
+			}
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- STDIO is the protocol transport.
+			fwrite( STDOUT, $out . "\n" );
+			fflush( STDOUT );
+		}
+	}
+
+	/**
+	 * Handle one newline-delimited STDIO JSON-RPC message at the plugin boundary.
+	 *
+	 * @param string $json_input Raw JSON message line.
+	 * @return string Encoded response JSON, or empty for notifications.
+	 */
+	public function handle_stdio_line( string $json_input ): string {
+		if ( 'stdio' !== $this->request->transport() ) {
+			return '';
+		}
+		$orchestrator = $this->stdio_orchestrator();
+		if ( null === $orchestrator ) {
+			return '';
+		}
+		$refusal = null;
+		// Match adapter JsonRpcRequestDecoder MAX_DEPTH (512) so accepted deep calls still snapshot policy refusal.
+		$generic = json_decode( $json_input, true, 512 );
+		if ( is_array( $generic ) && ( $generic['method'] ?? null ) === 'tools/call' ) {
+			$params    = is_array( $generic['params'] ?? null ) ? $generic['params'] : array();
+			$tool_name = is_string( $params['name'] ?? null ) ? $params['name'] : '';
+			$def       = '' !== $tool_name ? $this->registry->for_tool( $tool_name ) : null;
+			if ( null !== $def && ! $this->registry->allowed( $def ) ) {
+				$refusal = array(
+					'tool_name' => $tool_name,
+					'ability'   => $def->descriptor()->name,
+					'arg_keys'  => is_array( $params['arguments'] ?? null ) ? array_keys( $params['arguments'] ) : array(),
+				);
+			}
+		}
+
+		if ( function_exists( 'wp_cache_supports' ) && wp_cache_supports( 'flush_runtime' ) ) {
+			wp_cache_flush_runtime();
+		}
+		do_action( 'xnetvn_agent_hub_wp_stdio_call_prepare' );
+
+		$decode_cb = array( $orchestrator, 'decode' );
+		if ( ! is_callable( $decode_cb ) ) {
+			return '';
+		}
+		try {
+			$message = call_user_func( $decode_cb, $json_input );
+		} catch ( \UnexpectedValueException | \RangeException $e ) {
+			return $this->encode_stdio_response( self::call_static( $this->error_factory_class(), 'invalid_request', array( null, $e->getMessage() ) ) );
+		} catch ( \Throwable $e ) {
+			return $this->encode_stdio_response( self::call_static( $this->error_factory_class(), 'parse_error', array( null, $e->getMessage() ) ) );
+		}
+
+		$process_cb = array( $orchestrator, 'process' );
+		if ( ! is_callable( $process_cb ) ) {
+			return '';
+		}
+		$processed = call_user_func( $process_cb, $message, 'STDIO', array(), $this->stdio_client_params );
+		if ( ! is_array( $processed ) || ! empty( $processed['notification'] ) ) {
+			return '';
+		}
+		if ( is_array( $processed['initializeParams'] ?? null ) ) {
+			$this->stdio_client_params = $processed['initializeParams'];
+		}
+		$response = $processed['response'] ?? null;
+		if ( null === $response ) {
+			return '';
+		}
+		if ( null !== $refusal ) {
+			$id       = $processed['id'] ?? null;
+			$response = self::call_static( $this->error_factory_class(), 'tool_not_found', array( $id, $refusal['tool_name'] ) );
+			do_action( 'xnetvn_agent_hub_wp_stdio_tool_refused', $refusal['ability'], $refusal['arg_keys'] );
+		}
+		return $this->encode_stdio_response( $response );
+	}
+
+	/**
+	 * Build or reuse the adapter protocol session for one STDIO process.
+	 *
+	 * @return object|null
+	 */
+	private function stdio_orchestrator(): ?object {
+		if ( null !== $this->stdio_orchestrator ) {
+			return $this->stdio_orchestrator;
+		}
+		if ( null === $this->stdio_server || ! is_callable( array( $this->stdio_server, 'create_transport_context' ) ) ) {
+			return null;
+		}
+		$orch_class = 'WP\\MCP\\Transport\\Infrastructure\\McpWireOrchestrator';
+		if ( ! class_exists( $orch_class ) ) {
+			return null;
+		}
+		$context                  = call_user_func( array( $this->stdio_server, 'create_transport_context' ) );
+		$orch                     = new $orch_class( $context );
+		$this->stdio_orchestrator = $orch;
+		return $orch;
+	}
+
+	/**
+	 * Return the adapter JSON-RPC error factory name.
+	 *
+	 * @return string
+	 */
+	private function error_factory_class(): string {
+		return 'WP\\MCP\\Infrastructure\\ErrorHandling\\McpErrorFactory';
+	}
+
+	/**
+	 * Encode one STDIO response JSON string.
+	 *
+	 * @param mixed $response Response payload.
+	 * @return string
+	 */
+	private function encode_stdio_response( mixed $response ): string {
+		$json = wp_json_encode( $response, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+		return is_string( $json ) ? $json : '{"jsonrpc":"2.0","error":{"code":-32603,"message":"Internal error"},"id":null}';
+	}
+
+	/**
+	 * Call a static method by string names without static adapter symbol references.
+	 *
+	 * @param string            $class_name  Class name.
+	 * @param string            $method_name Method name.
+	 * @param array<int, mixed> $args        Call arguments.
+	 * @return mixed
+	 */
+	private static function call_static( string $class_name, string $method_name, array $args ): mixed {
+		$cb = array( $class_name, $method_name );
+		if ( ! is_callable( $cb ) ) {
+			return null;
+		}
+		return call_user_func_array( $cb, $args );
 	}
 	/**
 	 * Admit only the verified owner of the presented key.
@@ -335,6 +580,22 @@ final class ServerGateway implements ServiceProvider {
 						'jsonrpc' => '2.0',
 						'id'      => $data['id'],
 						'result'  => ErrorMapper::unavailable(),
+					)
+				);
+			}
+		} elseif ( null !== $definition ) {
+			$data = $response->get_data();
+			if ( ! is_array( $data ) ) {
+				$encoded = wp_json_encode( $data );
+				$data    = is_string( $encoded ) ? json_decode( $encoded, true, 32 ) : null;
+			}
+			if ( is_array( $data ) && isset( $data['id'] ) && ! isset( $data['error'] ) && isset( $data['result'] ) && is_array( $data['result'] ) && ErrorMapper::is_adapter_invalid_input( $data['result'], $definition->descriptor()->name ) ) {
+				$response->set_status( 200 );
+				$response->set_data(
+					array(
+						'jsonrpc' => '2.0',
+						'id'      => $data['id'],
+						'result'  => ErrorMapper::invalid_input(),
 					)
 				);
 			}
