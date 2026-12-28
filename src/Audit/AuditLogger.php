@@ -18,7 +18,7 @@ use XNetVN\AgentHubWP\Contracts\AbilityCatalog;
 use XNetVN\AgentHubWP\Http\RouteMatcher;
 use XNetVN\AgentHubWP\Mcp\ErrorMapper;
 
-/** Uses one bounded INSERT at shutdown and never retains arguments or tokens. */
+/** Buffers bounded audit rows, rolls over full STDIO batches, flushes the remainder at shutdown, and never retains arguments or tokens. */
 final class AuditLogger implements ServiceProvider {
 	/** Safe pending rows.
 	 *
@@ -160,10 +160,13 @@ final class AuditLogger implements ServiceProvider {
 		return $response;
 	}
 
-	/** Reset per-call state before one STDIO message without dropping buffered rows. */
+	/** Persist a full STDIO batch, then reset per-call state before one message. */
 	public function prepare_stdio_call(): void {
 		if ( 'stdio' !== $this->request->transport() ) {
 			return;
+		}
+		if ( count( $this->events ) >= 1000 ) {
+			$this->rollover_events();
 		}
 		$this->call_recorded = false;
 		$this->started       = array();
@@ -183,21 +186,13 @@ final class AuditLogger implements ServiceProvider {
 		$this->denied( $ability, $arg_keys );
 	}
 
-	/** Flush at most one INSERT; failure emits no SQL or raw exception. */
+	/** Flush the remaining buffer in at most one INSERT; failure emits no SQL or raw exception. */
 	public function flush(): void {
-		$events              = $this->events;
-		$this->events        = array();
+		$events              = $this->detach_events();
 		$this->started       = array();
 		$this->request_id    = null;
 		$this->call_recorded = false;
-		if ( ! $events ) {
-			return;
-		}
-		try {
-			$this->audit->insert_batch( $events );
-		} catch ( \Throwable ) {
-			do_action( 'xnetvn_agent_hub_wp_audit_unavailable' );
-		}
+		$this->write_batch( $events );
 	}
 
 	/**
@@ -211,6 +206,9 @@ final class AuditLogger implements ServiceProvider {
 	 * @param string|null  $peer Explicit failure peer.
 	 */
 	private function append( ?string $ability, string $outcome, array $arg_keys, ?string $reason = null, ?int $duration = null, ?string $peer = null ): void {
+		if ( 'stdio' === $this->request->transport() && count( $this->events ) >= 1000 ) {
+			$this->rollover_events();
+		}
 		if ( count( $this->events ) >= 1000 ) {
 			do_action( 'xnetvn_agent_hub_wp_audit_unavailable' );
 			return;
@@ -225,6 +223,38 @@ final class AuditLogger implements ServiceProvider {
 			$ua     = isset( $_SERVER['HTTP_USER_AGENT'] ) && is_string( $_SERVER['HTTP_USER_AGENT'] ) ? wp_unslash( substr( $_SERVER['HTTP_USER_AGENT'], 0, 512 ) ) : '';
 			// phpcs:enable
 			$this->events[] = $event->row( $arg_keys, 'http' === $this->request->transport() ? $socket : null, $ua, true === $this->settings->get( 'anonymize_ip' ) );
+		} catch ( \Throwable ) {
+			do_action( 'xnetvn_agent_hub_wp_audit_unavailable' );
+		}
+	}
+
+	/**
+	 * Detach pending rows without resetting per-message deduplication state.
+	 *
+	 * @return array<array<string,mixed>>
+	 */
+	private function detach_events(): array {
+		$events       = $this->events;
+		$this->events = array();
+		return $events;
+	}
+
+	/** Persist one full STDIO batch before the next message or append. */
+	private function rollover_events(): void {
+		$this->write_batch( $this->detach_events() );
+	}
+
+	/**
+	 * Persist one non-empty batch and report failure without exposing details.
+	 *
+	 * @param array<array<string,mixed>> $events Pending rows.
+	 */
+	private function write_batch( array $events ): void {
+		if ( ! $events ) {
+			return;
+		}
+		try {
+			$this->audit->insert_batch( $events );
 		} catch ( \Throwable ) {
 			do_action( 'xnetvn_agent_hub_wp_audit_unavailable' );
 		}
