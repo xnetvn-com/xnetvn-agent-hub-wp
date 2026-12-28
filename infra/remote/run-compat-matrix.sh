@@ -305,7 +305,8 @@ PY
   multi_exit=$?
   env WORDPRESS_TABLE_PREFIX="$site_prefix" XNETVN_RTL_DOMAIN="$site_domain" XNETVN_RTL_ALIAS="$alias" \
     XNETVN_PHP_BINARY="$binary" \
-    "$binary" /usr/local/bin/wp --allow-root --path="$site_path" --url="https://$alias" eval \
+    "$binary" -d error_reporting='E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED' \
+    /usr/local/bin/wp --allow-root --path="$site_path" --url="https://$alias" eval \
     'echo get_bloginfo("version")."|".PHP_VERSION."|".(wp_has_ability("xnetvn/get-site-info")?"ok":"missing");' \
     > "$smoke_log" 2>&1
   smoke_exit=$?
