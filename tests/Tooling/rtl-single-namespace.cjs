@@ -152,7 +152,7 @@ function guards(sources) {
 function main() {
   const single = read('compose.yaml'); const network = read('compose.ui-network.yaml');
   const instructions = read('.agents/instructions/mcp-test-debug.instructions.md');
-  const runbook = read('.agents/skills/xnetvn-mcp-testing/references/runbook.md');
+  const runbook = read('.agents/skills/xahw-mcp-testing/references/runbook.md');
   const scenarios = JSON.parse(read('.agents/evals/test-debug-scenarios.json'));
   isolation(single, network);
   // Pure-input mutants prove that declarations alone do not establish isolation.
