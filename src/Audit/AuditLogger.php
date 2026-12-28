@@ -61,6 +61,8 @@ final class AuditLogger implements ServiceProvider {
 		add_action( 'shutdown', array( $this, 'flush' ), 100 );
 		add_filter( 'rest_pre_dispatch', array( $this, 'prepare' ), 40, 3 );
 		add_filter( 'rest_post_dispatch', array( $this, 'observe' ), 90, 3 );
+		add_action( 'xnetvn_agent_hub_wp_stdio_call_prepare', array( $this, 'prepare_stdio_call' ), 10, 0 );
+		add_action( 'xnetvn_agent_hub_wp_stdio_tool_refused', array( $this, 'stdio_denied' ), 10, 2 );
 	}
 
 	/**
@@ -156,6 +158,29 @@ final class AuditLogger implements ServiceProvider {
 		$this->call_recorded = true;
 		$this->append( $known?->descriptor()->name, $invalid_input ? 'invalid_input' : ( $failed ? 'error' : 'success' ), $keys );
 		return $response;
+	}
+
+	/** Reset per-call state before one STDIO message without dropping buffered rows. */
+	public function prepare_stdio_call(): void {
+		if ( 'stdio' !== $this->request->transport() ) {
+			return;
+		}
+		$this->call_recorded = false;
+		$this->started       = array();
+		$this->request_id    = null;
+	}
+
+	/**
+	 * Record one STDIO refusal per message without storing submitted values.
+	 *
+	 * @param string|null  $ability  Approved identity only.
+	 * @param array<mixed> $arg_keys Names only.
+	 */
+	public function stdio_denied( ?string $ability, array $arg_keys = array() ): void {
+		if ( 'stdio' !== $this->request->transport() || $this->call_recorded ) {
+			return;
+		}
+		$this->denied( $ability, $arg_keys );
 	}
 
 	/** Flush at most one INSERT; failure emits no SQL or raw exception. */
