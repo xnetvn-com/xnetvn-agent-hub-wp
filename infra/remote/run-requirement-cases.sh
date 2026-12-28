@@ -25,7 +25,17 @@ php_manifest='tests/Fixtures/php-matrix.json'
 mkdir -p "$results_dir"
 [[ ! -L "$results_dir" ]] || { printf 'Requirement results path must not be a link.\n' >&2; exit 2; }
 
+# The synced /work copy has no git history; the host branch HEAD is passed in
+# XNETVN_REVISION or written to /work/.local/sync-revision after each sync.
 revision="${XNETVN_REVISION:-}"
+if [[ ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
+  if [[ -f /work/.local/sync-revision && ! -L /work/.local/sync-revision ]]; then
+    sync_stamp="$(tr -d '[:space:]' < /work/.local/sync-revision 2>/dev/null || true)"
+    if [[ "$sync_stamp" =~ ^[0-9a-f]{40}$ ]]; then
+      revision="$sync_stamp"
+    fi
+  fi
+fi
 if [[ ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
   if git -C /work rev-parse HEAD >/dev/null 2>&1; then
     revision="$(git -C /work rev-parse HEAD)"

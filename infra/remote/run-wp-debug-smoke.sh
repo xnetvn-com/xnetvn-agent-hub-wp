@@ -26,7 +26,17 @@ mkdir -p "$output_dir" "$work_dir"
 chmod 0700 "$work_dir"
 [[ ! -L "$output_dir" && ! -L "$work_dir" ]] || { printf 'WP debug smoke paths must not be links.\n' >&2; exit 2; }
 
+# The synced /work copy has no git history; the host branch HEAD is passed in
+# XNETVN_REVISION or written to /work/.local/sync-revision after each sync.
 revision="${XNETVN_REVISION:-}"
+if [[ ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
+  if [[ -f /work/.local/sync-revision && ! -L /work/.local/sync-revision ]]; then
+    sync_stamp="$(tr -d '[:space:]' < /work/.local/sync-revision 2>/dev/null || true)"
+    if [[ "$sync_stamp" =~ ^[0-9a-f]{40}$ ]]; then
+      revision="$sync_stamp"
+    fi
+  fi
+fi
 if [[ ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
   if git -C /work rev-parse HEAD >/dev/null 2>&1; then
     revision="$(git -C /work rev-parse HEAD)"

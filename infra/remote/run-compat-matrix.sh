@@ -68,6 +68,16 @@ current_commit() {
     printf '%s' "$XNETVN_REVISION"
     return 0
   fi
+  # The synced /work copy has no git history; the host branch HEAD is written
+  # to /work/.local/sync-revision after each sync.
+  if [[ -f /work/.local/sync-revision && ! -L /work/.local/sync-revision ]]; then
+    local sync_stamp
+    sync_stamp="$(tr -d '[:space:]' < /work/.local/sync-revision 2>/dev/null || true)"
+    if [[ "$sync_stamp" =~ ^[0-9a-f]{40}$ ]]; then
+      printf '%s' "$sync_stamp"
+      return 0
+    fi
+  fi
   if git -C /work rev-parse HEAD >/dev/null 2>&1; then
     git -C /work rev-parse HEAD
     return 0
