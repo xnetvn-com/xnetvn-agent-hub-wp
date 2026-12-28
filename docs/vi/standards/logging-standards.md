@@ -45,7 +45,7 @@ Mỗi bản ghi kiểm toán được tạo ra phải chứa đầy đủ các t
 ## 3. Cơ Chế Ghi Bất Đồng Bộ (Buffered Asynchronous Writes)
 
 - Để không làm suy giảm thời gian phản hồi (latency) của AI Agent, các sự kiện kiểm toán được lưu tạm thời trong bộ nhớ đệm nội bộ của tiến trình PHP (`RequestScope`).
-- Thao tác ghi hàng loạt (`INSERT`) vào bảng cơ sở dữ liệu chỉ được thực thi một lần duy nhất tại sự kiện kết thúc vòng đời của WordPress (`shutdown` hook).
+- Yêu cầu HTTP thực thi một thao tác ghi hàng loạt (`INSERT`) vào bảng cơ sở dữ liệu tại sự kiện kết thúc vòng đời của WordPress (`shutdown` hook). Phiên STDIO đệm tối đa 1.000 sự kiện kiểm toán và ghi một lô đầy đủ tối đa 1.000 dòng trước khi xử lý thông điệp STDIO kế tiếp hoặc trước khi thêm vượt quá sức chứa. Tại shutdown, một `INSERT` hàng loạt ghi bộ đệm còn lại không rỗng, kể cả lô đầy đủ 1.000 sự kiện khi không có thông điệp nào sau đó; bộ đệm rỗng không thực thi `INSERT`. Khi lưu trữ khỏe mạnh, sự kiện STDIO không bị bỏ vì bộ đệm đạt sức chứa, và cách xử lý khi ghi thất bại giữ nguyên.
 - Nếu ghi thất bại, plugin kích hoạt action `xnetvn_agent_hub_wp_audit_unavailable` và bỏ bản ghi. Plugin không ghi vào `error_log` của PHP và không làm hỏng phản hồi cho client.
 
 ---

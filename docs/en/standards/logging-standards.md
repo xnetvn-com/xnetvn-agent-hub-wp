@@ -45,7 +45,7 @@ Every audit record created must include all of the following standard structured
 ## 3. Buffered Asynchronous Writes
 
 - To avoid degrading AI Agent response latency, audit events are temporarily held in the PHP process's internal buffer (`RequestScope`).
-- A bulk database table write (`INSERT`) is executed only once at the end of the WordPress lifecycle (`shutdown` hook).
+- HTTP requests execute one bulk database table write (`INSERT`) at the end of the WordPress lifecycle (`shutdown` hook). STDIO sessions buffer at most 1,000 audit events and write a full batch of at most 1,000 rows before processing the next STDIO message or appending beyond capacity. At shutdown, one bulk `INSERT` writes the remaining non-empty buffer, including an exactly full 1,000-event batch when no later message arrived; an empty buffer executes no `INSERT`. With healthy persistence, STDIO events are not dropped because the buffer reached capacity, and write-failure handling remains unchanged.
 - If the write fails, the plugin fires the `xnetvn_agent_hub_wp_audit_unavailable` action and omits the record. It does not write a PHP `error_log` entry and does not fail the client response.
 
 ---

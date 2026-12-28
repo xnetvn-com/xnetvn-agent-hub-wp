@@ -54,7 +54,7 @@
   - The system uses throttling: it writes `last_used_at` to the database at most **1 time every 5 minutes** for each API key.
   - This prevents millions of continuous `UPDATE` statements when an AI Agent calls tools frequently.
 - **Batch Audit Inserts:**
-  - Collect all audit events within a request and execute exactly 1 INSERT statement, `INSERT INTO ... VALUES (...), (...)`, at the shutdown hook.
+  - HTTP requests execute one bulk `INSERT INTO ... VALUES (...), (...)` statement at the shutdown hook. STDIO sessions buffer at most 1,000 audit events and write a full batch of at most 1,000 rows before the next STDIO message or beyond capacity, then execute one bulk `INSERT INTO ... VALUES (...), (...)` at shutdown for the remaining non-empty buffer, including an exactly full 1,000-event batch when no later message arrived; an empty buffer writes no `INSERT`; healthy persistence does not drop STDIO events at capacity; and write-failure handling is unchanged.
 
 ### 3.3 Read/Write Splitting
 - For high-traffic systems, use solutions such as AWS Aurora MySQL or ProxySQL:
