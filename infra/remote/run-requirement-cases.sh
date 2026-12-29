@@ -60,7 +60,8 @@ f1_lines() {
 
 # Python state helper: read-modify-write the durable ledger atomically.
 # Modes: init, record_dir, record_file, set_phase, set_flag, get_list, get_flag,
-# get_parent_id, unlink_file, get_dir_id, remove_dir, close_state, drop_state.
+# get_parent_id, unlink_file, get_dir_id, remove_dir, remove_empty_dir,
+# close_state, drop_state.
 f1_state_py() {
   local mode="$1" arg1="${2:-}" arg2="${3:-}"
   F1_STATE_FILE="$f1_state_file" F1_STATE_MODE="$mode" F1_STATE_ARG1="$arg1" F1_STATE_ARG2="$arg2" \
@@ -113,13 +114,23 @@ def load():
     return data
 
 
-def rmtree_at(pfd, name):
+def rmtree_at(pfd, name, expected_id):
+    if (type(expected_id) not in (list, tuple) or len(expected_id) != 2
+            or any(type(part) is not int for part in expected_id)):
+        raise SystemExit('invalid directory identity')
     cfd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=pfd)
     try:
+        fst = os.fstat(cfd)
+        if (fst.st_dev, fst.st_ino) != tuple(expected_id):
+            print('opened directory identity mismatch', file=sys.stderr)
+            raise SystemExit(1)
         for entry in os.listdir(cfd):
-            est = os.stat(entry, dir_fd=cfd, follow_symlinks=False)
+            try:
+                est = os.stat(entry, dir_fd=cfd, follow_symlinks=False)
+            except FileNotFoundError:
+                continue
             if stat.S_ISDIR(est.st_mode):
-                rmtree_at(cfd, entry)
+                rmtree_at(cfd, entry, [est.st_dev, est.st_ino])
             else:
                 os.unlink(entry, dir_fd=cfd)
     finally:
@@ -182,6 +193,7 @@ if mode == 'init':
     atomic_write({
         'owned_dir_identities': {},
         'owned_dirs': [],
+        'owned_file_identities': {},
         'owned_file_parents': {},
         'owned_files': [],
         'owned_tables': [],
@@ -232,6 +244,15 @@ elif mode == 'record_file':
     parents = data.setdefault('owned_file_parents', {})
     if type(parents) is not dict:
         raise SystemExit('parent ledger is malformed')
+    try:
+        lst = os.lstat(arg1)
+    except OSError:
+        raise SystemExit('owned file is not a regular file')
+    if not stat.S_ISREG(lst.st_mode):
+        raise SystemExit('owned file is not a regular file')
+    fids = data.setdefault('owned_file_identities', {})
+    if type(fids) is not dict:
+        raise SystemExit('file identity ledger is malformed')
     changed = False
     if arg1 not in data['owned_files']:
         data['owned_files'].append(arg1)
@@ -241,6 +262,12 @@ elif mode == 'record_file':
         raise SystemExit('parent directory identity changed since it was recorded')
     if arg1 not in parents:
         parents[arg1] = identity
+        changed = True
+    fid = [lst.st_dev, lst.st_ino]
+    if arg1 in fids and fids[arg1] != fid:
+        raise SystemExit('owned file identity changed since it was recorded')
+    if arg1 not in fids:
+        fids[arg1] = fid
         changed = True
     if changed:
         atomic_write(data)
@@ -276,6 +303,7 @@ elif mode == 'unlink_file':
         recorded = (int(parts[0]), int(parts[1]))
     except (TypeError, ValueError):
         raise SystemExit('invalid recorded parent identity')
+    data = load()
     try:
         fd = os.open(parent_path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     except OSError as exc:
@@ -295,6 +323,13 @@ elif mode == 'unlink_file':
             raise SystemExit(1)
         if not stat.S_ISREG(cst.st_mode):
             print('owned file path is not a regular file', file=sys.stderr)
+            raise SystemExit(1)
+        fids = data.get('owned_file_identities')
+        efid = fids.get(arg1) if type(fids) is dict else None
+        if (type(efid) is not list or len(efid) != 2
+                or any(type(part) is not int for part in efid)
+                or (cst.st_dev, cst.st_ino) != tuple(efid)):
+            print('owned file identity changed', file=sys.stderr)
             raise SystemExit(1)
         try:
             os.unlink(name, dir_fd=fd)
@@ -334,7 +369,42 @@ elif mode == 'remove_dir':
             print('owned directory identity or type changed', file=sys.stderr)
             raise SystemExit(1)
         try:
-            rmtree_at(pfd, name)
+            rmtree_at(pfd, name, recorded)
+        except OSError as exc:
+            print(f'owned directory removal failed: {exc}', file=sys.stderr)
+            raise SystemExit(1)
+    finally:
+        os.close(pfd)
+elif mode == 'remove_empty_dir':
+    parent_path = os.path.dirname(arg1)
+    name = os.path.basename(arg1)
+    if not parent_path or not name or name in ('.', '..') or '/' in name:
+        raise SystemExit('invalid directory path')
+    try:
+        parts = arg2.split(':', 1)
+        if len(parts) != 2:
+            raise ValueError('bad directory id')
+        recorded = (int(parts[0]), int(parts[1]))
+    except (TypeError, ValueError):
+        raise SystemExit('invalid recorded directory identity')
+    try:
+        pfd = os.open(parent_path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError as exc:
+        print(f'parent directory is unavailable or a symlink: {exc}', file=sys.stderr)
+        raise SystemExit(1)
+    try:
+        try:
+            cst = os.stat(name, dir_fd=pfd, follow_symlinks=False)
+        except FileNotFoundError:
+            raise SystemExit(0)
+        except OSError as exc:
+            print(f'owned directory stat failed: {exc}', file=sys.stderr)
+            raise SystemExit(1)
+        if not stat.S_ISDIR(cst.st_mode) or (cst.st_dev, cst.st_ino) != recorded:
+            print('owned directory identity or type changed', file=sys.stderr)
+            raise SystemExit(1)
+        try:
+            os.rmdir(name, dir_fd=pfd)
         except OSError as exc:
             print(f'owned directory removal failed: {exc}', file=sys.stderr)
             raise SystemExit(1)
@@ -688,32 +758,50 @@ f1_cleanup_run() {
   # identity recorded with the ledger and executed through an O_NOFOLLOW
   # directory file descriptor, so a parent symlink swap or rename-and-replace
   # is refused before any foreign file can be touched.
-  local file pid
+  local file pid refused_files='' rf
   while IFS= read -r file; do
     [[ -n "$file" ]] || continue
     pid="$(f1_state_py get_parent_id "$file" 2>/dev/null || true)"
     if [[ -z "$pid" ]] || ! f1_state_py unlink_file "$file" "$pid"; then
       printf 'f1_cleanup_run: refusing unsafe owned file removal: %s\n' "$file" >&2
       verify_failed=1
+      refused_files+="$file"$'\n'
     fi
   done < <(f1_state_py get_list owned_files 2>/dev/null || true)
   # Remove owned directories (real directories only, never symlinks). Each
   # non-dist removal is bound to the directory (st_dev, st_ino) recorded with
   # the ledger and executed through directory file descriptors, so a replaced
-  # directory is refused before any foreign entry can be removed. The owned
-  # dist directory is never removed recursively: after the owned ZIP is
-  # unlinked it may only be removed when empty, so late foreign entries from
-  # another writer survive and fail cleanup.
-  local dist_owned='false' dir did
+  # directory is refused before any foreign entry can be removed. A directory
+  # containing a file whose removal was refused is skipped so the refused leaf
+  # cannot be deleted recursively. The owned dist directory is never removed
+  # recursively: after the owned ZIP is unlinked it may only be removed when
+  # empty and still matches its recorded identity, so late foreign entries
+  # from another writer survive and fail cleanup.
+  local dist_owned='false' dir did dpath skip_dir
   while IFS= read -r dir; do
     [[ -n "$dir" ]] || continue
+    if [[ "$dir" == "$f1_dist_dir" ]]; then
+      dist_owned='true'
+      continue
+    fi
     if [[ -L "$dir" ]]; then
       printf 'f1_cleanup_run: owned directory path became a symlink: %s\n' "$dir" >&2
       verify_failed=1
       continue
     fi
-    if [[ "$dir" == "$f1_dist_dir" ]]; then
-      dist_owned='true'
+    dpath="${dir%/}"
+    skip_dir='false'
+    if [[ -n "$refused_files" ]]; then
+      while IFS= read -r rf; do
+        [[ -n "$rf" ]] || continue
+        case "$rf" in
+          "$dpath"/*) skip_dir='true'; break ;;
+        esac
+      done <<< "$refused_files"
+    fi
+    if [[ "$skip_dir" == 'true' ]]; then
+      printf 'f1_cleanup_run: refusing recursive removal of dir containing refused file: %s\n' "$dir" >&2
+      verify_failed=1
       continue
     fi
     did="$(f1_state_py get_dir_id "$dir" 2>/dev/null || true)"
@@ -722,8 +810,12 @@ f1_cleanup_run() {
       verify_failed=1
     fi
   done < <(f1_state_py get_list owned_dirs 2>/dev/null || true)
-  if [[ "$dist_owned" == 'true' && -d "$f1_dist_dir" && ! -L "$f1_dist_dir" ]]; then
-    rmdir -- "$f1_dist_dir" 2>/dev/null || verify_failed=1
+  if [[ "$dist_owned" == 'true' ]]; then
+    did="$(f1_state_py get_dir_id "$f1_dist_dir" 2>/dev/null || true)"
+    if [[ -z "$did" ]] || ! f1_state_py remove_empty_dir "$f1_dist_dir" "$did"; then
+      printf 'f1_cleanup_run: refusing unsafe owned dist removal: %s\n' "$f1_dist_dir" >&2
+      verify_failed=1
+    fi
   fi
   # Post-cleanup verification: exact zero tables and absent targets.
   local remaining=''
@@ -2060,6 +2152,335 @@ PY
     [[ "$mu_rc" -ne 0 ]] || return 1
     grep -qx 'FOREIGN-MU' "$mu_foreign/requirement-missing-adapter.php" || return 1
     [[ -L "$mu_real" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+    # (vi) pre-existing dist leaf ZIP swap: same-parent replacement of the
+    # ledgered ZIP must be refused by the recorded leaf inode; the foreign
+    # replacement, keep.zip, the pre-existing dist and the moved-aside
+    # original ZIP survive and the ownership state is kept.
+    local pvi="$sandbox/r5-preexisting-dist-zip-swap"
+    f1_case_env "$pvi"
+    mkdir "$f1_dist_dir" || return 1
+    printf 'FOREIGN-KEEP\n' > "$f1_dist_dir/keep.zip" || return 1
+    f1_preflight || return 1
+    [[ "$f1_dist_preexisting" == 'true' ]] || return 1
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    printf 'ZIP-OWNED\n' > "$f1_zip_path" || return 1
+    f1_state_record_file "$f1_zip_path" || return 1
+    mv "$f1_zip_path" "$pvi/orig-owned.zip" || return 1
+    printf 'FOREIGN-ZIP\n' > "$f1_zip_path" || return 1
+    rc=0
+    f1_cleanup_run || rc=$?
+    [[ "$rc" -ne 0 && "$f1_cleanup_ok" == 'false' ]] || return 1
+    [[ -d "$f1_dist_dir" && ! -L "$f1_dist_dir" ]] || return 1
+    grep -qx 'FOREIGN-ZIP' "$f1_zip_path" || return 1
+    grep -qx 'FOREIGN-KEEP' "$f1_dist_dir/keep.zip" || return 1
+    grep -qx 'ZIP-OWNED' "$pvi/orig-owned.zip" || return 1
+    [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+    # (vii) owned dist leaf ZIP swap: refused by the leaf inode; the owned
+    # dist keeps the foreign replacement and is never wiped recursively.
+    local pvii="$sandbox/r5-owned-dist-zip-swap"
+    f1_case_env "$pvii"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    f1_create_owned_dir "$f1_dist_dir" dist || return 1
+    printf 'ZIP-OWNED\n' > "$f1_zip_path" || return 1
+    f1_state_record_file "$f1_zip_path" || return 1
+    mv "$f1_zip_path" "$pvii/orig-owned.zip" || return 1
+    printf 'FOREIGN-ZIP\n' > "$f1_zip_path" || return 1
+    rc=0
+    f1_cleanup_run || rc=$?
+    [[ "$rc" -ne 0 && "$f1_cleanup_ok" == 'false' ]] || return 1
+    [[ -d "$f1_dist_dir" && ! -L "$f1_dist_dir" ]] || return 1
+    grep -qx 'FOREIGN-ZIP' "$f1_zip_path" || return 1
+    grep -qx 'ZIP-OWNED' "$pvii/orig-owned.zip" || return 1
+    [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+    # (viii) work notice-probe leaf swap with a foreign unledgered extra
+    # file: the refused leaf keeps the parent directory from being removed
+    # recursively, so both foreign files survive.
+    local pviii="$sandbox/r5-work-probe-leaf-swap"
+    f1_case_env "$pviii"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    printf 'PROBE-OWNED\n' > "$f1_work_dir/notice-probe.php" || return 1
+    f1_state_record_file "$f1_work_dir/notice-probe.php" || return 1
+    printf 'FOREIGN-EXTRA\n' > "$f1_work_dir/foreign-extra.txt" || return 1
+    mv "$f1_work_dir/notice-probe.php" "$pviii/orig-probe.php" || return 1
+    printf 'FOREIGN-PROBE\n' > "$f1_work_dir/notice-probe.php" || return 1
+    rc=0
+    f1_cleanup_run || rc=$?
+    [[ "$rc" -ne 0 && "$f1_cleanup_ok" == 'false' ]] || return 1
+    [[ -d "$f1_work_dir" && ! -L "$f1_work_dir" ]] || return 1
+    grep -qx 'FOREIGN-PROBE' "$f1_work_dir/notice-probe.php" || return 1
+    grep -qx 'FOREIGN-EXTRA' "$f1_work_dir/foreign-extra.txt" || return 1
+    grep -qx 'PROBE-OWNED' "$pviii/orig-probe.php" || return 1
+    [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+    # (ix) site MU fixture leaf swap inside the genuine site tree: the full
+    # cleanup refuses the leaf and skips recursive removal of the containing
+    # site directory so the foreign MU bytes and a site sentinel survive.
+    local pix="$sandbox/r5-site-mu-leaf-swap"
+    f1_case_env "$pix"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    f1_create_owned_dir "$f1_site_dir" site || return 1
+    mkdir -p "$f1_site_dir/wp-content/mu-plugins" || return 1
+    local mu_leaf="$f1_site_dir/wp-content/mu-plugins/requirement-missing-adapter.php"
+    printf 'MU-OWNED\n' > "$mu_leaf" || return 1
+    f1_state_record_file "$mu_leaf" || return 1
+    printf 'FOREIGN-SITE\n' > "$f1_site_dir/foreign-site-sentinel.txt" || return 1
+    mv "$mu_leaf" "$pix/orig-mu.php" || return 1
+    printf 'FOREIGN-MU\n' > "$mu_leaf" || return 1
+    rc=0
+    f1_cleanup_run || rc=$?
+    [[ "$rc" -ne 0 && "$f1_cleanup_ok" == 'false' ]] || return 1
+    [[ -d "$f1_site_dir" && ! -L "$f1_site_dir" ]] || return 1
+    grep -qx 'FOREIGN-MU' "$mu_leaf" || return 1
+    grep -qx 'FOREIGN-SITE' "$f1_site_dir/foreign-site-sentinel.txt" || return 1
+    grep -qx 'MU-OWNED' "$pix/orig-mu.php" || return 1
+    [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+    # (x) rmtree_at descriptor-bound identity check exercised directly:
+    # wrong top-level and child-level identities refuse before listing or
+    # deletion, the correct identity removes the tree, and the required
+    # expected_id argument rejects arity 2 and None.
+    local px="$sandbox/direct-rmtree-at"
+    mkdir -p "$px" || return 1
+    python3 - "$0" "$px" <<'PY' || return 1
+import os
+import stat  # noqa: F401  (available to the extracted function)
+import sys
+
+script_path, base = sys.argv[1], sys.argv[2]
+with open(script_path, encoding='utf-8') as handle:
+    source = handle.read()
+start = source.index('def rmtree_at(pfd, name, expected_id):')
+end = source.index('def state_parent_identity(')
+namespace = {'os': os, 'stat': stat, 'sys': sys}
+exec(compile(source[start:end], 'extracted-rmtree-at', 'exec'), namespace)
+rmtree_at = namespace['rmtree_at']
+
+
+def write(path, text):
+    with open(path, 'w', encoding='utf-8') as handle:
+        handle.write(text + '\n')
+
+
+def read(path):
+    with open(path, encoding='utf-8') as handle:
+        return handle.read()
+
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit(message)
+
+
+top = os.path.join(base, 'top')
+os.mkdir(top)
+write(os.path.join(top, 'marker.txt'), 'FOREIGN-TOP')
+write(os.path.join(top, 'second.txt'), 'FOREIGN-SECOND')
+other = os.path.join(base, 'other')
+os.mkdir(other)
+ost = os.lstat(other)
+pfd = os.open(base, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+try:
+    try:
+        rmtree_at(pfd, 'top', [ost.st_dev, ost.st_ino])
+    except SystemExit as exc:
+        require(exc.code not in (0, None), 'wrong top identity exited 0')
+    else:
+        raise SystemExit('rmtree_at accepted wrong top identity')
+finally:
+    os.close(pfd)
+require(os.path.isdir(top), 'top directory was removed despite wrong identity')
+require(read(os.path.join(top, 'marker.txt')) == 'FOREIGN-TOP\n', 'top marker changed')
+require(read(os.path.join(top, 'second.txt')) == 'FOREIGN-SECOND\n', 'top second changed')
+
+outer = os.path.join(base, 'outer')
+os.mkdir(outer)
+inner = os.path.join(outer, 'inner')
+os.mkdir(inner)
+write(os.path.join(inner, 'foreign.txt'), 'FOREIGN-INNER')
+write(os.path.join(outer, 'sibling.txt'), 'SIBLING')
+pfd = os.open(outer, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+try:
+    ist = os.stat('inner', dir_fd=pfd, follow_symlinks=False)
+    try:
+        rmtree_at(pfd, 'inner', [ist.st_dev, ist.st_ino + 1])
+    except SystemExit as exc:
+        require(exc.code not in (0, None), 'wrong child identity exited 0')
+    else:
+        raise SystemExit('rmtree_at accepted wrong child identity')
+finally:
+    os.close(pfd)
+require(os.path.isdir(inner), 'child directory was removed despite wrong identity')
+require(read(os.path.join(inner, 'foreign.txt')) == 'FOREIGN-INNER\n', 'child marker changed')
+require(read(os.path.join(outer, 'sibling.txt')) == 'SIBLING\n', 'sibling changed')
+
+positive = os.path.join(base, 'positive')
+os.mkdir(positive)
+os.mkdir(os.path.join(positive, 'deep'))
+write(os.path.join(positive, 'deep', 'file.txt'), 'OWNED')
+pfd = os.open(base, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+try:
+    pst = os.stat('positive', dir_fd=pfd, follow_symlinks=False)
+    rmtree_at(pfd, 'positive', [pst.st_dev, pst.st_ino])
+finally:
+    os.close(pfd)
+require(not os.path.exists(positive), 'positive control tree was not removed')
+
+pfd = os.open(base, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+try:
+    try:
+        rmtree_at(pfd, 'top')
+    except TypeError:
+        pass
+    else:
+        raise SystemExit('rmtree_at accepted two arguments')
+    try:
+        rmtree_at(pfd, 'top', None)
+    except (SystemExit, ValueError, TypeError) as exc:
+        if isinstance(exc, SystemExit):
+            require(exc.code not in (0, None), 'None identity exited 0')
+    else:
+        raise SystemExit('rmtree_at accepted None identity')
+finally:
+    os.close(pfd)
+require(os.path.isdir(top), 'top directory was touched by invalid identity calls')
+require(read(os.path.join(top, 'marker.txt')) == 'FOREIGN-TOP\n', 'top marker touched')
+PY
+    # (xi) owned dist replaced by a fresh empty real directory: removed only
+    # when still the recorded inode, so the replacement survives and cleanup
+    # fails with state kept.
+    local pxi="$sandbox/r5-empty-dist-replacement"
+    f1_case_env "$pxi"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    f1_create_owned_dir "$f1_dist_dir" dist || return 1
+    mv "$f1_dist_dir" "$pxi/dist-orig-aside" || return 1
+    mkdir "$f1_dist_dir" || return 1
+    rc=0
+    f1_cleanup_run || rc=$?
+    [[ "$rc" -ne 0 && "$f1_cleanup_ok" == 'false' ]] || return 1
+    [[ -d "$f1_dist_dir" && ! -L "$f1_dist_dir" ]] || return 1
+    [[ -d "$pxi/dist-orig-aside" && ! -L "$pxi/dist-orig-aside" ]] || return 1
+    [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+    # (xii-a) verify_failed already set by a refused leaf file plus a
+    # replaced empty dist: the replacement empty dist is still kept by the
+    # remove_empty_dir identity check.
+    local pxii_a="$sandbox/r5-verify-failed-replaced-dist"
+    f1_case_env "$pxii_a"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    f1_create_owned_dir "$f1_dist_dir" dist || return 1
+    printf 'PROBE-OWNED\n' > "$f1_work_dir/notice-probe.php" || return 1
+    f1_state_record_file "$f1_work_dir/notice-probe.php" || return 1
+    mv "$f1_work_dir/notice-probe.php" "$pxii_a/orig-probe.php" || return 1
+    printf 'FOREIGN-PROBE\n' > "$f1_work_dir/notice-probe.php" || return 1
+    mv "$f1_dist_dir" "$pxii_a/dist-orig-aside" || return 1
+    mkdir "$f1_dist_dir" || return 1
+    rc=0
+    f1_cleanup_run || rc=$?
+    [[ "$rc" -ne 0 && "$f1_cleanup_ok" == 'false' ]] || return 1
+    [[ -d "$f1_dist_dir" && ! -L "$f1_dist_dir" ]] || return 1
+    [[ -d "$pxii_a/dist-orig-aside" && ! -L "$pxii_a/dist-orig-aside" ]] || return 1
+    grep -qx 'FOREIGN-PROBE' "$f1_work_dir/notice-probe.php" || return 1
+    [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+    # (xii-b) owned dist replaced by a symlink to a foreign directory: the
+    # non-following stat sees a non-directory and refuses without rmdir, so
+    # the symlink and the foreign target sentinel survive.
+    local pxii_b="$sandbox/r5-symlink-dist-swap" foreign_dist="$sandbox/r5-symlink-dist-swap/foreign-dist-target"
+    f1_case_env "$pxii_b"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    f1_create_owned_dir "$f1_dist_dir" dist || return 1
+    mv "$f1_dist_dir" "$pxii_b/dist-orig-aside" || return 1
+    mkdir "$foreign_dist" || return 1
+    printf 'FOREIGN-TARGET\n' > "$foreign_dist/sentinel.txt" || return 1
+    ln -s "$foreign_dist" "$f1_dist_dir" || return 1
+    rc=0
+    f1_cleanup_run || rc=$?
+    [[ "$rc" -ne 0 && "$f1_cleanup_ok" == 'false' ]] || return 1
+    [[ -L "$f1_dist_dir" ]] || return 1
+    grep -qx 'FOREIGN-TARGET' "$foreign_dist/sentinel.txt" || return 1
+    [[ -d "$foreign_dist" && ! -L "$foreign_dist" ]] || return 1
+    [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+    # (xiii) hard-link leaf substitution: a replacement regular file with a
+    # different inode (same as a foreign hard link) is refused by the leaf
+    # inode check in both unlink_file and full cleanup; a hard link to the
+    # genuine owned inode stays harmless.
+    local pxiii="$sandbox/r5-hardlink-leaf-substitution"
+    f1_case_env "$pxiii"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    printf 'OWNED-ORIG\n' > "$f1_work_dir/notice-probe.php" || return 1
+    f1_state_record_file "$f1_work_dir/notice-probe.php" || return 1
+    mv "$f1_work_dir/notice-probe.php" "$pxiii/moved-orig.php" || return 1
+    printf 'FOREIGN-HL\n' > "$pxiii/foreign-hl" || return 1
+    ln "$pxiii/foreign-hl" "$f1_work_dir/notice-probe.php" || return 1
+    local hl_pid hl_rc=0
+    hl_pid="$(f1_state_py get_parent_id "$f1_work_dir/notice-probe.php" 2>/dev/null || true)"
+    [[ -n "$hl_pid" ]] || return 1
+    f1_state_py unlink_file "$f1_work_dir/notice-probe.php" "$hl_pid" || hl_rc=$?
+    [[ "$hl_rc" -ne 0 ]] || return 1
+    grep -qx 'FOREIGN-HL' "$f1_work_dir/notice-probe.php" || return 1
+    [[ "$(stat -c '%i' "$f1_work_dir/notice-probe.php")" == "$(stat -c '%i' "$pxiii/foreign-hl")" ]] || return 1
+    rc=0
+    f1_cleanup_run || rc=$?
+    [[ "$rc" -ne 0 && "$f1_cleanup_ok" == 'false' ]] || return 1
+    [[ -f "$f1_work_dir/notice-probe.php" && ! -L "$f1_work_dir/notice-probe.php" ]] || return 1
+    grep -qx 'FOREIGN-HL' "$f1_work_dir/notice-probe.php" || return 1
+    grep -qx 'FOREIGN-HL' "$pxiii/foreign-hl" || return 1
+    grep -qx 'OWNED-ORIG' "$pxiii/moved-orig.php" || return 1
+    [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+    # Positive: a hard link to the genuine owned inode keeps the same inode
+    # and still cleans up normally; the external alias is unowned and stays.
+    local pxiii_pos="$sandbox/r5-hardlink-owned-positive"
+    f1_case_env "$pxiii_pos"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    printf 'OWNED-SAME-INODE\n' > "$f1_work_dir/notice-probe.php" || return 1
+    f1_state_record_file "$f1_work_dir/notice-probe.php" || return 1
+    ln "$f1_work_dir/notice-probe.php" "$pxiii_pos/alias-link" || return 1
+    f1_cleanup_run || return 1
+    [[ "$f1_cleanup_ok" == 'true' ]] || return 1
+    [[ ! -e "$f1_work_dir" && ! -e "$f1_zip_path" ]] || return 1
+    [[ ! -e "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
+    grep -qx 'OWNED-SAME-INODE' "$pxiii_pos/alias-link" || return 1
     exec 9>&-
     f1_lock_held='false'
   }
