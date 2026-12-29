@@ -483,16 +483,20 @@ f1_cleanup_run() {
       rm -f -- "$file" || verify_failed=1
     fi
   done < <(f1_state_py get_list owned_files 2>/dev/null || true)
-  # Remove owned directories (real directories only, never symlinks).
+  # Remove owned directories (real directories only, never symlinks). The
+  # owned dist directory is never removed recursively: after the owned ZIP is
+  # unlinked it may only be removed when empty, so late foreign entries from
+  # another writer survive and fail cleanup.
   local dist_owned='false' dir
   while IFS= read -r dir; do
     [[ -n "$dir" ]] || continue
-    if [[ "$dir" == "$f1_dist_dir" ]]; then
-      dist_owned='true'
-    fi
     if [[ -L "$dir" ]]; then
       printf 'f1_cleanup_run: owned directory path became a symlink: %s\n' "$dir" >&2
       verify_failed=1
+      continue
+    fi
+    if [[ "$dir" == "$f1_dist_dir" ]]; then
+      dist_owned='true'
       continue
     fi
     if [[ -d "$dir" ]]; then
@@ -1561,6 +1565,92 @@ PY
   f1_st_late1b() { f1_late_case "$sandbox/late1b" 'reqtest_xnetvn_agent_hub_wp_site_keys' 1; }
   f1_st_late1c() { f1_late_case "$sandbox/late1c" 'reqtest_keys_extra' 0; }
 
+  # (late_dist_sentinel) owned dist is removed only when empty; foreign late
+  # entries survive and fail cleanup, a pre-existing dist is never owned, and
+  # an empty owned dist is removed by rmdir.
+  f1_st_late_dist_sentinel() {
+    local variant d rc foreign_path
+    for variant in file subdir link; do
+      d="$sandbox/late-dist-$variant"
+      f1_case_env "$d"
+      f1_acquire_lock || return 1
+      f1_cleanup_armed='true'
+      f1_state_py init || return 1
+      f1_create_owned_dir "$f1_work_dir" work || return 1
+      f1_create_owned_dir "$f1_dist_dir" dist || return 1
+      printf 'ZIP\n' > "$f1_zip_path" || return 1
+      f1_state_record_file "$f1_zip_path"
+      case "$variant" in
+        file)
+          foreign_path="$f1_dist_dir/unrelated.txt"
+          printf 'FOREIGN\n' > "$foreign_path" || return 1
+          ;;
+        subdir)
+          mkdir "$f1_dist_dir/subdir" || return 1
+          foreign_path="$f1_dist_dir/subdir/inside.txt"
+          printf 'FOREIGN\n' > "$foreign_path" || return 1
+          ;;
+        link)
+          foreign_path="$f1_dist_dir/unrelated-link"
+          ln -s "$d/outside-target" "$foreign_path" || return 1
+          ;;
+      esac
+      rc=0
+      f1_cleanup_run || rc=$?
+      [[ "$rc" -ne 0 && "$f1_cleanup_ok" == 'false' ]] || return 1
+      [[ -d "$f1_dist_dir" && ! -L "$f1_dist_dir" ]] || return 1
+      if [[ "$variant" == 'link' ]]; then
+        [[ -L "$foreign_path" ]] || return 1
+      else
+        grep -qx 'FOREIGN' "$foreign_path" || return 1
+      fi
+      [[ ! -e "$f1_zip_path" && ! -L "$f1_zip_path" ]] || return 1
+      [[ ! -e "$f1_work_dir" && ! -L "$f1_work_dir" ]] || return 1
+      [[ ! -e "$f1_site_dir" && ! -L "$f1_site_dir" ]] || return 1
+      [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
+      exec 9>&-
+      f1_lock_held='false'
+    done
+    # Pre-existing dist: never recorded as owned, never removed; foreign
+    # contents survive while the owned ZIP is unlinked.
+    local pd="$sandbox/late-dist-preexisting"
+    f1_case_env "$pd"
+    mkdir "$f1_dist_dir" || return 1
+    printf 'FOREIGN-PRE\n' > "$f1_dist_dir/unrelated.txt" || return 1
+    f1_preflight || return 1
+    [[ "$f1_dist_preexisting" == 'true' ]] || return 1
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    printf 'ZIP\n' > "$f1_zip_path" || return 1
+    f1_state_record_file "$f1_zip_path"
+    f1_cleanup_run || return 1
+    [[ "$f1_cleanup_ok" == 'true' ]] || return 1
+    [[ -d "$f1_dist_dir" && ! -L "$f1_dist_dir" ]] || return 1
+    grep -qx 'FOREIGN-PRE' "$f1_dist_dir/unrelated.txt" || return 1
+    [[ ! -e "$f1_zip_path" && ! -L "$f1_zip_path" ]] || return 1
+    [[ ! -e "$f1_work_dir" && ! -e "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+    # Empty owned dist is removed by rmdir after its owned ZIP.
+    local ed="$sandbox/late-dist-empty"
+    f1_case_env "$ed"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    f1_create_owned_dir "$f1_dist_dir" dist || return 1
+    printf 'ZIP\n' > "$f1_zip_path" || return 1
+    f1_state_record_file "$f1_zip_path"
+    f1_cleanup_run || return 1
+    [[ "$f1_cleanup_ok" == 'true' ]] || return 1
+    [[ ! -e "$f1_dist_dir" && ! -L "$f1_dist_dir" ]] || return 1
+    [[ ! -e "$f1_work_dir" && ! -e "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+  }
+
   f1_self_case 'f1_preflight_refuses_existing_table' f1_st_case_a1
   f1_self_case 'f1_preflight_refuses_occupied_site' f1_st_case_a2
   f1_self_case 'f1_preflight_refuses_occupied_archive_and_symlink' f1_st_case_b
@@ -1576,6 +1666,7 @@ PY
   f1_self_case 'f1_late1a_success' f1_st_late1a
   f1_self_case 'f1_late1b_partial_failure' f1_st_late1b
   f1_self_case 'f1_late1c_other_suffix' f1_st_late1c
+  f1_self_case 'late_dist_sentinel' f1_st_late_dist_sentinel
   printf 'run-requirement-cases self-test: %s passed, %s failed.\n' "$passed" "$failed"
   [[ "$failed" -eq 0 ]]
 }
