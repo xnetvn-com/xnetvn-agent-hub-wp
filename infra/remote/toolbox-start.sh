@@ -29,6 +29,13 @@ for site in wp69 wp71; do
   chown -R www-data:www-data "$site_path/wp-content/uploads"
   XNETVN_RTL_SITE_PATH="$site_path" XNETVN_RTL_TABLE_PREFIX="$prefix" php /work/infra/remote/write-test-config.php "$version"
 done
+# Initialize the WordPress 7.2 integration config so the default invocation
+# path (run-integration.sh 7.2 and run-coverage.sh) has its canonical guard
+# config before the toolbox reports ready. write-test-config.php maps 7.2 to
+# /opt/wp-core/7.2/ and the integration72_ disposable prefix.
+XNETVN_RTL_SITE_PATH='/opt/wp-core/7.2' XNETVN_RTL_TABLE_PREFIX='integration72_' \
+  php /work/infra/remote/write-test-config.php '7.2'
+bash /work/infra/remote/assert-disposable-prefix.sh --version 7.2 --config /opt/wp-tests/7.2/wp-tests-config.php
 # Disposable clean WordPress 7.2 site for downstream reviewer flows. It has its
 # own volume, no repository plugin mount, and its own table prefix.
 clean_site_path='/sites/wp72clean'
