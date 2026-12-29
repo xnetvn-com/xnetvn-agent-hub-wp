@@ -79,6 +79,8 @@ arg2 = os.environ['F1_STATE_ARG2']
 parent = os.path.dirname(path) or '.'
 # Ledgered file names by recorded parent (st_dev, st_ino); remove_dir fills it.
 protected_children = {}
+# The same names by parent path relative to the removed root.
+protected_rel_children = {}
 
 
 def atomic_write(data):
@@ -127,17 +129,28 @@ def rmtree_at(pfd, name, expected_id):
             print('opened directory identity mismatch', file=sys.stderr)
             raise SystemExit(1)
         # A ledgered name still present here was not removed by the identity-bound
-        # unlink, so it is foreign: keep it and let the final rmdir fail.
+        # unlink, so it is foreign: refuse and keep it. The recorded inode finds
+        # a renamed parent; the relative path finds a replaced parent.
         protected_children = globals().get('protected_children', {})
+        local_rel = globals().get('protected_rel_children', {})
+        rel_dir_stack = globals().setdefault('rel_dir_stack', [''])
+        here_rel = rel_dir_stack[-1]
         for entry in os.listdir(cfd):
-            if entry in protected_children.get((fst.st_dev, fst.st_ino), ()):
-                continue
+            if (entry in protected_children.get((fst.st_dev, fst.st_ino), ())
+                    or entry in local_rel.get(here_rel, ())):
+                print(f'protected ledgered child present: {entry}', file=sys.stderr)
+                raise SystemExit(1)
             try:
                 est = os.stat(entry, dir_fd=cfd, follow_symlinks=False)
             except FileNotFoundError:
                 continue
             if stat.S_ISDIR(est.st_mode):
-                rmtree_at(cfd, entry, [est.st_dev, est.st_ino])
+                child_rel = os.path.join(here_rel, entry) if here_rel else entry
+                rel_dir_stack.append(child_rel)
+                try:
+                    rmtree_at(cfd, entry, [est.st_dev, est.st_ino])
+                finally:
+                    rel_dir_stack.pop()
             else:
                 os.unlink(entry, dir_fd=cfd)
     finally:
@@ -371,12 +384,14 @@ elif mode == 'remove_dir':
     except (TypeError, ValueError):
         raise SystemExit('invalid recorded directory identity')
     # Protect every ledgered file name below its recorded parent inode, so the
-    # protection follows a renamed parent. A malformed ledger fails closed.
+    # protection follows a renamed parent, and below its recorded path under this
+    # root, so it also covers a replaced parent. A malformed ledger fails closed.
     data = load()
     if type(data.get('owned_files')) is not list or type(data.get('owned_file_parents')) is not dict:
         raise SystemExit('owned file ledger is malformed')
     parents = data['owned_file_parents']
     current = protected_children
+    protected_rel_children.clear()
     for item in data['owned_files']:
         if type(item) is not str:
             raise SystemExit('owned file parent identity is missing')
@@ -391,6 +406,9 @@ elif mode == 'remove_dir':
         if entry_id[0] < 0 or entry_id[1] < 0:
             raise SystemExit('owned file parent identity is missing')
         current.setdefault((entry_id[0], entry_id[1]), set()).add(base)
+        rp = os.path.relpath(os.path.abspath(os.path.dirname(item)), os.path.abspath(arg1))
+        if rp != '..' and not rp.startswith('..' + os.sep):
+            protected_rel_children.setdefault('' if rp == '.' else rp, set()).add(base)
     try:
         pfd = os.open(parent_path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     except OSError as exc:
@@ -2713,10 +2731,10 @@ PY
     exec 9>&-
     f1_lock_held='false'
     # (xvi) foreign objects that appear at ledgered paths while cleanup runs
-    # survive and refuse completion. Variants 1-3 inject at the owned_dirs
-    # read, after the owned files were unlinked and before any directory is
-    # removed. Variant 4 injects at the unexplained_ever_detected read, the
-    # first call after the target absence loop and before close_state.
+    # survive and refuse completion. Variants 1-3, 5 and 6 inject at the
+    # owned_dirs read, after the owned files were unlinked and before any
+    # directory is removed. Variant 4 injects at the unexplained_ever_detected
+    # read, the first call after the target absence loop and before close_state.
     f1_st_refuses_injection() (
       local inject_mode="$1" inject_key="$2" inject_command="$3"
       eval "$(declare -f f1_state_py | sed '1s/^f1_state_py/f1_state_py_real/')"
@@ -2744,6 +2762,12 @@ PY
     f1_st_inject_after_check() {
       mkdir "$f1_site_dir" \
         && printf 'FOREIGN-AFTER-CHECK\n' > "$f1_site_dir/foreign-after-check.txt"
+    }
+    f1_st_inject_replaced_parent() {
+      mkdir -p "$sandbox/r8-outside-hold" \
+        && mv "$f1_site_dir/wp-content/mu-plugins" "$sandbox/r8-outside-hold/mu-orig" \
+        && mkdir "$f1_site_dir/wp-content/mu-plugins" \
+        && printf 'FOREIGN-REPLACED-PARENT\n' > "$f1_site_dir/wp-content/mu-plugins/requirement-missing-adapter.php"
     }
     local occupant genuine_id
     # Variants 1 and 2: a file or a directory at the ledgered probe path.
@@ -2811,6 +2835,46 @@ PY
     [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
     exec 9>&-
     f1_lock_held='false'
+    # Variants 5 and 6: the MU parent is moved outside the site and a foreign
+    # directory takes its path, so its inode was never recorded and only the
+    # recorded path identifies the protected name. In variant 5 the first
+    # cleanup pass unlinks the fixture; in variant 6 it was unlinked early, as
+    # in a real run, so the pass finds it absent.
+    local mu_case mu_file mu_parent_pid mu_replacement
+    local mu_outside="$sandbox/r8-outside-hold"
+    for mu_case in r8-replaced-mu-parent r8-replaced-mu-parent-early; do
+      f1_case_env "$sandbox/$mu_case"
+      f1_acquire_lock || return 1
+      f1_cleanup_armed='true'
+      f1_state_py init || return 1
+      f1_create_owned_dir "$f1_work_dir" work || return 1
+      f1_create_owned_dir "$f1_site_dir" site || return 1
+      mkdir -p "$f1_site_dir/wp-content/mu-plugins" || return 1
+      mu_file="$f1_site_dir/wp-content/mu-plugins/requirement-missing-adapter.php"
+      printf 'OWNED-MU\n' > "$mu_file" || return 1
+      f1_state_record_file "$mu_file" || return 1
+      genuine_id="$(stat -c '%d:%i' "$f1_site_dir")" || return 1
+      mu_parent_pid="$(f1_state_py get_parent_id "$mu_file")" || return 1
+      if [[ "$mu_case" == *-early ]]; then
+        f1_state_py unlink_file "$mu_file" "$mu_parent_pid" || return 1
+        [[ ! -e "$mu_file" && ! -L "$mu_file" ]] || return 1
+      fi
+      f1_st_refuses_injection get_list owned_dirs f1_st_inject_replaced_parent || return 1
+      [[ -f "$mu_file" && ! -L "$mu_file" ]] || return 1
+      grep -qx 'FOREIGN-REPLACED-PARENT' "$mu_file" || return 1
+      mu_replacement="$(stat -c '%d:%i' "$f1_site_dir/wp-content/mu-plugins")" || return 1
+      [[ "${mu_replacement#*:}" != "${mu_parent_pid#*:}" ]] || return 1
+      [[ -d "$mu_outside/mu-orig" && ! -L "$mu_outside/mu-orig" ]] || return 1
+      [[ "$(stat -c '%d:%i' "$mu_outside/mu-orig")" == "$mu_parent_pid" ]] || return 1
+      [[ ! -e "$mu_outside/mu-orig/requirement-missing-adapter.php" ]] || return 1
+      [[ -d "$f1_site_dir" && ! -L "$f1_site_dir" ]] || return 1
+      [[ "$(stat -c '%d:%i' "$f1_site_dir")" == "$genuine_id" ]] || return 1
+      [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
+      # Free the shared hold path for the next variant.
+      mv "$mu_outside" "$sandbox/$mu_case-outside" || return 1
+      exec 9>&-
+      f1_lock_held='false'
+    done
   }
 
   f1_self_case 'f1_preflight_refuses_existing_table' f1_st_case_a1
