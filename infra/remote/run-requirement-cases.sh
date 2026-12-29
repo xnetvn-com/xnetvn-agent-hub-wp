@@ -135,7 +135,18 @@ def rmtree_at(pfd, name, expected_id):
                 os.unlink(entry, dir_fd=cfd)
     finally:
         os.close(cfd)
-    os.rmdir(name, dir_fd=pfd)
+    # The name may have been replaced during the traversal, so it is checked
+    # again immediately before the name-based rmdir.
+    try:
+        nst = os.stat(name, dir_fd=pfd, follow_symlinks=False)
+        if not stat.S_ISDIR(nst.st_mode) or (nst.st_dev, nst.st_ino) != tuple(expected_id):
+            raise OSError('final directory identity changed before rmdir')
+        os.rmdir(name, dir_fd=pfd)
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        print(f'final directory removal failed: {exc}', file=sys.stderr)
+        raise SystemExit(1)
 
 
 def state_parent_identity(data):
@@ -738,19 +749,28 @@ f1_cleanup_run() {
       reconcile_failed=1
     fi
   fi
+  # Ledger lists are read by command substitution so that a failed read refuses
+  # cleanup instead of looking like an empty list. The loops use here-strings
+  # to stay in this shell and keep their failure flags.
+  local ot_out='' of_out='' od_out='' files_enumerated='true'
   if [[ "$reconcile_failed" -eq 0 ]]; then
     local table
-    while IFS= read -r table; do
-      [[ -n "$table" ]] || continue
-      if ! f1_is_expected_owned_name "$table"; then
-        printf 'f1_cleanup_run: refusing to drop unowned ledger table %s\n' "$table" >&2
-        drop_failed=1
-        continue
-      fi
-      if ! f1_db_drop_table "$table"; then
-        drop_failed=1
-      fi
-    done < <(f1_state_py get_list owned_tables)
+    if ! ot_out="$(f1_state_py get_list owned_tables 2>/dev/null)"; then
+      printf 'f1_cleanup_run: refusing cleanup because owned_tables enumeration failed\n' >&2
+      drop_failed=1
+    else
+      while IFS= read -r table; do
+        [[ -n "$table" ]] || continue
+        if ! f1_is_expected_owned_name "$table"; then
+          printf 'f1_cleanup_run: refusing to drop unowned ledger table %s\n' "$table" >&2
+          drop_failed=1
+          continue
+        fi
+        if ! f1_db_drop_table "$table"; then
+          drop_failed=1
+        fi
+      done <<< "$ot_out"
+    fi
   else
     verify_failed=1
   fi
@@ -759,15 +779,21 @@ f1_cleanup_run() {
   # directory file descriptor, so a parent symlink swap or rename-and-replace
   # is refused before any foreign file can be touched.
   local file pid refused_files='' rf
-  while IFS= read -r file; do
-    [[ -n "$file" ]] || continue
-    pid="$(f1_state_py get_parent_id "$file" 2>/dev/null || true)"
-    if [[ -z "$pid" ]] || ! f1_state_py unlink_file "$file" "$pid"; then
-      printf 'f1_cleanup_run: refusing unsafe owned file removal: %s\n' "$file" >&2
-      verify_failed=1
-      refused_files+="$file"$'\n'
-    fi
-  done < <(f1_state_py get_list owned_files 2>/dev/null || true)
+  if ! of_out="$(f1_state_py get_list owned_files 2>/dev/null)"; then
+    printf 'f1_cleanup_run: refusing cleanup because owned_files enumeration failed\n' >&2
+    verify_failed=1
+    files_enumerated='false'
+  else
+    while IFS= read -r file; do
+      [[ -n "$file" ]] || continue
+      pid="$(f1_state_py get_parent_id "$file" 2>/dev/null || true)"
+      if [[ -z "$pid" ]] || ! f1_state_py unlink_file "$file" "$pid"; then
+        printf 'f1_cleanup_run: refusing unsafe owned file removal: %s\n' "$file" >&2
+        verify_failed=1
+        refused_files+="$file"$'\n'
+      fi
+    done <<< "$of_out"
+  fi
   # Remove owned directories (real directories only, never symlinks). Each
   # non-dist removal is bound to the directory (st_dev, st_ino) recorded with
   # the ledger and executed through directory file descriptors, so a replaced
@@ -776,40 +802,50 @@ f1_cleanup_run() {
   # cannot be deleted recursively. The owned dist directory is never removed
   # recursively: after the owned ZIP is unlinked it may only be removed when
   # empty and still matches its recorded identity, so late foreign entries
-  # from another writer survive and fail cleanup.
+  # from another writer survive and fail cleanup. When the owned files could
+  # not be enumerated, no directory is removed at all: the refused files are
+  # unknown, so recursion could delete a ledgered file unchecked.
   local dist_owned='false' dir did dpath skip_dir
-  while IFS= read -r dir; do
-    [[ -n "$dir" ]] || continue
-    if [[ "$dir" == "$f1_dist_dir" ]]; then
-      dist_owned='true'
-      continue
-    fi
-    if [[ -L "$dir" ]]; then
-      printf 'f1_cleanup_run: owned directory path became a symlink: %s\n' "$dir" >&2
-      verify_failed=1
-      continue
-    fi
-    dpath="${dir%/}"
-    skip_dir='false'
-    if [[ -n "$refused_files" ]]; then
-      while IFS= read -r rf; do
-        [[ -n "$rf" ]] || continue
-        case "$rf" in
-          "$dpath"/*) skip_dir='true'; break ;;
-        esac
-      done <<< "$refused_files"
-    fi
-    if [[ "$skip_dir" == 'true' ]]; then
-      printf 'f1_cleanup_run: refusing recursive removal of dir containing refused file: %s\n' "$dir" >&2
-      verify_failed=1
-      continue
-    fi
-    did="$(f1_state_py get_dir_id "$dir" 2>/dev/null || true)"
-    if [[ -z "$did" ]] || ! f1_state_py remove_dir "$dir" "$did"; then
-      printf 'f1_cleanup_run: refusing unsafe owned directory removal: %s\n' "$dir" >&2
-      verify_failed=1
-    fi
-  done < <(f1_state_py get_list owned_dirs 2>/dev/null || true)
+  if [[ "$files_enumerated" != 'true' ]]; then
+    printf 'f1_cleanup_run: refusing owned directory removal without the owned_files list\n' >&2
+    verify_failed=1
+  elif ! od_out="$(f1_state_py get_list owned_dirs 2>/dev/null)"; then
+    printf 'f1_cleanup_run: refusing cleanup because owned_dirs enumeration failed\n' >&2
+    verify_failed=1
+  else
+    while IFS= read -r dir; do
+      [[ -n "$dir" ]] || continue
+      if [[ "$dir" == "$f1_dist_dir" ]]; then
+        dist_owned='true'
+        continue
+      fi
+      if [[ -L "$dir" ]]; then
+        printf 'f1_cleanup_run: owned directory path became a symlink: %s\n' "$dir" >&2
+        verify_failed=1
+        continue
+      fi
+      dpath="${dir%/}"
+      skip_dir='false'
+      if [[ -n "$refused_files" ]]; then
+        while IFS= read -r rf; do
+          [[ -n "$rf" ]] || continue
+          case "$rf" in
+            "$dpath"/*) skip_dir='true'; break ;;
+          esac
+        done <<< "$refused_files"
+      fi
+      if [[ "$skip_dir" == 'true' ]]; then
+        printf 'f1_cleanup_run: refusing recursive removal of dir containing refused file: %s\n' "$dir" >&2
+        verify_failed=1
+        continue
+      fi
+      did="$(f1_state_py get_dir_id "$dir" 2>/dev/null || true)"
+      if [[ -z "$did" ]] || ! f1_state_py remove_dir "$dir" "$did"; then
+        printf 'f1_cleanup_run: refusing unsafe owned directory removal: %s\n' "$dir" >&2
+        verify_failed=1
+      fi
+    done <<< "$od_out"
+  fi
   if [[ "$dist_owned" == 'true' ]]; then
     did="$(f1_state_py get_dir_id "$f1_dist_dir" 2>/dev/null || true)"
     if [[ -z "$did" ]] || ! f1_state_py remove_empty_dir "$f1_dist_dir" "$did"; then
@@ -2364,6 +2400,66 @@ finally:
     os.close(pfd)
 require(os.path.isdir(top), 'top directory was touched by invalid identity calls')
 require(read(os.path.join(top, 'marker.txt')) == 'FOREIGN-TOP\n', 'top marker touched')
+
+
+class SwapOs:
+    """Delegate to os; swap the directory name when the marker is unlinked."""
+
+    def __init__(self, target, aside, replacement):
+        self.target = target
+        self.aside = aside
+        self.replacement = replacement
+        self.replacement_id = None
+
+    def __getattr__(self, attribute):
+        return getattr(os, attribute)
+
+    def unlink(self, entry, *args, **kwargs):
+        os.unlink(entry, *args, **kwargs)
+        if entry != 'swap-marker.txt':
+            return
+        os.rename(self.target, self.aside)
+        if self.replacement == 'absent':
+            return
+        os.mkdir(self.target)
+        if self.replacement == 'marked':
+            write(os.path.join(self.target, 'foreign.txt'), 'FOREIGN-B')
+        rst = os.lstat(self.target)
+        self.replacement_id = (rst.st_dev, rst.st_ino)
+
+
+# Replacement after the entry check and before the final rmdir. The empty
+# replacement is the decisive one: a bare rmdir would delete it silently.
+for replacement in ('empty', 'marked', 'absent'):
+    name = 'swap-' + replacement
+    target = os.path.join(base, name)
+    aside = os.path.join(base, name + '-aside')
+    os.mkdir(target)
+    write(os.path.join(target, 'swap-marker.txt'), 'OWNED')
+    proxy = SwapOs(target, aside, replacement)
+    swapped = {'os': proxy, 'stat': stat, 'sys': sys}
+    exec(compile(source[start:end], 'extracted-rmtree-at', 'exec'), swapped)
+    tst = os.lstat(target)
+    genuine_id = (tst.st_dev, tst.st_ino)
+    code = 0
+    pfd = os.open(base, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        swapped['rmtree_at'](pfd, name, list(genuine_id))
+    except SystemExit as exc:
+        code = exc.code
+    finally:
+        os.close(pfd)
+    ast = os.lstat(aside)
+    require((ast.st_dev, ast.st_ino) == genuine_id, replacement + ': swap did not happen')
+    if replacement == 'absent':
+        require(code == 0, 'already absent directory was not idempotent')
+        continue
+    require(code == 1, replacement + ': post-traversal swap was not refused')
+    require(os.path.isdir(target), replacement + ': replacement directory was deleted')
+    nst = os.lstat(target)
+    require((nst.st_dev, nst.st_ino) == proxy.replacement_id, replacement + ': replacement changed')
+    if replacement == 'marked':
+        require(read(os.path.join(target, 'foreign.txt')) == 'FOREIGN-B\n', 'replacement marker changed')
 PY
     # (xi) owned dist replaced by a fresh empty real directory: removed only
     # when still the recorded inode, so the replacement survives and cleanup
@@ -2481,6 +2577,105 @@ PY
     [[ ! -e "$f1_work_dir" && ! -e "$f1_zip_path" ]] || return 1
     [[ ! -e "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
     grep -qx 'OWNED-SAME-INODE' "$pxiii_pos/alias-link" || return 1
+    exec 9>&-
+    f1_lock_held='false'
+    # (xiv) owned work replaced by an empty foreign directory during the
+    # traversal, after the entry identity check: the production Python runs
+    # unmodified behind a test-only prelude that swaps the directory when a
+    # marker is unlinked. The replacement and the ownership state survive.
+    local pxiv="$sandbox/r6-post-traversal-swap" swap_prelude swap_genuine
+    swap_prelude="$(cat <<'PY'
+import os as swap_os
+
+swap_real_unlink = swap_os.unlink
+
+
+def swap_unlink(entry, *args, **kwargs):
+    swap_real_unlink(entry, *args, **kwargs)
+    if entry == 'swap-marker.txt':
+        swap_os.rename(swap_os.environ['F1_ST_SWAP_DIR'], swap_os.environ['F1_ST_SWAP_ASIDE'])
+        swap_os.mkdir(swap_os.environ['F1_ST_SWAP_DIR'])
+
+
+swap_os.unlink = swap_unlink
+PY
+)"
+    f1_case_env "$pxiv"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    mkdir "$f1_work_dir/deep" || return 1
+    printf 'OWNED\n' > "$f1_work_dir/deep/swap-marker.txt" || return 1
+    printf 'OWNED\n' > "$f1_work_dir/other.txt" || return 1
+    swap_genuine="$(stat -c '%d:%i' "$f1_work_dir")" || return 1
+    (
+      python3() {
+        if [[ "${F1_STATE_MODE:-}" == 'remove_dir' ]]; then
+          { printf '%s\n' "$swap_prelude"; cat; } \
+            | F1_ST_SWAP_DIR="$f1_work_dir" F1_ST_SWAP_ASIDE="$pxiv/work-orig-aside" command python3 -
+        else
+          command python3 "$@"
+        fi
+      }
+      rc=0
+      f1_cleanup_run || rc=$?
+      [[ "$rc" -ne 0 && "$f1_cleanup_ok" == 'false' ]] || exit 1
+    ) || return 1
+    [[ "$(stat -c '%d:%i' "$pxiv/work-orig-aside")" == "$swap_genuine" ]] || return 1
+    [[ -d "$f1_work_dir" && ! -L "$f1_work_dir" ]] || return 1
+    [[ "$(stat -c '%d:%i' "$f1_work_dir")" != "$swap_genuine" ]] || return 1
+    [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+    # (xv) a failed ledger list read refuses cleanup instead of looking like
+    # an empty list; without the owned_files list no directory is removed.
+    local pxv failed_list
+    f1_st_refuses_failed_list() (
+      failed_list="$1"
+      eval "$(declare -f f1_state_py | sed '1s/^f1_state_py/f1_state_py_real/')"
+      f1_state_py() {
+        if [[ "$1" == 'get_list' && "${2:-}" == "$failed_list" ]]; then
+          return 1
+        fi
+        f1_state_py_real "$@"
+      }
+      rc=0
+      f1_cleanup_run || rc=$?
+      [[ "$rc" -ne 0 && "$f1_cleanup_ok" == 'false' ]]
+    )
+    for failed_list in owned_files owned_dirs owned_tables; do
+      pxv="$sandbox/r6-get-list-failure-$failed_list"
+      f1_case_env "$pxv"
+      f1_acquire_lock || return 1
+      f1_cleanup_armed='true'
+      f1_state_py init || return 1
+      f1_create_owned_dir "$f1_work_dir" work || return 1
+      f1_create_owned_dir "$f1_dist_dir" dist || return 1
+      printf 'LEDGERED\n' > "$f1_work_dir/notice-probe.php" || return 1
+      f1_state_record_file "$f1_work_dir/notice-probe.php" || return 1
+      f1_st_refuses_failed_list "$failed_list" || return 1
+      [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
+      if [[ "$failed_list" == 'owned_files' ]]; then
+        grep -qx 'LEDGERED' "$f1_work_dir/notice-probe.php" || return 1
+      fi
+      if [[ "$failed_list" != 'owned_tables' ]]; then
+        [[ -d "$f1_work_dir" && ! -L "$f1_work_dir" ]] || return 1
+        [[ -d "$f1_dist_dir" && ! -L "$f1_dist_dir" ]] || return 1
+      fi
+      exec 9>&-
+      f1_lock_held='false'
+    done
+    # With only an owned dist in the ledger no other post-cleanup check can
+    # fail, so the refusal must come from the failed owned_dirs read itself.
+    f1_case_env "$sandbox/r6-get-list-failure-dist-only"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_dist_dir" dist || return 1
+    f1_st_refuses_failed_list owned_dirs || return 1
+    [[ -d "$f1_dist_dir" && ! -L "$f1_dist_dir" ]] || return 1
+    [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
     exec 9>&-
     f1_lock_held='false'
   }
