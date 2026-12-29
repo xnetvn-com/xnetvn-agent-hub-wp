@@ -29,6 +29,8 @@ core_file='tests/Fixtures/wp72-core.json'
 php_manifest='tests/Fixtures/php-matrix.json'
 campaign_file='/work/.local/compat-matrix/campaign.json'
 receipt_file='/work/.local/compat-matrix/wpnetwork-live-receipt.json'
+clean_site_url='https://wp72clean/'
+clean_site_mountinfo='/sites/wp72clean/.wp72clean-mountinfo'
 
 source_digest() {
   python3 - "$PWD" <<'PY'
@@ -184,6 +186,14 @@ is_plugin_diagnostic_line() {
   return 1
 }
 
+is_phar_deprecation_line() {
+  local line="$1"
+  if [[ "$line" == *Deprecated* && "$line" == *"phar://"* ]]; then
+    return 0
+  fi
+  return 1
+}
+
 parse_smoke_value_file() {
   local path="$1"
   XNETVN_SMOKE_VALUE_PATH="$path" python3 - <<'PY'
@@ -210,8 +220,11 @@ PY
 }
 
 # Prints a shell-compatible set of counts for the diagnostic streams.
+# Non-plugin diagnostics are classified separately: only a PHP Deprecated line
+# whose origin is inside a phar counts as phar_deprecation_lines.
 scan_smoke_diagnostics() {
-  local out_log="$1" err_log="$2" plugin=0 phar=0 dep_raw=0 warn_raw=0 dep_pred=0 warn_pred=0 file line
+  local out_log="$1" err_log="$2" plugin=0 phar=0 lib_dep=0 lib_warn=0 lib_fatal=0 lib_notice=0
+  local dep_raw=0 warn_raw=0 dep_pred=0 warn_pred=0 file line
   for file in "$out_log" "$err_log"; do
     [[ -f "$file" ]] || continue
     while IFS= read -r line || [[ -n "$line" ]]; do
@@ -226,13 +239,21 @@ scan_smoke_diagnostics() {
       fi
       if is_plugin_diagnostic_line "$line"; then
         plugin=$(( plugin + 1 ))
-      elif [[ "$line" == *Deprecated* || "$line" == *Warning* || "$line" == *"Fatal error"* || "$line" == *Notice* || "$line" == *"Parse error"* ]]; then
+      elif is_phar_deprecation_line "$line"; then
         phar=$(( phar + 1 ))
+      elif [[ "$line" == *Deprecated* ]]; then
+        lib_dep=$(( lib_dep + 1 ))
+      elif [[ "$line" == *Warning* ]]; then
+        lib_warn=$(( lib_warn + 1 ))
+      elif [[ "$line" == *"Fatal error"* || "$line" == *"Parse error"* ]]; then
+        lib_fatal=$(( lib_fatal + 1 ))
+      elif [[ "$line" == *Notice* ]]; then
+        lib_notice=$(( lib_notice + 1 ))
       fi
     done < "$file"
   done
-  printf 'plugin_smoke_log_lines=%s\nphar_deprecation_lines=%s\nplugin_deprecation_raw=%s\nplugin_warning_raw=%s\nplugin_deprecation_predicate=%s\nplugin_warning_predicate=%s\n' \
-    "$plugin" "$phar" "$dep_raw" "$warn_raw" "$dep_pred" "$warn_pred"
+  printf 'plugin_smoke_log_lines=%s\nphar_deprecation_lines=%s\nlibrary_deprecation_lines=%s\nlibrary_warning_lines=%s\nlibrary_fatal_lines=%s\nlibrary_notice_lines=%s\nplugin_deprecation_raw=%s\nplugin_warning_raw=%s\nplugin_deprecation_predicate=%s\nplugin_warning_predicate=%s\n' \
+    "$plugin" "$phar" "$lib_dep" "$lib_warn" "$lib_fatal" "$lib_notice" "$dep_raw" "$warn_raw" "$dep_pred" "$warn_pred"
 }
 
 smoke_diagnostics_clear() {
@@ -478,7 +499,6 @@ try:
             if row.get(field) != pair.get(field):
                 fail(f'summary row and pair differ on {field} for {key}')
 
-    print('summary verified')
     print(f'campaign_id={campaign["campaign_id"]}')
     print(f'adapter_version={final}')
 except SystemExit:
@@ -1780,14 +1800,23 @@ PY
   smoke_out="$(run_wp_cli_smoke "$site_path" "$site_prefix" "$site_domain" "$binary" "$logs_dir/$core_version-$php_line-$plan_adapter")" || smoke_out=""
   smoke_exit="$(printf '%s\n' "$smoke_out" | sed -n 's/^smoke_exit=//p')"
   [[ -n "$smoke_exit" ]] || smoke_exit=1
-  local smoke_wordpress smoke_php smoke_ability plugin_lines phar_lines
+  local smoke_wordpress smoke_php smoke_ability plugin_lines phar_lines lib_lines
+  local lib_dep_lines lib_warn_lines lib_fatal_lines lib_notice_lines
   smoke_wordpress="$(printf '%s\n' "$smoke_out" | sed -n 's/^smoke_wordpress=//p')"
   smoke_php="$(printf '%s\n' "$smoke_out" | sed -n 's/^smoke_php=//p')"
   smoke_ability="$(printf '%s\n' "$smoke_out" | sed -n 's/^smoke_ability=//p')"
   plugin_lines="$(printf '%s\n' "$smoke_out" | sed -n 's/^plugin_smoke_log_lines=//p')"
   phar_lines="$(printf '%s\n' "$smoke_out" | sed -n 's/^phar_deprecation_lines=//p')"
+  lib_dep_lines="$(printf '%s\n' "$smoke_out" | sed -n 's/^library_deprecation_lines=//p')"
+  lib_warn_lines="$(printf '%s\n' "$smoke_out" | sed -n 's/^library_warning_lines=//p')"
+  lib_fatal_lines="$(printf '%s\n' "$smoke_out" | sed -n 's/^library_fatal_lines=//p')"
+  lib_notice_lines="$(printf '%s\n' "$smoke_out" | sed -n 's/^library_notice_lines=//p')"
   [[ -n "$plugin_lines" ]] || plugin_lines=1
   [[ -n "$phar_lines" ]] || phar_lines=0
+  [[ -n "$lib_dep_lines" ]] || lib_dep_lines=0
+  [[ -n "$lib_warn_lines" ]] || lib_warn_lines=0
+  [[ -n "$lib_fatal_lines" ]] || lib_fatal_lines=0
+  [[ -n "$lib_notice_lines" ]] || lib_notice_lines=0
 
   local status='pass'
   if [[ "$single_exit" -ne 0 || "$multi_exit" -ne 0 || "$smoke_exit" -ne 0 || "$smoke_ability" != 'ok' \
@@ -1829,7 +1858,9 @@ PY
     XNETVN_PAIR_DATE="$plan_date" XNETVN_PAIR_COMMIT="$commit" XNETVN_PAIR_DIGEST="$digest" \
     XNETVN_PAIR_VERSION="$version" XNETVN_PAIR_PHP_ACTUAL="$php_actual" XNETVN_PAIR_WP="$smoke_wordpress" \
     XNETVN_PAIR_ABILITY="$smoke_ability" XNETVN_PAIR_PLUGIN_LINES="$plugin_lines" \
-    XNETVN_PAIR_PHAR_LINES="$phar_lines" XNETVN_PAIR_CAMPAIGN="$campaign_id" \
+    XNETVN_PAIR_PHAR_LINES="$phar_lines" XNETVN_PAIR_LIB_DEP="$lib_dep_lines" \
+    XNETVN_PAIR_LIB_WARN="$lib_warn_lines" XNETVN_PAIR_LIB_FATAL="$lib_fatal_lines" \
+    XNETVN_PAIR_LIB_NOTICE="$lib_notice_lines" XNETVN_PAIR_CAMPAIGN="$campaign_id" \
     XNETVN_PAIR_ACT_EXIT="$activation_exit" XNETVN_PAIR_ACT_ATTEMPTED="$activation_attempted" \
     XNETVN_PAIR_ACT_INACTIVE="$activation_inactive_start" XNETVN_PAIR_ACT_ACTIVE="$activation_active_after" \
     XNETVN_PAIR_ACT_SMOKE="$activation_smoke_ok" XNETVN_PAIR_ACT_CLEANUP="$activation_cleanup_ok" \
@@ -1863,6 +1894,10 @@ row = {
     'ability_smoke': os.environ['XNETVN_PAIR_ABILITY'],
     'plugin_smoke_log_lines': int(os.environ['XNETVN_PAIR_PLUGIN_LINES']),
     'phar_deprecation_lines': int(os.environ['XNETVN_PAIR_PHAR_LINES']),
+    'library_deprecation_lines': int(os.environ['XNETVN_PAIR_LIB_DEP']),
+    'library_warning_lines': int(os.environ['XNETVN_PAIR_LIB_WARN']),
+    'library_fatal_lines': int(os.environ['XNETVN_PAIR_LIB_FATAL']),
+    'library_notice_lines': int(os.environ['XNETVN_PAIR_LIB_NOTICE']),
     'tested_commit': os.environ['XNETVN_PAIR_COMMIT'],
     'source_digest': os.environ['XNETVN_PAIR_DIGEST'],
     'campaign_id': os.environ['XNETVN_PAIR_CAMPAIGN'],
@@ -1893,7 +1928,6 @@ verify_only() {
   if ! verifier_out="$(run_verifier "$matrix_dir" "$plan_file" "$core_file" "$php_manifest" "$campaign_file" "$commit" "$digest")"; then
     return 1
   fi
-  printf '%s\n' "$verifier_out"
   campaign_id="$(printf '%s\n' "$verifier_out" | sed -n 's/^campaign_id=//p')"
   adapter_version="$(printf '%s\n' "$verifier_out" | sed -n 's/^adapter_version=//p')"
   if [[ ! "$campaign_id" =~ ^[0-9a-f]{32}$ || -z "$adapter_version" ]]; then
@@ -1921,17 +1955,17 @@ verify_only() {
     "$adapter_version" "$campaign_id" "$commit" "$expected_live_main_sha"
 
   local clean_code
-  clean_code="$(curl --silent --insecure --noproxy '*' --connect-timeout 5 --max-time 20 --output /dev/null --write-out '%{http_code}' https://wp72clean/ || true)"
+  clean_code="$(curl --silent --insecure --noproxy '*' --connect-timeout 5 --max-time 20 --output /dev/null --write-out '%{http_code}' "$clean_site_url" || true)"
   if [[ "$clean_code" != '200' ]]; then
-    printf 'Clean site https://wp72clean/ returned HTTP %s\n' "${clean_code:-000}" >&2
+    printf 'Clean site %s returned HTTP %s\n' "$clean_site_url" "${clean_code:-000}" >&2
     return 1
   fi
-  printf 'clean site https://wp72clean/: HTTP %s\n' "$clean_code"
-  if [[ ! -f /sites/wp72clean/.wp72clean-mountinfo ]]; then
+  printf 'clean site %s: HTTP %s\n' "$clean_site_url" "$clean_code"
+  if [[ ! -f "$clean_site_mountinfo" || -L "$clean_site_mountinfo" ]]; then
     printf 'Clean site mount inspection file is missing.\n' >&2
     return 1
   fi
-  if ! python3 - /sites/wp72clean/.wp72clean-mountinfo <<'PY'
+  if ! python3 - "$clean_site_mountinfo" <<'PY'
 import sys
 
 mounts = []
@@ -1955,6 +1989,9 @@ PY
   then
     return 1
   fi
+  # Affirmative success lines appear only after every verification stage passed.
+  printf 'summary verified\n'
+  printf '%s\n' "$verifier_out"
   printf 'compat matrix verify-only: OK\n'
   return 0
 }
@@ -2103,6 +2140,144 @@ PY
 # ---------------------------------------------------------------------------
 # F2 negative probes (internal lab-only modes; no pair JSON/summary writes).
 # ---------------------------------------------------------------------------
+# Probe lifecycle: cleanup is filesystem-only until the zero-table preflight
+# succeeds and the first authorized DB mutation is about to start. Only then
+# does the probe arm DB reconciliation and drops, with a sticky stop flag that
+# prevents further mutations after any failure or listing error.
+probe_authorize_phase() {
+  local phase="$1"
+  local state_path="${act_root:-}/owned-state.json"
+  if [[ "${probe_cleanup_done:-false}" == 'true' || "${probe_stop:-false}" == 'true' ]]; then
+    probe_stop='true'
+    return 1
+  fi
+  if [[ -z "${act_root:-}" || ! -d "$act_root" || -L "$act_root" ]]; then
+    probe_stop='true'
+    return 1
+  fi
+  if [[ ! -f "$state_path" || -L "$state_path" ]]; then
+    probe_stop='true'
+    return 1
+  fi
+  local flag
+  flag="$(act_state_flag "$state_path" stop_mutations 2>/dev/null || printf 'true')"
+  if [[ "$flag" == 'true' ]]; then
+    probe_stop='true'
+    return 1
+  fi
+  local current="${probe_phase:-0}"
+  if [[ ! "$phase" =~ ^[0-9]+$ || ! "$current" =~ ^[0-9]+$ ]]; then
+    probe_stop='true'
+    return 1
+  fi
+  if [[ "$phase" -lt "$current" || "$phase" -lt 1 ]]; then
+    probe_stop='true'
+    return 1
+  fi
+  probe_phase="$phase"
+  probe_db_authorized='true'
+  return 0
+}
+
+probe_cleanup_run() {
+  if [[ "${probe_cleanup_done:-false}" == 'true' ]]; then
+    [[ "${probe_cleanup_ok:-false}" == 'true' ]]
+    return $?
+  fi
+  probe_cleanup_done='true'
+  local ok='true'
+  if [[ "${probe_cleanup_armed:-false}" != 'true' || "${MATRIX_LOCK_HELD:-}" != '1' ]]; then
+    probe_cleanup_ok='false'
+    return 1
+  fi
+  local state_path="${act_root:-}/owned-state.json"
+  if [[ "${probe_db_authorized:-false}" == 'true' ]]; then
+    local rec_failed=0 drop_failed=0 remain_failed=0
+    local phase="${probe_phase:-0}"
+    if [[ ! "$phase" =~ ^[0-9]+$ || "$phase" -lt 1 ]]; then
+      rec_failed=1
+      probe_stop='true'
+    elif ! act_reconcile_phase "$act_root" "$probe_core" "$probe_prefix" "$phase" "$probe_binary" "$probe_php_ini" >/dev/null; then
+      rec_failed=1
+      probe_stop='true'
+    fi
+    if [[ "$rec_failed" -eq 0 ]]; then
+      local owned_list=''
+      owned_list="$(act_state_list "$state_path" owned_tables 2>/dev/null || true)"
+      if [[ -n "$owned_list" ]]; then
+        if ! act_db_drop "$act_root" "$probe_core" "$probe_prefix" "$probe_binary" "$probe_php_ini" "$state_path"; then
+          drop_failed=1
+          probe_stop='true'
+        fi
+      fi
+    fi
+    if [[ "$rec_failed" -eq 0 && "$drop_failed" -eq 0 ]]; then
+      local after='' count
+      if ! after="$(act_db_list "$act_root" "$probe_core" "$probe_prefix" "$probe_binary" "$probe_php_ini")"; then
+        remain_failed=1
+        probe_stop='true'
+      else
+        count="$(XNETVN_ACT_CURRENT="$after" python3 - <<'PY'
+import json
+import os
+try:
+    data = json.loads(os.environ['XNETVN_ACT_CURRENT'])
+except Exception:
+    raise SystemExit(1)
+print(len(data))
+PY
+)" || remain_failed=1
+        if [[ "${count:-1}" != '0' ]]; then
+          remain_failed=1
+        fi
+      fi
+    fi
+    local unexplained_ever='false' unexplained_list=''
+    if [[ -f "$state_path" && ! -L "$state_path" ]]; then
+      unexplained_ever="$(act_state_flag "$state_path" unexplained_ever_detected 2>/dev/null || printf 'true')"
+      unexplained_list="$(act_state_list "$state_path" unexplained_tables 2>/dev/null || printf 'unknown')"
+    else
+      unexplained_ever='true'
+    fi
+    if [[ "$rec_failed" -ne 0 || "$drop_failed" -ne 0 || "$remain_failed" -ne 0 || "$unexplained_ever" != 'false' || -n "$unexplained_list" ]]; then
+      ok='false'
+    fi
+  fi
+  # Remove the owned fixture only when cleanup succeeded; failed cleanup keeps
+  # the owned state ledger and residual evidence for reconciliation.
+  if [[ -n "${act_root:-}" && "$act_root" == *'/compat-matrix-act-'* ]]; then
+    if [[ -L "$act_root" ]]; then
+      ok='false'
+    elif [[ -d "$act_root" ]]; then
+      if [[ "$ok" == 'true' ]]; then
+        rm -rf -- "$act_root" || ok='false'
+        [[ ! -e "$act_root" && ! -L "$act_root" ]] || ok='false'
+      fi
+    fi
+  else
+    ok='false'
+  fi
+  probe_cleanup_ok="$ok"
+  if [[ "$probe_cleanup_ok" == 'true' ]]; then
+    return 0
+  fi
+  return 1
+}
+
+probe_on_exit() {
+  local status=$?
+  trap - EXIT INT TERM
+  set +e
+  if [[ "${probe_cleanup_armed:-false}" == 'true' && "${probe_cleanup_done:-false}" != 'true' ]]; then
+    if ! probe_cleanup_run; then
+      if [[ "$status" -eq 0 ]]; then
+        status=1
+      fi
+    fi
+  fi
+  exit "$status"
+}
+
 probe_smoke_visibility_body() {
   [[ "${MATRIX_LOCK_HELD:-}" == '1' ]] || { printf 'probe requires the held matrix lock.\n' >&2; exit 3; }
   local commit digest core_version binary php_actual php_ini prefix
@@ -2128,31 +2303,25 @@ PY
   prefix="$(act_generate_prefix "$core_version")" || exit 1
   act_root="$(mktemp -d /work/.local/compat-matrix-act-XXXXXX)" || exit 1
   chmod 0700 "$act_root"
-  probe_done='false'
-  probe_cleanup() {
-    local st=$?
-    trap - EXIT INT TERM
-    set +e
-    if [[ "${probe_done:-false}" == 'true' ]]; then
-      exit "$st"
-    fi
-    if [[ -n "${act_root:-}" && -f "$act_root/owned-state.json" ]]; then
-      act_reconcile_phase "$act_root" "$core_version" "$prefix" 4 "$binary" "$php_ini" >/dev/null || true
-      if [[ -n "$(act_state_list "$act_root/owned-state.json" owned_tables 2>/dev/null || true)" ]]; then
-        act_db_drop "$act_root" "$core_version" "$prefix" "$binary" "$php_ini" "$act_root/owned-state.json" || true
-      fi
-    fi
-    if [[ -n "${act_root:-}" && "$act_root" == /work/.local/compat-matrix-act-* && -d "$act_root" && ! -L "$act_root" ]]; then
-      rm -rf -- "$act_root" || true
-    fi
-    exit "$st"
-  }
-  trap probe_cleanup EXIT
+  probe_core="$core_version"
+  probe_prefix="$prefix"
+  probe_binary="$binary"
+  probe_php_ini="$php_ini"
+  probe_phase=0
+  probe_db_authorized='false'
+  probe_stop='false'
+  probe_cleanup_armed='true'
+  probe_cleanup_done='false'
+  probe_cleanup_ok='false'
+  trap probe_on_exit EXIT
   trap 'exit 130' INT
   trap 'exit 143' TERM
   act_write_tables_helper "$act_root/tables.php" || exit 1
   act_state_init "$act_root/owned-state.json" || exit 1
-  act_preflight_tables "$act_root" "$core_version" "$prefix" "$binary" "$php_ini" || exit 1
+  if ! act_preflight_tables "$act_root" "$core_version" "$prefix" "$binary" "$php_ini"; then
+    probe_stop='true'
+    exit 1
+  fi
   mkdir "$act_root/site" "$act_root/content" "$act_root/content/themes" "$act_root/content/plugins" \
     "$act_root/content/uploads" "$act_root/content/mu-plugins" || exit 1
   rsync -a --exclude 'wp-config.php' --exclude 'wp-content' /opt/wp-core/7.2/ "$act_root/site/" || exit 1
@@ -2218,11 +2387,27 @@ PHP
       XNETVN_ACT_DB_PASS="$XNETVN_ACT_DB_PASS" \
       "$binary" /usr/local/bin/wp --allow-root --path="$act_root/site" --url="http://example.test" "$@"
   }
+  probe_authorize_phase 1 || exit 1
   run_act_wp core install --url=http://example.test --title=Probe-Fixture --admin_user=admin \
     --admin_password="$admin_password" --admin_email=admin@example.test --skip-email > "$act_root/install.log" 2>&1 || exit 1
-  act_reconcile_phase "$act_root" "$core_version" "$prefix" 1 "$binary" "$php_ini" >/dev/null || exit 1
+  if ! act_reconcile_phase "$act_root" "$core_version" "$prefix" 1 "$binary" "$php_ini" >/dev/null; then
+    probe_stop='true'
+    exit 1
+  fi
+  if [[ "$(act_state_flag "$act_root/owned-state.json" stop_mutations 2>/dev/null || printf 'true')" == 'true' ]]; then
+    probe_stop='true'
+    exit 1
+  fi
+  probe_authorize_phase 3 || exit 1
   run_act_wp plugin activate mcp-adapter xnetvn-agent-hub-wp xnetvn-probe-plugin > "$act_root/activate.log" 2>&1 || exit 1
-  act_reconcile_phase "$act_root" "$core_version" "$prefix" 3 "$binary" "$php_ini" >/dev/null || exit 1
+  if ! act_reconcile_phase "$act_root" "$core_version" "$prefix" 3 "$binary" "$php_ini" >/dev/null; then
+    probe_stop='true'
+    exit 1
+  fi
+  if [[ "$(act_state_flag "$act_root/owned-state.json" stop_mutations 2>/dev/null || printf 'true')" == 'true' ]]; then
+    probe_stop='true'
+    exit 1
+  fi
   local smoke_out dep_raw warn_raw dep_pred warn_pred plugin_lines
   smoke_out="$(run_wp_cli_smoke "$act_root/site" "$prefix" "example.test" "$binary" "$act_root/probe")" || smoke_out=''
   dep_raw="$(printf '%s\n' "$smoke_out" | sed -n 's/^plugin_deprecation_raw=//p')"
@@ -2244,13 +2429,9 @@ PHP
   if [[ "${dep_raw:-0}" -lt 1 || "${warn_raw:-0}" -lt 1 || "${dep_pred:-0}" -lt 1 || "${warn_pred:-0}" -lt 1 || "${plugin_lines:-0}" -lt 1 || "$gate_ok" != 'true' ]]; then
     ok='false'
   fi
-  act_reconcile_phase "$act_root" "$core_version" "$prefix" 4 "$binary" "$php_ini" >/dev/null || ok='false'
-  if [[ -n "$(act_state_list "$act_root/owned-state.json" owned_tables 2>/dev/null || true)" ]]; then
-    act_db_drop "$act_root" "$core_version" "$prefix" "$binary" "$php_ini" "$act_root/owned-state.json" || ok='false'
+  if ! probe_cleanup_run; then
+    ok='false'
   fi
-  probe_done='true'
-  trap - EXIT INT TERM
-  rm -rf -- "$act_root"
   if [[ "$ok" != 'true' ]]; then
     printf 'Diagnostic visibility probe failed.\n' >&2
     exit 1
@@ -2498,10 +2679,48 @@ matrix_self_test_run() {
     smoke_diagnostics_clear "$dir/empty.txt" "$dir/empty.stderr" >/dev/null || return 1
     smoke_diagnostics_clear "$dir/dep.stderr" "$dir/empty.stderr" >/dev/null && return 1
     smoke_diagnostics_clear "$dir/empty.stderr" "$dir/warn.stderr" >/dev/null && return 1
-    printf '%s\n' 'PHP Deprecated:  foo in /usr/local/lib/phar.php on line 3' > "$dir/phar.stderr"
+    printf '%s\n' 'PHP Deprecated:  foo in phar:///usr/local/bin/wp/vendor/foo.php on line 3' > "$dir/phar.stderr"
     scan="$(scan_smoke_diagnostics "$dir/empty.txt" "$dir/phar.stderr")"
     [[ "$(printf '%s\n' "$scan" | sed -n 's/^plugin_smoke_log_lines=//p')" == '0' ]] || return 1
     [[ "$(printf '%s\n' "$scan" | sed -n 's/^phar_deprecation_lines=//p')" -eq 1 ]]
+  }
+
+  # ---- F2-05 mixed diagnostics classification ----
+  st_mixed_diagnostics() {
+    local dir="$sandbox/mixed-diagnostics"
+    mkdir -p "$dir"
+    : > "$dir/empty.txt"
+    printf '%s\n' \
+      'PHP Deprecated:  Creation of dynamic property Foo::$bar is deprecated in phar:///usr/local/bin/wp/vendor/foo.php on line 3' \
+      'PHP Warning:  unrelated library warning in /usr/local/lib/libfoo.php on line 4' \
+      'PHP Fatal error:  Uncaught Error: boom in /usr/local/lib/libfoo.php on line 5' \
+      'PHP Notice:  unrelated library notice in /usr/local/lib/libfoo.php on line 6' \
+      'PHP Warning:  plugin_warning_visible in /work/.local/compat-matrix-act-x/content/plugins/xnetvn-probe-plugin/xnetvn-probe-plugin.php on line 8' \
+      'PHP Deprecated:  plugin_deprecation_visible in /work/.local/compat-matrix-act-x/content/plugins/xnetvn-probe-plugin/xnetvn-probe-plugin.php on line 7' \
+      > "$dir/mixed.stderr"
+    local scan
+    scan="$(scan_smoke_diagnostics "$dir/empty.txt" "$dir/mixed.stderr")" || return 1
+    [[ "$(printf '%s\n' "$scan" | sed -n 's/^phar_deprecation_lines=//p')" == '1' ]] || return 1
+    [[ "$(printf '%s\n' "$scan" | sed -n 's/^library_deprecation_lines=//p')" == '0' ]] || return 1
+    [[ "$(printf '%s\n' "$scan" | sed -n 's/^library_warning_lines=//p')" == '1' ]] || return 1
+    [[ "$(printf '%s\n' "$scan" | sed -n 's/^library_fatal_lines=//p')" == '1' ]] || return 1
+    [[ "$(printf '%s\n' "$scan" | sed -n 's/^library_notice_lines=//p')" == '1' ]] || return 1
+    [[ "$(printf '%s\n' "$scan" | sed -n 's/^plugin_smoke_log_lines=//p')" == '2' ]] || return 1
+    [[ "$(printf '%s\n' "$scan" | sed -n 's/^plugin_deprecation_raw=//p')" == '1' ]] || return 1
+    [[ "$(printf '%s\n' "$scan" | sed -n 's/^plugin_warning_raw=//p')" == '1' ]] || return 1
+    [[ "$(printf '%s\n' "$scan" | sed -n 's/^plugin_deprecation_predicate=//p')" == '1' ]] || return 1
+    [[ "$(printf '%s\n' "$scan" | sed -n 's/^plugin_warning_predicate=//p')" == '1' ]] || return 1
+    smoke_diagnostics_clear "$dir/empty.txt" "$dir/mixed.stderr" >/dev/null && return 1
+    printf '%s\n' 'PHP Deprecated:  foo in /usr/local/lib/helper.php on line 7' > "$dir/lib-dep.stderr"
+    scan="$(scan_smoke_diagnostics "$dir/empty.txt" "$dir/lib-dep.stderr")" || return 1
+    [[ "$(printf '%s\n' "$scan" | sed -n 's/^phar_deprecation_lines=//p')" == '0' ]] || return 1
+    [[ "$(printf '%s\n' "$scan" | sed -n 's/^library_deprecation_lines=//p')" == '1' ]] || return 1
+    smoke_diagnostics_clear "$dir/empty.txt" "$dir/lib-dep.stderr" >/dev/null || return 1
+    printf '%s\n' 'PHP Deprecated:  plugin_deprecation_visible in /work/xnetvn-probe-plugin/a.php on line 1' > "$dir/only-dep.stderr"
+    printf '%s\n' 'PHP Warning:  plugin_warning_visible in /work/xnetvn-probe-plugin/a.php on line 2' > "$dir/only-warn.stderr"
+    smoke_diagnostics_clear "$dir/empty.txt" "$dir/only-dep.stderr" >/dev/null && return 1
+    smoke_diagnostics_clear "$dir/empty.txt" "$dir/only-warn.stderr" >/dev/null && return 1
+    :
   }
 
   # ---- F3 verifier fixtures ----
@@ -3085,12 +3304,229 @@ PY
     grep -qx 'p69a12345678_options' "$F5_DROP_LOG" || return 1
   }
 
+  # ---- F2-02 probe preflight ownership ----
+  st_probe_preflight_preserves_existing() {
+    local base="$sandbox/probe-preflight"
+    probe_case_drop() {
+      local state_path="$6"
+      printf 'CALL\n' >> "${PROBE_DROP_LOG:?}"
+      if [[ "${PROBE_DROP_FAIL:-0}" == '1' ]]; then
+        return 1
+      fi
+      XNETVN_STATE="$state_path" PROBE_LIST="$PROBE_LIST" PROBE_DROP_LOG="$PROBE_DROP_LOG" python3 - <<'PY'
+import json
+import os
+state = json.load(open(os.environ['XNETVN_STATE'], encoding='utf-8'))
+names = list(state.get('owned_tables', []))
+current = json.load(open(os.environ['PROBE_LIST'], encoding='utf-8'))
+for name in names:
+    with open(os.environ['PROBE_DROP_LOG'], 'a', encoding='utf-8') as handle:
+        handle.write('DROP ' + name + '\n')
+    current = [x for x in current if x != name]
+json.dump(current, open(os.environ['PROBE_LIST'], 'w', encoding='utf-8'))
+PY
+    }
+    act_db_list() {
+      if [[ "${PROBE_LIST_FAIL:-0}" == '1' ]]; then
+        return 1
+      fi
+      if [[ -f "${PROBE_LIST:?}" ]]; then
+        cat "$PROBE_LIST"
+      else
+        printf '[]'
+      fi
+    }
+    act_db_drop() {
+      probe_case_drop "$@"
+    }
+    probe_case_setup() {
+      local dir="$1" list_json="$2"
+      mkdir -p "$dir" || return 1
+      PROBE_LIST="$dir/list.json"
+      PROBE_DROP_LOG="$dir/drop.log"
+      PROBE_LIST_FAIL=0
+      PROBE_DROP_FAIL=0
+      printf '%s' "$list_json" > "$PROBE_LIST"
+      : > "$PROBE_DROP_LOG"
+      act_root="$dir/compat-matrix-act-probe"
+      mkdir -p "$act_root"
+      probe_core='7.2'
+      probe_prefix='p72a12345678_'
+      probe_binary=''
+      probe_php_ini=''
+      probe_phase=0
+      probe_db_authorized='false'
+      probe_stop='false'
+      probe_cleanup_armed='true'
+      probe_cleanup_done='false'
+      probe_cleanup_ok='false'
+      MATRIX_LOCK_HELD='1'
+      act_state_init "$act_root/owned-state.json"
+    }
+    local d rc child pid_file i
+    # Occupied core suffix: preflight refuses; EXIT stays filesystem-only.
+    d="$base/occupied-core"
+    probe_case_setup "$d" '["p72a12345678_options"]' || return 1
+    rc=0
+    ( trap probe_on_exit EXIT
+      act_preflight_tables "$act_root" "$probe_core" "$probe_prefix" "$probe_binary" "$probe_php_ini" || exit 1
+    ) || rc=$?
+    [[ "$rc" -ne 0 ]] || return 1
+    [[ ! -s "$PROBE_DROP_LOG" ]] || return 1
+    [[ "$(cat "$PROBE_LIST")" == '["p72a12345678_options"]' ]] || return 1
+    [[ ! -e "$act_root" && ! -L "$act_root" ]] || return 1
+    # Occupied plugin suffix: same refusal and zero drops.
+    d="$base/occupied-plugin"
+    probe_case_setup "$d" '["p72a12345678_xnetvn_agent_hub_wp_keys"]' || return 1
+    rc=0
+    ( trap probe_on_exit EXIT
+      act_preflight_tables "$act_root" "$probe_core" "$probe_prefix" "$probe_binary" "$probe_php_ini" || exit 1
+    ) || rc=$?
+    [[ "$rc" -ne 0 ]] || return 1
+    [[ ! -s "$PROBE_DROP_LOG" ]] || return 1
+    [[ "$(cat "$PROBE_LIST")" == '["p72a12345678_xnetvn_agent_hub_wp_keys"]' ]] || return 1
+    [[ ! -e "$act_root" && ! -L "$act_root" ]] || return 1
+    # Failed listing during preflight: refusal with zero drops.
+    d="$base/failed-listing"
+    probe_case_setup "$d" '[]' || return 1
+    PROBE_LIST_FAIL=1
+    rc=0
+    ( trap probe_on_exit EXIT
+      act_preflight_tables "$act_root" "$probe_core" "$probe_prefix" "$probe_binary" "$probe_php_ini" || exit 1
+    ) || rc=$?
+    [[ "$rc" -ne 0 ]] || return 1
+    [[ ! -s "$PROBE_DROP_LOG" ]] || return 1
+    [[ "$(cat "$PROBE_LIST")" == '[]' ]] || return 1
+    [[ ! -e "$act_root" && ! -L "$act_root" ]] || return 1
+    # Interruption before the first authorized mutation: zero drops.
+    d="$base/interrupt-before-install"
+    probe_case_setup "$d" '[]' || return 1
+    pid_file="$d/pid"
+    (
+      trap probe_on_exit EXIT
+      trap 'exit 143' TERM
+      act_preflight_tables "$act_root" "$probe_core" "$probe_prefix" "$probe_binary" "$probe_php_ini" || exit 1
+      printf '%s' "$$" > "$pid_file"
+      sleep 10
+    ) &
+    child=$!
+    i=0
+    while [[ ! -f "$pid_file" && "$i" -lt 100 ]]; do sleep 0.05; i=$(( i + 1 )); done
+    [[ -f "$pid_file" ]] || { kill "$child" 2>/dev/null || true; return 1; }
+    kill -TERM "$child" 2>/dev/null || true
+    rc=0
+    wait "$child" || rc=$?
+    [[ "$rc" -ne 0 ]] || return 1
+    [[ ! -s "$PROBE_DROP_LOG" ]] || return 1
+    [[ "$(cat "$PROBE_LIST")" == '[]' ]] || return 1
+    [[ ! -e "$act_root" && ! -L "$act_root" ]] || return 1
+    # Partial install after authorization: only owned allowlisted tables drop.
+    d="$base/partial-install"
+    probe_case_setup "$d" '[]' || return 1
+    rc=0
+    (
+      trap probe_on_exit EXIT
+      act_preflight_tables "$act_root" "$probe_core" "$probe_prefix" "$probe_binary" "$probe_php_ini" || exit 1
+      probe_authorize_phase 1 || exit 1
+      printf '%s' '["p72a12345678_options","p72a12345678_posts"]' > "$PROBE_LIST"
+      exit 7
+    ) || rc=$?
+    [[ "$rc" -ne 0 ]] || return 1
+    [[ ! -e "$act_root" && ! -L "$act_root" ]] || return 1
+    [[ "$(cat "$PROBE_LIST")" == '[]' ]] || return 1
+    grep '^DROP ' "$PROBE_DROP_LOG" | sort > "$d/dropped.sorted" || return 1
+    printf 'DROP p72a12345678_options\nDROP p72a12345678_posts\n' | sort > "$d/expected.sorted"
+    cmp -s "$d/dropped.sorted" "$d/expected.sorted" || return 1
+    # Drop failure preserves the ledger and leaves the table untouched.
+    d="$base/drop-failure"
+    probe_case_setup "$d" '[]' || return 1
+    rc=0
+    (
+      trap probe_on_exit EXIT
+      act_preflight_tables "$act_root" "$probe_core" "$probe_prefix" "$probe_binary" "$probe_php_ini" || exit 1
+      probe_authorize_phase 1 || exit 1
+      printf '%s' '["p72a12345678_options"]' > "$PROBE_LIST"
+      PROBE_DROP_FAIL=1
+      exit 9
+    ) || rc=$?
+    [[ "$rc" -ne 0 ]] || return 1
+    grep -qx 'CALL' "$PROBE_DROP_LOG" || return 1
+    [[ -f "$act_root/owned-state.json" && ! -L "$act_root/owned-state.json" ]] || return 1
+    python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert d['owned_tables']==['p72a12345678_options']" "$act_root/owned-state.json" || return 1
+    [[ "$(cat "$PROBE_LIST")" == '["p72a12345678_options"]' ]] || return 1
+  }
+
+  # ---- F2-06 late verification failure prints no success line ----
+  st_rejected_receipt_no_success() {
+    local base="$sandbox/f6"
+    local valid="$sandbox/f3/valid"
+    [[ -d "$valid/matrix" ]] || return 1
+    mkdir -p "$base/cwd/infra/remote" "$base/out"
+    cat > "$base/cwd/infra/remote/run-wp.sh" <<'SH'
+#!/usr/bin/env bash
+printf '0.7.4\n'
+SH
+    chmod 0755 "$base/cwd/infra/remote/run-wp.sh"
+    cat > "$base/mountinfo" <<'MI'
+1 0 8:1 / / rw - ext4 /dev/sda1 rw
+2 1 8:2 /wp72clean_data /var/www/html rw - ext4 /dev/sda2 rw
+MI
+    F6_COMMIT='0123456789abcdef0123456789abcdef01234567'
+    F6_DIGEST='fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210'
+    F6_MAIN_SHA='bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+    F6_BASE="$base"
+    F6_VALID="$valid"
+    VERIFY_REJECT='0'
+    verify_case() {
+      local out_file="$1"
+      local rc=0
+      (
+        cd "$F6_BASE/cwd" || exit 1
+        source_digest() { printf '%s' "$F6_DIGEST"; }
+        current_commit() { printf '%s' "$F6_COMMIT"; }
+        main_file_sha256() { printf '%s' "$F6_MAIN_SHA"; }
+        validate_network_receipt() {
+          if [[ "${VERIFY_REJECT:-0}" == '1' ]]; then
+            return 1
+          fi
+          return 0
+        }
+        curl() { printf '200'; }
+        matrix_dir="$F6_VALID/matrix"
+        plan_file="$F6_VALID/plan.json"
+        core_file="$F6_VALID/core.json"
+        php_manifest="$F6_VALID/php-matrix.json"
+        campaign_file="$F6_VALID/campaign.json"
+        receipt_file="$F6_BASE/receipt.json"
+        clean_site_url='https://wp72clean/'
+        clean_site_mountinfo="$F6_BASE/mountinfo"
+        verify_only
+      ) > "$out_file" 2>&1 || rc=$?
+      return "$rc"
+    }
+    local rc=0
+    VERIFY_REJECT='1'
+    verify_case "$base/out/rejected.txt" || rc=$?
+    [[ "$rc" -ne 0 ]] || return 1
+    if grep -Fq 'summary verified' "$base/out/rejected.txt"; then return 1; fi
+    if grep -Fq 'compat matrix verify-only: OK' "$base/out/rejected.txt"; then return 1; fi
+    rc=0
+    VERIFY_REJECT='0'
+    verify_case "$base/out/positive.txt" || rc=$?
+    [[ "$rc" -eq 0 ]] || return 1
+    grep -Fq 'summary verified' "$base/out/positive.txt" || return 1
+    grep -Fq 'compat matrix verify-only: OK' "$base/out/positive.txt" || return 1
+  }
+
   st_case lock_contention st_lock_contention
   st_case init_campaign_lock_archive st_init_lock_archive
   st_case f2_smoke_parser_and_diagnostics st_f2
+  st_case mixed_diagnostics st_mixed_diagnostics
   st_case f3_verifier_mutations st_f3
   st_case f4_network_receipt_mutations st_f4
   st_case f5_activation_ownership st_f5
+  st_case probe_preflight_preserves_existing st_probe_preflight_preserves_existing
+  st_case rejected_receipt_no_success st_rejected_receipt_no_success
   printf 'run-compat-matrix self-test: %s passed, %s failed.\n' "$passed" "$failed"
   [[ "$failed" -eq 0 ]]
 }
