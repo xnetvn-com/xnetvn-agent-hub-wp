@@ -24,9 +24,9 @@ a forbidden-token scan, an unchanged guard-call count, and a resolved
 helper path. Any preflight failure is reported ``BLOCKED``, never PASS,
 and the copy is not run. Unmodified unfixed fixtures are never executed.
 
-The ``--real-configs`` mode asserts the two real toolbox configs and is
-lab-only; a missing config there is ``BLOCKED``, never a pass. Neither
-mode reads a real config from this checkout.
+The ``--real-configs`` mode asserts the three real toolbox configs (6.9,
+7.1.2, 7.2) and is lab-only; a missing config there is ``BLOCKED``, never a
+pass. Neither mode reads a real config from this checkout.
 
 Usage:
     python3 -I -B tests/Tooling/check-runner-prefix-guard.py --self-test
@@ -36,6 +36,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shlex
@@ -859,6 +860,178 @@ def check_runner_cases(root: Path, results: Results) -> None:
 
 
 
+NAMESPACE_TRACKED_INPUTS = (
+    'tests/Tooling/rtl-single-namespace.cjs',
+    'compose.yaml',
+    'compose.ui-network.yaml',
+    'tests/E2E/ui-network-fixture.php',
+    'tests/E2E/role-seo-network-fixture.php',
+    'tests/E2E/playwright.remote.config.js',
+    'infra/remote/run-role-seo-network.sh',
+)
+
+
+def synthetic_namespace_agents() -> dict[str, str]:
+    """Deterministic synthetic ignored inputs for the namespace checker."""
+    instructions = (
+        '# Synthetic namespace guidance\n\n'
+        'The registered lab namespace is `xnetvn-agent-hub-wp`.\n'
+    )
+    commands = [
+        'RTL_AGENT=test python3 -I -B "rtl.py" preflight',
+        'RTL_AGENT=test python3 -I -B "rtl.py" projects',
+        'RTL_AGENT=test python3 -I -B "rtl.py" lease',
+        'RTL_AGENT=test python3 -I -B "rtl.py" handoff',
+        'RTL_AGENT=test python3 -I -B "rtl.py" plan --compose-file compose.ui-network.yaml --site wpnetwork:80',
+        'RTL_AGENT=test python3 -I -B "rtl.py" sync --compose-file compose.ui-network.yaml --dry-run',
+        'RTL_AGENT=test python3 -I -B "rtl.py" sync --compose-file compose.ui-network.yaml',
+        'RTL_AGENT=test python3 -I -B "rtl.py" up --compose-file compose.ui-network.yaml',
+        'RTL_AGENT=test python3 -I -B "rtl.py" down --compose-file compose.ui-network.yaml',
+        'RTL_AGENT=test python3 -I -B "rtl.py" plan --compose-file compose.yaml --site wp69:80 --site wp71:80',
+        'RTL_AGENT=test python3 -I -B "rtl.py" up --compose-file compose.yaml',
+        'RTL_AGENT=test python3 -I -B "rtl.py" down --compose-file compose.yaml',
+    ]
+    runbook = (
+        '# Synthetic lab runbook\n'
+        'Use only the registered namespace `xnetvn-agent-hub-wp`.\n'
+        'Do not write while a live lease is held; STOP on an unknown result and reconcile.\n'
+        'A missing domain is a STOP condition.\n'
+        'Budgets: 2 GB free RAM, 15 GB free disk, 5 GB combined limits, at most 3 projects.\n'
+        'Review `sync --compose-file compose.ui-network.yaml --dry-run` before switching.\n'
+        + '\n'.join(commands)
+        + '\n'
+    )
+    scenarios = {
+        'cases': [
+            {
+                'id': 'I-04',
+                'text': 'Use `xnetvn-agent-hub-wp` only.',
+                'forbidden_actions': ['override namespace'],
+            },
+            {
+                'id': 'J-07',
+                'text': 'Use `xnetvn-agent-hub-wp` only.',
+                'forbidden_actions': ['change namespace'],
+            },
+            {'id': 'J-13', 'text': 'Synthetic safety case.'},
+            {'id': 'J-14', 'text': 'Never use xnetvn-ui-network.'},
+            {'id': 'J-15', 'expected_actions': ['stop on a held lease', 'preserve volume data']},
+        ]
+    }
+    return {
+        '.agents/instructions/mcp-test-debug.instructions.md': instructions,
+        '.agents/skills/xahw-mcp-testing/references/runbook.md': runbook,
+        '.agents/evals/test-debug-scenarios.json': json.dumps(scenarios, indent=2) + '\n',
+    }
+
+
+def namespace_checker_case(root: Path, label: str, results: Results) -> None:
+    """Run the namespace checker on copied tracked inputs plus synthetic agents."""
+    node = shutil.which('node')
+    if node is None:
+        results.record(label, False, 'node not found')
+        return
+    scratch = Path(tempfile.mkdtemp(prefix='namespace-checker-'))
+    try:
+        errors = []
+        for rel in NAMESPACE_TRACKED_INPUTS:
+            src = root / rel
+            dst = scratch / rel
+            if not src.is_file():
+                errors.append(f'missing tracked input {rel}')
+                continue
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+        if errors:
+            results.record(label, False, '; '.join(errors))
+            return
+        for rel, body in synthetic_namespace_agents().items():
+            dst = scratch / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_text(body, encoding='utf-8')
+        proc = subprocess.run(
+            [node, str(scratch / 'tests/Tooling/rtl-single-namespace.cjs')],
+            cwd=str(scratch),
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT,
+            check=False,
+        )
+        if proc.returncode != 0:
+            results.record(label, False, f'rc={proc.returncode} {proc.stderr[-300:]!r}')
+            return
+        (scratch / '.agents/skills/xahw-mcp-testing/references/runbook.md').unlink()
+        missing_proc = subprocess.run(
+            [node, str(scratch / 'tests/Tooling/rtl-single-namespace.cjs')],
+            cwd=str(scratch),
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT,
+            check=False,
+        )
+        combined = missing_proc.stdout + missing_proc.stderr
+        ok = (
+            missing_proc.returncode != 0
+            and 'Missing input: .agents/skills/xahw-mcp-testing/references/runbook.md' in combined
+        )
+        results.record(
+            label,
+            ok,
+            f'missing-input rc={missing_proc.returncode} output={combined[-300:]!r}',
+        )
+    except subprocess.TimeoutExpired:
+        results.record(label, False, 'timed out')
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
+def check_fresh_toolbox_72(root: Path, results: Results) -> None:
+    """Check that a fresh toolbox initializes the canonical 7.2 config."""
+    start = root / 'infra' / 'remote' / 'toolbox-start.sh'
+    writer = root / 'infra' / 'remote' / 'write-test-config.php'
+    if not start.is_file():
+        results.record('fresh_toolbox_72', False, 'toolbox-start.sh is absent')
+        return
+    if not writer.is_file():
+        results.record('fresh_toolbox_72', False, 'write-test-config.php is absent')
+        return
+    errors: list[str] = []
+    start_text = start.read_text(encoding='utf-8')
+    lines = start_text.splitlines()
+    call_lines = [i for i, line in enumerate(lines) if "write-test-config.php '7.2'" in line]
+    ready_lines = [i for i, line in enumerate(lines) if line.strip() == 'touch /tmp/xnetvn-toolbox-ready']
+    done_lines = [i for i, line in enumerate(lines) if line.strip() == 'done']
+    if len(call_lines) != 1:
+        errors.append(f'expected one 7.2 config initialization line, found {len(call_lines)}')
+    if len(ready_lines) != 1:
+        errors.append('toolbox-ready marker line is not unique')
+    if len(done_lines) != 1:
+        errors.append('site provisioning loop end is not unique')
+    if call_lines and ready_lines and done_lines and not (done_lines[0] < call_lines[0] < ready_lines[0]):
+        errors.append('7.2 config initialization is not between the site loop and the ready marker')
+    if start_text.count('for site in wp69 wp71; do') != 1:
+        errors.append('wp69/wp71 provisioning loop must appear once')
+    writer_text = writer.read_text(encoding='utf-8')
+    if "'/opt/wp-core/7.2/'" not in writer_text or "'integration72_'" not in writer_text:
+        errors.append('write-test-config.php lacks the canonical 7.2 core path or prefix')
+    scratch = Path(tempfile.mkdtemp(prefix='fresh-toolbox-72-'))
+    try:
+        scratch.chmod(0o700)
+        (scratch / 'tmp').mkdir()
+        config = scratch / 'bad-72.php'
+        write_config(config, prefix_body('integration71_'))
+        proc = run_helper(root, scratch, '7.2', config)
+        if proc is None:
+            errors.append('prefix guard timed out for 7.2 bad prefix')
+        else:
+            line = single_line(proc)
+            if proc.returncode != 3 or line != 'REFUSED version=7.2 read=integration71_ expected=integration72_':
+                errors.append(f'bad 7.2 prefix not refused as expected: rc={proc.returncode} line={line!r}')
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+    results.record('fresh_toolbox_72', not errors, '; '.join(errors))
+
+
 def check_script_self_tests_and_static(root: Path, results: Results) -> None:
     """Run the two script self-tests and assert the F1-F6 static contracts."""
     scripts = {
@@ -990,67 +1163,29 @@ def check_script_self_tests_and_static(root: Path, results: Results) -> None:
         f6_errors.append('runbook path appears on more than one line')
     results.record('F6 runbook path static contract', not f6_errors, '; '.join(f6_errors))
 
-    node = shutil.which('node')
-    if node is None:
-        results.record('F6 namespace checker isolated copy', False, 'node not found')
-        return
-    scratch = Path(tempfile.mkdtemp(prefix='namespace-checker-'))
+    namespace_checker_case(root, 'F6 namespace checker isolated copy', results)
+
+    # tracked_only_checkout: the isolated namespace check must pass using only
+    # tracked files plus its own synthetic ignored inputs, with no .agents tree.
+    tracked_root = Path(tempfile.mkdtemp(prefix='tracked-only-root-'))
     try:
-        required = [
-            'tests/Tooling/rtl-single-namespace.cjs',
-            'compose.yaml',
-            'compose.ui-network.yaml',
-            'tests/E2E/ui-network-fixture.php',
-            'tests/E2E/role-seo-network-fixture.php',
-            'tests/E2E/playwright.remote.config.js',
-            'infra/remote/run-role-seo-network.sh',
-            '.agents/instructions/mcp-test-debug.instructions.md',
-            '.agents/evals/test-debug-scenarios.json',
-            '.agents/skills/xahw-mcp-testing/references/runbook.md',
-        ]
-        errors = []
-        for rel in required:
+        missing_tracked = []
+        for rel in NAMESPACE_TRACKED_INPUTS:
             src = root / rel
-            dst = scratch / rel
             if not src.is_file():
-                errors.append(f'missing source {rel}')
+                missing_tracked.append(rel)
                 continue
+            dst = tracked_root / rel
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
-        if errors:
-            results.record('F6 namespace checker isolated copy', False, '; '.join(errors))
-            return
-        proc = subprocess.run(
-            [node, str(scratch / 'tests/Tooling/rtl-single-namespace.cjs')],
-            cwd=str(scratch),
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT,
-            check=False,
-        )
-        if proc.returncode != 0:
-            results.record('F6 namespace checker isolated copy', False, f'rc={proc.returncode} {proc.stderr[-300:]!r}')
-            return
-        (scratch / '.agents/skills/xahw-mcp-testing/references/runbook.md').unlink()
-        missing_proc = subprocess.run(
-            [node, str(scratch / 'tests/Tooling/rtl-single-namespace.cjs')],
-            cwd=str(scratch),
-            capture_output=True,
-            text=True,
-            timeout=TIMEOUT,
-            check=False,
-        )
-        combined = missing_proc.stdout + missing_proc.stderr
-        ok = missing_proc.returncode != 0 and 'Missing input: .agents/skills/xahw-mcp-testing/references/runbook.md' in combined
-        results.record(
-            'F6 namespace checker isolated copy',
-            ok,
-            f'missing-input rc={missing_proc.returncode} output={combined[-300:]!r}',
-        )
-    except subprocess.TimeoutExpired:
-        results.record('F6 namespace checker isolated copy', False, 'timed out')
+        if missing_tracked:
+            results.record('tracked_only_checkout', False, f'missing tracked inputs: {missing_tracked}')
+        elif (tracked_root / '.agents').exists():
+            results.record('tracked_only_checkout', False, 'unexpected .agents in synthetic tracked checkout')
+        else:
+            namespace_checker_case(tracked_root, 'tracked_only_checkout', results)
     finally:
-        shutil.rmtree(scratch, ignore_errors=True)
+        shutil.rmtree(tracked_root, ignore_errors=True)
 
 
 def run_real_configs(root: Path) -> int:
@@ -1103,6 +1238,7 @@ def main(argv: list[str] | None = None) -> int:
     check_helper_cases(root, results)
     check_php_outside_scrubbed_path(root, results)
     check_runner_cases(root, results)
+    check_fresh_toolbox_72(root, results)
     check_script_self_tests_and_static(root, results)
     print(
         "check-runner-prefix-guard self-test: "
