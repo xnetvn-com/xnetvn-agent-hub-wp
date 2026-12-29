@@ -59,13 +59,15 @@ f1_lines() {
 }
 
 # Python state helper: read-modify-write the durable ledger atomically.
-# Modes: init, record_dir, record_file, set_phase, set_flag, get_list, get_flag, drop_state.
+# Modes: init, record_dir, record_file, set_phase, set_flag, get_list, get_flag,
+# get_parent_id, unlink_file, drop_state.
 f1_state_py() {
   local mode="$1" arg1="${2:-}" arg2="${3:-}"
   F1_STATE_FILE="$f1_state_file" F1_STATE_MODE="$mode" F1_STATE_ARG1="$arg1" F1_STATE_ARG2="$arg2" \
   python3 - <<'PY'
 import json
 import os
+import stat
 import sys
 import tempfile
 
@@ -116,6 +118,7 @@ if mode == 'init':
         raise SystemExit('ownership state already exists; reconcile it first')
     atomic_write({
         'owned_dirs': [],
+        'owned_file_parents': {},
         'owned_files': [],
         'owned_tables': [],
         'unexplained_f1_tables': [],
@@ -123,12 +126,90 @@ if mode == 'init':
         'stop_mutations': False,
         'creation_phase_reached': 0,
     })
-elif mode == 'record_dir' or mode == 'record_file':
+elif mode == 'record_dir':
     data = load()
-    key = 'owned_dirs' if mode == 'record_dir' else 'owned_files'
-    if arg1 and arg1 not in data[key]:
-        data[key].append(arg1)
+    if arg1 and arg1 not in data['owned_dirs']:
+        data['owned_dirs'].append(arg1)
         atomic_write(data)
+elif mode == 'record_file':
+    data = load()
+    if not arg1:
+        raise SystemExit('owned file path is empty')
+    parent_path = os.path.dirname(arg1)
+    if not parent_path:
+        raise SystemExit('parent is not a real directory')
+    try:
+        pst = os.lstat(parent_path)
+    except OSError:
+        raise SystemExit('parent is not a real directory')
+    if not stat.S_ISDIR(pst.st_mode):
+        raise SystemExit('parent is not a real directory')
+    parents = data.setdefault('owned_file_parents', {})
+    if type(parents) is not dict:
+        raise SystemExit('parent ledger is malformed')
+    changed = False
+    if arg1 not in data['owned_files']:
+        data['owned_files'].append(arg1)
+        changed = True
+    identity = [pst.st_dev, pst.st_ino]
+    if arg1 in parents and parents[arg1] != identity:
+        raise SystemExit('parent directory identity changed since it was recorded')
+    if arg1 not in parents:
+        parents[arg1] = identity
+        changed = True
+    if changed:
+        atomic_write(data)
+elif mode == 'get_parent_id':
+    data = load()
+    parents = data.get('owned_file_parents')
+    if type(parents) is not dict:
+        raise SystemExit('parent ledger is missing')
+    value = parents.get(arg1)
+    if (type(value) is not list or len(value) != 2
+            or any(type(part) is not int for part in value)):
+        raise SystemExit('parent identity is missing')
+    print(f'{value[0]}:{value[1]}')
+elif mode == 'unlink_file':
+    parent_path = os.path.dirname(arg1)
+    name = os.path.basename(arg1)
+    if not parent_path or not name or name in ('.', '..') or '/' in name:
+        raise SystemExit('refusing unsafe owned file path')
+    try:
+        parts = arg2.split(':', 1)
+        if len(parts) != 2:
+            raise ValueError('bad parent id')
+        recorded = (int(parts[0]), int(parts[1]))
+    except (TypeError, ValueError):
+        raise SystemExit('invalid recorded parent identity')
+    try:
+        fd = os.open(parent_path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError as exc:
+        print(f'parent directory is unavailable or a symlink: {exc}', file=sys.stderr)
+        raise SystemExit(1)
+    try:
+        st = os.fstat(fd)
+        if (st.st_dev, st.st_ino) != recorded:
+            print('parent directory identity changed', file=sys.stderr)
+            raise SystemExit(1)
+        try:
+            cst = os.stat(name, dir_fd=fd, follow_symlinks=False)
+        except FileNotFoundError:
+            raise SystemExit(0)
+        except OSError as exc:
+            print(f'child stat failed: {exc}', file=sys.stderr)
+            raise SystemExit(1)
+        if not stat.S_ISREG(cst.st_mode):
+            print('owned file path is not a regular file', file=sys.stderr)
+            raise SystemExit(1)
+        try:
+            os.unlink(name, dir_fd=fd)
+        except FileNotFoundError:
+            raise SystemExit(0)
+        except OSError as exc:
+            print(f'unlink failed: {exc}', file=sys.stderr)
+            raise SystemExit(1)
+    finally:
+        os.close(fd)
 elif mode == 'set_phase':
     data = load()
     data['creation_phase_reached'] = int(arg1)
@@ -470,17 +551,17 @@ f1_cleanup_run() {
   else
     verify_failed=1
   fi
-  # Remove owned files first (regular non-symlink files only).
-  local file
+  # Remove owned files first. Each unlink is bound to the parent directory
+  # identity recorded with the ledger and executed through an O_NOFOLLOW
+  # directory file descriptor, so a parent symlink swap or rename-and-replace
+  # is refused before any foreign file can be touched.
+  local file pid
   while IFS= read -r file; do
     [[ -n "$file" ]] || continue
-    if [[ -L "$file" ]]; then
-      printf 'f1_cleanup_run: owned file path became a symlink: %s\n' "$file" >&2
+    pid="$(f1_state_py get_parent_id "$file" 2>/dev/null || true)"
+    if [[ -z "$pid" ]] || ! f1_state_py unlink_file "$file" "$pid"; then
+      printf 'f1_cleanup_run: refusing unsafe owned file removal: %s\n' "$file" >&2
       verify_failed=1
-      continue
-    fi
-    if [[ -f "$file" ]]; then
-      rm -f -- "$file" || verify_failed=1
     fi
   done < <(f1_state_py get_list owned_files 2>/dev/null || true)
   # Remove owned directories (real directories only, never symlinks). The
@@ -1567,7 +1648,9 @@ PY
 
   # (late_dist_sentinel) owned dist is removed only when empty; foreign late
   # entries survive and fail cleanup, a pre-existing dist is never owned, and
-  # an empty owned dist is removed by rmdir.
+  # an empty owned dist is removed by rmdir. Parent symlink swaps (owned and
+  # pre-existing dist) and real-directory rename-and-replace are refused by
+  # the recorded parent inode check before any foreign file is unlinked.
   f1_st_late_dist_sentinel() {
     local variant d rc foreign_path
     for variant in file subdir link; do
@@ -1647,6 +1730,81 @@ PY
     [[ "$f1_cleanup_ok" == 'true' ]] || return 1
     [[ ! -e "$f1_dist_dir" && ! -L "$f1_dist_dir" ]] || return 1
     [[ ! -e "$f1_work_dir" && ! -e "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+    # (i) parent replacement by symlink on owned dist: the foreign directory
+    # holds a regular same-named ZIP and must survive untouched.
+    local pa="$sandbox/late-dist-parent-a" foreign_a="$sandbox/late-dist-parent-a/foreign-a"
+    f1_case_env "$pa"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    f1_create_owned_dir "$f1_dist_dir" dist || return 1
+    printf 'ZIP\n' > "$f1_zip_path" || return 1
+    f1_state_record_file "$f1_zip_path"
+    rm -f -- "$f1_zip_path" || return 1
+    rmdir -- "$f1_dist_dir" || return 1
+    mkdir "$foreign_a" || return 1
+    printf 'FOREIGN-PARENT\n' > "$foreign_a/$f1_zip_name" || return 1
+    ln -s "$foreign_a" "$f1_dist_dir" || return 1
+    rc=0
+    f1_cleanup_run || rc=$?
+    [[ "$rc" -ne 0 && "$f1_cleanup_ok" == 'false' ]] || return 1
+    grep -qx 'FOREIGN-PARENT' "$foreign_a/$f1_zip_name" || return 1
+    [[ -L "$f1_dist_dir" ]] || return 1
+    [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+    # (ii) parent replacement by symlink on pre-existing dist: the moved dir
+    # keeps its foreign file and the foreign ZIP in the symlink target stays.
+    local pb="$sandbox/late-dist-parent-b" foreign_b="$sandbox/late-dist-parent-b/foreign-b"
+    f1_case_env "$pb"
+    mkdir "$f1_dist_dir" || return 1
+    printf 'FOREIGN-PRE\n' > "$f1_dist_dir/unrelated.txt" || return 1
+    f1_preflight || return 1
+    [[ "$f1_dist_preexisting" == 'true' ]] || return 1
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    printf 'ZIP\n' > "$f1_zip_path" || return 1
+    f1_state_record_file "$f1_zip_path"
+    rm -f -- "$f1_zip_path" || return 1
+    mv "$f1_dist_dir" "$pb/original-dist-b" || return 1
+    mkdir "$foreign_b" || return 1
+    printf 'FOREIGN-PRE-PARENT\n' > "$foreign_b/$f1_zip_name" || return 1
+    ln -s "$foreign_b" "$f1_dist_dir" || return 1
+    rc=0
+    f1_cleanup_run || rc=$?
+    [[ "$rc" -ne 0 && "$f1_cleanup_ok" == 'false' ]] || return 1
+    grep -qx 'FOREIGN-PRE-PARENT' "$foreign_b/$f1_zip_name" || return 1
+    grep -qx 'FOREIGN-PRE' "$pb/original-dist-b/unrelated.txt" || return 1
+    [[ -L "$f1_dist_dir" ]] || return 1
+    [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+    # (iii) real-directory rename-and-replace: a fresh real directory at the
+    # same path differs from the recorded parent inode and is not touched.
+    local pc="$sandbox/late-dist-parent-c"
+    f1_case_env "$pc"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    f1_create_owned_dir "$f1_dist_dir" dist || return 1
+    printf 'ZIP\n' > "$f1_zip_path" || return 1
+    f1_state_record_file "$f1_zip_path"
+    rm -f -- "$f1_zip_path" || return 1
+    mv "$f1_dist_dir" "$pc/renamed-real-dist" || return 1
+    mkdir "$f1_dist_dir" || return 1
+    printf 'FOREIGN-REAL\n' > "$f1_zip_path" || return 1
+    rc=0
+    f1_cleanup_run || rc=$?
+    [[ "$rc" -ne 0 && "$f1_cleanup_ok" == 'false' ]] || return 1
+    grep -qx 'FOREIGN-REAL' "$f1_zip_path" || return 1
+    [[ -d "$f1_dist_dir" && ! -L "$f1_dist_dir" ]] || return 1
+    [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
     exec 9>&-
     f1_lock_held='false'
   }
