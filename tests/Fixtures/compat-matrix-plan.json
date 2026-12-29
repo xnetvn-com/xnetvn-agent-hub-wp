@@ -1,0 +1,109 @@
+{
+	"checked_date": "2026-12-27",
+	"official_source": {
+		"url": "https://make.wordpress.org/core/handbook/references/php-compatibility-and-wordpress-versions/",
+		"last_updated": "2026-12-15",
+		"quotes": {
+			"6.9": "WP / PHP Version table, row 6.9: PHP 8.6 N, 8.5 Y, 8.4 Y, 8.3 Y, 8.2 Y, 8.1 Y, 8.0 Y, 7.4 Y, 7.3 Y, 7.2 Y, 7.1 N. In WordPress 6.9: Added beta support for PHP 8.5.",
+			"7.2": "WP / PHP Version table, row 7.2: PHP 8.6 Y, 8.5 Y, 8.4 Y, 8.3 Y, 8.2 Y, 8.1 Y, 8.0 Y, 7.4 Y, 7.3 N, 7.2 N, 7.1 N. In WordPress 7.2: Added support for PHP 8.6."
+		},
+		"supported_ranges": {
+			"6.9": "PHP 7.2 through 8.5 (PHP 8.6 marked N: unsupported by core)",
+			"7.2": "PHP 7.4 through 8.6"
+		}
+	},
+	"baseline_adapter_version": "0.7.0",
+	"newest_adapter_line": "0.7.x",
+	"pairs": [
+		{
+			"core": "6.9",
+			"php": "8.2",
+			"adapter": "0.7.0",
+			"phase": "baseline",
+			"status": "supported",
+			"source_url": "https://make.wordpress.org/core/handbook/references/php-compatibility-and-wordpress-versions/",
+			"checked_date": "2026-12-27"
+		},
+		{
+			"core": "6.9",
+			"php": "8.2",
+			"adapter": "newest",
+			"status": "supported",
+			"source_url": "https://make.wordpress.org/core/handbook/references/php-compatibility-and-wordpress-versions/",
+			"checked_date": "2026-12-27"
+		},
+		{
+			"core": "6.9",
+			"php": "8.3",
+			"adapter": "newest",
+			"status": "supported",
+			"source_url": "https://make.wordpress.org/core/handbook/references/php-compatibility-and-wordpress-versions/",
+			"checked_date": "2026-12-27"
+		},
+		{
+			"core": "6.9",
+			"php": "8.4",
+			"adapter": "newest",
+			"status": "supported",
+			"source_url": "https://make.wordpress.org/core/handbook/references/php-compatibility-and-wordpress-versions/",
+			"checked_date": "2026-12-27"
+		},
+		{
+			"core": "6.9",
+			"php": "8.5",
+			"adapter": "newest",
+			"status": "supported",
+			"source_url": "https://make.wordpress.org/core/handbook/references/php-compatibility-and-wordpress-versions/",
+			"checked_date": "2026-12-27"
+		},
+		{
+			"core": "6.9",
+			"php": "8.6",
+			"adapter": "newest",
+			"status": "unsupported-by-core",
+			"source_url": "https://make.wordpress.org/core/handbook/references/php-compatibility-and-wordpress-versions/",
+			"checked_date": "2026-12-27",
+			"quote": "WP / PHP Version table, row 6.9: PHP 8.6 N. In WordPress 7.2: Added support for PHP 8.6."
+		},
+		{
+			"core": "7.2",
+			"php": "8.2",
+			"adapter": "newest",
+			"status": "supported",
+			"source_url": "https://make.wordpress.org/core/handbook/references/php-compatibility-and-wordpress-versions/",
+			"checked_date": "2026-12-27"
+		},
+		{
+			"core": "7.2",
+			"php": "8.3",
+			"adapter": "newest",
+			"status": "supported",
+			"source_url": "https://make.wordpress.org/core/handbook/references/php-compatibility-and-wordpress-versions/",
+			"checked_date": "2026-12-27"
+		},
+		{
+			"core": "7.2",
+			"php": "8.4",
+			"adapter": "newest",
+			"status": "supported",
+			"source_url": "https://make.wordpress.org/core/handbook/references/php-compatibility-and-wordpress-versions/",
+			"checked_date": "2026-12-27"
+		},
+		{
+			"core": "7.2",
+			"php": "8.5",
+			"adapter": "newest",
+			"status": "supported",
+			"source_url": "https://make.wordpress.org/core/handbook/references/php-compatibility-and-wordpress-versions/",
+			"checked_date": "2026-12-27"
+		},
+		{
+			"core": "7.2",
+			"php": "8.6",
+			"adapter": "newest",
+			"status": "supported",
+			"source_url": "https://make.wordpress.org/core/handbook/references/php-compatibility-and-wordpress-versions/",
+			"checked_date": "2026-12-27"
+		}
+	]
+}

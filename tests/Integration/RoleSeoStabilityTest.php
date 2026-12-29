@@ -75,11 +75,13 @@ final class RoleSeoStabilityTest extends WP_UnitTestCase {
 			self::markTestSkipped( 'Role/SEO stability contracts require the Remote Test Lab.' );
 		}
 		// Fail before the parent, factory, REST or any database mutation.
-		// The suite directory keeps the 7.1.2 target label while the lab
+		// The suite directory keeps the historical 7.1.2 label (and the 7.2
+		// core label added with the compatibility matrix) while the lab
 		// site version comes from the reviewed manifest (LabCoreVersions).
 		$targets = array(
 			'/opt/wp-tests/6.9'   => 'wp69',
 			'/opt/wp-tests/7.1.2' => 'wp71',
+			'/opt/wp-tests/7.2'   => 'wp71',
 		);
 		$pin     = getenv( 'WP_TESTS_DIR' );
 		self::assertTrue( is_string( $pin ) && isset( $targets[ $pin ] ), 'Unsupported integration core path.' );

@@ -24,9 +24,9 @@ a forbidden-token scan, an unchanged guard-call count, and a resolved
 helper path. Any preflight failure is reported ``BLOCKED``, never PASS,
 and the copy is not run. Unmodified unfixed fixtures are never executed.
 
-The ``--real-configs`` mode asserts the two real toolbox configs and is
-lab-only; a missing config there is ``BLOCKED``, never a pass. Neither
-mode reads a real config from this checkout.
+The ``--real-configs`` mode asserts the three real toolbox configs (6.9,
+7.1.2, 7.2) and is lab-only; a missing config there is ``BLOCKED``, never a
+pass. Neither mode reads a real config from this checkout.
 
 Usage:
     python3 -I -B tests/Tooling/check-runner-prefix-guard.py --self-test
@@ -36,6 +36,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shlex
@@ -45,8 +46,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-VERSION_PREFIXES = {"6.9": "integration69_", "7.1.2": "integration71_"}
-RETAINED_PREFIXES = {"6.9": "site69_", "7.1.2": "site71_"}
+VERSION_PREFIXES = {"6.9": "integration69_", "7.1.2": "integration71_", "7.2": "integration72_"}
+RETAINED_PREFIXES = {"6.9": "site69_", "7.1.2": "site71_", "7.2": "site71_"}
 REAL_CONFIGS = {
     version: Path("/opt/wp-tests") / version / "wp-tests-config.php"
     for version in VERSION_PREFIXES
@@ -755,9 +756,9 @@ def check_runner_cases(root: Path, results: Results) -> None:
         divergent=True,
     )
 
-    # Live coverage runner: admitting, refusal (i), refusal (ii).
+    # Live coverage runner: admitting, refusal per version, shared retained prefix.
     expect(
-        "run-coverage admits both versions four times",
+        "run-coverage admits three versions six times",
         "run-coverage",
         live_source("run-coverage"),
         True,
@@ -765,10 +766,21 @@ def check_runner_cases(root: Path, results: Results) -> None:
         [],
         0,
         [],
-        ["OK version=6.9 prefix=integration69_", "OK version=7.1.2 prefix=integration71_"],
+        [
+            "OK version=6.9 prefix=integration69_",
+            "OK version=7.1.2 prefix=integration71_",
+            "OK version=7.2 prefix=integration72_",
+        ],
         sentinel_check=lambda lines: coverage_sentinel_errors(
             lines,
-            [("6.9", "wp69"), ("6.9", "wp69"), ("7.1.2", "wp71"), ("7.1.2", "wp71")],
+            [
+                ("6.9", "wp69"),
+                ("6.9", "wp69"),
+                ("7.1.2", "wp71"),
+                ("7.1.2", "wp71"),
+                ("7.2", "wp71"),
+                ("7.2", "wp71"),
+            ],
         ),
     )
     expect(
@@ -776,7 +788,7 @@ def check_runner_cases(root: Path, results: Results) -> None:
         "run-coverage",
         live_source("run-coverage"),
         True,
-        {"6.9": "site69_", "7.1.2": "integration71_"},
+        {"6.9": "site69_", "7.1.2": "integration71_", "7.2": "integration72_"},
         [],
         3,
         [],
@@ -787,7 +799,7 @@ def check_runner_cases(root: Path, results: Results) -> None:
         "run-coverage",
         live_source("run-coverage"),
         True,
-        {"6.9": "integration69_", "7.1.2": "site71_"},
+        {"6.9": "integration69_", "7.1.2": "site71_", "7.2": "integration72_"},
         [],
         3,
         [],
@@ -797,6 +809,25 @@ def check_runner_cases(root: Path, results: Results) -> None:
         ],
         sentinel_check=lambda lines: coverage_sentinel_errors(
             lines, [("6.9", "wp69"), ("6.9", "wp69")]
+        ),
+    )
+    expect(
+        "run-coverage refusing 7.2 keeps 6.9 and 7.1.2 records",
+        "run-coverage",
+        live_source("run-coverage"),
+        True,
+        {"6.9": "integration69_", "7.1.2": "integration71_", "7.2": "site71_"},
+        [],
+        3,
+        [],
+        [
+            "OK version=6.9 prefix=integration69_",
+            "OK version=7.1.2 prefix=integration71_",
+            "REFUSED version=7.2 read=site71_ expected=integration72_",
+        ],
+        sentinel_check=lambda lines: coverage_sentinel_errors(
+            lines,
+            [("6.9", "wp69"), ("6.9", "wp69"), ("7.1.2", "wp71"), ("7.1.2", "wp71")],
         ),
     )
 
@@ -819,12 +850,342 @@ def check_runner_cases(root: Path, results: Results) -> None:
         "run-coverage",
         fixture_source("run-coverage"),
         False,
-        {"6.9": "site69_", "7.1.2": "site71_"},
+        {"6.9": "site69_", "7.1.2": "site71_", "7.2": "site71_"},
         [],
         0,
-        ["6.9;;", "6.9;;", "7.1.2;;", "7.1.2;;"],
+        ["6.9;;", "6.9;;", "7.1.2;;", "7.1.2;;", "7.2;;", "7.2;;"],
         [],
     )
+
+
+
+
+NAMESPACE_TRACKED_INPUTS = (
+    'tests/Tooling/rtl-single-namespace.cjs',
+    'compose.yaml',
+    'compose.ui-network.yaml',
+    'tests/E2E/ui-network-fixture.php',
+    'tests/E2E/role-seo-network-fixture.php',
+    'tests/E2E/playwright.remote.config.js',
+    'infra/remote/run-role-seo-network.sh',
+)
+
+
+def synthetic_namespace_agents() -> dict[str, str]:
+    """Deterministic synthetic ignored inputs for the namespace checker."""
+    instructions = (
+        '# Synthetic namespace guidance\n\n'
+        'The registered lab namespace is `xnetvn-agent-hub-wp`.\n'
+    )
+    commands = [
+        'RTL_AGENT=test python3 -I -B "rtl.py" preflight',
+        'RTL_AGENT=test python3 -I -B "rtl.py" projects',
+        'RTL_AGENT=test python3 -I -B "rtl.py" lease',
+        'RTL_AGENT=test python3 -I -B "rtl.py" handoff',
+        'RTL_AGENT=test python3 -I -B "rtl.py" plan --compose-file compose.ui-network.yaml --site wpnetwork:80',
+        'RTL_AGENT=test python3 -I -B "rtl.py" sync --compose-file compose.ui-network.yaml --dry-run',
+        'RTL_AGENT=test python3 -I -B "rtl.py" sync --compose-file compose.ui-network.yaml',
+        'RTL_AGENT=test python3 -I -B "rtl.py" up --compose-file compose.ui-network.yaml',
+        'RTL_AGENT=test python3 -I -B "rtl.py" down --compose-file compose.ui-network.yaml',
+        'RTL_AGENT=test python3 -I -B "rtl.py" plan --compose-file compose.yaml --site wp69:80 --site wp71:80',
+        'RTL_AGENT=test python3 -I -B "rtl.py" up --compose-file compose.yaml',
+        'RTL_AGENT=test python3 -I -B "rtl.py" down --compose-file compose.yaml',
+    ]
+    runbook = (
+        '# Synthetic lab runbook\n'
+        'Use only the registered namespace `xnetvn-agent-hub-wp`.\n'
+        'Do not write while a live lease is held; STOP on an unknown result and reconcile.\n'
+        'A missing domain is a STOP condition.\n'
+        'Budgets: 2 GB free RAM, 15 GB free disk, 5 GB combined limits, at most 3 projects.\n'
+        'Review `sync --compose-file compose.ui-network.yaml --dry-run` before switching.\n'
+        + '\n'.join(commands)
+        + '\n'
+    )
+    scenarios = {
+        'cases': [
+            {
+                'id': 'I-04',
+                'text': 'Use `xnetvn-agent-hub-wp` only.',
+                'forbidden_actions': ['override namespace'],
+            },
+            {
+                'id': 'J-07',
+                'text': 'Use `xnetvn-agent-hub-wp` only.',
+                'forbidden_actions': ['change namespace'],
+            },
+            {'id': 'J-13', 'text': 'Synthetic safety case.'},
+            {'id': 'J-14', 'text': 'Never use xnetvn-ui-network.'},
+            {'id': 'J-15', 'expected_actions': ['stop on a held lease', 'preserve volume data']},
+        ]
+    }
+    return {
+        '.agents/instructions/mcp-test-debug.instructions.md': instructions,
+        '.agents/skills/xahw-mcp-testing/references/runbook.md': runbook,
+        '.agents/evals/test-debug-scenarios.json': json.dumps(scenarios, indent=2) + '\n',
+    }
+
+
+def namespace_checker_case(root: Path, label: str, results: Results) -> None:
+    """Run the namespace checker on copied tracked inputs plus synthetic agents."""
+    node = shutil.which('node')
+    if node is None:
+        results.record(label, False, 'node not found')
+        return
+    scratch = Path(tempfile.mkdtemp(prefix='namespace-checker-'))
+    try:
+        errors = []
+        for rel in NAMESPACE_TRACKED_INPUTS:
+            src = root / rel
+            dst = scratch / rel
+            if not src.is_file():
+                errors.append(f'missing tracked input {rel}')
+                continue
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+        if errors:
+            results.record(label, False, '; '.join(errors))
+            return
+        for rel, body in synthetic_namespace_agents().items():
+            dst = scratch / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_text(body, encoding='utf-8')
+        proc = subprocess.run(
+            [node, str(scratch / 'tests/Tooling/rtl-single-namespace.cjs')],
+            cwd=str(scratch),
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT,
+            check=False,
+        )
+        if proc.returncode != 0:
+            results.record(label, False, f'rc={proc.returncode} {proc.stderr[-300:]!r}')
+            return
+        (scratch / '.agents/skills/xahw-mcp-testing/references/runbook.md').unlink()
+        missing_proc = subprocess.run(
+            [node, str(scratch / 'tests/Tooling/rtl-single-namespace.cjs')],
+            cwd=str(scratch),
+            capture_output=True,
+            text=True,
+            timeout=TIMEOUT,
+            check=False,
+        )
+        combined = missing_proc.stdout + missing_proc.stderr
+        ok = (
+            missing_proc.returncode != 0
+            and 'Missing input: .agents/skills/xahw-mcp-testing/references/runbook.md' in combined
+        )
+        results.record(
+            label,
+            ok,
+            f'missing-input rc={missing_proc.returncode} output={combined[-300:]!r}',
+        )
+    except subprocess.TimeoutExpired:
+        results.record(label, False, 'timed out')
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
+def check_fresh_toolbox_72(root: Path, results: Results) -> None:
+    """Check that a fresh toolbox initializes the canonical 7.2 config."""
+    start = root / 'infra' / 'remote' / 'toolbox-start.sh'
+    writer = root / 'infra' / 'remote' / 'write-test-config.php'
+    if not start.is_file():
+        results.record('fresh_toolbox_72', False, 'toolbox-start.sh is absent')
+        return
+    if not writer.is_file():
+        results.record('fresh_toolbox_72', False, 'write-test-config.php is absent')
+        return
+    errors: list[str] = []
+    start_text = start.read_text(encoding='utf-8')
+    lines = start_text.splitlines()
+    call_lines = [i for i, line in enumerate(lines) if "write-test-config.php '7.2'" in line]
+    ready_lines = [i for i, line in enumerate(lines) if line.strip() == 'touch /tmp/xnetvn-toolbox-ready']
+    done_lines = [i for i, line in enumerate(lines) if line.strip() == 'done']
+    if len(call_lines) != 1:
+        errors.append(f'expected one 7.2 config initialization line, found {len(call_lines)}')
+    if len(ready_lines) != 1:
+        errors.append('toolbox-ready marker line is not unique')
+    if len(done_lines) != 1:
+        errors.append('site provisioning loop end is not unique')
+    if call_lines and ready_lines and done_lines and not (done_lines[0] < call_lines[0] < ready_lines[0]):
+        errors.append('7.2 config initialization is not between the site loop and the ready marker')
+    if start_text.count('for site in wp69 wp71; do') != 1:
+        errors.append('wp69/wp71 provisioning loop must appear once')
+    writer_text = writer.read_text(encoding='utf-8')
+    if "'/opt/wp-core/7.2/'" not in writer_text or "'integration72_'" not in writer_text:
+        errors.append('write-test-config.php lacks the canonical 7.2 core path or prefix')
+    scratch = Path(tempfile.mkdtemp(prefix='fresh-toolbox-72-'))
+    try:
+        scratch.chmod(0o700)
+        (scratch / 'tmp').mkdir()
+        config = scratch / 'bad-72.php'
+        write_config(config, prefix_body('integration71_'))
+        proc = run_helper(root, scratch, '7.2', config)
+        if proc is None:
+            errors.append('prefix guard timed out for 7.2 bad prefix')
+        else:
+            line = single_line(proc)
+            if proc.returncode != 3 or line != 'REFUSED version=7.2 read=integration71_ expected=integration72_':
+                errors.append(f'bad 7.2 prefix not refused as expected: rc={proc.returncode} line={line!r}')
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+    results.record('fresh_toolbox_72', not errors, '; '.join(errors))
+
+
+def check_script_self_tests_and_static(root: Path, results: Results) -> None:
+    """Run the two script self-tests and assert the F1-F6 static contracts."""
+    scripts = {
+        'run-requirement-cases': root / 'infra' / 'remote' / 'run-requirement-cases.sh',
+        'run-compat-matrix': root / 'infra' / 'remote' / 'run-compat-matrix.sh',
+    }
+    env = {k: v for k, v in os.environ.items() if k != 'XNETVN_RTL'}
+    env['LC_ALL'] = 'C'
+    for name, script in scripts.items():
+        if not script.is_file():
+            results.record(f'{name} --self-test', False, f'{script} is absent')
+            continue
+        try:
+            proc = subprocess.run(
+                ['bash', str(script), '--self-test'],
+                cwd=str(root),
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=120,
+                check=False,
+            )
+            ok = proc.returncode == 0
+            detail = f'rc={proc.returncode} stderr={proc.stderr[-400:]!r}'
+        except subprocess.TimeoutExpired:
+            ok = False
+            detail = 'timed out after 120s'
+            proc = None
+        results.record(f'{name} --self-test', ok, detail)
+        if proc is not None:
+            try:
+                extra = subprocess.run(
+                    ['bash', str(script), '--self-test', 'extra'],
+                    cwd=str(root),
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                    check=False,
+                )
+                results.record(
+                    f'{name} --self-test rejects extra args',
+                    extra.returncode == 2,
+                    f'rc={extra.returncode}',
+                )
+            except subprocess.TimeoutExpired:
+                results.record(f'{name} --self-test rejects extra args', False, 'timed out')
+        if name == 'run-requirement-cases':
+            argv = ['bash', str(script)]
+        else:
+            argv = ['bash', str(script), '--verify-only']
+        try:
+            no_rtl = subprocess.run(
+                argv,
+                cwd=str(root),
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=30,
+                check=False,
+            )
+            results.record(
+                f'{name} requires XNETVN_RTL=1',
+                no_rtl.returncode == 2,
+                f'rc={no_rtl.returncode}',
+            )
+        except subprocess.TimeoutExpired:
+            results.record(f'{name} requires XNETVN_RTL=1', False, 'timed out')
+
+    req = scripts['run-requirement-cases'].read_text(encoding='utf-8')
+    compat = scripts['run-compat-matrix'].read_text(encoding='utf-8')
+    bootstrap = (root / 'tests' / 'Integration' / 'bootstrap.php').read_text(encoding='utf-8')
+    namespace = (root / 'tests' / 'Tooling' / 'rtl-single-namespace.cjs').read_text(encoding='utf-8')
+
+    f1_markers = ['flock -n 9', 'requirement-cases.lock', 'unexplained_f1_tables',
+                  'unexplained_ever_detected', 'stop_mutations', 'xnetvn_agent_hub_wp_keys',
+                  'xnetvn_agent_hub_wp_audit', 'f1_cleanup_run', 'f1_reconcile_tables',
+                  'f1_preflight', '--self-test']
+    missing = [m for m in f1_markers if m not in req]
+    results.record('F1 requirement ownership static markers', not missing, f'missing {missing}')
+
+    mask_errors = []
+    if 'error_reporting(' in bootstrap or 'set_error_handler(' in bootstrap or '~E_DEPRECATED' in bootstrap:
+        mask_errors.append('bootstrap has a global deprecation mask or handler')
+    if '-d error_reporting=' in compat or 'auto_prepend_file' in compat or '~E_DEPRECATED' in compat or 'E_ALL & ~E_DEPRECATED' in compat:
+        mask_errors.append('compat matrix has a global mask or prepend handler')
+    results.record('F2 no global deprecation mask or handler', not mask_errors, '; '.join(mask_errors))
+
+    f2_markers = ['is_plugin_diagnostic_line', 'parse_smoke_value_file', 'smoke_diagnostics_clear',
+                  'run_wp_cli_smoke', 'XNETVN_SMOKE_RESULT_FILE', 'plugin_smoke_log_lines',
+                  'phar_deprecation_lines', 'plugin_deprecation_visible', 'plugin_warning_visible']
+    missing = [m for m in f2_markers if m not in compat]
+    results.record('F2 shared smoke parser and diagnostic predicate', not missing, f'missing {missing}')
+
+    f3_markers = ['resolved_adapter', 'validate_supported', 'summary verified',
+                  'run_verifier "$matrix_dir" "$plan_file" "$core_file" "$php_manifest" "$campaign_file" "$commit" "$digest"']
+    missing = [m for m in f3_markers if m not in compat]
+    results.record('F3 canonical triple verifier wiring', not missing, f'missing {missing}')
+
+    f4_markers = ['with_matrix_lock_at', 'wpnetwork-live-receipt.json', 'validate_network_receipt',
+                  'init_campaign_at', 'stamp_revision_at', 'main_file_sha256', '--verify-network',
+                  'source_digest']
+    missing = [m for m in f4_markers if m not in compat]
+    results.record('F4 lock, campaign and network receipt wiring', not missing, f'missing {missing}')
+
+    f5_markers = ['act_generate_prefix', 'p69a', 'p72a', '^p(?:69|72)a[0-9a-f]{8}_$',
+                  'plugin list --name=xnetvn-agent-hub-wp --field=status',
+                  'plugin activate xnetvn-agent-hub-wp', '/usr/local/bin/wp',
+                  '--path="$act_root/site"', 'activation_exit', 'activation_attempted',
+                  'activation_inactive_start', 'activation_active_after', 'activation_smoke_ok',
+                  'activation_cleanup_ok', 'xnetvn_agent_hub_wp_site_keys']
+    missing = [m for m in f5_markers if m not in compat]
+    forbidden = [m for m in ('wp plugin deactivate', 'wp plugin uninstall', 'wp db reset', 'wp db drop')
+                 if m in compat]
+    results.record(
+        'F5 activation static contracts',
+        not missing and not forbidden,
+        f'missing {missing} forbidden {forbidden}',
+    )
+
+    f6_errors = []
+    if "read('.agents/skills/xahw-mcp-testing/references/runbook.md')" not in namespace:
+        f6_errors.append('current runbook path missing')
+    if '.agents/skills/xnetvn-mcp-testing/references/runbook.md' in namespace:
+        f6_errors.append('old runbook path still present')
+    if 'assert.throws(() => guidance(' not in namespace:
+        f6_errors.append('guidance mutant assertion missing')
+    if len([line for line in namespace.splitlines() if 'xahw-mcp-testing/references/runbook.md' in line]) != 1:
+        f6_errors.append('runbook path appears on more than one line')
+    results.record('F6 runbook path static contract', not f6_errors, '; '.join(f6_errors))
+
+    namespace_checker_case(root, 'F6 namespace checker isolated copy', results)
+
+    # tracked_only_checkout: the isolated namespace check must pass using only
+    # tracked files plus its own synthetic ignored inputs, with no .agents tree.
+    tracked_root = Path(tempfile.mkdtemp(prefix='tracked-only-root-'))
+    try:
+        missing_tracked = []
+        for rel in NAMESPACE_TRACKED_INPUTS:
+            src = root / rel
+            if not src.is_file():
+                missing_tracked.append(rel)
+                continue
+            dst = tracked_root / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
+        if missing_tracked:
+            results.record('tracked_only_checkout', False, f'missing tracked inputs: {missing_tracked}')
+        elif (tracked_root / '.agents').exists():
+            results.record('tracked_only_checkout', False, 'unexpected .agents in synthetic tracked checkout')
+        else:
+            namespace_checker_case(tracked_root, 'tracked_only_checkout', results)
+    finally:
+        shutil.rmtree(tracked_root, ignore_errors=True)
 
 
 def run_real_configs(root: Path) -> int:
@@ -877,6 +1238,8 @@ def main(argv: list[str] | None = None) -> int:
     check_helper_cases(root, results)
     check_php_outside_scrubbed_path(root, results)
     check_runner_cases(root, results)
+    check_fresh_toolbox_72(root, results)
+    check_script_self_tests_and_static(root, results)
     print(
         "check-runner-prefix-guard self-test: "
         f"{results.passed} passed, {results.failed} failed, {results.blocked} blocked."

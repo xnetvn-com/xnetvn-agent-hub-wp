@@ -352,7 +352,7 @@ final class MediaPackTest extends WP_UnitTestCase {
 		ob_start();
 		imagepng( $image );
 		$bytes = ob_get_clean();
-		imagedestroy( $image );
+		unset( $image );
 		self::assertIsString( $bytes );
 		$args = $this->fixture();
 		// phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Generated synthetic image, never executable code.

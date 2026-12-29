@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the WordPress 6.9 / 7.1.2 integration matrix inside the lab toolbox.
+# Run the WordPress 6.9 / 7.1.2 / 7.2 integration matrix inside the lab toolbox.
 set -euo pipefail
 cd /work
 version="${1:-6.9}"
@@ -9,6 +9,9 @@ case "$version" in
     matrix_site='wp69'
     ;;
   7.1.2)
+    matrix_site='wp71'
+    ;;
+  7.2)
     matrix_site='wp71'
     ;;
   *)
@@ -22,5 +25,13 @@ export XNETVN_MATRIX_SITE="$matrix_site"
 export XNETVN_ROLE_SEO_RUN_ID="${XNETVN_ROLE_SEO_RUN_ID:-it-$(date -u +%y%m%d%H%M%S)-$$}"
 export WP_TESTS_DIR="/opt/wp-tests/$version"
 export WP_TESTS_CONFIG_FILE_PATH="$WP_TESTS_DIR/wp-tests-config.php"
+php_binary="${XNETVN_PHP_BINARY:-php}"
+if [[ -n "${XNETVN_PHP_BINARY:-}" && -f infra/remote/write-test-config.php ]]; then
+  "$php_binary" infra/remote/write-test-config.php "$version"
+fi
 bash infra/remote/assert-disposable-prefix.sh --version "$version" --config "$WP_TESTS_DIR/wp-tests-config.php"
-exec vendor/bin/phpunit -c phpunit.integration.xml.dist "$@"
+php_ini="$PWD/.local/php-matrix/php.ini"
+if [[ -n "${XNETVN_PHP_BINARY:-}" && -f "$php_ini" && ! -L "$php_ini" ]]; then
+  export PHPRC="$php_ini"
+fi
+exec "$php_binary" vendor/bin/phpunit -c phpunit.integration.xml.dist "$@"

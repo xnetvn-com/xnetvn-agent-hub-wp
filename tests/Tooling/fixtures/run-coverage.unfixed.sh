@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fixture: copy of infra/remote/run-coverage.sh at 9a3fc6287f581b2273ea333d928bb18f73aed011 with only this header added.
+# Fixture: copy of infra/remote/run-coverage.sh at 8ea4600e7cbe533c32dbbae6090d6b5899c553ef with only this header added.
 # Negative control for tests/Tooling/check-runner-prefix-guard.py; never run untransformed.
 # Fresh private artifacts only; never merge data from a previous source revision.
 set -euo pipefail
@@ -13,7 +13,7 @@ export XNETVN_COVERAGE_DIR
 XNETVN_COVERAGE_DIR="$(mktemp -d /work/.local/coverage-XXXXXX)"
 export XDEBUG_MODE=coverage
 php -d memory_limit=768M vendor/bin/phpunit -c phpunit.xml.dist --coverage-php "$XNETVN_COVERAGE_DIR/unit.php" > "$XNETVN_COVERAGE_DIR/unit.log" 2>&1
-for version in 6.9 7.1.2; do
+for version in 6.9 7.1.2 7.2; do
   for mode in single multisite; do
     export WP_TESTS_DIR="/opt/wp-tests/$version"
     export WP_TESTS_CONFIG_FILE_PATH="$WP_TESTS_DIR/wp-tests-config.php"

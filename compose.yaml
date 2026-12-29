@@ -118,6 +118,38 @@ services:
       retries: 12
       start_period: 30s
 
+  wp72clean:
+    build:
+      context: .
+      dockerfile: infra/remote/Dockerfile.wordpress
+      args:
+        WORDPRESS_VERSION: '7.2'
+    environment:
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_NAME: agent_hub_test
+      WORDPRESS_DB_USER: xnetvn_test
+      WORDPRESS_DB_PASSWORD: ${RTL_DB_PASSWORD:?Provide test values in .env.rtl}
+      WORDPRESS_DEBUG: '1'
+      WORDPRESS_TABLE_PREFIX: site72_
+      WORDPRESS_CONFIG_EXTRA: "require '/opt/xnetvn/wordpress-extra.php';"
+      XNETVN_RTL_DOMAIN: wp72clean
+      XNETVN_RTL_ALIAS: wp72clean
+      XNETVN_RTL_PROXY_CIDRS: ${RTL_PROXY_CIDRS:?Provide trusted test proxy CIDRs}
+    volumes:
+      - wp72clean_data:/var/www/html
+    mem_limit: 512m
+    cpus: 1.0
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: [CMD-SHELL, 'cat /proc/self/mountinfo > /var/www/html/.wp72clean-mountinfo.tmp 2>/dev/null && mv -f /var/www/html/.wp72clean-mountinfo.tmp /var/www/html/.wp72clean-mountinfo; curl --fail --silent --output /dev/null http://127.0.0.1/wp-login.php']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
   toolbox:
     build:
       context: .
@@ -152,6 +184,7 @@ services:
       - vendor_data:/sites/wp71/wp-content/plugins/xnetvn-agent-hub-wp/vendor
       - adapter_data:/sites/wp69/wp-content/plugins/mcp-adapter
       - adapter_data:/sites/wp71/wp-content/plugins/mcp-adapter
+      - wp72clean_data:/sites/wp72clean
     mem_limit: 1024m
     cpus: 1.0
     restart: unless-stopped
@@ -160,6 +193,7 @@ services:
       db: {condition: service_healthy}
       wp69: {condition: service_healthy}
       wp71: {condition: service_healthy}
+      wp72clean: {condition: service_healthy}
       cache: {condition: service_healthy}
     healthcheck:
       test: [CMD-SHELL, 'test -f /tmp/xnetvn-toolbox-ready']
@@ -175,3 +209,4 @@ volumes:
   vendor_data:
   adapter_data:
   plugin_data:
+  wp72clean_data:

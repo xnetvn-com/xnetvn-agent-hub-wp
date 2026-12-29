@@ -405,6 +405,56 @@ xnetvn_agent_hub_wp_http_case(
 		return (int) ( $r['headers']['x-xnetvn-test-cached-cookie-user'] ?? 0 ) === $xnetvn_agent_hub_wp_state['users']['cookie'] && ( $r['body']['result']['structuredContent']['user']['id'] ?? null ) === $xnetvn_agent_hub_wp_state['users']['owner'] && 401 === $xnetvn_agent_hub_wp_send( null, 'tools/list', array(), $headers )['status'];
 	}
 );
+xnetvn_agent_hub_wp_http_case(
+	'N-36',
+	static function () use ( $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_denied ): bool {
+		global $xnetvn_agent_hub_wp_diagnostics;
+		// A policy-refused tool called with schema-invalid input must be
+		// indistinguishable from an unknown tool with the same invalid shape,
+		// and the refused call is written to the audit log exactly once.
+		$invalid                                 = array(
+			'title'          => array( 'nested' => true ),
+			'bogus_argument' => true,
+		);
+		$before                                  = xnetvn_agent_hub_wp_http_action( 'status' );
+		$refused                                 = $xnetvn_agent_hub_wp_send(
+			'read',
+			'tools/call',
+			array(
+				'name'      => 'xnetvn-create-post',
+				'arguments' => $invalid,
+			)
+		);
+		$after_refused                           = xnetvn_agent_hub_wp_http_action( 'status' );
+		$unknown                                 = $xnetvn_agent_hub_wp_send(
+			'read',
+			'tools/call',
+			array(
+				'name'      => 'xnetvn-never-registered',
+				'arguments' => $invalid,
+			)
+		);
+		$after_unknown                           = xnetvn_agent_hub_wp_http_action( 'status' );
+		$audit_before                            = (int) ( $before['audit_total'] ?? -1 );
+		$audit_refused                           = (int) ( $after_refused['audit_total'] ?? -1 );
+		$audit_unknown                           = (int) ( $after_unknown['audit_total'] ?? -1 );
+		$xnetvn_agent_hub_wp_diagnostics['N-36'] = array(
+			'refused_status'      => $refused['status'],
+			'refused_denied'      => $xnetvn_agent_hub_wp_denied( $refused ),
+			'unknown_status'      => $unknown['status'],
+			'unknown_denied'      => $xnetvn_agent_hub_wp_denied( $unknown ),
+			'envelope_equal'      => $refused['body'] === $unknown['body'],
+			'audit_before'        => $audit_before,
+			'audit_after_refused' => $audit_refused,
+			'audit_after_unknown' => $audit_unknown,
+		);
+		return $xnetvn_agent_hub_wp_denied( $refused )
+			&& $xnetvn_agent_hub_wp_denied( $unknown )
+			&& $refused['body'] === $unknown['body']
+			&& $audit_before >= 0
+			&& 1 === $audit_refused - $audit_before;
+	}
+);
 
 /**
  * Run only a fixed, owned fixture action without credential command arguments.
@@ -671,7 +721,8 @@ xnetvn_agent_hub_wp_http_case(
 
 $xnetvn_agent_hub_wp_required              = array_merge(
 	array_map( static fn( int $i ): string => sprintf( 'N-%02d', $i ), range( 1, 35 ) ),
-	array_map( static fn( int $i ): string => sprintf( 'NNC-H%02d', $i ), range( 1, 8 ) )
+	array_map( static fn( int $i ): string => sprintf( 'NNC-H%02d', $i ), range( 1, 8 ) ),
+	array( 'N-36' )
 );
 $xnetvn_agent_hub_wp_report                = array(
 	'cases'     => $xnetvn_agent_hub_wp_rows,

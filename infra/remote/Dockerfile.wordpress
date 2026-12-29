@@ -11,6 +11,38 @@ RUN a2disconf remoteip && a2dismod remoteip \
        && cp /tmp/wp-config-docker.php /usr/src/wordpress/wp-config-docker.php \
        && rm /tmp/wordpress.tar.gz \
        && chown -R www-data:www-data /usr/src/wordpress; \
+       elif [ "$WORDPRESS_VERSION" = '7.2' ]; then \
+       cp /usr/src/wordpress/wp-config-docker.php /tmp/wp-config-docker.php \
+       && curl --fail --location --proto '=https' --output /tmp/wordpress-7.2.tar.gz https://wordpress.org/wordpress-7.2.tar.gz \
+       && curl --fail --location --proto '=https' --output /tmp/wordpress-7.2.tar.gz.sha1 https://wordpress.org/wordpress-7.2.tar.gz.sha1 \
+       && echo 'acacf7a3a824549863e0815ad0f6b2733af8e57483957d44144bf1ba0fa8fc40  /tmp/wordpress-7.2.tar.gz' | sha256sum --check \
+       && echo "$(tr -d '\r\n' < /tmp/wordpress-7.2.tar.gz.sha1)  /tmp/wordpress-7.2.tar.gz" | sha1sum --check \
+       && rm -rf /usr/src/wordpress \
+       && mkdir /usr/src/wordpress \
+       && tar --extract --gzip --file=/tmp/wordpress-7.2.tar.gz --strip-components=1 --directory=/usr/src/wordpress \
+       && cp /tmp/wp-config-docker.php /usr/src/wordpress/wp-config-docker.php \
+       && rm /tmp/wordpress-7.2.tar.gz /tmp/wordpress-7.2.tar.gz.sha1 \
+       && chown -R www-data:www-data /usr/src/wordpress \
+       && install -d -m 0700 /opt/xnetvn/wp72clean-tls \
+       && openssl req -x509 -newkey rsa:2048 -sha256 -nodes -days 30 \
+          -subj '/CN=wp72clean' -addext 'subjectAltName=DNS:wp72clean' \
+          -keyout /opt/xnetvn/wp72clean-tls/server.key -out /opt/xnetvn/wp72clean-tls/server.crt >/dev/null 2>&1 \
+       && chmod 0600 /opt/xnetvn/wp72clean-tls/server.key \
+       && a2enmod ssl >/dev/null \
+       && printf '%s\n' \
+          '<VirtualHost *:443>' \
+          '    ServerName wp72clean' \
+          '    DocumentRoot /var/www/html' \
+          '    SSLEngine on' \
+          '    SSLProtocol -all +TLSv1.2 +TLSv1.3' \
+          '    SSLCertificateFile /opt/xnetvn/wp72clean-tls/server.crt' \
+          '    SSLCertificateKeyFile /opt/xnetvn/wp72clean-tls/server.key' \
+          '    <Directory /var/www/html>' \
+          '        AllowOverride All' \
+          '        Require all granted' \
+          '    </Directory>' \
+          '</VirtualHost>' > /etc/apache2/sites-available/xnetvn-wp72clean-tls.conf \
+       && a2ensite xnetvn-wp72clean-tls >/dev/null; \
        elif [ "$WORDPRESS_VERSION" != '7.1.2' ]; then exit 1; fi
 COPY infra/remote/wordpress.htaccess /usr/src/wordpress/.htaccess
 COPY infra/remote/wordpress-extra.php /opt/xnetvn/wordpress-extra.php
