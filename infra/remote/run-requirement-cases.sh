@@ -60,7 +60,7 @@ f1_lines() {
 
 # Python state helper: read-modify-write the durable ledger atomically.
 # Modes: init, record_dir, record_file, set_phase, set_flag, get_list, get_flag,
-# get_parent_id, unlink_file, drop_state.
+# get_parent_id, unlink_file, get_dir_id, remove_dir, close_state, drop_state.
 f1_state_py() {
   local mode="$1" arg1="${2:-}" arg2="${3:-}"
   F1_STATE_FILE="$f1_state_file" F1_STATE_MODE="$mode" F1_STATE_ARG1="$arg1" F1_STATE_ARG2="$arg2" \
@@ -113,10 +113,74 @@ def load():
     return data
 
 
+def rmtree_at(pfd, name):
+    cfd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=pfd)
+    try:
+        for entry in os.listdir(cfd):
+            est = os.stat(entry, dir_fd=cfd, follow_symlinks=False)
+            if stat.S_ISDIR(est.st_mode):
+                rmtree_at(cfd, entry)
+            else:
+                os.unlink(entry, dir_fd=cfd)
+    finally:
+        os.close(cfd)
+    os.rmdir(name, dir_fd=pfd)
+
+
+def state_parent_identity(data):
+    value = data.get('state_parent')
+    if (type(value) is not list or len(value) != 2
+            or any(type(part) is not int for part in value)):
+        raise SystemExit('state parent identity is missing')
+    return (value[0], value[1])
+
+
+def unlink_state_fd(recorded):
+    state_name = os.path.basename(path)
+    if not state_name or state_name in ('.', '..') or '/' in state_name:
+        raise SystemExit('refusing unsafe state path')
+    try:
+        sfd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError as exc:
+        print(f'state parent is unavailable or a symlink: {exc}', file=sys.stderr)
+        raise SystemExit(1)
+    try:
+        st = os.fstat(sfd)
+        if (st.st_dev, st.st_ino) != recorded:
+            print('state parent directory identity changed', file=sys.stderr)
+            raise SystemExit(1)
+        try:
+            cst = os.stat(state_name, dir_fd=sfd, follow_symlinks=False)
+        except FileNotFoundError:
+            raise SystemExit(0)
+        except OSError as exc:
+            print(f'state file stat failed: {exc}', file=sys.stderr)
+            raise SystemExit(1)
+        if not stat.S_ISREG(cst.st_mode):
+            print('state file is not a regular file', file=sys.stderr)
+            raise SystemExit(1)
+        try:
+            os.unlink(state_name, dir_fd=sfd)
+        except FileNotFoundError:
+            raise SystemExit(0)
+        except OSError as exc:
+            print(f'state file unlink failed: {exc}', file=sys.stderr)
+            raise SystemExit(1)
+    finally:
+        os.close(sfd)
+
+
 if mode == 'init':
     if os.path.lexists(path):
         raise SystemExit('ownership state already exists; reconcile it first')
+    try:
+        pst = os.lstat(parent)
+    except OSError:
+        raise SystemExit('state parent is not a real directory')
+    if not stat.S_ISDIR(pst.st_mode):
+        raise SystemExit('state parent is not a real directory')
     atomic_write({
+        'owned_dir_identities': {},
         'owned_dirs': [],
         'owned_file_parents': {},
         'owned_files': [],
@@ -125,11 +189,32 @@ if mode == 'init':
         'unexplained_ever_detected': False,
         'stop_mutations': False,
         'creation_phase_reached': 0,
+        'state_parent': [pst.st_dev, pst.st_ino],
     })
 elif mode == 'record_dir':
     data = load()
-    if arg1 and arg1 not in data['owned_dirs']:
+    if not arg1:
+        raise SystemExit('owned dir path is empty')
+    try:
+        pst = os.lstat(arg1)
+    except OSError:
+        raise SystemExit('owned dir is not a real directory')
+    if not stat.S_ISDIR(pst.st_mode):
+        raise SystemExit('owned dir is not a real directory')
+    dirs_map = data.setdefault('owned_dir_identities', {})
+    if type(dirs_map) is not dict:
+        raise SystemExit('directory ledger is malformed')
+    identity = [pst.st_dev, pst.st_ino]
+    if arg1 in dirs_map and dirs_map[arg1] != identity:
+        raise SystemExit('owned directory identity changed since it was recorded')
+    changed = False
+    if arg1 not in data['owned_dirs']:
         data['owned_dirs'].append(arg1)
+        changed = True
+    if arg1 not in dirs_map:
+        dirs_map[arg1] = identity
+        changed = True
+    if changed:
         atomic_write(data)
 elif mode == 'record_file':
     data = load()
@@ -168,6 +253,16 @@ elif mode == 'get_parent_id':
     if (type(value) is not list or len(value) != 2
             or any(type(part) is not int for part in value)):
         raise SystemExit('parent identity is missing')
+    print(f'{value[0]}:{value[1]}')
+elif mode == 'get_dir_id':
+    data = load()
+    dirs_map = data.get('owned_dir_identities')
+    if type(dirs_map) is not dict:
+        raise SystemExit('directory ledger is missing')
+    value = dirs_map.get(arg1)
+    if (type(value) is not list or len(value) != 2
+            or any(type(part) is not int for part in value)):
+        raise SystemExit('directory identity is missing')
     print(f'{value[0]}:{value[1]}')
 elif mode == 'unlink_file':
     parent_path = os.path.dirname(arg1)
@@ -210,6 +305,41 @@ elif mode == 'unlink_file':
             raise SystemExit(1)
     finally:
         os.close(fd)
+elif mode == 'remove_dir':
+    parent_path = os.path.dirname(arg1)
+    name = os.path.basename(arg1)
+    if not parent_path or not name or name in ('.', '..') or '/' in name:
+        raise SystemExit('refusing unsafe owned directory path')
+    try:
+        parts = arg2.split(':', 1)
+        if len(parts) != 2:
+            raise ValueError('bad directory id')
+        recorded = (int(parts[0]), int(parts[1]))
+    except (TypeError, ValueError):
+        raise SystemExit('invalid recorded directory identity')
+    try:
+        pfd = os.open(parent_path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    except OSError as exc:
+        print(f'parent directory is unavailable or a symlink: {exc}', file=sys.stderr)
+        raise SystemExit(1)
+    try:
+        try:
+            cst = os.stat(name, dir_fd=pfd, follow_symlinks=False)
+        except FileNotFoundError:
+            raise SystemExit(0)
+        except OSError as exc:
+            print(f'owned directory stat failed: {exc}', file=sys.stderr)
+            raise SystemExit(1)
+        if not stat.S_ISDIR(cst.st_mode) or (cst.st_dev, cst.st_ino) != recorded:
+            print('owned directory identity or type changed', file=sys.stderr)
+            raise SystemExit(1)
+        try:
+            rmtree_at(pfd, name)
+        except OSError as exc:
+            print(f'owned directory removal failed: {exc}', file=sys.stderr)
+            raise SystemExit(1)
+    finally:
+        os.close(pfd)
 elif mode == 'set_phase':
     data = load()
     data['creation_phase_reached'] = int(arg1)
@@ -236,11 +366,14 @@ elif mode == 'get_flag':
         print('true' if value else 'false')
     else:
         print(str(value))
+elif mode == 'close_state':
+    data = load()
+    unlink_state_fd(state_parent_identity(data))
 elif mode == 'drop_state':
-    if os.path.islink(path):
-        raise SystemExit('state path is a symlink')
-    if os.path.isfile(path):
-        os.unlink(path)
+    if not os.path.exists(path) and not os.path.islink(path):
+        raise SystemExit(0)
+    data = load()
+    unlink_state_fd(state_parent_identity(data))
 else:
     raise SystemExit('unknown state mode')
 PY
@@ -564,11 +697,14 @@ f1_cleanup_run() {
       verify_failed=1
     fi
   done < <(f1_state_py get_list owned_files 2>/dev/null || true)
-  # Remove owned directories (real directories only, never symlinks). The
-  # owned dist directory is never removed recursively: after the owned ZIP is
+  # Remove owned directories (real directories only, never symlinks). Each
+  # non-dist removal is bound to the directory (st_dev, st_ino) recorded with
+  # the ledger and executed through directory file descriptors, so a replaced
+  # directory is refused before any foreign entry can be removed. The owned
+  # dist directory is never removed recursively: after the owned ZIP is
   # unlinked it may only be removed when empty, so late foreign entries from
   # another writer survive and fail cleanup.
-  local dist_owned='false' dir
+  local dist_owned='false' dir did
   while IFS= read -r dir; do
     [[ -n "$dir" ]] || continue
     if [[ -L "$dir" ]]; then
@@ -580,8 +716,10 @@ f1_cleanup_run() {
       dist_owned='true'
       continue
     fi
-    if [[ -d "$dir" ]]; then
-      rm -rf -- "$dir" || verify_failed=1
+    did="$(f1_state_py get_dir_id "$dir" 2>/dev/null || true)"
+    if [[ -z "$did" ]] || ! f1_state_py remove_dir "$dir" "$did"; then
+      printf 'f1_cleanup_run: refusing unsafe owned directory removal: %s\n' "$dir" >&2
+      verify_failed=1
     fi
   done < <(f1_state_py get_list owned_dirs 2>/dev/null || true)
   if [[ "$dist_owned" == 'true' && -d "$f1_dist_dir" && ! -L "$f1_dist_dir" ]]; then
@@ -618,7 +756,11 @@ f1_cleanup_run() {
   f1_cleanup_done='true'
   if [[ "$ok" == 'true' ]]; then
     if [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]]; then
-      rm -f -- "$f1_state_file" || { f1_cleanup_ok='false'; failed=1; }
+      if ! f1_state_py close_state; then
+        printf 'f1_cleanup_run: could not close ownership state safely\n' >&2
+        f1_cleanup_ok='false'
+        failed=1
+      fi
     fi
   fi
   # Remove a local directory this run created, only when empty.
@@ -661,7 +803,10 @@ f1_create_owned_dir() {
     printf 'f1_create_owned_dir: path is not a real directory after creation: %s\n' "$path" >&2
     return 1
   fi
-  f1_state_record_dir "$path"
+  if ! f1_state_record_dir "$path"; then
+    printf 'f1_create_owned_dir: could not record owned directory: %s\n' "$path" >&2
+    return 1
+  fi
   return 0
 }
 
@@ -1092,31 +1237,70 @@ PY
   # Scenario 3: adapter not installed and removed from active plugins.
   f1_check_stop || exit 4
   local mu_dir="$f1_site_dir/wp-content/mu-plugins"
+  if [[ -L "$mu_dir" || ( -e "$mu_dir" && ! -d "$mu_dir" ) ]]; then
+    printf 'Refusing unsafe MU-plugin directory path.\n' >&2
+    exit 4
+  fi
   mkdir -- "$mu_dir" 2>/dev/null || true
-  mv "$f1_site_dir/wp-content/plugins/mcp-adapter" "$f1_site_dir/wp-content/mcp-adapter.reqtest-hold" || exit 1
+  if [[ ! -d "$mu_dir" || -L "$mu_dir" ]]; then
+    printf 'Refusing non-directory MU-plugin path.\n' >&2
+    exit 4
+  fi
+  local adapter_hold="$f1_site_dir/wp-content/mcp-adapter.reqtest-hold"
+  if [[ -e "$adapter_hold" || -L "$adapter_hold" ]]; then
+    printf 'Refusing occupied adapter hold path.\n' >&2
+    exit 4
+  fi
+  mv "$f1_site_dir/wp-content/plugins/mcp-adapter" "$adapter_hold" || exit 1
   local missing_mu="$mu_dir/requirement-missing-adapter.php"
-  cat > "$missing_mu" <<'PHP'
+  if [[ -e "$missing_mu" || -L "$missing_mu" ]]; then
+    printf 'Refusing occupied MU fixture path.\n' >&2
+    exit 4
+  fi
+  if ! ( set -o noclobber; cat > "$missing_mu" ) <<'PHP'
 <?php
 add_filter( 'option_active_plugins', static fn( array $plugins ): array => array_values( array_diff( $plugins, array( 'mcp-adapter/mcp-adapter.php' ) ) ) );
 PHP
-  f1_state_record_file "$missing_mu"
+  then
+    printf 'Could not create missing-adapter MU fixture.\n' >&2
+    exit 4
+  fi
+  f1_state_record_file "$missing_mu" || exit 4
   f1_run_scenario_load 'adapter-missing' "$system_php" 'adapter-missing' || exit 4
-  rm -f -- "$missing_mu"
-  mv "$f1_site_dir/wp-content/mcp-adapter.reqtest-hold" "$f1_site_dir/wp-content/plugins/mcp-adapter" || exit 1
+  local mu_parent_id=''
+  mu_parent_id="$(f1_state_py get_parent_id "$missing_mu" 2>/dev/null || true)"
+  if [[ -z "$mu_parent_id" ]] || ! f1_state_py unlink_file "$missing_mu" "$mu_parent_id"; then
+    printf 'Refusing unsafe MU fixture removal: %s\n' "$missing_mu" >&2
+    exit 4
+  fi
+  mv "$adapter_hold" "$f1_site_dir/wp-content/plugins/mcp-adapter" || exit 1
 
   # Scenario 4: adapter 0.8.0 MU-plugin fixture.
   f1_check_stop || exit 4
   local fixture_mu="$mu_dir/requirement-adapter-0.8.0.php"
-  cat > "$fixture_mu" <<'PHP'
+  if [[ -e "$fixture_mu" || -L "$fixture_mu" ]]; then
+    printf 'Refusing occupied MU fixture path.\n' >&2
+    exit 4
+  fi
+  if ! ( set -o noclobber; cat > "$fixture_mu" ) <<'PHP'
 <?php
 if ( ! defined( 'WP_MCP_VERSION' ) ) {
 	define( 'WP_MCP_VERSION', '0.8.0' );
 }
 add_filter( 'option_active_plugins', static fn( array $plugins ): array => array_values( array_diff( $plugins, array( 'mcp-adapter/mcp-adapter.php' ) ) ) );
 PHP
-  f1_state_record_file "$fixture_mu"
+  then
+    printf 'Could not create adapter-0.8.0 MU fixture.\n' >&2
+    exit 4
+  fi
+  f1_state_record_file "$fixture_mu" || exit 4
   f1_run_scenario_load 'adapter-0.8.0' "$system_php" 'adapter-0.8.0' || exit 4
-  rm -f -- "$fixture_mu"
+  local fixture_parent_id=''
+  fixture_parent_id="$(f1_state_py get_parent_id "$fixture_mu" 2>/dev/null || true)"
+  if [[ -z "$fixture_parent_id" ]] || ! f1_state_py unlink_file "$fixture_mu" "$fixture_parent_id"; then
+    printf 'Refusing unsafe MU fixture removal: %s\n' "$fixture_mu" >&2
+    exit 4
+  fi
 
   # Compute scenario outcome before cleanup; a failed check still cleans up but
   # never writes a passing summary.
@@ -1805,6 +1989,77 @@ PY
     grep -qx 'FOREIGN-REAL' "$f1_zip_path" || return 1
     [[ -d "$f1_dist_dir" && ! -L "$f1_dist_dir" ]] || return 1
     [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+    # (iv) non-dist owned work directory replaced by a fresh real directory:
+    # the recorded directory identity refuses recursive removal and leaves
+    # the same-named ledgered file, a foreign sentinel and an unledgered file.
+    local pdw="$sandbox/dir-real-work"
+    f1_case_env "$pdw"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    printf 'PROBE\n' > "$f1_work_dir/notice-probe.php" || return 1
+    f1_state_record_file "$f1_work_dir/notice-probe.php"
+    printf 'LOG\n' > "$f1_work_dir/build-zip.log" || return 1
+    mv "$f1_work_dir" "$pdw/work-orig-aside" || return 1
+    mkdir "$f1_work_dir" || return 1
+    printf 'FOREIGN-REAL-WORK\n' > "$f1_work_dir/foreign-sentinel.txt" || return 1
+    printf 'FOREIGN-REAL-WORK-PROBE\n' > "$f1_work_dir/notice-probe.php" || return 1
+    printf 'FOREIGN-REAL-WORK-EXTRA\n' > "$f1_work_dir/extra-unledgered.txt" || return 1
+    rc=0
+    f1_cleanup_run || rc=$?
+    [[ "$rc" -ne 0 && "$f1_cleanup_ok" == 'false' ]] || return 1
+    [[ -d "$f1_work_dir" && ! -L "$f1_work_dir" ]] || return 1
+    grep -qx 'FOREIGN-REAL-WORK' "$f1_work_dir/foreign-sentinel.txt" || return 1
+    grep -qx 'FOREIGN-REAL-WORK-PROBE' "$f1_work_dir/notice-probe.php" || return 1
+    grep -qx 'FOREIGN-REAL-WORK-EXTRA' "$f1_work_dir/extra-unledgered.txt" || return 1
+    [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+    # Replaced owned work directory with an empty owned_files ledger: the
+    # directory identity check alone must refuse and preserve foreign files.
+    local pew="$sandbox/dir-real-work-empty-files"
+    f1_case_env "$pew"
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_create_owned_dir "$f1_work_dir" work || return 1
+    mv "$f1_work_dir" "$pew/work-orig-aside" || return 1
+    mkdir "$f1_work_dir" || return 1
+    printf 'FOREIGN-EMPTY-FILES\n' > "$f1_work_dir/foreign-only.txt" || return 1
+    rc=0
+    f1_cleanup_run || rc=$?
+    [[ "$rc" -ne 0 && "$f1_cleanup_ok" == 'false' ]] || return 1
+    [[ -d "$f1_work_dir" && ! -L "$f1_work_dir" ]] || return 1
+    grep -qx 'FOREIGN-EMPTY-FILES' "$f1_work_dir/foreign-only.txt" || return 1
+    [[ -f "$f1_state_file" && ! -L "$f1_state_file" ]] || return 1
+    exec 9>&-
+    f1_lock_held='false'
+    # (v) MU fixture removal bound to the recorded parent identity: a swapped
+    # mu parent symlink to a foreign directory must not unlink its same-named
+    # file, and the helper pair must exit non-zero.
+    local pmu="$sandbox/mu-parent-symlink" mu_real="$sandbox/mu-parent-symlink/mu-parent" mu_foreign="$sandbox/mu-parent-symlink/mu-foreign"
+    f1_case_env "$pmu"
+    mkdir "$mu_real" || return 1
+    mkdir "$mu_foreign" || return 1
+    local mu_fixture="$mu_real/requirement-missing-adapter.php"
+    printf 'OWNED-MU\n' > "$mu_fixture" || return 1
+    f1_acquire_lock || return 1
+    f1_cleanup_armed='true'
+    f1_state_py init || return 1
+    f1_state_record_file "$mu_fixture" || return 1
+    mv "$mu_real" "$pmu/mu-moved-aside" || return 1
+    printf 'FOREIGN-MU\n' > "$mu_foreign/requirement-missing-adapter.php" || return 1
+    ln -s "$mu_foreign" "$mu_real" || return 1
+    local mu_pid mu_rc=0
+    mu_pid="$(f1_state_py get_parent_id "$mu_fixture" 2>/dev/null || true)"
+    [[ -n "$mu_pid" ]] || return 1
+    f1_state_py unlink_file "$mu_fixture" "$mu_pid" || mu_rc=$?
+    [[ "$mu_rc" -ne 0 ]] || return 1
+    grep -qx 'FOREIGN-MU' "$mu_foreign/requirement-missing-adapter.php" || return 1
+    [[ -L "$mu_real" ]] || return 1
     exec 9>&-
     f1_lock_held='false'
   }
