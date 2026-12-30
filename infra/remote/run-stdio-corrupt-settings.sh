@@ -25,7 +25,7 @@ esac
 [[ -d "/sites/$site/wp-content" ]] || { printf 'Site content directory is unavailable.\n' >&2; exit 2; }
 
 readonly option_name='xnetvn_agent_hub_wp_settings'
-readonly refusal='Agent Hub settings are unavailable, so the MCP server was not started.'
+readonly refusal='Agent Hub settings are unavailable, so the MCP server was not started. Repair the stored settings, then run this command again.'
 readonly base_dir='/work/.local/stdio-corrupt-settings'
 [[ ! -L "$base_dir" ]] || { printf 'The work directory must not be a link.\n' >&2; exit 2; }
 mkdir -p "$base_dir" || exit 2
