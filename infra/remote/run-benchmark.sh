@@ -169,4 +169,11 @@ benchmark_code=0
 run_driver php /work/tests/E2E/benchmark.php > "$benchmark_dir/latest-$site.json" || benchmark_code=$?
 chmod 0600 "$benchmark_dir/latest-$site.json"
 cat "$benchmark_dir/latest-$site.json"
+if [[ "$benchmark_code" == '0' ]]; then
+  # A report that does not name its site and commit is not evidence.
+  python3 -I -B -c 'import json, sys; report = json.load(open(sys.argv[1])); sys.exit(report.get("site") != sys.argv[2] or report.get("revision") != sys.argv[3])' "$benchmark_dir/latest-$site.json" "$site" "$revision" || {
+    printf 'The benchmark report does not name this site and commit.\n' >&2
+    exit 2
+  }
+fi
 exit "$benchmark_code"

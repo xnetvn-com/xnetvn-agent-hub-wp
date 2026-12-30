@@ -40,6 +40,12 @@ if [[ -L "$base_dir" || -L "$private_parent" || -L "$log_file" || -L "$summary_f
   printf 'Key lifecycle output paths must not be links.\n' >&2
   exit 2
 fi
+# A state file of an older run means that the site was not restored.
+for kept_state in "$private_parent"/*/state.json; do
+  [[ -e "$kept_state" || -L "$kept_state" ]] || continue
+  printf 'The %s run that left %s did not restore the site. Restore it first.\n' "$site" "$kept_state" >&2
+  exit 2
+done
 # An old summary must never stand in for a run that dies before it writes one.
 rm -f -- "$summary_file"
 export XNETVN_KEY_SITE="$site"
@@ -62,6 +68,10 @@ cleanup_runner() {
   if [[ -e "$state_file" && ! -L "$state_file" ]]; then
     fixture cleanup >/dev/null 2>&1 || status=2
   fi
+  if [[ -e "$state_file" || -L "$state_file" ]]; then
+    printf 'The site was not restored; the state is kept in %s\n' "$state_file" >&2
+    status=2
+  fi
   exit "$status"
 }
 trap cleanup_runner EXIT
@@ -71,8 +81,12 @@ cache_log="$base_dir/cache-$site.log"
 : > "$cache_log"
 chmod 0600 "$cache_log"
 cache_code=0
+# The cache runner may need its own full limit and then disables both fixtures.
+driver_stop_seconds=240
 XNETVN_CACHE_RUN="$run_id" run_driver bash /work/infra/remote/run-cached-concurrency.sh "$site" >"$cache_log" 2>&1 || cache_code=$?
 
+# shellcheck disable=SC2034 # driver-group.sh reads it
+driver_stop_seconds=60
 driver_code=0
 run_driver php /work/tests/E2E/key-lifecycle-e2e.php "$site" >"$log_file" 2>&1 || driver_code=$?
 

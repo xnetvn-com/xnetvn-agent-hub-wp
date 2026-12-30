@@ -123,6 +123,58 @@ class DriverGroupTest(unittest.TestCase):
                 with self.subTest(runner=name, signal=number.name):
                     self.assertEqual(result, (128 + number, "ORIGINAL"))
 
+    def test_a_nested_runner_restores_before_the_outer_one_gives_up(self):
+        """The inner driver ignores TERM; the outer limit is longer, so the inner restore still runs."""
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary)
+            ready, log = base / "ready", base / "log"
+            head = f"set -euo pipefail\n. '{ROOT}/infra/remote/driver-group.sh'\n"
+            (base / "stuck.sh").write_text(f"trap '' TERM; printf 1 > '{ready}'; for _ in $(seq 1 100); do sleep 0.1; done\n")
+            (base / "inner.sh").write_text(
+                f"{head}driver_stop_seconds=1\nend() {{ trap - EXIT; stop_driver || true; sleep 1; echo inner >> '{log}'; }}\n"
+                f"trap end EXIT\nrun_driver bash '{base}/stuck.sh'\n"
+            )
+            (base / "outer.sh").write_text(
+                f"{head}driver_stop_seconds=8\nend() {{ trap - EXIT; stop_driver || echo survived >> '{log}'; echo outer >> '{log}'; }}\n"
+                f"trap end EXIT\nrun_driver bash '{base}/inner.sh'\n"
+            )
+            process = subprocess.Popen(
+                ["bash", str(base / "outer.sh")], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, start_new_session=True,
+            )
+            deadline = time.monotonic() + 10
+            while not ready.exists() and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.assertTrue(ready.exists(), "the inner driver never started")
+            os.kill(process.pid, signal.SIGTERM)
+            errors = process.communicate(timeout=30)[1]
+            self.assertEqual(log.read_text().split(), ["inner", "outer"])
+            self.assertIn("had to be killed", errors)
+
+    def test_a_kept_state_file_blocks_the_next_run(self):
+        """A run that could not restore keeps its state; the next run must not take that state as the original."""
+        for runner_name, (_, state) in RUNNERS.items():
+            if state is None:
+                continue
+            with self.subTest(runner=runner_name), tempfile.TemporaryDirectory() as temporary:
+                base = Path(temporary)
+                work, sites = base / "work", base / "sites"
+                (work / "infra/remote").mkdir(parents=True)
+                (sites / "wp69/wp-content").mkdir(parents=True)
+                kept = work / ".local" / state.format(run="run-old")
+                kept.parent.mkdir(parents=True)
+                kept.write_text("{}")
+                (work / ".local/sync-revision").write_text(REVISION)
+                for name in (runner_name, "driver-group.sh"):
+                    text = (ROOT / "infra/remote" / name).read_text().replace("/work/", f"{work}/").replace("/sites/", f"{sites}/")
+                    (work / "infra/remote" / name).write_text(text)
+                result = subprocess.run(
+                    ["bash", str(work / "infra/remote" / runner_name), "wp69"], text=True, capture_output=True, timeout=20,
+                    env={"PATH": "/usr/bin:/bin", "XNETVN_RTL": "1", "RTL_ALIAS_WP69": "example.test", "XNETVN_REVISION": REVISION},
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(str(kept), result.stderr)
+                self.assertTrue(kept.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

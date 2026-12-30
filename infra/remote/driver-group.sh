@@ -7,6 +7,9 @@
 # group; the trap calls stop_driver before it restores anything.
 
 driver_pid=''
+# Seconds that stop_driver waits before KILL. A runner that starts another
+# runner sets a longer limit, so that the inner one can still restore.
+driver_stop_seconds=60
 
 # Print the processes of one group that still run; zombies do not count.
 driver_group_members() {
@@ -32,19 +35,21 @@ run_driver() {
   return "$code"
 }
 
-# End the driver group. Returns 1 when a process survives, so that the caller
-# reports the failure. A nested runner gets time to restore its own fixture.
+# End the driver group. Returns 1 when KILL was needed, because the driver could
+# not finish its own cleanup; the caller then reports a failure.
 stop_driver() {
-  local group="$driver_pid" step=0
+  local group="$driver_pid" step=0 killed=0
   trap '' INT TERM HUP
   [[ -n "$group" ]] || return 0
   driver_pid=''
   kill -TERM -- "-$group" 2>/dev/null || true
-  for ((step = 0; step < 300; step++)); do
+  for ((step = 0; step < driver_stop_seconds * 5; step++)); do
     [[ -n "$(driver_group_members "$group")" ]] || break
     sleep 0.2
   done
   if [[ -n "$(driver_group_members "$group")" ]]; then
+    killed=1
+    printf 'The driver ignored TERM for %s seconds and had to be killed; its own cleanup did not finish.\n' "$driver_stop_seconds" >&2
     kill -KILL -- "-$group" 2>/dev/null || true
     sleep 1
   fi
@@ -52,6 +57,7 @@ stop_driver() {
   [[ -z "$(driver_group_members "$group")" ]] || return 1
   # A request that the driver already sent may still be running on the server.
   sleep 1
+  [[ "$killed" == '0' ]]
 }
 
 # A foreground step finishes first; then the runner exits through its trap.

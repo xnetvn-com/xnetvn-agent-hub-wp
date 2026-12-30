@@ -15,6 +15,14 @@ if [[ "$site" == 'wp71' ]]; then
   trust_certificate='/work/.local/mcp-clients-trust/lab-public-cert-wp71.pem'
 fi
 test -f "$trust_certificate"
+revision=''
+if [[ -f /work/.local/sync-revision && ! -L /work/.local/sync-revision ]]; then
+  revision="$(tr -d '[:space:]' < /work/.local/sync-revision)"
+fi
+[[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { printf 'The synced source revision stamp is unavailable.\n' >&2; exit 2; }
+export XNETVN_CLIENT_REVISION="$revision"
+# An old report must never stand in for a run that dies before it writes one.
+rm -f -- /work/.local/http-matrix/real-content-media-results.json
 . /work/infra/remote/driver-group.sh
 cleanup_content_client() {
   client_status=$?

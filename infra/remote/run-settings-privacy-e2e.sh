@@ -40,6 +40,12 @@ if [[ -L "$base_dir" || -L "$private_parent" || -L "$log_file" || -L "$summary_f
   printf 'Settings output paths must not be links.\n' >&2
   exit 2
 fi
+# A state file of an older run means that the site was not restored.
+for kept_state in "$private_parent"/*/state.json; do
+  [[ -e "$kept_state" || -L "$kept_state" ]] || continue
+  printf 'The %s run that left %s did not restore the site. Restore it first.\n' "$site" "$kept_state" >&2
+  exit 2
+done
 # An old summary must never stand in for a run that dies before it writes one.
 rm -f -- "$summary_file"
 export XNETVN_SP_SITE="$site"
@@ -65,6 +71,10 @@ cleanup_runner() {
   fi
   if [[ -d "$private_dir" && ! -L "$private_dir" ]]; then
     rmdir "$private_dir" 2>/dev/null || status=2
+  fi
+  if [[ -e "$state_file" || -L "$state_file" ]]; then
+    printf 'The site was not restored; the state is kept in %s\n' "$state_file" >&2
+    status=2
   fi
   exit "$status"
 }
