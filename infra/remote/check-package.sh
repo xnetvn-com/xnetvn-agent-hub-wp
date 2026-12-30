@@ -736,7 +736,6 @@ rounds = [json.loads(item) for item in sys.argv[1:]]
 print(json.dumps({"ok": True, "rounds": rounds}, ensure_ascii=True, separators=(',', ':')))
 PY
 )" json
-final_counts="$final_after_delete"
 json_set 'tables_after_delete' "$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["tables"])' "$final_after_delete")" int
 json_set 'options_after_delete' "$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["options"])' "$final_after_delete")" int
 json_set 'cron_after_delete' "$(python3 -c 'import json,sys; print(json.loads(sys.argv[1])["cron"])' "$final_after_delete")" int
