@@ -520,6 +520,9 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 if ( '1' !== getenv( 'XNETVN_RTL' ) ) {
 	exit( 2 );
 }
+if ( 1 !== preg_match( '/\A[0-9a-f]{40}\z/', (string) getenv( 'XNETVN_REVISION' ) ) ) {
+	exit( 2 );
+}
 require dirname( __DIR__, 2 ) . '/vendor/autoload.php';
 
 use XNetVN\AgentHubWP\Tests\E2E\McpClient;
@@ -1618,7 +1621,7 @@ $summary                           = array(
 	'suite'                           => 'key-lifecycle-e2e',
 	'site'                            => $xnetvn_kl_site,
 	'run_id'                          => (string) getenv( 'XNETVN_KEY_RUN' ),
-	'revision'                        => '' !== (string) getenv( 'XNETVN_REVISION' ) ? (string) getenv( 'XNETVN_REVISION' ) : 'unavailable',
+	'revision'                        => (string) getenv( 'XNETVN_REVISION' ),
 	'cases'                           => $xnetvn_kl_cases,
 	'secret_shown_once'               => $xnetvn_kl_cases['secret_shown_once'],
 	'scope_narrowed'                  => $xnetvn_kl_cases['scope_narrowed'],

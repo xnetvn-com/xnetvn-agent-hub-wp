@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Key lifecycle HTTPS proof on one lab site (wp69 or wp71).
 #
-# Usage: bash infra/remote/run-key-lifecycle-e2e.sh <wp69|wp71>
+# Usage: XNETVN_REVISION=<tested 40-hex commit> bash infra/remote/run-key-lifecycle-e2e.sh <wp69|wp71>
 set -euo pipefail
 [[ "${XNETVN_RTL:-}" == '1' ]] || { printf 'Remote lab required.\n' >&2; exit 2; }
 site="${1:-}"
@@ -12,6 +12,13 @@ case "$site" in
 esac
 [[ -n "$site_alias" ]] || { printf 'Site alias is missing.\n' >&2; exit 2; }
 [[ -d "/sites/$site/wp-content" ]] || { printf 'Site content directory is unavailable.\n' >&2; exit 2; }
+# Evidence without the tested commit is worthless, so refuse to start.
+revision="${XNETVN_REVISION:-}"
+[[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { printf 'Pass XNETVN_REVISION as the tested 40-hex commit.\n' >&2; exit 2; }
+[[ ! -L /work/.local/sync-revision && -f /work/.local/sync-revision ]] || { printf 'The synced source revision stamp is unavailable.\n' >&2; exit 2; }
+sync_stamp="$(tr -d '[:space:]' < /work/.local/sync-revision)"
+[[ "$sync_stamp" == "$revision" ]] || { printf 'The tested commit does not match /work/.local/sync-revision.\n' >&2; exit 2; }
+export XNETVN_REVISION="$revision"
 base_url="https://$site_alias"
 base_dir='/work/.local/key-lifecycle'
 run_id="${XNETVN_KEY_RUN:-run-$(date -u +%Y%m%d%H%M%S)-$$}"

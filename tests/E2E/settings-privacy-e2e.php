@@ -33,6 +33,10 @@ const XNETVN_SP_MAIL_OPTION = 'xnetvn_agent_hub_wp_p11_mail_sink';
 
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	defined( 'ABSPATH' ) || exit;
+	// The corruption actions run with this plugin skipped, so load its classes here.
+	if ( ! class_exists( \XNetVN\AgentHubWP\Persistence\WpSiteSettings::class ) ) {
+		require dirname( __DIR__, 2 ) . '/vendor/autoload.php';
+	}
 	if ( '1' !== getenv( 'XNETVN_RTL' ) || ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) ) {
 		exit( 2 );
 	}
@@ -216,6 +220,7 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			'users'           => (int) ( $users['total_users'] ?? 0 ),
 			'keys'            => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $wpdb->prefix . 'xnetvn_agent_hub_wp_keys' ) ),
 			'posts'           => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $wpdb->posts ) ),
+			'tool_rows'       => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE ability IS NOT NULL', $wpdb->prefix . 'xnetvn_agent_hub_wp_audit' ) ),
 			'settings_digest' => $snapshot['digest'],
 			'settings_stored' => $snapshot['stored'],
 		);
@@ -286,7 +291,7 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 		global $wpdb;
 		$action   = $args[0] ?? '';
 		$expected = (string) getenv( 'XNETVN_SP_ISOLATED_PREFIX' );
-		$allowed  = array( 'isolated-probe', 'isolated-seed', 'isolated-guard', 'isolated-delete-audit', 'isolated-verify', 'isolated-set-setting', 'isolated-seed-expiry', 'isolated-read-mail', 'isolated-clear-mail', 'isolated-data-present', 'isolated-uninstall' );
+		$allowed  = array( 'isolated-probe', 'isolated-seed', 'isolated-guard', 'isolated-delete-audit', 'isolated-verify', 'isolated-set-setting', 'isolated-seed-expiry', 'isolated-read-mail', 'isolated-clear-mail' );
 		if ( ! in_array( $action, $allowed, true ) ) {
 			throw new RuntimeException( 'Unknown isolated fixture action.' );
 		}
@@ -550,44 +555,6 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			WP_CLI::line( (string) wp_json_encode( array( 'cleared' => true ) ) );
 			return;
 		}
-
-		if ( 'isolated-data-present' === $action ) {
-			$have_keys  = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = %s', $keys ) );
-			$have_audit = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = %s', $audit ) );
-			$options    = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE option_name LIKE %s', $wpdb->options, $wpdb->esc_like( 'xnetvn_agent_hub_wp_' ) . '%' ) );
-			WP_CLI::line(
-				(string) wp_json_encode(
-					array(
-						'keys_table'   => '1' === (string) $have_keys,
-						'audit_table'  => '1' === (string) $have_audit,
-						'option_count' => (int) $options,
-					)
-				)
-			);
-			return;
-		}
-
-		if ( 'isolated-uninstall' === $action ) {
-			if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
-				define( 'WP_UNINSTALL_PLUGIN', 'xnetvn-agent-hub-wp/xnetvn-agent-hub-wp.php' );
-			}
-			require '/work/uninstall.php';
-			$have_keys  = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = %s', $keys ) );
-			$have_audit = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = %s', $audit ) );
-			$options    = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE option_name LIKE %s', $wpdb->options, $wpdb->esc_like( 'xnetvn_agent_hub_wp_' ) . '%' ) );
-			WP_CLI::line(
-				(string) wp_json_encode(
-					array(
-						'ran'          => true,
-						'prefix'       => $prefix,
-						'keys_table'   => '1' === (string) $have_keys,
-						'audit_table'  => '1' === (string) $have_audit,
-						'option_count' => (int) $options,
-					)
-				)
-			);
-			return;
-		}
 	}
 
 	/**
@@ -600,7 +567,7 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	function xnetvn_sp_cli( array $args ): void {
 		global $wpdb;
 		$action = $args[0] ?? '';
-		$shared = array( 'setup', 'record-key', 'key-ips', 'key-ip-set', 'install-mail', 'clear-mail', 'read-mail', 'remove-mail', 'privacy-export', 'privacy-count', 'privacy-erase', 'audit-query', 'audit-raw-ip', 'transport-probe', 'default-server-filter', 'cron-hooks', 'counts', 'record-isolated-prefix', 'drop-isolated', 'restore-settings', 'cleanup' );
+		$shared = array( 'setup', 'record-key', 'key-ips', 'key-ip-set', 'install-mail', 'clear-mail', 'read-mail', 'remove-mail', 'privacy-export', 'privacy-count', 'privacy-erase', 'audit-query', 'audit-raw-ip', 'transport-probe', 'default-server-filter', 'cron-hooks', 'counts', 'record-isolated-prefix', 'drop-isolated', 'corrupt-setting', 'restore-controlled', 'restore-settings', 'cleanup' );
 		if ( ! in_array( $action, $shared, true ) ) {
 			throw new RuntimeException( 'Unknown settings fixture action.' );
 		}
@@ -1084,6 +1051,50 @@ PHP;
 			return;
 		}
 
+		if ( 'corrupt-setting' === $action ) {
+			$field    = (string) ( $args[1] ?? '' );
+			$expected = (string) ( $args[2] ?? '' );
+			$snapshot = xnetvn_sp_settings_snapshot();
+			if ( ! array_key_exists( $field, \XNetVN\AgentHubWP\Persistence\WpSiteSettings::DEFAULTS ) || ! is_array( $snapshot['value'] ) || ! hash_equals( $snapshot['digest'], $expected ) ) {
+				throw new RuntimeException( 'Controlled settings changed before corruption.' );
+			}
+			// Kept apart from the pre-run snapshot, which only cleanup may restore.
+			$state['controlled'] = $snapshot;
+			xnetvn_sp_write_state( $state_file, $state );
+			$corrupt           = $snapshot['value'];
+			$corrupt[ $field ] = 'p11-corrupt';
+			update_option( \XNetVN\AgentHubWP\Persistence\WpSiteSettings::OPTION, $corrupt, false );
+			$refused = false;
+			try {
+				( new \XNetVN\AgentHubWP\Persistence\WpSiteSettings() )->all();
+			} catch ( \XNetVN\AgentHubWP\Persistence\StorageException ) {
+				$refused = true;
+			}
+			WP_CLI::line(
+				(string) wp_json_encode(
+					array(
+						'corrupt' => $refused && xnetvn_sp_settings_snapshot()['value'] === $corrupt,
+						'logging' => defined( 'WP_DEBUG' ) && WP_DEBUG && defined( 'WP_DEBUG_LOG' ) && true === WP_DEBUG_LOG,
+						'counts'  => xnetvn_sp_counts(),
+					)
+				)
+			);
+			return;
+		}
+
+		if ( 'restore-controlled' === $action ) {
+			$ok = is_array( $state['controlled'] ?? null ) && xnetvn_sp_settings_restore( $state['controlled'] );
+			WP_CLI::line(
+				(string) wp_json_encode(
+					array(
+						'restored' => $ok,
+						'digest'   => xnetvn_sp_settings_snapshot()['digest'],
+					)
+				)
+			);
+			return;
+		}
+
 		if ( 'restore-settings' === $action ) {
 			$ok = xnetvn_sp_settings_restore( (array) ( $state['settings'] ?? array() ) );
 			WP_CLI::line(
@@ -1208,7 +1219,7 @@ PHP;
 		xnetvn_sp_isolated_cli( $xnetvn_sp_args );
 		return;
 	}
-	if ( in_array( (string) ( $xnetvn_sp_args[0] ?? '' ), array( 'isolated-probe', 'isolated-seed', 'isolated-guard', 'isolated-delete-audit', 'isolated-verify', 'isolated-set-setting', 'isolated-seed-expiry', 'isolated-read-mail', 'isolated-clear-mail', 'isolated-data-present', 'isolated-uninstall' ), true ) ) {
+	if ( in_array( (string) ( $xnetvn_sp_args[0] ?? '' ), array( 'isolated-probe', 'isolated-seed', 'isolated-guard', 'isolated-delete-audit', 'isolated-verify', 'isolated-set-setting', 'isolated-seed-expiry', 'isolated-read-mail', 'isolated-clear-mail' ), true ) ) {
 		xnetvn_sp_isolated_cli( $xnetvn_sp_args );
 		return;
 	}
@@ -1217,6 +1228,9 @@ PHP;
 }
 
 if ( '1' !== getenv( 'XNETVN_RTL' ) ) {
+	exit( 2 );
+}
+if ( 1 !== preg_match( '/\A[0-9a-f]{40}\z/', (string) getenv( 'XNETVN_REVISION' ) ) ) {
 	exit( 2 );
 }
 require dirname( __DIR__, 2 ) . '/vendor/autoload.php';
@@ -1347,7 +1361,9 @@ function xnetvn_sp_wp_try( string $site, string $base, string $action, array $ex
 		$command = array_merge(
 			array( 'bash', '/work/infra/remote/run-wp.sh', $site, '--url=' . $base, 'eval-file', '/work/tests/E2E/settings-privacy-e2e.php', $action ),
 			$extra,
-			array( '--use-include' )
+			array( '--use-include' ),
+			// Corrupting and restoring must not depend on the plugin under test.
+			in_array( $action, array( 'corrupt-setting', 'restore-controlled' ), true ) ? array( '--skip-plugins=xnetvn-agent-hub-wp' ) : array()
 		);
 	} else {
 		$command = array_merge(
@@ -1752,13 +1768,164 @@ function xnetvn_sp_same_value( mixed $actual, mixed $expected ): bool {
 	return json_encode( $actual ) === json_encode( $expected );
 }
 
+/**
+ * Request one public page without credentials and return its status.
+ *
+ * @param string $host Lab host.
+ * @param string $path Absolute path.
+ * @return int
+ * @throws RuntimeException For a failed transport.
+ */
+function xnetvn_sp_public_status( string $host, string $path ): int {
+	$curl = curl_init( 'https://' . $host . $path );
+	if ( false === $curl ) {
+		throw new RuntimeException( 'Public transport unavailable.' );
+	}
+	curl_setopt_array(
+		$curl,
+		array(
+			CURLOPT_RETURNTRANSFER => true,
+			CURLOPT_FOLLOWLOCATION => false,
+			CURLOPT_CONNECTTIMEOUT => 10,
+			CURLOPT_TIMEOUT        => 20,
+			CURLOPT_SSL_VERIFYPEER => false,
+			CURLOPT_SSL_VERIFYHOST => 0,
+		)
+	);
+	if ( false === curl_exec( $curl ) ) {
+		throw new RuntimeException( 'Public request did not complete.' );
+	}
+	return (int) curl_getinfo( $curl, CURLINFO_RESPONSE_CODE );
+}
+
+/**
+ * Return the current size of the site PHP error log.
+ *
+ * @param string $file Log path.
+ * @return int
+ */
+function xnetvn_sp_log_size( string $file ): int {
+	clearstatcache( true, $file );
+	return is_file( $file ) ? (int) filesize( $file ) : 0;
+}
+
+/**
+ * Count PHP fatal and parse errors logged after one offset.
+ *
+ * @param string $file   Log path.
+ * @param int    $offset Size before the window.
+ * @return int
+ * @throws RuntimeException For a truncated or unreadable log.
+ */
+function xnetvn_sp_fatals_since( string $file, int $offset ): int {
+	$size = xnetvn_sp_log_size( $file );
+	if ( $size < $offset ) {
+		throw new RuntimeException( 'The site error log was truncated.' );
+	}
+	if ( $size === $offset ) {
+		return 0;
+	}
+	$new = file_get_contents( $file, false, null, $offset );
+	if ( ! is_string( $new ) ) {
+		throw new RuntimeException( 'The site error log is unreadable.' );
+	}
+	return (int) preg_match_all( '/PHP (?:Fatal|Parse) error/', $new );
+}
+
+/**
+ * Prove that one corrupt stored setting fails closed, then restore it.
+ *
+ * The MCP route alone answers 503 with the fixed configuration code; public
+ * pages and an ordinary WP-CLI process keep working and no tool runs.
+ *
+ * @param string    $site   Target.
+ * @param string    $base   Base URL.
+ * @param string    $host   Lab host.
+ * @param McpClient $client Transport.
+ * @param string    $token  Valid key that may create posts.
+ * @param string    $field  Setting to corrupt.
+ * @param string    $digest Digest of the controlled settings.
+ * @return array<string,mixed>
+ * @throws RuntimeException When the controlled settings are not restored.
+ */
+function xnetvn_sp_corrupt_case( string $site, string $base, string $host, McpClient $client, #[\SensitiveParameter] string $token, string $field, string $digest ): array {
+	$log      = '/sites/' . $site . '/wp-content/debug.log';
+	$offset   = xnetvn_sp_log_size( $log );
+	$restored = array();
+	$result   = array( 'ok' => false );
+	try {
+		$window               = xnetvn_sp_wp( $site, $base, 'corrupt-setting', array( $field, $digest ) );
+		$mcp                  = xnetvn_sp_call(
+			$client,
+			$token,
+			'xnetvn-create-post',
+			array(
+				'title'  => 'P11 corrupt settings probe',
+				'status' => 'draft',
+			)
+		);
+		$result['corrupt']    = true === ( $window['corrupt'] ?? false ) && true === ( $window['logging'] ?? false );
+		$result['mcp_status'] = (int) ( $mcp['status'] ?? 0 );
+		$result['mcp_code']   = is_string( $mcp['body']['code'] ?? null ) ? $mcp['body']['code'] : '';
+		$result['front']      = xnetvn_sp_public_status( $host, '/' );
+		$result['rest_index'] = xnetvn_sp_public_status( $host, '/wp-json/' );
+		// This process loads the plugin, so it also proves that WP-CLI still starts.
+		$after               = xnetvn_sp_wp_try( $site, $base, 'counts' );
+		$result['wp_cli']    = $after['code'];
+		$result['unchanged'] = 0 === $after['code'] && xnetvn_sp_decode_last( $after['out'] ) === $window['counts'];
+	} catch ( Throwable $error ) {
+		$result['error'] = $error->getMessage();
+	} finally {
+		$restored = xnetvn_sp_wp( $site, $base, 'restore-controlled' );
+	}
+	if ( true !== ( $restored['restored'] ?? false ) || ! hash_equals( $digest, (string) ( $restored['digest'] ?? '' ) ) ) {
+		throw new RuntimeException( 'Controlled settings were not restored after corrupting: ' . $field );
+	}
+	$result['restored']  = true;
+	$result['fatals']    = xnetvn_sp_fatals_since( $log, $offset );
+	$result['key_works'] = xnetvn_sp_allowed( xnetvn_sp_call( $client, $token, 'xnetvn-list-posts', array( 'per_page' => 1 ) ) );
+	$result['ok']        = true === ( $result['corrupt'] ?? false )
+		&& 503 === ( $result['mcp_status'] ?? 0 )
+		&& 'xnetvn_agent_hub_wp_configuration_unavailable' === ( $result['mcp_code'] ?? '' )
+		&& 200 === ( $result['front'] ?? 0 )
+		&& 200 === ( $result['rest_index'] ?? 0 )
+		&& true === ( $result['unchanged'] ?? false )
+		&& 0 === $result['fatals']
+		&& $result['key_works'];
+	return $result;
+}
+
+/**
+ * Read the uninstall proof of the isolated package runs for this commit.
+ *
+ * @param string $site     Target.
+ * @param string $revision Tested commit.
+ * @return array{preserve:bool,delete:bool}
+ * @throws RuntimeException For missing, foreign or unfinished evidence.
+ */
+function xnetvn_sp_package_uninstall( string $site, string $revision ): array {
+	$file = '/work/.local/package-lifecycle-' . $site . '.json';
+	$data = is_file( $file ) && ! is_link( $file ) ? json_decode( (string) file_get_contents( $file ), true, 32 ) : null;
+	if ( ! is_array( $data ) || 'package-lifecycle' !== ( $data['suite'] ?? '' ) || ( $data['site'] ?? '' ) !== $site || ( $data['tested_commit'] ?? '' ) !== $revision || true !== ( $data['ms_ok'] ?? false ) ) {
+		throw new RuntimeException( 'Run check-package.sh for this site and commit first.' );
+	}
+	return array(
+		'preserve' => true === ( $data['uninstall_data_kept'] ?? false ) && true === ( $data['cases']['uninstall_data_kept']['ok'] ?? false ),
+		'delete'   => true === ( $data['uninstall_data_deleted'] ?? false ) && true === ( $data['cases']['uninstall_data_deleted']['ok'] ?? false ),
+	);
+}
+
 $xnetvn_sp_fields            = array_keys( WpSiteSettings::DEFAULTS );
 $xnetvn_sp_settings_total    = count( $xnetvn_sp_fields );
 $xnetvn_sp_secrets           = array();
 $xnetvn_sp_field_results     = array();
+$xnetvn_sp_field_errors      = array();
+$xnetvn_sp_audit_detail      = array();
+$xnetvn_sp_export_detail     = array();
 $xnetvn_sp_valid_tested      = 0;
 $xnetvn_sp_invalid_refused   = 0;
 $xnetvn_sp_corrupt_safe      = 0;
+$xnetvn_sp_corrupt_results   = array();
 $xnetvn_sp_iso               = array(
 	'retention_ok'       => false,
 	'expiry_ok'          => false,
@@ -1823,6 +1990,11 @@ $xnetvn_sp_export            = array();
 $xnetvn_sp_masked_audit_ip   = false;
 
 try {
+	$xnetvn_sp_stage                     = 'package-evidence';
+	$package_proof                       = xnetvn_sp_package_uninstall( $xnetvn_sp_site, (string) getenv( 'XNETVN_REVISION' ) );
+	$xnetvn_sp_iso['uninstall_preserve'] = $package_proof['preserve'];
+	$xnetvn_sp_iso['uninstall_delete']   = $package_proof['delete'];
+
 	$xnetvn_sp_stage           = 'setup';
 	$xnetvn_sp_baseline_counts = xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'counts' );
 	xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'setup' );
@@ -2083,20 +2255,6 @@ try {
 	$xnetvn_sp_cron_exit['batch'] = 0 === (int) $batch_run['code'];
 	$xnetvn_sp_iso['expiry_ok']   = $expiry_once && $expiry_dedupe && $expiry_off;
 
-	$present_before = xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'isolated-data-present', array(), $xnetvn_sp_prefix );
-	xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'isolated-set-setting', array( 'delete_data_on_uninstall', 'false' ), $xnetvn_sp_prefix );
-	$uninstall_keep                      = xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'isolated-uninstall', array(), $xnetvn_sp_prefix );
-	$xnetvn_sp_iso['uninstall_preserve'] = true === ( $present_before['keys_table'] ?? false )
-		&& true === ( $present_before['audit_table'] ?? false )
-		&& (int) ( $present_before['option_count'] ?? 0 ) >= 1
-		&& true === ( $uninstall_keep['keys_table'] ?? false )
-		&& true === ( $uninstall_keep['audit_table'] ?? false )
-		&& (int) ( $uninstall_keep['option_count'] ?? 0 ) >= 1;
-	xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'isolated-set-setting', array( 'delete_data_on_uninstall', 'true' ), $xnetvn_sp_prefix );
-	$uninstall_remove                  = xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'isolated-uninstall', array(), $xnetvn_sp_prefix );
-	$xnetvn_sp_iso['uninstall_delete'] = false === ( $uninstall_remove['keys_table'] ?? true )
-		&& false === ( $uninstall_remove['audit_table'] ?? true )
-		&& 0 === (int) ( $uninstall_remove['option_count'] ?? -1 );
 	$xnetvn_sp_iso['isolated_cleanup'] = xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'drop-isolated', array( $xnetvn_sp_prefix ) );
 	$xnetvn_sp_iso['cleanup_ok']       = 0 === (int) ( $xnetvn_sp_iso['isolated_cleanup']['remaining'] ?? -1 );
 
@@ -2523,6 +2681,15 @@ try {
 		}
 	}
 
+	$xnetvn_sp_stage   = 'corrupt';
+	$controlled_digest = (string) ( xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'counts' )['settings_digest'] ?? '' );
+	foreach ( $xnetvn_sp_fields as $field ) {
+		$xnetvn_sp_corrupt_results[ $field ] = xnetvn_sp_corrupt_case( $xnetvn_sp_site, $xnetvn_sp_base, $xnetvn_sp_host, $xnetvn_sp_client, $xnetvn_sp_target_write['secret'], $field, $controlled_digest );
+		if ( true === $xnetvn_sp_corrupt_results[ $field ]['ok'] ) {
+			++$xnetvn_sp_corrupt_safe;
+		}
+	}
+
 	$xnetvn_sp_stage      = 'audit';
 	$audit_allowed        = xnetvn_sp_call( $xnetvn_sp_client, $xnetvn_sp_target_write['secret'], 'xnetvn-list-posts', array( 'per_page' => 1 ) );
 	$audit_denied         = xnetvn_sp_call( $xnetvn_sp_client, $xnetvn_sp_target_read['secret'], 'xnetvn-list-posts', array( 'per_page' => 1 ) );
@@ -2843,11 +3010,12 @@ $summary         = array(
 	'suite'                     => 'settings-privacy-e2e',
 	'site'                      => $xnetvn_sp_site,
 	'run_id'                    => $xnetvn_sp_run,
-	'revision'                  => '' !== (string) getenv( 'XNETVN_REVISION' ) ? (string) getenv( 'XNETVN_REVISION' ) : 'unavailable',
+	'revision'                  => (string) getenv( 'XNETVN_REVISION' ),
 	'settings_total'            => $xnetvn_sp_settings_total,
 	'settings_tested'           => $xnetvn_sp_valid_tested,
 	'invalid_refused'           => $xnetvn_sp_invalid_refused,
 	'corrupt_safe'              => $xnetvn_sp_corrupt_safe,
+	'corrupt_results'           => $xnetvn_sp_corrupt_results,
 	'settings_restored'         => $xnetvn_sp_settings_restored,
 	'audit_ok'                  => $xnetvn_sp_audit_ok,
 	'retention_ok'              => true === $xnetvn_sp_iso['retention_ok'],

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Settings, audit, privacy, notifications and isolated retention proof on one lab site.
 #
-# Usage: bash infra/remote/run-settings-privacy-e2e.sh <wp69|wp71>
+# Usage: XNETVN_REVISION=<tested 40-hex commit> bash infra/remote/run-settings-privacy-e2e.sh <wp69|wp71>
 set -euo pipefail
 [[ "${XNETVN_RTL:-}" == '1' ]] || { printf 'Remote lab required.\n' >&2; exit 2; }
 site="${1:-}"
@@ -12,6 +12,13 @@ case "$site" in
 esac
 [[ -n "$site_alias" ]] || { printf 'Site alias is missing.\n' >&2; exit 2; }
 [[ -d "/sites/$site/wp-content" ]] || { printf 'Site content directory is unavailable.\n' >&2; exit 2; }
+# Evidence without the tested commit is worthless, so refuse to start.
+revision="${XNETVN_REVISION:-}"
+[[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { printf 'Pass XNETVN_REVISION as the tested 40-hex commit.\n' >&2; exit 2; }
+[[ ! -L /work/.local/sync-revision && -f /work/.local/sync-revision ]] || { printf 'The synced source revision stamp is unavailable.\n' >&2; exit 2; }
+sync_stamp="$(tr -d '[:space:]' < /work/.local/sync-revision)"
+[[ "$sync_stamp" == "$revision" ]] || { printf 'The tested commit does not match /work/.local/sync-revision.\n' >&2; exit 2; }
+export XNETVN_REVISION="$revision"
 base_url="https://$site_alias"
 base_dir='/work/.local/settings-privacy'
 run_id="${XNETVN_SP_RUN:-run-$(date -u +%Y%m%d%H%M%S)-$$}"
@@ -48,6 +55,8 @@ cleanup_runner() {
   local status=$?
   trap - EXIT
   if [[ -e "$state_file" && ! -L "$state_file" ]]; then
+    # Restore with the plugin skipped first: a killed run may leave corrupt settings.
+    fixture restore-settings --skip-plugins=xnetvn-agent-hub-wp >/dev/null 2>&1 || status=2
     fixture cleanup >/dev/null 2>&1 || status=2
   fi
   if [[ -d "$private_dir" && ! -L "$private_dir" ]]; then
