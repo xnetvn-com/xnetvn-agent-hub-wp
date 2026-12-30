@@ -1815,7 +1815,8 @@ function xnetvn_agent_hub_wp_catalog_role_cases( array $data ): array {
 				'expected' => 'denied',
 				'reason'   => 'invalid_params',
 				'layer'    => 'schema',
-				'target'   => 'none',
+				// The payload never names this post; it is read back to prove unchanged state.
+				'target'   => 'post_own_editor',
 				'payload'  => 'schema.invalid_get_post',
 				'variant'  => 'denied',
 			),

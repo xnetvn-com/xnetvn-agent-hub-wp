@@ -866,7 +866,8 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_read_counts( McpClient $client,
  * @return array<string,mixed>
  */
 function xnetvn_agent_hub_wp_catalog_role_matrix_read_plan( array $case, array $context, string $mutation ): array {
-	if ( 'read' === $mutation ) {
+	// A refused malformed call needs a state proof even when its tool only reads.
+	if ( 'read' === $mutation && 'schema' !== (string) $case['layer'] ) {
 		return array( 'needed' => false );
 	}
 	$denied = 'denied' === $case['expected'];
@@ -1666,8 +1667,9 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_case( array $case, array $state
 			// invalid_params execution envelope; it must match exactly, with no structured data.
 			$reviewed_refused = 200 === $result['http'] && is_array( $body['result'] ?? null ) && ErrorMapper::is_invalid_input_result( $body['result'] );
 			$refused          = $protocol_refused || $reviewed_refused;
-			$state_ok         = true;
-			$state_proof      = 'none';
+			// Without a completed read-back the refusal is not proven.
+			$state_ok    = false;
+			$state_proof = 'none';
 			if ( isset( $read_plan['needed'] ) && true === $read_plan['needed'] ) {
 				// The malformed request must be refused before any handler writes state.
 				$state_ok    = is_array( $before_read ) && is_array( $after_read ) && true === ( $before_read['ok'] ?? false ) && true === ( $after_read['ok'] ?? false ) && hash_equals( (string) ( $before_read['digest'] ?? '' ), (string) ( $after_read['digest'] ?? '' ) );
@@ -1678,10 +1680,8 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_case( array $case, array $state
 			$result['reason']          = $result['ok'] ? 'invalid_params' : 'internal_error';
 			$result['observed_reason'] = $result['ok'] ? 'invalid_params' : 'internal_error';
 			$result['redacted']        = $result['ok'] && $result['redacted'];
-			if ( isset( $read_plan['needed'] ) && true === $read_plan['needed'] ) {
-				$result['state_unchanged'] = $state_ok;
-				$result['state_proof']     = $state_proof;
-			}
+			$result['state_unchanged'] = $state_ok;
+			$result['state_proof']     = $state_proof;
 			return $result;
 		}
 		$is_error = true === ( $body['result']['isError'] ?? false );
