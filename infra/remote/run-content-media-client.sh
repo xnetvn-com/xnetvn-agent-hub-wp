@@ -10,7 +10,11 @@ case "$site" in
 esac
 export XNETVN_CLIENT_SITE="$site"
 [[ ! -e /work/.local/http-matrix/state.json && ! -e /work/.local/mcp-clients-run && ! -L /work/.local/mcp-clients-run ]] || { printf 'Reconcile existing client fixture first.\n' >&2; exit 2; }
-test -f /work/.local/mcp-clients-trust/lab-public-cert.pem
+trust_certificate='/work/.local/mcp-clients-trust/lab-public-cert.pem'
+if [[ "$site" == 'wp71' ]]; then
+  trust_certificate='/work/.local/mcp-clients-trust/lab-public-cert-wp71.pem'
+fi
+test -f "$trust_certificate"
 cleanup_content_client() {
   client_status=$?
   trap - EXIT

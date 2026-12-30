@@ -4,10 +4,25 @@ set -euo pipefail
 [[ "${XNETVN_RTL:-}" == '1' ]] || { printf 'Remote lab required.\n' >&2; exit 2; }
 site="${1:-wp69}"
 case "$site" in
-  wp69) alias="${RTL_ALIAS_WP69:?Provide the wp69 alias}"; core='6.9';;
-  wp71) alias="${RTL_ALIAS_WP71:?Provide the wp71 alias}"; core='7.1';;
+  wp69) alias="${RTL_ALIAS_WP69:?Provide the wp69 alias}";;
+  wp71) alias="${RTL_ALIAS_WP71:?Provide the wp71 alias}";;
   *) printf 'Usage: %s [wp69|wp71]\n' "$0" >&2; exit 2;;
 esac
+core="$(python3 -I -B - "$site" <<'PY'
+import json
+import pathlib
+import sys
+site = sys.argv[1]
+manifest = json.loads(pathlib.Path('/work/tests/Fixtures/lab-core-versions.json').read_text())
+version = manifest.get(site)
+if not isinstance(version, str) or not version:
+    raise SystemExit(1)
+parts = version.split('.')
+if len(parts) < 2 or not all(part.isdigit() for part in parts[:2]):
+    raise SystemExit(1)
+print('.'.join(parts[:2]))
+PY
+)" || { printf 'Approved lab core version unavailable.\n' >&2; exit 2; }
 benchmark_dir=/work/.local/benchmark
 benchmark_dropin="/sites/$site/wp-content/mu-plugins/xnetvn-benchmark.php"
 benchmark_snapshot="$benchmark_dir/snapshot-$site.json"

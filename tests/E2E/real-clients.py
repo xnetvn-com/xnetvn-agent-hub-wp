@@ -802,7 +802,8 @@ def main():
             raise EvidenceError("client_transport_failure", exit_class="not_run")
     phase = "certificate"
     # Provision this public certificate via the trusted lab/operator channel, never from the peer.
-    certificate = Path("/work/.local/mcp-clients-trust/lab-public-cert.pem")
+    certificate_name = "lab-public-cert.pem" if site == "wp69" else f"lab-public-cert-{site}.pem"
+    certificate = Path("/work/.local/mcp-clients-trust") / certificate_name
     require_plain_path(certificate)
     if not certificate.is_file() or certificate.stat().st_mode & 0o777 != 0o600:
         raise EvidenceError("client_transport_failure", exit_class="not_run")

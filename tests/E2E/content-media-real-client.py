@@ -12,10 +12,15 @@ if os.environ.get("XNETVN_RTL") != "1":
     raise SystemExit(2)
 RUN = Path("/work/.local/mcp-clients-run")
 TOOLS = Path("/work/.local/mcp-clients-tools-v2")
+site = os.environ.get("XNETVN_CLIENT_SITE", "wp69")
+if site not in ("wp69", "wp71"):
+    raise SystemExit(2)
+certificate_name = "lab-public-cert.pem" if site == "wp69" else f"lab-public-cert-{site}.pem"
+CERTIFICATE = Path("/work/.local/mcp-clients-trust") / certificate_name
 state = json.loads(Path("/work/.local/http-matrix/state.json").read_text())
 phase = "private-config"
 env = client_environment(os.environ)
-env.update({"HOME": str(RUN), "XDG_CONFIG_HOME": str(RUN / "config"), "XDG_CACHE_HOME": str(RUN / "cache"), "SSL_CERT_FILE": "/work/.local/mcp-clients-trust/lab-public-cert.pem", "NO_COLOR": "1"})
+env.update({"HOME": str(RUN), "XDG_CONFIG_HOME": str(RUN / "config"), "XDG_CACHE_HOME": str(RUN / "cache"), "SSL_CERT_FILE": str(CERTIFICATE), "NO_COLOR": "1"})
 
 
 def call(kind, name, arguments):

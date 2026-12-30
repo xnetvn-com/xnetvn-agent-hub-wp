@@ -8,6 +8,7 @@
 declare(strict_types=1);
 
 use XNetVN\AgentHubWP\Tests\E2E\McpClient;
+use XNetVN\AgentHubWP\Tests\Support\BenchmarkExpectedTools;
 use XNetVN\AgentHubWP\Tests\Support\BenchmarkSummary;
 
 if ( '1' !== getenv( 'XNETVN_RTL' ) ) {
@@ -21,7 +22,7 @@ $xnetvn_agent_hub_wp_benchmark_alias_env     = getenv( 'XNETVN_BENCHMARK_ALIAS' 
 $xnetvn_agent_hub_wp_benchmark_core_env      = getenv( 'XNETVN_BENCHMARK_WP' );
 $xnetvn_agent_hub_wp_benchmark_adapter_env   = getenv( 'XNETVN_BENCHMARK_ADAPTER' );
 $xnetvn_agent_hub_wp_benchmark_snapshot_path = getenv( 'XNETVN_BENCHMARK_SNAPSHOT' );
-if ( ! is_string( $xnetvn_agent_hub_wp_benchmark_site_env ) || ! in_array( $xnetvn_agent_hub_wp_benchmark_site_env, array( 'wp69', 'wp71' ), true ) || ! is_string( $xnetvn_agent_hub_wp_benchmark_alias_env ) || '' === $xnetvn_agent_hub_wp_benchmark_alias_env || ! is_string( $xnetvn_agent_hub_wp_benchmark_core_env ) || ! in_array( $xnetvn_agent_hub_wp_benchmark_core_env, array( '6.9', '7.1' ), true ) || ! is_string( $xnetvn_agent_hub_wp_benchmark_adapter_env ) || '' === $xnetvn_agent_hub_wp_benchmark_adapter_env || ! is_string( $xnetvn_agent_hub_wp_benchmark_snapshot_path ) || '' === $xnetvn_agent_hub_wp_benchmark_snapshot_path ) {
+if ( ! is_string( $xnetvn_agent_hub_wp_benchmark_site_env ) || ! in_array( $xnetvn_agent_hub_wp_benchmark_site_env, array( 'wp69', 'wp71' ), true ) || ! is_string( $xnetvn_agent_hub_wp_benchmark_alias_env ) || '' === $xnetvn_agent_hub_wp_benchmark_alias_env || ! is_string( $xnetvn_agent_hub_wp_benchmark_core_env ) || ! in_array( $xnetvn_agent_hub_wp_benchmark_core_env, array( '6.9', '7.1', '7.2' ), true ) || ! is_string( $xnetvn_agent_hub_wp_benchmark_adapter_env ) || '' === $xnetvn_agent_hub_wp_benchmark_adapter_env || ! is_string( $xnetvn_agent_hub_wp_benchmark_snapshot_path ) || '' === $xnetvn_agent_hub_wp_benchmark_snapshot_path ) {
 	fwrite( STDERR, "Benchmark configuration is unavailable.\n" );
 	exit( 1 );
 }
@@ -163,7 +164,7 @@ function xnetvn_agent_hub_wp_benchmark_sample( string $kind ): ?array {
 		'auth_ms'      => 'auth-ms',
 		'memory_bytes' => 'memory-bytes',
 	);
-	if ( 200 === $expected ) {
+	if ( 200 === $expected_status ) {
 		$phase_headers['policy_ms'] = 'policy-ms';
 	}
 	foreach ( $phase_headers as $name => $header ) {
@@ -204,7 +205,7 @@ function xnetvn_agent_hub_wp_benchmark_sample( string $kind ): ?array {
 		}
 		$metrics[ $name ] = (float) $value;
 	}
-	if ( 200 === $expected ) {
+	if ( 200 === $expected_status ) {
 		$value = $result['headers']['x-xnetvn-benchmark-dispatch-ms'] ?? null;
 		if ( ! is_string( $value ) || ! is_numeric( $value ) ) {
 			throw new RuntimeException( 'Dispatch timing is unavailable.' );

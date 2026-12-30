@@ -14,9 +14,14 @@ test ! -L /work/.local/mcp-clients-run
 test ! -e /work/.local/http-matrix/state.json
 test ! -e "/sites/$site/wp-content/mu-plugins/xnetvn-http-matrix.php"
 # Missing trusted input must fail before creating any credential fixture.
-python3 -I -B - <<'CHECK'
+trust_certificate='/work/.local/mcp-clients-trust/lab-public-cert.pem'
+if [[ "$site" == 'wp71' ]]; then
+  trust_certificate='/work/.local/mcp-clients-trust/lab-public-cert-wp71.pem'
+fi
+python3 -I -B - "$trust_certificate" <<'CHECK'
 from pathlib import Path
-path = Path("/work/.local/mcp-clients-trust/lab-public-cert.pem")
+import sys
+path = Path(sys.argv[1])
 for component in [*reversed(path.parents), path]:
     if component.is_symlink():
         raise SystemExit("Trusted certificate path contains a symlink")
