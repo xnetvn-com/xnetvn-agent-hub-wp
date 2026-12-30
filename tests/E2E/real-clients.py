@@ -352,12 +352,20 @@ def logical(client, body):
     return record.get("structuredContent", record.get("structured_content")) if isinstance(record, dict) else None
 
 
+def target_site():
+    """Selected single lab site; strict wp69 or wp71."""
+    value = os.environ.get("XNETVN_CLIENT_SITE", "wp69")
+    if value not in ("wp69", "wp71"):
+        raise EvidenceError("fixture_action_failed", exit_class="not_run")
+    return value
+
+
 def fixture(action, *extra):
     """Invoke one fixed owned fixture action, never with a credential argument."""
     argv = [
         "bash",
         "/work/infra/remote/run-wp.sh",
-        "wp69",
+        target_site(),
         "eval-file",
         "/work/tests/E2E/http-fixture.php",
         action,
@@ -765,7 +773,13 @@ def main():
     RUN = Path("/work/.local/mcp-clients-run")
     TOOLS = Path("/work/.local/mcp-clients-tools-v2")
     state = json.loads(Path("/work/.local/http-matrix/state.json").read_text())
-    host = "wp69" if os.environ.get("XNETVN_CLIENT_TLS_FIXTURE") == "1" else os.environ["RTL_ALIAS_WP69"]
+    site = target_site()
+    if os.environ.get("XNETVN_CLIENT_TLS_FIXTURE") == "1":
+        host = site
+    else:
+        host = os.environ.get("RTL_ALIAS_" + site.upper(), "")
+    if not host:
+        raise EvidenceError("client_transport_failure", exit_class="not_run")
     env = client_environment(os.environ)
     env.update(
         {

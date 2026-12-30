@@ -23,7 +23,12 @@ if ( ! is_array( $xnetvn_agent_hub_wp_client_state ) || ! isset( $xnetvn_agent_h
 if ( '/work/.local' !== realpath( '/work/.local' ) || ! mkdir( $xnetvn_agent_hub_wp_client_dir, 0700 ) ) {
 	throw new RuntimeException( 'Private client directory unavailable.' );
 }
-$xnetvn_agent_hub_wp_client_host = '1' === getenv( 'XNETVN_CLIENT_TLS_FIXTURE' ) ? 'wp69' : getenv( 'RTL_ALIAS_WP69' );
+$xnetvn_agent_hub_wp_client_site = getenv( 'XNETVN_CLIENT_SITE' );
+$xnetvn_agent_hub_wp_client_site = is_string( $xnetvn_agent_hub_wp_client_site ) && '' !== $xnetvn_agent_hub_wp_client_site ? $xnetvn_agent_hub_wp_client_site : 'wp69';
+if ( ! in_array( $xnetvn_agent_hub_wp_client_site, array( 'wp69', 'wp71' ), true ) ) {
+	exit( 2 );
+}
+$xnetvn_agent_hub_wp_client_host = '1' === getenv( 'XNETVN_CLIENT_TLS_FIXTURE' ) ? $xnetvn_agent_hub_wp_client_site : getenv( 'wp69' === $xnetvn_agent_hub_wp_client_site ? 'RTL_ALIAS_WP69' : 'RTL_ALIAS_WP71' );
 if ( ! is_string( $xnetvn_agent_hub_wp_client_host ) || false === filter_var( 'https://' . $xnetvn_agent_hub_wp_client_host, FILTER_VALIDATE_URL ) ) {
 	throw new RuntimeException( 'Reviewed test destination is unavailable.' );
 }

@@ -14,10 +14,18 @@ if ( '1' !== getenv( 'XNETVN_RTL' ) ) {
 }
 require dirname( __DIR__, 2 ) . '/vendor/autoload.php';
 // phpcs:disable WordPress.WP.AlternativeFunctions -- Standalone external HTTP evidence, without WordPress bootstrap.
-$xnetvn_agent_hub_wp_state       = json_decode( file_get_contents( '/work/.local/http-matrix/state.json' ), true, 64, JSON_THROW_ON_ERROR );
-$xnetvn_agent_hub_wp_host        = getenv( 'RTL_ALIAS_WP69' );
+$xnetvn_agent_hub_wp_site = $argv[1] ?? 'wp69';
+if ( ! is_string( $xnetvn_agent_hub_wp_site ) || ! in_array( $xnetvn_agent_hub_wp_site, array( 'wp69', 'wp71' ), true ) ) {
+	exit( 2 );
+}
+$GLOBALS['xnetvn_agent_hub_wp_http_site'] = $xnetvn_agent_hub_wp_site;
+$xnetvn_agent_hub_wp_state                = json_decode( file_get_contents( '/work/.local/http-matrix/state.json' ), true, 64, JSON_THROW_ON_ERROR );
+$xnetvn_agent_hub_wp_host                 = getenv( 'wp69' === $xnetvn_agent_hub_wp_site ? 'RTL_ALIAS_WP69' : 'RTL_ALIAS_WP71' );
+if ( ! is_string( $xnetvn_agent_hub_wp_host ) || '' === $xnetvn_agent_hub_wp_host ) {
+	exit( 2 );
+}
 $xnetvn_agent_hub_wp_http        = new McpClient( 'https://' . $xnetvn_agent_hub_wp_host, array( $xnetvn_agent_hub_wp_host ), true );
-$xnetvn_agent_hub_wp_plain       = new McpClient( 'http://wp69', array( 'wp69' ) );
+$xnetvn_agent_hub_wp_plain       = new McpClient( 'http://' . $xnetvn_agent_hub_wp_site, array( $xnetvn_agent_hub_wp_site ) );
 $xnetvn_agent_hub_wp_route       = '/wp-json/xnetvn-agent-hub-wp/mcp';
 $xnetvn_agent_hub_wp_rows        = array();
 $xnetvn_agent_hub_wp_diagnostics = array();
@@ -61,7 +69,7 @@ function xnetvn_agent_hub_wp_http_case( string $id, callable $check ): void {
 	global $xnetvn_agent_hub_wp_rows;
 	try {
 		// Independent negative cases must not consume each other's shared failed-auth budget.
-		exec( 'bash /work/infra/remote/run-wp.sh wp69 eval-file /work/tests/E2E/http-fixture.php reset-rate --use-include', $output, $status ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- Owned remote toolbox fixture, fixed argv and no credential arguments.
+		exec( 'bash /work/infra/remote/run-wp.sh ' . $GLOBALS['xnetvn_agent_hub_wp_http_site'] . ' eval-file /work/tests/E2E/http-fixture.php reset-rate --use-include', $output, $status ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- Owned remote toolbox fixture, fixed argv and no credential arguments.
 		if ( 0 !== $status ) {
 			throw new RuntimeException( 'HTTP fixture reset failed.' );
 		}
@@ -467,7 +475,7 @@ function xnetvn_agent_hub_wp_http_action( string $action ): ?array {
 	if ( ! in_array( $action, array( 'delete-owner', 'demote', 'restore-role', 'ceiling-write', 'ceiling-destructive', 'key-rate', 'restore-rate', 'seed-bulk', 'settings', 'status' ), true ) ) {
 		throw new RuntimeException( 'Invalid fixture action.' );
 	}
-	exec( 'bash /work/infra/remote/run-wp.sh wp69 eval-file /work/tests/E2E/http-fixture.php ' . $action . ' --use-include', $output, $status ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- Fixed owned toolbox actions with no credential arguments.
+	exec( 'bash /work/infra/remote/run-wp.sh ' . $GLOBALS['xnetvn_agent_hub_wp_http_site'] . ' eval-file /work/tests/E2E/http-fixture.php ' . $action . ' --use-include', $output, $status ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- Fixed owned toolbox actions with no credential arguments.
 	if ( 0 !== $status ) {
 		throw new RuntimeException( 'Fixture action failed.' );
 	}
@@ -593,6 +601,8 @@ xnetvn_agent_hub_wp_http_case(
 xnetvn_agent_hub_wp_http_case(
 	'N-28',
 	static function () use ( $xnetvn_agent_hub_wp_send, $xnetvn_agent_hub_wp_succeeded ): bool {
+		global $xnetvn_agent_hub_wp_diagnostics;
+		$before  = xnetvn_agent_hub_wp_http_action( 'status' );
 		$r       = $xnetvn_agent_hub_wp_send(
 			'read',
 			'tools/call',
@@ -606,12 +616,21 @@ xnetvn_agent_hub_wp_http_case(
 		);
 		$status  = xnetvn_agent_hub_wp_http_action( 'status' );
 		$content = $r['body']['result']['structuredContent'] ?? array();
+		// A successful call must append exactly one matching audit row, not merely omit the canary.
+		$audit_before                            = (int) ( $before['audit_total'] ?? -1 );
+		$audit_after                             = (int) ( $status['audit_total'] ?? -1 );
+		$xnetvn_agent_hub_wp_diagnostics['N-28'] = array(
+			'audit_before' => $audit_before,
+			'audit_after'  => $audit_after,
+		);
 		return $xnetvn_agent_hub_wp_succeeded( $r )
 			&& is_array( $content['items'] ?? null )
 			&& is_int( $content['total'] ?? null )
 			&& is_int( $content['total_pages'] ?? null )
 			&& 1 === ( $content['page'] ?? null )
-			&& false === $status['canary_found'];
+			&& false === $status['canary_found']
+			&& $audit_before >= 0
+			&& 1 === $audit_after - $audit_before;
 	}
 );
 xnetvn_agent_hub_wp_http_case(

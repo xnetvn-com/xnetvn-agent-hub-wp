@@ -2,10 +2,17 @@
 # Exercise real MCP clients against the lab sites without reusing prior state.
 set -euo pipefail
 [[ "${XNETVN_RTL:-}" == '1' ]] || { printf 'Remote lab required.\n' >&2; exit 2; }
+site="${1:-wp69}"
+case "$site" in
+  wp69) alias="${RTL_ALIAS_WP69:?Provide the wp69 alias}";;
+  wp71) alias="${RTL_ALIAS_WP71:?Provide the wp71 alias}";;
+  *) printf 'Usage: %s [wp69|wp71]\n' "$0" >&2; exit 2;;
+esac
+export XNETVN_CLIENT_SITE="$site"
 test ! -e /work/.local/mcp-clients-run
 test ! -L /work/.local/mcp-clients-run
 test ! -e /work/.local/http-matrix/state.json
-test ! -e /sites/wp69/wp-content/mu-plugins/xnetvn-http-matrix.php
+test ! -e "/sites/$site/wp-content/mu-plugins/xnetvn-http-matrix.php"
 # Missing trusted input must fail before creating any credential fixture.
 python3 -I -B - <<'CHECK'
 from pathlib import Path
@@ -20,7 +27,7 @@ cleanup_clients() {
   client_status=$?
   trap - EXIT
   set +e
-  bash /work/infra/remote/run-wp.sh wp69 --url="https://$RTL_ALIAS_WP69" eval-file /work/tests/E2E/http-fixture.php cleanup --use-include
+  bash /work/infra/remote/run-wp.sh "$site" --url="https://$alias" eval-file /work/tests/E2E/http-fixture.php cleanup --use-include
   cleanup_status=$?
   [[ "$cleanup_status" -eq 0 ]] || { printf 'Client fixture cleanup failed; reconcile private state.\n' >&2; exit 2; }
   if [[ -d /work/.local/mcp-clients-run && ! -L /work/.local/mcp-clients-run ]]; then
@@ -33,6 +40,6 @@ cleanup_clients() {
   exit "$client_status"
 }
 trap cleanup_clients EXIT
-bash /work/infra/remote/run-wp.sh wp69 --url="https://$RTL_ALIAS_WP69" eval-file /work/tests/E2E/http-fixture.php setup --use-include
-bash /work/infra/remote/run-wp.sh wp69 eval-file /work/tests/E2E/client-config.php --use-include
+bash /work/infra/remote/run-wp.sh "$site" --url="https://$alias" eval-file /work/tests/E2E/http-fixture.php setup --use-include
+bash /work/infra/remote/run-wp.sh "$site" eval-file /work/tests/E2E/client-config.php --use-include
 python3 -I -B /work/tests/E2E/real-clients.py
