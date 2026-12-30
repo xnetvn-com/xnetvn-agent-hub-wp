@@ -13,6 +13,27 @@ case "$target" in
 esac
 [[ "$campaign" =~ ^cat-[0-9]{8}T[0-9]{6}Z$ ]] || { printf 'Select one campaign.\n' >&2; exit 2; }
 [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { printf 'Select the tested commit.\n' >&2; exit 2; }
+# The disposable install copies core, themes and plugins from the tested target.
+# The network stack mounts only /sites/wpnetwork, so nothing may assume wp69.
+case "$target" in
+  wp69|wp71) source_site="$target" ;;
+  *)
+    source_site='wpnetwork'
+    : "${RTL_DOMAIN_WPNETWORK:?Provide the test network domain}"
+    : "${RTL_ALIAS_WPNETWORK:?Provide the test network alias}"
+    ;;
+esac
+source_path="/sites/$source_site"
+[[ -d "$source_path/wp-content" && ! -L "$source_path" ]] || { printf 'The source site is unavailable.\n' >&2; exit 2; }
+
+source_wp() {
+  if [[ "$source_site" == 'wpnetwork' ]]; then
+    WORDPRESS_TABLE_PREFIX=ui_network_ XNETVN_RTL_DOMAIN="$RTL_DOMAIN_WPNETWORK" XNETVN_RTL_ALIAS="$RTL_ALIAS_WPNETWORK" \
+      wp --allow-root --path="$source_path" --url="https://$RTL_DOMAIN_WPNETWORK/" "$@"
+  else
+    bash /work/infra/remote/run-wp.sh "$source_site" "$@"
+  fi
+}
 hash="$(printf '%s:%s' "$target" "$campaign" | sha256sum | cut -c1-8)"
 prefix="p11purge_${hash}_"
 [[ "$prefix" =~ ^p11purge_[0-9a-f]{8}_$ ]] || { printf 'Disposable prefix shape is invalid.\n' >&2; exit 2; }
@@ -32,11 +53,18 @@ if [[ -e "$evidence_file" || -L "$evidence_file" ]]; then
   exit 2
 fi
 
+# Print the comma-separated tables of this prefix. A failed query, or output
+# without the marker, is an error: it never reads as "no tables".
 tables_with_prefix() {
-  XNETVN_PURGE_PREFIX="$prefix" bash /work/infra/remote/run-wp.sh wp69 eval 'global $wpdb; $like = $wpdb->esc_like( (string) getenv( "XNETVN_PURGE_PREFIX" ) ) . "%"; echo implode( ",", (array) $wpdb->get_col( $wpdb->prepare( "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE %s", $like ) ) );' | tr -d '\r\n'
+  local out=''
+  out="$(XNETVN_PURGE_PREFIX="$prefix" source_wp eval 'global $wpdb; $like = $wpdb->esc_like( (string) getenv( "XNETVN_PURGE_PREFIX" ) ) . "%"; $rows = $wpdb->get_col( $wpdb->prepare( "SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE %s", $like ) ); if ( ! is_array( $rows ) || "" !== $wpdb->last_error ) { throw new RuntimeException( "discovery" ); } echo "tables:" . implode( ",", $rows );')" || return 1
+  out="${out//[$'\r\n']/}"
+  [[ "$out" == tables:* ]] || return 1
+  printf '%s' "${out#tables:}"
 }
 
-if [[ -n "$(tables_with_prefix)" ]]; then
+existing_tables="$(tables_with_prefix)" || { printf 'Disposable table discovery failed.\n' >&2; exit 2; }
+if [[ -n "$existing_tables" ]]; then
   printf 'Disposable prefix tables already exist; reconcile before retrying.\n' >&2
   exit 2
 fi
@@ -79,7 +107,7 @@ cleanup_fixture() {
       fi
     done
     if [[ "$failed" == '0' ]]; then
-      XNETVN_PURGE_DROP="$tables" XNETVN_PURGE_PREFIX="$prefix" bash /work/infra/remote/run-wp.sh wp69 eval 'global $wpdb; $prefix = (string) getenv( "XNETVN_PURGE_PREFIX" ); if ( 1 !== preg_match( "/\\Ap11purge_[0-9a-f]{8}_\\z/", $prefix ) ) { throw new RuntimeException( "prefix" ); } foreach ( explode( ",", (string) getenv( "XNETVN_PURGE_DROP" ) ) as $name ) { $name = trim( $name ); if ( "" === $name ) { continue; } if ( 1 !== preg_match( "/\\Ap11purge_[0-9a-f]{8}_[a-z0-9_]+\\z/", $name ) || ! str_starts_with( $name, $prefix ) ) { throw new RuntimeException( "name" ); } if ( false === $wpdb->query( $wpdb->prepare( "DROP TABLE IF EXISTS %i", $name ) ) ) { throw new RuntimeException( "drop" ); } } echo "dropped";' >/dev/null 2>&1 || failed=1
+      XNETVN_PURGE_DROP="$tables" XNETVN_PURGE_PREFIX="$prefix" source_wp eval 'global $wpdb; $prefix = (string) getenv( "XNETVN_PURGE_PREFIX" ); if ( 1 !== preg_match( "/\\Ap11purge_[0-9a-f]{8}_\\z/", $prefix ) ) { throw new RuntimeException( "prefix" ); } foreach ( explode( ",", (string) getenv( "XNETVN_PURGE_DROP" ) ) as $name ) { $name = trim( $name ); if ( "" === $name ) { continue; } if ( 1 !== preg_match( "/\\Ap11purge_[0-9a-f]{8}_[a-z0-9_]+\\z/", $name ) || ! str_starts_with( $name, $prefix ) ) { throw new RuntimeException( "name" ); } if ( false === $wpdb->query( $wpdb->prepare( "DROP TABLE IF EXISTS %i", $name ) ) ) { throw new RuntimeException( "drop" ); } } echo "dropped";' >/dev/null 2>&1 || failed=1
     fi
   fi
   remaining="$(tables_with_prefix 2>/dev/null || printf 'UNVERIFIED')" || true
@@ -123,11 +151,11 @@ chmod 0755 "$base" "$base/docroot" "$base/tls" "$base/run" "$base/logs"
 printf 'p11purge-owner %s %s %s\n' "$target" "$campaign" "$prefix" > "$base/owner"
 chmod 0600 "$base/owner"
 
-rsync -a --exclude=wp-content --exclude=wp-config.php /sites/wp69/ "$base/docroot/"
+rsync -a --exclude=wp-content --exclude=wp-config.php "$source_path/" "$base/docroot/"
 mkdir -p "$base/docroot/wp-content/plugins" "$base/docroot/wp-content/uploads" "$base/docroot/wp-content/mu-plugins"
-rsync -a /sites/wp69/wp-content/themes/ "$base/docroot/wp-content/themes/"
+rsync -a "$source_path/wp-content/themes/" "$base/docroot/wp-content/themes/"
 cp /work/infra/remote/wordpress.htaccess "$base/docroot/.htaccess"
-rsync -a /sites/wp69/wp-content/plugins/mcp-adapter/ "$base/docroot/wp-content/plugins/mcp-adapter/"
+rsync -a "$source_path/wp-content/plugins/mcp-adapter/" "$base/docroot/wp-content/plugins/mcp-adapter/"
 rsync -a \
   --exclude=.git --exclude=.github --exclude=.local --exclude=.agents --exclude=.worktrees \
   --exclude=tests --exclude=bin --exclude=docs --exclude=skills --exclude=scripts --exclude=infra \
@@ -135,7 +163,7 @@ rsync -a \
   --exclude='*.md' --exclude=phpcs.xml.dist --exclude=phpstan.neon.dist --exclude='phpunit*.xml.dist' \
   --exclude='compose*.yaml' --exclude='package*.json' --exclude='.phpunit.result.cache' \
   --exclude='.phpcs-cache' --exclude='.phpstan-cache' \
-  /sites/wp69/wp-content/plugins/xnetvn-agent-hub-wp/ "$base/docroot/wp-content/plugins/xnetvn-agent-hub-wp/"
+  "$source_path/wp-content/plugins/xnetvn-agent-hub-wp/" "$base/docroot/wp-content/plugins/xnetvn-agent-hub-wp/"
 
 cat > "$base/docroot/wp-config.php" <<PHP
 <?php
