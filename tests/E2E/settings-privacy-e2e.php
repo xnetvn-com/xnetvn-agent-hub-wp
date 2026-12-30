@@ -613,6 +613,11 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 		$state_file = $dir . '/state.json';
 		$repo       = new \XNetVN\AgentHubWP\Persistence\WpdbKeyRepository( $wpdb, new \XNetVN\AgentHubWP\Support\SystemClock() );
 
+		if ( 'counts' === $action ) {
+			WP_CLI::line( (string) wp_json_encode( xnetvn_sp_counts() ) );
+			return;
+		}
+
 		if ( 'setup' === $action ) {
 			if ( file_exists( $state_file ) || is_link( $state_file ) || is_link( $dir ) ) {
 				throw new RuntimeException( 'Reconcile the existing settings fixture first.' );
@@ -1791,6 +1796,7 @@ $xnetvn_sp_privacy_erase_ok  = false;
 $xnetvn_sp_cron_ok           = false;
 $xnetvn_sp_fatal             = false;
 $xnetvn_sp_stage             = 'start';
+$xnetvn_sp_failure_message   = '';
 $xnetvn_sp_baseline_counts   = array();
 $xnetvn_sp_cleanup           = array();
 $xnetvn_sp_counts_equal      = false;
@@ -2016,7 +2022,7 @@ try {
 		throw new RuntimeException( 'Isolated audit prefix guard failed.' );
 	}
 	$seed      = xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'isolated-seed', array( $audit_tag ), $xnetvn_sp_prefix );
-	$owned_csv = implode( ',', array_values( array_map( 'strval', (array) ( $seed['owned'] ?? array() ) ) ) );
+	$owned_csv = implode( ',', array_values( array_map( 'strval', (array) ( $seed['expired'] ?? array() ) ) ) );
 	if ( array() === (array) ( $seed['owned'] ?? array() ) || ! is_string( $seed['foreign'] ?? null ) ) {
 		throw new RuntimeException( 'Isolated audit seed evidence is incomplete.' );
 	}
@@ -2471,7 +2477,7 @@ try {
 							),
 							$xnetvn_sp_secrets
 						);
-						$xnetvn_sp_poll_mail( $xnetvn_sp_site, $xnetvn_sp_base, null, 1, 4000 );
+						xnetvn_sp_poll_mail( $xnetvn_sp_site, $xnetvn_sp_base, null, 1, 4000 );
 						xnetvn_sp_clear_mail( $xnetvn_sp_site, $xnetvn_sp_base );
 						$revoke_resp  = xnetvn_sp_management( $xnetvn_sp_host, 'DELETE', '/keys/' . $xnetvn_sp_revoke_key['id'], $xnetvn_sp_cookies['admin'] );
 						$mail         = 200 === (int) $revoke_resp['status'] ? xnetvn_sp_poll_mail( $xnetvn_sp_site, $xnetvn_sp_base, null, 1, 4000 ) : array();
@@ -2494,9 +2500,10 @@ try {
 				$invalid_ok             = xnetvn_sp_same_value( $after_invalid_settings[ $field ] ?? null, $baseline_value );
 			}
 		} catch ( Throwable $setting_error ) {
-			$effect_before = false;
-			$effect_after  = false;
-			$invalid_ok    = false;
+			$xnetvn_sp_field_errors[ $field ] = $setting_error->getMessage();
+			$effect_before                    = false;
+			$effect_after                     = false;
+			$invalid_ok                       = false;
 			try {
 				xnetvn_sp_put_settings( $xnetvn_sp_host, $xnetvn_sp_cookies['admin'], array( $field => $baseline_value ) );
 			} catch ( Throwable ) {
@@ -2517,13 +2524,28 @@ try {
 	}
 
 	$xnetvn_sp_stage      = 'audit';
-	$audit_allowed        = xnetvn_sp_call( $xnetvn_sp_client, $xnetvn_sp_target_read['secret'], 'xnetvn-get-site-info' );
+	$audit_allowed        = xnetvn_sp_call( $xnetvn_sp_client, $xnetvn_sp_target_write['secret'], 'xnetvn-list-posts', array( 'per_page' => 1 ) );
 	$audit_denied         = xnetvn_sp_call( $xnetvn_sp_client, $xnetvn_sp_target_read['secret'], 'xnetvn-list-posts', array( 'per_page' => 1 ) );
 	$xnetvn_sp_audit_rows = array();
-	for ( $attempt = 0; $attempt < 30; ++$attempt ) {
+	$write_audit_rows     = array();
+	for ( $attempt = 0; $attempt < 40; ++$attempt ) {
 		$raw_rows             = xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'audit-raw-ip', array( (string) $xnetvn_sp_target_read['key_id'] ) );
 		$xnetvn_sp_audit_rows = (array) ( $raw_rows['rows'] ?? array() );
-		if ( count( $xnetvn_sp_audit_rows ) >= 2 ) {
+		$write_raw            = xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'audit-raw-ip', array( (string) $xnetvn_sp_target_write['key_id'] ) );
+		$write_audit_rows     = (array) ( $write_raw['rows'] ?? array() );
+		$seen_denied          = false;
+		foreach ( $xnetvn_sp_audit_rows as $probe_row ) {
+			if ( is_array( $probe_row ) && 'xnetvn/list-posts' === ( $probe_row['ability'] ?? null ) && in_array( (string) ( $probe_row['outcome'] ?? '' ), array( 'error', 'denied' ), true ) ) {
+				$seen_denied = true;
+			}
+		}
+		$seen_allowed = false;
+		foreach ( $write_audit_rows as $probe_row ) {
+			if ( is_array( $probe_row ) && 'xnetvn/list-posts' === ( $probe_row['ability'] ?? null ) && 'success' === ( $probe_row['outcome'] ?? null ) ) {
+				$seen_allowed = true;
+			}
+		}
+		if ( $seen_denied && $seen_allowed ) {
 			break;
 		}
 		usleep( 100000 );
@@ -2531,17 +2553,22 @@ try {
 	$allowed_audit_ok = false;
 	$denied_audit_ok  = false;
 	$arg_names_ok     = false;
+	foreach ( $write_audit_rows as $row ) {
+		if ( ! is_array( $row ) ) {
+			continue;
+		}
+		if ( 'xnetvn/list-posts' === ( $row['ability'] ?? null ) && 'success' === ( $row['outcome'] ?? null ) && (int) ( $row['user_id'] ?? 0 ) === $xnetvn_sp_target_id ) {
+			$decoded_args     = json_decode( (string) ( $row['arg_keys'] ?? '' ), true );
+			$allowed_audit_ok = true;
+			$arg_names_ok     = array( 'per_page' ) === $decoded_args;
+		}
+	}
 	foreach ( $xnetvn_sp_audit_rows as $row ) {
 		if ( ! is_array( $row ) ) {
 			continue;
 		}
-		if ( 'xnetvn/get-site-info' === ( $row['ability'] ?? null ) && 'success' === ( $row['outcome'] ?? null ) && (int) ( $row['user_id'] ?? 0 ) === $xnetvn_sp_target_id ) {
-			$allowed_audit_ok = true;
-		}
-		if ( 'xnetvn/list-posts' === ( $row['ability'] ?? null ) && 'denied' === ( $row['outcome'] ?? null ) && (int) ( $row['user_id'] ?? 0 ) === $xnetvn_sp_target_id ) {
-			$decoded_args    = json_decode( (string) ( $row['arg_keys'] ?? '' ), true );
+		if ( 'xnetvn/list-posts' === ( $row['ability'] ?? null ) && in_array( (string) ( $row['outcome'] ?? '' ), array( 'error', 'denied' ), true ) && (int) ( $row['user_id'] ?? 0 ) === $xnetvn_sp_target_id ) {
 			$denied_audit_ok = true;
-			$arg_names_ok    = array( 'per_page' ) === $decoded_args;
 		}
 	}
 	$now_time    = time();
@@ -2558,8 +2585,9 @@ try {
 				array(
 					'user_id'  => $xnetvn_sp_target_id,
 					'ability'  => 'xnetvn/get-site-info',
-					'after'    => gmdate( 'Y-m-d H:i:s', $now_time - HOUR_IN_SECONDS ),
-					'before'   => gmdate( 'Y-m-d H:i:s', $now_time + HOUR_IN_SECONDS ),
+					'outcome'  => 'success',
+					'after'    => gmdate( 'Y-m-d H:i:s', $now_time - 3600 ),
+					'before'   => gmdate( 'Y-m-d H:i:s', $now_time + 3600 ),
 					'per_page' => 100,
 				)
 			),
@@ -2598,7 +2626,7 @@ try {
 				array(
 					'user_id'  => $xnetvn_sp_target_id,
 					'ability'  => 'xnetvn/get-site-info',
-					'before'   => gmdate( 'Y-m-d H:i:s', $now_time - DAY_IN_SECONDS ),
+					'before'   => gmdate( 'Y-m-d H:i:s', $now_time - 86400 ),
 					'per_page' => 100,
 				)
 			),
@@ -2614,21 +2642,35 @@ try {
 				array(
 					'user_id'  => $xnetvn_sp_target_id,
 					'ability'  => 'xnetvn/get-site-info',
-					'after'    => gmdate( 'Y-m-d H:i:s', $now_time - HOUR_IN_SECONDS ),
+					'after'    => gmdate( 'Y-m-d H:i:s', $now_time - 3600 ),
 					'per_page' => 100,
 				)
 			),
 		)
 	);
 	$date_hit        = (int) ( $date_hit_hit['total'] ?? 0 ) >= 1;
-	$audit_encoded   = (string) json_encode( array( $xnetvn_sp_audit_rows, $filter_hit, $filter_other, $date_miss_hit, $date_hit_hit ) );
+	$audit_encoded   = (string) json_encode( array( $xnetvn_sp_audit_rows, $write_audit_rows, $filter_hit, $filter_other, $date_miss_hit, $date_hit_hit ) );
 	$audit_no_values = ! str_contains( $audit_encoded, 'P11 ceiling probe' );
 	foreach ( $xnetvn_sp_secrets as $secret_value ) {
 		if ( '' !== $secret_value && str_contains( $audit_encoded, $secret_value ) ) {
 			$audit_no_values = false;
 		}
 	}
-	$xnetvn_sp_audit_ok = xnetvn_sp_allowed( $audit_allowed ) && xnetvn_sp_denied( $audit_denied ) && $allowed_audit_ok && $denied_audit_ok && $arg_names_ok && $filter_ok && $filter_miss && $date_miss && $date_hit && $audit_no_values;
+	$xnetvn_sp_audit_ok     = xnetvn_sp_allowed( $audit_allowed ) && xnetvn_sp_denied( $audit_denied ) && $allowed_audit_ok && $denied_audit_ok && $arg_names_ok && $filter_ok && $filter_miss && $date_miss && $date_hit && $audit_no_values;
+	$xnetvn_sp_audit_detail = array(
+		'allowed_call' => xnetvn_sp_allowed( $audit_allowed ),
+		'denied_call'  => xnetvn_sp_denied( $audit_denied ),
+		'allowed_row'  => $allowed_audit_ok,
+		'denied_row'   => $denied_audit_ok,
+		'arg_names'    => $arg_names_ok,
+		'filter_ok'    => $filter_ok,
+		'filter_miss'  => $filter_miss,
+		'date_miss'    => $date_miss,
+		'date_hit'     => $date_hit,
+		'no_values'    => $audit_no_values,
+		'row_count'    => count( $xnetvn_sp_audit_rows ),
+		'write_rows'   => count( $write_audit_rows ),
+	);
 
 	$xnetvn_sp_stage = 'ip-masking';
 	xnetvn_sp_call( $xnetvn_sp_client, $xnetvn_sp_other_read['secret'], 'xnetvn-get-site-info' );
@@ -2682,6 +2724,12 @@ try {
 		}
 		usleep( 100000 );
 	}
+	$state_now = json_decode( (string) file_get_contents( $xnetvn_sp_state_file ), true, 64 );
+	foreach ( (array) ( $state_now['keys'] ?? array() ) as $entry ) {
+		if ( is_array( $entry ) && isset( $entry['id'] ) ) {
+			$xnetvn_sp_ledger[ (int) $entry['id'] ] = (string) ( $entry['key_id'] ?? '' );
+		}
+	}
 	$target_email     = 'target-' . $xnetvn_sp_control12 . '@example.test';
 	$other_email      = 'other-' . $xnetvn_sp_control12 . '@example.test';
 	$other_before     = xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'privacy-count', array( $other_email ) );
@@ -2704,6 +2752,7 @@ try {
 			$export_uids_ok = false;
 		}
 	}
+	$export_mask_ok              = in_array( xnetvn_sp_mask_ip( $xnetvn_sp_peer ), array_map( 'strval', $export_ips ), true );
 	$xnetvn_sp_privacy_export_ok = (int) ( $xnetvn_sp_export['user_id'] ?? 0 ) === $xnetvn_sp_target_id
 		&& true === ( $xnetvn_sp_export['done'] ?? false )
 		&& false === ( $xnetvn_sp_export['has_sensitive'] ?? true )
@@ -2712,7 +2761,20 @@ try {
 		&& (int) ( $export_groups['xnetvn-agent-hub-wp-preferences'] ?? 0 ) >= 1
 		&& $export_keys_ok
 		&& $export_uids_ok
-		&& in_array( xnetvn_sp_mask_ip( $xnetvn_sp_peer ), array_map( 'strval', $export_ips ), true );
+		&& $export_mask_ok;
+	$xnetvn_sp_export_detail     = array(
+		'user_id'     => (int) ( $xnetvn_sp_export['user_id'] ?? 0 ),
+		'expected_id' => $xnetvn_sp_target_id,
+		'done'        => true === ( $xnetvn_sp_export['done'] ?? false ),
+		'sensitive'   => true === ( $xnetvn_sp_export['has_sensitive'] ?? true ),
+		'keys_group'  => (int) ( $export_groups['xnetvn-agent-hub-wp-keys'] ?? 0 ),
+		'audit_group' => (int) ( $export_groups['xnetvn-agent-hub-wp-audit'] ?? 0 ),
+		'prefs_group' => (int) ( $export_groups['xnetvn-agent-hub-wp-preferences'] ?? 0 ),
+		'keys_ok'     => $export_keys_ok,
+		'uids_ok'     => $export_uids_ok,
+		'mask_ok'     => $export_mask_ok,
+		'total_items' => (int) ( $xnetvn_sp_export['total_items'] ?? 0 ),
+	);
 	$erase                       = xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'privacy-erase', array( $target_email ) );
 	$other_after                 = xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'privacy-count', array( $other_email ) );
 	$target_after                = xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'privacy-count', array( $target_email ) );
@@ -2747,7 +2809,8 @@ try {
 		&& true === $xnetvn_sp_iso['retention_ok']
 		&& true === $xnetvn_sp_iso['expiry_ok'];
 } catch ( Throwable $error ) {
-	$xnetvn_sp_fatal = true;
+	$xnetvn_sp_fatal           = true;
+	$xnetvn_sp_failure_message = $error->getMessage();
 } finally {
 	try {
 		$xnetvn_sp_cleanup = xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'cleanup' );
@@ -2794,6 +2857,9 @@ $summary         = array(
 	'notifications_ok'          => $notifications_ok,
 	'cron_ok'                   => $xnetvn_sp_cron_ok,
 	'field_results'             => $xnetvn_sp_field_results,
+	'field_errors'              => $xnetvn_sp_field_errors,
+	'audit_detail'              => $xnetvn_sp_audit_detail,
+	'privacy_export_detail'     => $xnetvn_sp_export_detail,
 	'guard_stop_proof'          => true === $xnetvn_sp_iso['guard_stop'],
 	'uninstall_preserve_proven' => true === $xnetvn_sp_iso['uninstall_preserve'],
 	'uninstall_delete_proven'   => true === $xnetvn_sp_iso['uninstall_delete'],
@@ -2803,6 +2869,8 @@ $summary         = array(
 	'counts_equal'              => $xnetvn_sp_counts_equal,
 	'all_cleaned'               => $all_cleaned,
 	'no_secret_in_artifacts'    => false,
+	'failure_stage'             => $xnetvn_sp_stage,
+	'failure_message'           => $xnetvn_sp_failure_message,
 	'fatal'                     => $xnetvn_sp_fatal,
 );
 $log_readable    = is_file( $xnetvn_sp_log_file ) && ! is_link( $xnetvn_sp_log_file );

@@ -200,6 +200,7 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 				'users'         => array(),
 				'user_ids'      => array(),
 				'logins'        => array(),
+				'passwords'     => array(),
 				'cookies'       => array(),
 				'keys'          => array(),
 				'posts'         => array(),
@@ -214,11 +215,12 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 				'delete'  => 'author',
 			);
 			foreach ( $roles as $alias => $role ) {
-				$login = 'p11kl-' . substr( $control, 0, 12 ) . '-' . $alias;
-				$user  = wp_insert_user(
+				$login    = 'p11kl-' . substr( $control, 0, 12 ) . '-' . $alias;
+				$password = wp_generate_password( 48, true, true );
+				$user     = wp_insert_user(
 					array(
 						'user_login' => $login,
-						'user_pass'  => wp_generate_password( 48, true, true ),
+						'user_pass'  => $password,
 						'user_email' => $alias . '-' . substr( $control, 0, 12 ) . '@example.test',
 						'role'       => $role,
 					)
@@ -226,10 +228,11 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 				if ( is_wp_error( $user ) ) {
 					throw new RuntimeException( 'Key lifecycle fixture user creation failed.' );
 				}
-				$id                        = (int) $user;
-				$state['users'][ $alias ]  = $id;
-				$state['user_ids'][]       = $id;
-				$state['logins'][ $alias ] = $login;
+				$id                           = (int) $user;
+				$state['users'][ $alias ]     = $id;
+				$state['user_ids'][]          = $id;
+				$state['logins'][ $alias ]    = $login;
+				$state['passwords'][ $alias ] = $password;
 				update_user_meta( $id, 'xnetvn_agent_hub_wp_notifications', '0' );
 				xnetvn_agent_hub_wp_key_lifecycle_write_state( $state_file, $state );
 			}
@@ -665,84 +668,98 @@ function xnetvn_kl_management( string $host, string $method, string $path, array
 }
 
 /**
- * Perform two simultaneous management POST requests with separate handles.
+ * Perform two simultaneous pre-connected TLS management POST requests.
  *
- * @param string                            $host    Lab host.
- * @param string                            $path    Relative route.
+ * @param string                            $host Lab host.
+ * @param string                            $path Relative route.
  * @param array{cookie:string,nonce:string} $pair Cookie pair.
- * @param array<string,mixed>               $body    JSON object.
+ * @param array<string,mixed>               $body JSON object.
  * @return array<int,array{status:int,body:mixed}>
  * @throws RuntimeException For a transport failure.
  */
 function xnetvn_kl_management_concurrent( string $host, string $path, array $pair, array $body ): array {
 	$encoded = json_encode( $body, JSON_THROW_ON_ERROR );
-	$multi   = curl_multi_init();
-	if ( false === $multi ) {
-		throw new RuntimeException( 'Concurrent management transport unavailable.' );
-	}
-	$handles = array();
-	$bodies  = array();
-	for ( $index = 0; $index < 2; ++$index ) {
-		$curl = curl_init();
-		if ( false === $curl ) {
-			curl_multi_close( $multi );
-			throw new RuntimeException( 'Concurrent management handle unavailable.' );
+	$context = stream_context_create(
+		array(
+			'ssl' => array(
+				'verify_peer'       => false,
+				'verify_peer_name'  => false,
+				'allow_self_signed' => true,
+			),
+		)
+	);
+	$sockets = array();
+	$reads   = array();
+	try {
+		for ( $index = 0; $index < 2; ++$index ) {
+			$errno  = 0;
+			$errstr = '';
+			$socket = stream_socket_client( 'ssl://' . $host . ':443', $errno, $errstr, 10, STREAM_CLIENT_CONNECT, $context );
+			if ( false === $socket ) {
+				throw new RuntimeException( 'Concurrent management connection unavailable.' );
+			}
+			stream_set_timeout( $socket, 20 );
+			$sockets[ $index ] = $socket;
 		}
-		$bodies[ $index ] = '';
-		curl_setopt_array(
-			$curl,
-			array(
-				CURLOPT_URL            => 'https://' . $host . '/wp-json/xnetvn-agent-hub-wp/v1' . $path,
-				CURLOPT_CUSTOMREQUEST  => 'POST',
-				CURLOPT_POSTFIELDS     => $encoded,
-				CURLOPT_HTTPHEADER     => array(
-					'Accept: application/json',
-					'Content-Type: application/json',
-					'Cookie: ' . $pair['cookie'],
-					'X-WP-Nonce: ' . $pair['nonce'],
-				),
-				CURLOPT_FOLLOWLOCATION => false,
-				CURLOPT_CONNECTTIMEOUT => 10,
-				CURLOPT_TIMEOUT        => 20,
-				CURLOPT_SSL_VERIFYPEER => false,
-				CURLOPT_SSL_VERIFYHOST => 0,
-				CURLOPT_WRITEFUNCTION  => static function ( \CurlHandle $handle, string $chunk ) use ( &$bodies, $index ): int {
-					if ( strlen( $bodies[ $index ] ) + strlen( $chunk ) > 1048576 ) {
-						return 0;
-					}
-					$bodies[ $index ] .= $chunk;
-					return strlen( $chunk );
-				},
-			)
-		);
-		curl_multi_add_handle( $multi, $curl );
-		$handles[ $index ] = $curl;
-	}
-	do {
-		$status = curl_multi_exec( $multi, $active );
-		if ( $active ) {
-			curl_multi_select( $multi, 1.0 );
-		}
-	} while ( $active && CURLM_OK === $status );
-	$results = array();
-	for ( $index = 0; $index < 2; ++$index ) {
-		$decoded = null;
-		if ( '' !== trim( $bodies[ $index ] ) ) {
-			try {
-				$decoded = json_decode( $bodies[ $index ], true, 64, JSON_THROW_ON_ERROR );
-			} catch ( JsonException ) {
-				$decoded = null;
+		$request = 'POST /wp-json/xnetvn-agent-hub-wp/v1' . $path . " HTTP/1.1\r\n"
+			. 'Host: ' . $host . "\r\n"
+			. "Accept: application/json\r\n"
+			. 'Cookie: ' . $pair['cookie'] . "\r\n"
+			. 'X-WP-Nonce: ' . $pair['nonce'] . "\r\n"
+			. "Content-Type: application/json\r\n"
+			. 'Content-Length: ' . strlen( $encoded ) . "\r\n"
+			. "Connection: close\r\n\r\n"
+			. $encoded;
+		for ( $index = 0; $index < 2; ++$index ) {
+			if ( strlen( $request ) !== fwrite( $sockets[ $index ], $request ) ) {
+				throw new RuntimeException( 'Concurrent management request write failed.' );
 			}
 		}
-		$results[ $index ] = array(
-			'status' => (int) curl_getinfo( $handles[ $index ], CURLINFO_RESPONSE_CODE ),
-			'body'   => $decoded,
-		);
-		curl_multi_remove_handle( $multi, $handles[ $index ] );
-		curl_close( $handles[ $index ] );
+		for ( $index = 0; $index < 2; ++$index ) {
+			$raw = stream_get_contents( $sockets[ $index ] );
+			if ( ! is_string( $raw ) || ! str_contains( $raw, "\r\n\r\n" ) ) {
+				throw new RuntimeException( 'Concurrent management response unavailable.' );
+			}
+			list( $head, $response_body ) = explode( "\r\n\r\n", $raw, 2 );
+			$status                       = 0;
+			if ( 1 === preg_match( '#\AHTTP/[0-9.]+ ([0-9]{3})#', $head, $status_match ) ) {
+				$status = (int) $status_match[1];
+			}
+			if ( false !== stripos( $head, 'Transfer-Encoding: chunked' ) ) {
+				$decoded = '';
+				$offset  = 0;
+				while ( preg_match( '/\G([0-9a-fA-F]+)[^\r\n]*\r\n/', $response_body, $chunk_match, 0, $offset ) ) {
+					$size    = hexdec( $chunk_match[1] );
+					$offset += strlen( $chunk_match[0] );
+					if ( 0 === $size ) {
+						break;
+					}
+					$decoded .= substr( $response_body, $offset, (int) $size );
+					$offset  += (int) $size + 2;
+				}
+				$response_body = $decoded;
+			}
+			$decoded_body = null;
+			if ( '' !== trim( $response_body ) ) {
+				try {
+					$decoded_body = json_decode( $response_body, true, 64, JSON_THROW_ON_ERROR );
+				} catch ( JsonException ) {
+					$decoded_body = null;
+				}
+			}
+			$reads[ $index ] = array(
+				'status' => $status,
+				'body'   => $decoded_body,
+			);
+		}
+		return $reads;
+	} finally {
+		foreach ( $sockets as $socket ) {
+			if ( is_resource( $socket ) ) {
+				fclose( $socket );
+			}
+		}
 	}
-	curl_multi_close( $multi );
-	return $results;
 }
 
 /**
@@ -1081,6 +1098,7 @@ $xnetvn_kl_cases        = array(
 );
 $xnetvn_kl_extra        = array();
 $xnetvn_kl_fatal        = false;
+$xnetvn_kl_stage        = 'start';
 $xnetvn_kl_baseline     = array();
 $xnetvn_kl_state        = array();
 $xnetvn_kl_cleanup      = array(
@@ -1091,16 +1109,23 @@ $xnetvn_kl_after        = array();
 $xnetvn_kl_cookie_pairs = array();
 
 try {
+	$xnetvn_kl_stage    = 'baseline';
 	$xnetvn_kl_baseline = xnetvn_kl_wp( $xnetvn_kl_site, $xnetvn_kl_base, 'counts' );
+	$xnetvn_kl_stage    = 'setup';
 	xnetvn_kl_wp( $xnetvn_kl_site, $xnetvn_kl_base, 'setup' );
 	if ( is_link( $xnetvn_kl_state_file ) || ! is_file( $xnetvn_kl_state_file ) ) {
 		throw new RuntimeException( 'Key lifecycle fixture state unavailable.' );
 	}
 	$state = json_decode( (string) file_get_contents( $xnetvn_kl_state_file ), true, 64 );
-	if ( ! is_array( $state ) || 'key-lifecycle-fixture' !== ( $state['suite'] ?? '' ) || $state['site'] ?? '' !== $xnetvn_kl_site ) {
+	if ( ! is_array( $state ) || 'key-lifecycle-fixture' !== ( $state['suite'] ?? '' ) || ( $state['site'] ?? '' ) !== $xnetvn_kl_site ) {
 		throw new RuntimeException( 'Key lifecycle fixture state mismatch.' );
 	}
 	$xnetvn_kl_state = $state;
+	$owner_password  = (string) ( $state['passwords']['owner'] ?? '' );
+	if ( '' === $owner_password ) {
+		throw new RuntimeException( 'Key lifecycle owner password unavailable.' );
+	}
+	$xnetvn_kl_secrets[] = $owner_password;
 	foreach ( (array) ( $state['cookies'] ?? array() ) as $alias => $pair ) {
 		if ( ! is_array( $pair ) || ! is_string( $pair['cookie'] ?? null ) || ! is_string( $pair['nonce'] ?? null ) ) {
 			throw new RuntimeException( 'Key lifecycle cookie pair unavailable.' );
@@ -1123,6 +1148,7 @@ try {
 	$owner_cookie = $xnetvn_kl_cookie_pairs['owner'];
 	$control8     = substr( (string) $state['control'], 0, 8 );
 
+	$xnetvn_kl_stage = 'create-main';
 	// Create key and prove the secret is shown once.
 	$main_key                             = xnetvn_kl_create(
 		$xnetvn_kl_site,
@@ -1154,6 +1180,7 @@ try {
 		&& ! str_contains( $encoded_read, $owner_cookie['nonce'] );
 	$xnetvn_kl_cases['secret_shown_once'] = $secret_once;
 
+	$xnetvn_kl_stage = 'scope';
 	// Scope narrowing: PATCH narrows; policy denies removed content; widening refused.
 	$before_list                       = xnetvn_kl_call( $xnetvn_kl_client, $main_key['secret'], 'xnetvn-list-posts', array( 'per_page' => 1 ) );
 	$narrow                            = xnetvn_kl_management(
@@ -1192,6 +1219,7 @@ try {
 		&& 'read' === ( $unchanged['tier_max'] ?? null )
 		&& array( 'system' ) === ( $unchanged['toolsets'] ?? null );
 
+	$xnetvn_kl_stage = 'expiry';
 	// Expiry enforcement after a deterministic back-date of the run-owned row.
 	$expiry_key    = xnetvn_kl_create(
 		$xnetvn_kl_site,
@@ -1215,6 +1243,7 @@ try {
 	$expiry_after                       = xnetvn_kl_call( $xnetvn_kl_client, $expiry_key['secret'], 'xnetvn-get-site-info', array() );
 	$xnetvn_kl_cases['expiry_enforced'] = xnetvn_kl_allowed( $expiry_before ) && 401 === (int) ( $expiry_after['status'] ?? 0 );
 
+	$xnetvn_kl_stage = 'rotate';
 	// Rotation grace, new secret and deterministic grace expiry denial.
 	$rotate_key        = xnetvn_kl_create(
 		$xnetvn_kl_site,
@@ -1255,6 +1284,7 @@ try {
 	$new_still_ok                                       = xnetvn_kl_call( $xnetvn_kl_client, $rotated_secret, 'xnetvn-get-site-info', array() );
 	$xnetvn_kl_cases['rotation_old_denied_after_grace'] = 401 === (int) ( $grace_expired['status'] ?? 0 ) && xnetvn_kl_allowed( $new_still_ok );
 
+	$xnetvn_kl_stage = 'revoke';
 	// Revocation immediate effect.
 	$revoke_key                              = xnetvn_kl_create(
 		$xnetvn_kl_site,
@@ -1279,6 +1309,7 @@ try {
 	$revoked_view                            = xnetvn_kl_get( $xnetvn_kl_host, $owner_cookie, $revoke_key['id'] );
 	$xnetvn_kl_cases['revocation_immediate'] = xnetvn_kl_allowed( $revoke_before ) && $revoked && 401 === (int) ( $revoke_after['status'] ?? 0 ) && 'revoked' === ( $revoked_view['status'] ?? null );
 
+	$xnetvn_kl_stage = 'owner';
 	// Owner demotion, deletion with owned post reassignment, and promotion narrowing.
 	$demote_cookie = $xnetvn_kl_cookie_pairs['demote'];
 	$demote_key    = xnetvn_kl_create(
@@ -1358,6 +1389,7 @@ try {
 	$promote_denied_after                        = xnetvn_kl_call( $xnetvn_kl_client, $promote_key['secret'], 'xnetvn-list-posts', array( 'per_page' => 1 ) );
 	$xnetvn_kl_cases['owner_promoted_narrowing'] = xnetvn_kl_allowed( $promote_before ) && xnetvn_kl_denied( $promote_denied ) && xnetvn_kl_allowed( $promote_after ) && xnetvn_kl_denied( $promote_denied_after );
 
+	$xnetvn_kl_stage = 'concurrent';
 	// Two simultaneous rotations against the same key.
 	$concurrent_key         = xnetvn_kl_create(
 		$xnetvn_kl_site,
@@ -1366,19 +1398,28 @@ try {
 		'owner',
 		$owner_cookie,
 		array(
-			'name'            => 'P11 Key Lifecycle ' . $control8 . ' concurrent',
-			'tier_max'        => 'write',
-			'toolsets'        => array( 'system', 'content' ),
-			'ability_allow'   => array(),
-			'ability_deny'    => array(),
-			'ip_allowlist'    => array(),
-			'expires_in_days' => 30,
+			'name'             => 'P11 Key Lifecycle ' . $control8 . ' concurrent',
+			'tier_max'         => 'destructive',
+			'toolsets'         => array( 'system', 'content' ),
+			'ability_allow'    => array(),
+			'ability_deny'     => array(),
+			'ip_allowlist'     => array(),
+			'expires_in_days'  => 30,
+			'current_password' => $owner_password,
 		),
 		$xnetvn_kl_secrets
 	);
 	$concurrent_before      = xnetvn_kl_get( $xnetvn_kl_host, $owner_cookie, $concurrent_key['id'] );
 	$concurrent_before_call = xnetvn_kl_call( $xnetvn_kl_client, $concurrent_key['secret'], 'xnetvn-get-site-info', array() );
-	$concurrent_responses   = xnetvn_kl_management_concurrent( $xnetvn_kl_host, '/keys/' . $concurrent_key['id'] . '/rotate', $owner_cookie, array( 'grace_hours' => 1 ) );
+	$concurrent_responses   = xnetvn_kl_management_concurrent(
+		$xnetvn_kl_host,
+		'/keys/' . $concurrent_key['id'] . '/rotate',
+		$owner_cookie,
+		array(
+			'grace_hours'      => 1,
+			'current_password' => $owner_password,
+		)
+	);
 	$statuses               = array( (int) $concurrent_responses[0]['status'], (int) $concurrent_responses[1]['status'] );
 	sort( $statuses );
 	$success_index = null;
@@ -1413,10 +1454,10 @@ try {
 					$new_row = $row;
 				}
 			}
-			$grace_old     = xnetvn_kl_call( $xnetvn_kl_client, $concurrent_key['secret'], 'xnetvn-get-site-info', array() );
-			$grace_new     = xnetvn_kl_call( $xnetvn_kl_client, $new_secret, 'xnetvn-get-site-info', array() );
-			$old_expiry_ok = null !== $old_after && is_string( $old_after['expires_at'] ?? null ) && strtotime( (string) $old_after['expires_at'] ) > time() && strtotime( (string) $old_after['expires_at'] ) <= time() + 2 * HOUR_IN_SECONDS;
-			$scope_same    = null !== $old_after && null !== $new_row
+			$grace_old                            = xnetvn_kl_call( $xnetvn_kl_client, $concurrent_key['secret'], 'xnetvn-get-site-info', array() );
+			$grace_new                            = xnetvn_kl_call( $xnetvn_kl_client, $new_secret, 'xnetvn-get-site-info', array() );
+			$old_expiry_ok                        = null !== $old_after && is_string( $old_after['expires_at'] ?? null ) && strtotime( (string) $old_after['expires_at'] ) > time() && strtotime( (string) $old_after['expires_at'] ) <= time() + 7200;
+			$scope_same                           = null !== $old_after && null !== $new_row
 				&& $old_after['key_id'] === $concurrent_before['key_id']
 				&& $old_after['tier_max'] === $concurrent_before['tier_max']
 				&& $old_after['toolsets'] === $concurrent_before['toolsets']
@@ -1427,8 +1468,30 @@ try {
 				&& $new_row['toolsets'] === $concurrent_before['toolsets']
 				&& $new_row['key_id'] !== $old_after['key_id']
 				&& 2 === count( $rows )
-				&& 200 === (int) ( xnetvn_kl_get( $xnetvn_kl_host, $owner_cookie, (int) $new_key['id'] )['status'] ?? null );
-			$concurrent_ok = xnetvn_kl_allowed( $concurrent_before_call ) && $old_expiry_ok && $scope_same && xnetvn_kl_allowed( $grace_old ) && xnetvn_kl_allowed( $grace_new );
+				&& 'active' === ( xnetvn_kl_get( $xnetvn_kl_host, $owner_cookie, (int) $new_key['id'] )['status'] ?? '' );
+			$concurrent_ok                        = xnetvn_kl_allowed( $concurrent_before_call ) && $old_expiry_ok && $scope_same && xnetvn_kl_allowed( $grace_old ) && xnetvn_kl_allowed( $grace_new );
+			$xnetvn_kl_extra['concurrent_detail'] = array(
+				'before_call' => xnetvn_kl_allowed( $concurrent_before_call ),
+				'old_expiry'  => $old_expiry_ok,
+				'scope'       => $scope_same,
+				'grace_old'   => xnetvn_kl_allowed( $grace_old ),
+				'grace_new'   => xnetvn_kl_allowed( $grace_new ),
+				'old_status'  => $grace_old['status'] ?? 0,
+				'new_status'  => $grace_new['status'] ?? 0,
+				'old_row'     => null !== $old_after ? 'present' : 'missing',
+				'new_row'     => null !== $new_row ? 'present' : 'missing',
+				'c_keyid'     => null !== $old_after && ( $old_after['key_id'] ?? '' ) === ( $concurrent_before['key_id'] ?? 'x' ),
+				'c_tier'      => null !== $old_after && ( $old_after['tier_max'] ?? '' ) === ( $concurrent_before['tier_max'] ?? 'x' ),
+				'c_toolsets'  => null !== $old_after && ( $old_after['toolsets'] ?? null ) === ( $concurrent_before['toolsets'] ?? 'x' ),
+				'c_allow'     => null !== $old_after && ( $old_after['ability_allow'] ?? null ) === ( $concurrent_before['ability_allow'] ?? 'x' ),
+				'c_deny'      => null !== $old_after && ( $old_after['ability_deny'] ?? null ) === ( $concurrent_before['ability_deny'] ?? 'x' ),
+				'c_ip'        => null !== $old_after && ( $old_after['ip_allowlist'] ?? null ) === ( $concurrent_before['ip_allowlist'] ?? 'x' ),
+				'c_newtier'   => null !== $new_row && ( $new_row['tier_max'] ?? '' ) === ( $concurrent_before['tier_max'] ?? 'x' ),
+				'c_newtools'  => null !== $new_row && ( $new_row['toolsets'] ?? null ) === ( $concurrent_before['toolsets'] ?? 'x' ),
+				'c_newkey'    => null !== $new_row && null !== $old_after && ( $new_row['key_id'] ?? '' ) !== ( $old_after['key_id'] ?? 'x' ),
+				'c_count'     => 2 === count( $rows ),
+				'c_read'      => 'active' === ( xnetvn_kl_get( $xnetvn_kl_host, $owner_cookie, (int) $new_key['id'] )['status'] ?? '' ),
+			);
 		}
 	}
 	$xnetvn_kl_cases['rotation_two_concurrent_ok']   = $concurrent_ok;
@@ -1440,6 +1503,7 @@ try {
 		)
 	);
 
+	$xnetvn_kl_stage = 'cross-key';
 	// Cross-key session: session A created by owner key presented with other owner's key.
 	$cross_a      = xnetvn_kl_create(
 		$xnetvn_kl_site,
@@ -1501,8 +1565,10 @@ try {
 		&& xnetvn_kl_cross_key_refused( $cross_a_on_b );
 	$xnetvn_kl_extra['cross_key_identity_switches'] = ( xnetvn_kl_actor( $cross_b_on_a, $other_id ) || xnetvn_kl_actor( $cross_a_on_b, $owner_id ) ) ? 1 : 0;
 } catch ( Throwable $error ) {
-	$xnetvn_kl_fatal            = true;
-	$xnetvn_kl_extra['failure'] = 'scenario_failed';
+	$xnetvn_kl_fatal                    = true;
+	$xnetvn_kl_extra['failure']         = 'scenario_failed';
+	$xnetvn_kl_extra['failure_stage']   = $xnetvn_kl_stage;
+	$xnetvn_kl_extra['failure_message'] = $error->getMessage();
 } finally {
 	try {
 		$xnetvn_kl_cleanup = xnetvn_kl_wp( $xnetvn_kl_site, $xnetvn_kl_base, 'cleanup' );
@@ -1573,7 +1639,10 @@ $summary                           = array(
 	'counts_equal'                    => $counts_equal,
 	'concurrent_rotation_statuses'    => $xnetvn_kl_extra['concurrent_rotation_statuses'] ?? array(),
 	'concurrent_rotation_rows'        => (int) ( $xnetvn_kl_extra['concurrent_rotation_rows'] ?? 0 ),
+	'concurrent_detail'               => $xnetvn_kl_extra['concurrent_detail'] ?? array(),
 	'no_secret_in_artifacts'          => false,
+	'failure_stage'                   => (string) ( $xnetvn_kl_extra['failure_stage'] ?? '' ),
+	'failure_message'                 => (string) ( $xnetvn_kl_extra['failure_message'] ?? '' ),
 	'fatal'                           => $xnetvn_kl_fatal,
 );
 $log_readable                      = is_file( $xnetvn_kl_log_file ) && ! is_link( $xnetvn_kl_log_file );
