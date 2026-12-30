@@ -1481,22 +1481,7 @@ function xnetvn_agent_hub_wp_role_seo_acceptance_cleanup_gate( array $gates, str
  * @return array<int,array<string,mixed>>
  */
 function xnetvn_agent_hub_wp_role_seo_acceptance_open_gates(): array {
-	return array(
-		array(
-			'kind'    => 'case',
-			'case_id' => 'NET-04-collision-main-child',
-			'target'  => 'network-main',
-			'owner'   => 'ISSUE_v1.0_2026-12-24_09_prove-every-feature-end-to-end-on-single-sites-and-the',
-			'reason'  => 'The collision case of the network group is unstable on the shared lab; the open ticket takes the four failing network cases and their evidence.',
-		),
-		array(
-			'kind'    => 'case',
-			'case_id' => 'NET-04-collision-main-child',
-			'target'  => 'network-child',
-			'owner'   => 'ISSUE_v1.0_2026-12-24_09_prove-every-feature-end-to-end-on-single-sites-and-the',
-			'reason'  => 'The collision case of the network group is unstable on the shared lab; the open ticket takes the four failing network cases and their evidence.',
-		),
-	);
+	return array();
 }
 
 /**
