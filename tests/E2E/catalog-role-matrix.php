@@ -13,6 +13,7 @@
 
 declare(strict_types=1);
 
+use XNetVN\AgentHubWP\Mcp\ErrorMapper;
 use XNetVN\AgentHubWP\Support\Json;
 use XNetVN\AgentHubWP\Tests\E2E\McpClient;
 use XNetVN\AgentHubWP\Tests\Support\CatalogPurgePolicy;
@@ -1658,11 +1659,15 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_case( array $case, array $state
 		$result['redacted'] = xnetvn_agent_hub_wp_catalog_role_matrix_redacted( $response, $token, $canary );
 		$observed           = xnetvn_agent_hub_wp_catalog_role_matrix_reason( $response );
 		if ( 'schema' === $case['layer'] ) {
-			$code        = (int) ( $body['error']['code'] ?? 0 );
-			$encoded     = json_encode( $body, JSON_THROW_ON_ERROR );
-			$refused     = ( 400 === $result['http'] || -32602 === $code ) && ( -32602 === $code || str_contains( $encoded, 'invalid params' ) || str_contains( $encoded, '-32602' ) );
-			$state_ok    = true;
-			$state_proof = 'none';
+			$code             = (int) ( $body['error']['code'] ?? 0 );
+			$encoded          = json_encode( $body, JSON_THROW_ON_ERROR );
+			$protocol_refused = ( 400 === $result['http'] || -32602 === $code ) && ( -32602 === $code || str_contains( $encoded, 'invalid params' ) || str_contains( $encoded, '-32602' ) );
+			// The plugin boundary sanitizes an adapter input-schema refusal into the reviewed
+			// invalid_params execution envelope; it must match exactly, with no structured data.
+			$reviewed_refused = 200 === $result['http'] && is_array( $body['result'] ?? null ) && ErrorMapper::is_invalid_input_result( $body['result'] );
+			$refused          = $protocol_refused || $reviewed_refused;
+			$state_ok         = true;
+			$state_proof      = 'none';
 			if ( isset( $read_plan['needed'] ) && true === $read_plan['needed'] ) {
 				// The malformed request must be refused before any handler writes state.
 				$state_ok    = is_array( $before_read ) && is_array( $after_read ) && true === ( $before_read['ok'] ?? false ) && true === ( $after_read['ok'] ?? false ) && hash_equals( (string) ( $before_read['digest'] ?? '' ), (string) ( $after_read['digest'] ?? '' ) );
