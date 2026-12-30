@@ -1151,9 +1151,16 @@ try {
 		foreach ( $xnetvn_agent_hub_wp_net_blogs as $xnetvn_agent_hub_wp_net_blog ) {
 			xnetvn_agent_hub_wp_net_on_blog(
 				$xnetvn_agent_hub_wp_net_blog,
-				static function (): void {
+				static function () use ( $xnetvn_agent_hub_wp_net_state ): void {
+					// Deleting a user only trashes their posts. Remove the trash of this
+					// run's own accounts and never the retained content of anyone else.
+					$xnetvn_agent_hub_wp_net_owners = array_values( array_filter( array_map( 'intval', $xnetvn_agent_hub_wp_net_state['users'] ), static fn( int $id ): bool => $id > 0 ) );
+					if ( array() === $xnetvn_agent_hub_wp_net_owners ) {
+						return;
+					}
 					$xnetvn_agent_hub_wp_net_trashed = get_posts(
 						array(
+							'author__in'  => $xnetvn_agent_hub_wp_net_owners,
 							'post_type'   => array( 'post', 'attachment' ),
 							'post_status' => 'trash',
 							'numberposts' => -1,
