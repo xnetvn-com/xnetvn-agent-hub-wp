@@ -348,6 +348,8 @@ function xnetvn_agent_hub_wp_benchmark_main( array $arguments ): void {
 		}
 		$report = array(
 			'format'                  => 1,
+			'site'                    => $xnetvn_agent_hub_wp_benchmark_site_env,
+			'revision'                => (string) getenv( 'XNETVN_BENCHMARK_REVISION' ),
 			'run_id'                  => false !== getenv( 'XNETVN_RTL_RUN_ID' ) && '' !== getenv( 'XNETVN_RTL_RUN_ID' ) ? (string) getenv( 'XNETVN_RTL_RUN_ID' ) : ( 'local-' . gmdate( 'Ymd\THis\Z' ) ),
 			'wordpress'               => $runtime['wordpress'],
 			'client_php'              => PHP_VERSION,

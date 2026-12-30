@@ -766,10 +766,12 @@ if ( $xnetvn_agent_hub_wp_net_run_policy ) {
 
 	// NET-04: same numeric id is a different resource per blog.
 	$xnetvn_agent_hub_wp_net_case = 'NET-04-collision-main-child';
+	$xnetvn_agent_hub_wp_net_step = '';
 	$xnetvn_agent_hub_wp_net_ok   = $xnetvn_agent_hub_wp_net_time(
 		$xnetvn_agent_hub_wp_net_timings,
 		$xnetvn_agent_hub_wp_net_case,
-		static function () use ( $xnetvn_agent_hub_wp_net_harness, $xnetvn_agent_hub_wp_net_action, $xnetvn_agent_hub_wp_net_check_ok, $xnetvn_agent_hub_wp_net_send, $xnetvn_agent_hub_wp_net_clients, &$xnetvn_agent_hub_wp_net_envelope, $xnetvn_agent_hub_wp_net_net_state, $xnetvn_agent_hub_wp_net_net_blogs ): bool {
+		static function () use ( $xnetvn_agent_hub_wp_net_harness, $xnetvn_agent_hub_wp_net_action, $xnetvn_agent_hub_wp_net_check_ok, $xnetvn_agent_hub_wp_net_send, $xnetvn_agent_hub_wp_net_clients, &$xnetvn_agent_hub_wp_net_envelope, $xnetvn_agent_hub_wp_net_net_state, $xnetvn_agent_hub_wp_net_net_blogs, &$xnetvn_agent_hub_wp_net_step ): bool {
+			$xnetvn_agent_hub_wp_net_step                = 'seeded digests';
 			$xnetvn_agent_hub_wp_net_main                = $xnetvn_agent_hub_wp_net_harness['main'];
 			$xnetvn_agent_hub_wp_net_child               = $xnetvn_agent_hub_wp_net_harness['child'];
 			$xnetvn_agent_hub_wp_net_main_digest_before  = $xnetvn_agent_hub_wp_net_action( 'main', 'content-digest' );
@@ -779,6 +781,7 @@ if ( $xnetvn_agent_hub_wp_net_run_policy ) {
 			if ( '' === $xnetvn_agent_hub_wp_net_main_title_before || '' === $xnetvn_agent_hub_wp_net_child_title_before ) {
 				return false;
 			}
+			$xnetvn_agent_hub_wp_net_step       = 'read on both blogs';
 			$xnetvn_agent_hub_wp_net_main_read  = $xnetvn_agent_hub_wp_net_check_ok( $xnetvn_agent_hub_wp_net_main->call( 'editor', 'get-post', array( 'id' => 101 ) ) );
 			$xnetvn_agent_hub_wp_net_child_read = $xnetvn_agent_hub_wp_net_check_ok( $xnetvn_agent_hub_wp_net_child->call( 'editor', 'get-post', array( 'id' => 101 ) ) );
 			if ( null === $xnetvn_agent_hub_wp_net_main_read || null === $xnetvn_agent_hub_wp_net_child_read ) {
@@ -789,6 +792,7 @@ if ( $xnetvn_agent_hub_wp_net_run_policy ) {
 			if ( ! is_string( $xnetvn_agent_hub_wp_net_main_title ) || ! is_string( $xnetvn_agent_hub_wp_net_child_title ) || $xnetvn_agent_hub_wp_net_main_title === $xnetvn_agent_hub_wp_net_child_title ) {
 				return false;
 			}
+			$xnetvn_agent_hub_wp_net_step = 'write on main only';
 			// A write on main must not touch the child resource with the same id.
 			$xnetvn_agent_hub_wp_net_updated = $xnetvn_agent_hub_wp_net_main->call(
 				'editor',
@@ -805,6 +809,7 @@ if ( $xnetvn_agent_hub_wp_net_run_policy ) {
 			if ( ( $xnetvn_agent_hub_wp_net_child_digest_after['content'][101]['digest'] ?? null ) !== $xnetvn_agent_hub_wp_net_child_title_before ) {
 				return false;
 			}
+			$xnetvn_agent_hub_wp_net_step = 'foreign key refused with 401';
 			// A child-blog bearer is unknown on the main blog.
 			$xnetvn_agent_hub_wp_net_child_token = $xnetvn_agent_hub_wp_net_net_state['tokens'][ (int) $xnetvn_agent_hub_wp_net_net_blogs['child'] ]['admin'] ?? null;
 			if ( ! is_string( $xnetvn_agent_hub_wp_net_child_token ) || '' === $xnetvn_agent_hub_wp_net_child_token ) {
@@ -822,9 +827,11 @@ if ( $xnetvn_agent_hub_wp_net_run_policy ) {
 				)
 			);
 			$xnetvn_agent_hub_wp_net_envelope['main'] = $xnetvn_agent_hub_wp_net_main_id;
+			$xnetvn_agent_hub_wp_net_step             = 'foreign key refused with 401, got ' . (int) ( $xnetvn_agent_hub_wp_net_foreign['status'] ?? 0 );
 			if ( 401 !== ( $xnetvn_agent_hub_wp_net_foreign['status'] ?? 0 ) ) {
 				return false;
 			}
+			$xnetvn_agent_hub_wp_net_step = 'owned collision pair';
 			// Free id on both blogs, then two owned posts with that numeric id.
 			$xnetvn_agent_hub_wp_net_pick      = $xnetvn_agent_hub_wp_net_action( 'main', 'collision-pick' );
 			$xnetvn_agent_hub_wp_net_candidate = isset( $xnetvn_agent_hub_wp_net_pick['candidate'] ) && is_int( $xnetvn_agent_hub_wp_net_pick['candidate'] ) ? $xnetvn_agent_hub_wp_net_pick['candidate'] : 0;
@@ -835,6 +842,10 @@ if ( $xnetvn_agent_hub_wp_net_run_policy ) {
 			return isset( $xnetvn_agent_hub_wp_net_made['collision']['main'], $xnetvn_agent_hub_wp_net_made['collision']['child'] );
 		}
 	);
+	if ( ! $xnetvn_agent_hub_wp_net_ok ) {
+		// Say which step failed; 429 instead of 401 means a used-up auth-failure budget.
+		fwrite( STDERR, $xnetvn_agent_hub_wp_net_case . ' failed at: ' . $xnetvn_agent_hub_wp_net_step . "\n" );
+	}
 	$xnetvn_agent_hub_wp_net_record( $xnetvn_agent_hub_wp_net_harness['main'], $xnetvn_agent_hub_wp_net_case, $xnetvn_agent_hub_wp_net_ok, $xnetvn_agent_hub_wp_net_ok ? 'unavailable' : 'internal_error' );
 	$xnetvn_agent_hub_wp_net_failed = $xnetvn_agent_hub_wp_net_failed || ! $xnetvn_agent_hub_wp_net_ok;
 

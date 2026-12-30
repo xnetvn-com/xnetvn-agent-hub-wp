@@ -40,6 +40,8 @@ if [[ -L "$base_dir" || -L "$private_parent" || -L "$log_file" || -L "$summary_f
   printf 'Key lifecycle output paths must not be links.\n' >&2
   exit 2
 fi
+# An old summary must never stand in for a run that dies before it writes one.
+rm -f -- "$summary_file"
 export XNETVN_KEY_SITE="$site"
 export XNETVN_KEY_RUN="$run_id"
 export XNETVN_KEY_PRIVATE_DIR="$private_dir"
@@ -52,9 +54,11 @@ fixture() {
   bash /work/infra/remote/run-wp.sh "$site" --url="$base_url" eval-file /work/tests/E2E/key-lifecycle-e2e.php "$@" --use-include
 }
 
+. /work/infra/remote/driver-group.sh
 cleanup_runner() {
   local status=$?
   trap - EXIT
+  stop_driver || status=2
   if [[ -e "$state_file" && ! -L "$state_file" ]]; then
     fixture cleanup >/dev/null 2>&1 || status=2
   fi
@@ -67,10 +71,10 @@ cache_log="$base_dir/cache-$site.log"
 : > "$cache_log"
 chmod 0600 "$cache_log"
 cache_code=0
-bash /work/infra/remote/run-cached-concurrency.sh "$site" >"$cache_log" 2>&1 || cache_code=$?
+XNETVN_CACHE_RUN="$run_id" run_driver bash /work/infra/remote/run-cached-concurrency.sh "$site" >"$cache_log" 2>&1 || cache_code=$?
 
 driver_code=0
-php /work/tests/E2E/key-lifecycle-e2e.php "$site" >"$log_file" 2>&1 || driver_code=$?
+run_driver php /work/tests/E2E/key-lifecycle-e2e.php "$site" >"$log_file" 2>&1 || driver_code=$?
 
 if [[ -e "$state_file" && ! -L "$state_file" ]]; then
   cleanup_code=0

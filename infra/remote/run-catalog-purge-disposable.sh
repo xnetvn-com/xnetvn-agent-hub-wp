@@ -136,11 +136,17 @@ cleanup_fixture() {
   cleanup_done=1
 }
 
+. /work/infra/remote/driver-group.sh
 cleanup_on_exit() {
   local status=$?
   trap - EXIT
+  stop_driver || true
   if [[ "$cleanup_done" != '1' ]]; then
     cleanup_fixture || true
+  fi
+  if [[ "$cleanup_ok" != '1' ]]; then
+    printf 'Disposable purge cleanup failed; reconcile %s and tables %s*.\n' "$base" "$prefix" >&2
+    status=2
   fi
   exit "$status"
 }
@@ -269,7 +275,7 @@ chmod 0755 "$base/docroot/wp-content/uploads"
 apache2 -t -f "$httpd_conf" >/dev/null
 
 cli=(wp --allow-root --path="$base/docroot")
-"${cli[@]}" core install --url="https://127.0.0.1:$port" --title='Disposable purge probe' --admin_user=admin --admin_password="$RTL_ADMIN_PASSWORD" --admin_email=admin@example.test --skip-email >/dev/null
+"${cli[@]}" core install --url="https://127.0.0.1:$port" --title='Disposable purge probe' --admin_user=admin --admin_password="$(openssl rand -hex 24)" --admin_email=admin@example.test --skip-email >/dev/null
 "${cli[@]}" plugin activate mcp-adapter xnetvn-agent-hub-wp >/dev/null
 "${cli[@]}" option update permalink_structure '/%postname%/' >/dev/null
 "${cli[@]}" eval '(new \XNetVN\AgentHubWP\Persistence\WpSiteSettings())->update(array("enabled"=>true,"tier_ceiling"=>"destructive"));' >/dev/null
@@ -382,10 +388,10 @@ function xnetvn_agent_hub_wp_purge_probe_wp( string $docroot, string $code ): ar
 $sentinel_marker = '[P11PURGE:' . $hash . ':sentinel]';
 $sentinel        = xnetvn_agent_hub_wp_purge_probe_wp(
 	$docroot,
-	'global $wpdb; $marker = ' . var_export( $sentinel_marker, true ) . '; $id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT comment_ID FROM {$wpdb->comments} WHERE comment_content = %s LIMIT 1", $marker ) ); if ( $id < 1 ) { $id = wp_insert_comment( array( "comment_post_ID" => 1, "comment_author" => "P11 Disposable", "comment_author_email" => "p11-disposable@example.test", "comment_content" => $marker, "comment_approved" => "approve" ) ); } if ( ! $id || is_wp_error( $id ) ) { throw new RuntimeException( "sentinel" ); } $wpdb->update( $wpdb->comments, array( "comment_date_gmt" => gmdate( "Y-m-d H:i:s", time() - 60 ), "comment_date" => gmdate( "Y-m-d H:i:s", time() - 60 ) ), array( "comment_ID" => (int) $id ) ); clean_comment_cache( (int) $id ); $row = $wpdb->get_row( $wpdb->prepare( "SELECT comment_ID, comment_approved, comment_content, comment_post_ID FROM {$wpdb->comments} WHERE comment_ID = %d", (int) $id ), ARRAY_A ); echo json_encode( array( "id" => (int) $row["comment_ID"], "status" => (string) $row["comment_approved"], "content" => (string) $row["comment_content"], "post" => (int) $row["comment_post_ID"] ) );'
+	'global $wpdb; $marker = ' . var_export( $sentinel_marker, true ) . '; $id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT comment_ID FROM {$wpdb->comments} WHERE comment_content = %s LIMIT 1", $marker ) ); if ( $id < 1 ) { $id = wp_insert_comment( array( "comment_post_ID" => 1, "comment_author" => "P11 Disposable", "comment_author_email" => "p11-disposable@example.test", "comment_content" => $marker, "comment_approved" => "1" ) ); } if ( ! $id || is_wp_error( $id ) ) { throw new RuntimeException( "sentinel" ); } $wpdb->update( $wpdb->comments, array( "comment_date_gmt" => gmdate( "Y-m-d H:i:s", time() - 60 ), "comment_date" => gmdate( "Y-m-d H:i:s", time() - 60 ) ), array( "comment_ID" => (int) $id ) ); clean_comment_cache( (int) $id ); $row = $wpdb->get_row( $wpdb->prepare( "SELECT comment_ID, comment_approved, comment_content, comment_post_ID FROM {$wpdb->comments} WHERE comment_ID = %d", (int) $id ), ARRAY_A ); echo json_encode( array( "id" => (int) $row["comment_ID"], "status" => (string) $row["comment_approved"], "content" => (string) $row["comment_content"], "post" => (int) $row["comment_post_ID"] ) );'
 );
 $sentinel_id     = (int) ( $sentinel['id'] ?? 0 );
-if ( $sentinel_id < 1 || 'approve' !== ( $sentinel['status'] ?? '' ) ) {
+if ( $sentinel_id < 1 || '1' !== ( $sentinel['status'] ?? '' ) ) {
 	exit( 2 );
 }
 

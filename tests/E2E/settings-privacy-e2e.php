@@ -190,21 +190,61 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	}
 
 	/**
-	 * Remove only the owned mail sink file and capture option.
+	 * Remove only the mail sink that this run installed, with its capture option.
 	 *
-	 * @param string $site Target.
+	 * @param string $site   Target.
+	 * @param string $digest SHA-256 recorded at install, or empty when nothing was installed.
 	 * @return bool
 	 */
-	function xnetvn_sp_remove_mail_sink( string $site ): bool {
-		delete_option( XNETVN_SP_MAIL_OPTION );
+	function xnetvn_sp_remove_mail_sink( string $site, string $digest ): bool {
+		if ( '' === $digest ) {
+			return true;
+		}
 		$path = xnetvn_sp_mail_sink_path( $site );
-		if ( is_link( $path ) ) {
+		if ( is_link( $path ) || ( file_exists( $path ) && ! hash_equals( $digest, (string) hash_file( 'sha256', $path ) ) ) ) {
 			return false;
 		}
+		delete_option( XNETVN_SP_MAIL_OPTION );
 		if ( is_file( $path ) && ! unlink( $path ) ) {
 			return false;
 		}
 		return ! file_exists( $path ) && ! is_link( $path );
+	}
+
+	/**
+	 * Return the web error log path of one target site.
+	 *
+	 * @param string $site Target.
+	 * @return string
+	 */
+	function xnetvn_sp_web_log_path( string $site ): string {
+		return '/sites/' . $site . '/wp-content/debug.log';
+	}
+
+	/**
+	 * Put the web error log back to its state before the mail sink was installed.
+	 *
+	 * @param string                               $site   Target.
+	 * @param array{existed?:bool,size?:int}|array $before State recorded at install.
+	 * @return bool
+	 */
+	function xnetvn_sp_restore_web_log( string $site, array $before ): bool {
+		if ( array() === $before ) {
+			return true;
+		}
+		$path = xnetvn_sp_web_log_path( $site );
+		clearstatcache( true, $path );
+		if ( is_link( $path ) ) {
+			return false;
+		}
+		if ( ! file_exists( $path ) ) {
+			return true !== $before['existed'];
+		}
+		if ( true !== $before['existed'] ) {
+			return unlink( $path );
+		}
+		$handle = filesize( $path ) >= (int) $before['size'] ? fopen( $path, 'r+' ) : false;
+		return false !== $handle && ftruncate( $handle, (int) $before['size'] ) && fclose( $handle );
 	}
 
 	/**
@@ -567,7 +607,7 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	function xnetvn_sp_cli( array $args ): void {
 		global $wpdb;
 		$action = $args[0] ?? '';
-		$shared = array( 'setup', 'record-key', 'key-ips', 'key-ip-set', 'install-mail', 'clear-mail', 'read-mail', 'remove-mail', 'privacy-export', 'privacy-count', 'privacy-erase', 'audit-query', 'audit-raw-ip', 'transport-probe', 'default-server-filter', 'cron-hooks', 'counts', 'record-isolated-prefix', 'drop-isolated', 'corrupt-setting', 'restore-controlled', 'restore-settings', 'cleanup' );
+		$shared = array( 'setup', 'record-key', 'key-ips', 'key-ip-set', 'install-mail', 'clear-mail', 'read-mail', 'remove-mail', 'privacy-export', 'privacy-count', 'privacy-erase', 'audit-query', 'audit-raw-ip', 'default-server-filter', 'cron-hooks', 'counts', 'record-isolated-prefix', 'drop-isolated', 'corrupt-setting', 'restore-controlled', 'restore-settings', 'cleanup' );
 		if ( ! in_array( $action, $shared, true ) ) {
 			throw new RuntimeException( 'Unknown settings fixture action.' );
 		}
@@ -609,7 +649,8 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 				'cookies'         => array(),
 				'keys'            => array(),
 				'isolated_prefix' => '',
-				'mail_sink'       => false,
+				'mail_sink'       => '',
+				'web_log'         => array(),
 			);
 			$state['cookies']['admin'] = xnetvn_sp_cookie( $admin_id );
 			xnetvn_sp_write_state( $state_file, $state );
@@ -726,7 +767,7 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 				throw new RuntimeException( 'Reconcile the existing settings mail sink first.' );
 			}
 			delete_option( XNETVN_SP_MAIL_OPTION );
-			$code = <<<'PHP'
+			$code    = <<<'PHP'
 <?php
 /**
  * Plugin Name: P11 settings mail sink
@@ -761,12 +802,21 @@ add_filter(
 	2
 );
 PHP;
+			$web_log = xnetvn_sp_web_log_path( $site );
+			if ( is_link( $web_log ) ) {
+				throw new RuntimeException( 'The site error log must not be a link.' );
+			}
+			// Record the ownership proof first, so an interrupted install is still cleaned.
+			$state['mail_sink'] = hash( 'sha256', $code );
+			$state['web_log']   = array(
+				'existed' => file_exists( $web_log ),
+				'size'    => file_exists( $web_log ) ? (int) filesize( $web_log ) : 0,
+			);
+			xnetvn_sp_write_state( $state_file, $state );
 			if ( false === file_put_contents( $path, $code, LOCK_EX ) ) {
 				throw new RuntimeException( 'Settings mail sink write failed.' );
 			}
 			chmod( $path, 0644 );
-			$state['mail_sink'] = true;
-			xnetvn_sp_write_state( $state_file, $state );
 			WP_CLI::line( (string) wp_json_encode( array( 'installed' => true ) ) );
 			return;
 		}
@@ -784,8 +834,11 @@ PHP;
 		}
 
 		if ( 'remove-mail' === $action ) {
-			$ok                 = xnetvn_sp_remove_mail_sink( $site );
-			$state['mail_sink'] = false;
+			$ok = xnetvn_sp_remove_mail_sink( $site, (string) $state['mail_sink'] );
+			if ( ! $ok ) {
+				throw new RuntimeException( 'Settings mail sink ownership mismatch.' );
+			}
+			$state['mail_sink'] = '';
 			xnetvn_sp_write_state( $state_file, $state );
 			WP_CLI::line( (string) wp_json_encode( array( 'removed' => $ok ) ) );
 			return;
@@ -987,29 +1040,6 @@ PHP;
 			return;
 		}
 
-		if ( 'transport-probe' === $action ) {
-			$peer = (string) ( $args[1] ?? '' );
-			if ( false === filter_var( $peer, FILTER_VALIDATE_IP ) ) {
-				throw new RuntimeException( 'Transport probe peer is invalid.' );
-			}
-			$settings = new \XNetVN\AgentHubWP\Persistence\WpSiteSettings();
-			$headers  = $settings->get( 'trusted_proxy_headers' );
-			$cidrs    = $settings->get( 'trusted_proxy_cidrs' );
-			$secure   = \XNetVN\AgentHubWP\Http\TransportGuard::secure(
-				false,
-				'production',
-				false,
-				array(
-					'REMOTE_ADDR'            => $peer,
-					'HTTP_X_FORWARDED_PROTO' => 'https',
-				),
-				is_array( $headers ) ? $headers : array(),
-				is_array( $cidrs ) ? $cidrs : array()
-			);
-			WP_CLI::line( (string) wp_json_encode( array( 'secure' => $secure ) ) );
-			return;
-		}
-
 		if ( 'default-server-filter' === $action ) {
 			$enabled = (bool) apply_filters( 'mcp_adapter_create_default_server', true );
 			WP_CLI::line( (string) wp_json_encode( array( 'enabled' => $enabled ) ) );
@@ -1103,6 +1133,9 @@ PHP;
 
 		if ( 'restore-settings' === $action ) {
 			$ok = xnetvn_sp_settings_restore( (array) ( $state['settings'] ?? array() ) );
+			if ( ! $ok ) {
+				throw new RuntimeException( 'The settings from before this run were not restored.' );
+			}
 			WP_CLI::line(
 				(string) wp_json_encode(
 					array(
@@ -1121,7 +1154,8 @@ PHP;
 				'options' => 0,
 			);
 			$settings_restored = xnetvn_sp_settings_restore( (array) ( $state['settings'] ?? array() ) );
-			$mail_removed      = xnetvn_sp_remove_mail_sink( $site );
+			$mail_removed      = xnetvn_sp_remove_mail_sink( $site, (string) ( $state['mail_sink'] ?? '' ) );
+			$log_restored      = $mail_removed && xnetvn_sp_restore_web_log( $site, (array) ( $state['web_log'] ?? array() ) );
 			$user_ids          = array_values( array_map( 'intval', (array) ( $state['user_ids'] ?? array() ) ) );
 			$ledger            = array();
 			foreach ( (array) ( $state['keys'] ?? array() ) as $entry ) {
@@ -1156,8 +1190,14 @@ PHP;
 				if ( 1 !== preg_match( '/\A[a-z2-7]{12}\z/', $key_id ) ) {
 					continue;
 				}
-				$like  = $wpdb->esc_like( 'xnetvn_agent_hub_wp_notice_%_' . $key_id . '_' ) . '%';
-				$names = $wpdb->get_col( $wpdb->prepare( 'SELECT option_name FROM %i WHERE option_name LIKE %s', $wpdb->options, $like ) );
+				$names = $wpdb->get_col(
+					$wpdb->prepare(
+						'SELECT option_name FROM %i WHERE option_name LIKE %s OR option_name LIKE %s',
+						$wpdb->options,
+						$wpdb->esc_like( 'xnetvn_agent_hub_wp_notice_expiry_' . $key_id . '_' ) . '%',
+						$wpdb->esc_like( 'xnetvn_agent_hub_wp_notice_ip_' . $key_id . '_' ) . '%'
+					)
+				);
 				foreach ( (array) $names as $option_name ) {
 					if ( is_string( $option_name ) && delete_option( $option_name ) ) {
 						++$removed['options'];
@@ -1191,7 +1231,21 @@ PHP;
 					throw new RuntimeException( 'Isolated audit cleanup incomplete.' );
 				}
 			}
+			// The administrator belongs to the site, so end only the session of this run.
+			$admin_pair    = explode( '=', (string) ( $state['cookies']['admin']['cookie'] ?? '' ), 2 );
+			$admin_session = wp_parse_auth_cookie( $admin_pair[1] ?? '', 'logged_in' );
+			if ( is_array( $admin_session ) ) {
+				$sessions = WP_Session_Tokens::get_instance( (int) $state['admin_id'] );
+				$sessions->destroy( $admin_session['token'] );
+				if ( $sessions->verify( $admin_session['token'] ) ) {
+					throw new RuntimeException( 'Settings administrator session cleanup failed.' );
+				}
+			}
 			$counts_after = xnetvn_sp_counts();
+			// Keep the state, which holds the only settings snapshot, until everything is back.
+			if ( ! $settings_restored || ! $mail_removed || ! $log_restored ) {
+				throw new RuntimeException( 'Settings cleanup is incomplete; the state file was kept.' );
+			}
 			if ( is_link( $state_file ) ) {
 				throw new RuntimeException( 'Settings state cleanup ownership mismatch.' );
 			}
@@ -1210,6 +1264,7 @@ PHP;
 						'state_gone'        => true,
 						'settings_restored' => $settings_restored,
 						'mail_removed'      => $mail_removed,
+						'log_restored'      => $log_restored,
 						'isolated_cleanup'  => $isolated_cleanup,
 						'removed'           => $removed,
 						'counts_after'      => $counts_after,
@@ -1556,6 +1611,67 @@ function xnetvn_sp_call( McpClient $client, ?string $token, string $tool, array 
 		$headers
 	);
 	return $client->request( '/wp-json/xnetvn-agent-hub-wp/mcp', $request['body'], $token, $request['headers'] );
+}
+
+/**
+ * Call one read tool over plain HTTP, straight at the site container.
+ *
+ * The lab bootstrap turns the exact header value "https" from this network into
+ * native TLS. The plugin compares without case, so the value "HTTPS" reaches
+ * its own trusted-proxy settings instead.
+ *
+ * @param string      $site  Target, which is also the container host name.
+ * @param string      $token Bearer token.
+ * @param string|null $proto Forwarded protocol value, or null to send no header.
+ * @return array{status:int,code:string,success:bool}
+ * @throws RuntimeException For a failed transport.
+ */
+function xnetvn_sp_plain_http_call( string $site, #[\SensitiveParameter] string $token, ?string $proto ): array {
+	$request = xnetvn_sp_envelope(
+		'tools/call',
+		array(
+			'name'      => 'xnetvn-get-site-info',
+			'arguments' => (object) array(),
+		)
+	);
+	$headers = array( 'Accept: application/json, text/event-stream', 'Content-Type: application/json', 'Authorization: Bearer ' . $token );
+	foreach ( $request['headers'] as $name => $value ) {
+		$headers[] = $name . ': ' . $value;
+	}
+	if ( null !== $proto ) {
+		$headers[] = 'X-Forwarded-Proto: ' . $proto;
+	}
+	$curl = curl_init( 'http://' . $site . '/wp-json/xnetvn-agent-hub-wp/mcp' );
+	if ( false === $curl ) {
+		throw new RuntimeException( 'Plain HTTP transport unavailable.' );
+	}
+	curl_setopt_array(
+		$curl,
+		array(
+			CURLOPT_RETURNTRANSFER => true,
+			CURLOPT_POSTFIELDS     => $request['body'],
+			CURLOPT_HTTPHEADER     => $headers,
+			CURLOPT_FOLLOWLOCATION => false,
+			CURLOPT_CONNECTTIMEOUT => 10,
+			CURLOPT_TIMEOUT        => 20,
+		)
+	);
+	$body = curl_exec( $curl );
+	if ( ! is_string( $body ) ) {
+		throw new RuntimeException( 'Plain HTTP request did not complete.' );
+	}
+	$status  = (int) curl_getinfo( $curl, CURLINFO_RESPONSE_CODE );
+	$decoded = json_decode( $body, true, 64 );
+	return array(
+		'status'  => $status,
+		'code'    => is_string( $decoded['code'] ?? null ) ? $decoded['code'] : '',
+		'success' => xnetvn_sp_allowed(
+			array(
+				'status' => $status,
+				'body'   => $decoded,
+			)
+		),
+	);
 }
 
 /**
@@ -1998,6 +2114,10 @@ $xnetvn_sp_cron_exit         = array();
 $xnetvn_sp_audit_rows        = array();
 $xnetvn_sp_export            = array();
 $xnetvn_sp_masked_audit_ip   = false;
+$xnetvn_sp_direct_peer       = '';
+$xnetvn_sp_web_log           = '/sites/' . $xnetvn_sp_site . '/wp-content/debug.log';
+$xnetvn_sp_web_log_offset    = null;
+$xnetvn_sp_web_log_content   = null;
 
 try {
 	$xnetvn_sp_stage                     = 'package-evidence';
@@ -2038,6 +2158,7 @@ try {
 	if ( ! isset( $xnetvn_sp_cookies['admin'], $xnetvn_sp_cookies['target'], $xnetvn_sp_cookies['other'] ) ) {
 		throw new RuntimeException( 'Settings fixture cookie roles unavailable.' );
 	}
+	$xnetvn_sp_web_log_offset = xnetvn_sp_log_size( $xnetvn_sp_web_log );
 	xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'install-mail' );
 
 	$xnetvn_sp_stage             = 'baseline-settings';
@@ -2150,6 +2271,19 @@ try {
 		throw new RuntimeException( 'Baseline peer IP is unavailable.' );
 	}
 	$xnetvn_sp_baseline_settings['trusted_proxy_cidrs'] = array( $xnetvn_sp_peer . ( str_contains( $xnetvn_sp_peer, ':' ) ? '/128' : '/32' ) );
+	// The proxy cases call the site container directly, so trust that address too.
+	$direct = xnetvn_sp_plain_http_call( $xnetvn_sp_site, $xnetvn_sp_target_read['secret'], 'https' );
+	if ( 200 !== $direct['status'] ) {
+		throw new RuntimeException( 'Direct container call failed.' );
+	}
+	$direct_ips            = xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'key-ips', array( (string) $xnetvn_sp_target_read['id'] ) );
+	$xnetvn_sp_direct_peer = (string) ( $direct_ips['last_used_ip'] ?? '' );
+	if ( false === filter_var( $xnetvn_sp_direct_peer, FILTER_VALIDATE_IP ) ) {
+		throw new RuntimeException( 'Direct peer IP is unavailable.' );
+	}
+	if ( $xnetvn_sp_direct_peer !== $xnetvn_sp_peer ) {
+		$xnetvn_sp_baseline_settings['trusted_proxy_cidrs'][] = $xnetvn_sp_direct_peer . ( str_contains( $xnetvn_sp_direct_peer, ':' ) ? '/128' : '/32' );
+	}
 	$cidr_put = xnetvn_sp_put_settings( $xnetvn_sp_host, $xnetvn_sp_cookies['admin'], array( 'trusted_proxy_cidrs' => $xnetvn_sp_baseline_settings['trusted_proxy_cidrs'] ) );
 	if ( 200 !== (int) $cidr_put['status'] || ! is_array( $cidr_put['body'] ) || ! xnetvn_sp_same_value( $cidr_put['body']['trusted_proxy_cidrs'] ?? null, $xnetvn_sp_baseline_settings['trusted_proxy_cidrs'] ) ) {
 		throw new RuntimeException( 'Trusted proxy baseline update was refused.' );
@@ -2160,7 +2294,6 @@ try {
 	if ( 1 !== preg_match( '/\Ap11audit_[0-9a-f]{8}_\z/', $xnetvn_sp_prefix ) ) {
 		throw new RuntimeException( 'Isolated audit prefix shape is invalid.' );
 	}
-	xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'record-isolated-prefix', array( $xnetvn_sp_prefix ) );
 	$shared_prefix  = 'wp69' === $xnetvn_sp_site ? 'site69_' : 'site71_';
 	$existing_check = xnetvn_sp_raw_wp(
 		$xnetvn_sp_site,
@@ -2174,6 +2307,8 @@ try {
 	if ( 0 !== $existing_check['code'] || '0' !== trim( $existing_check['out'] ) ) {
 		throw new RuntimeException( 'Isolated audit prefix already has tables.' );
 	}
+	// Cleanup drops the recorded prefix, so record it only after it is proven free.
+	xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'record-isolated-prefix', array( $xnetvn_sp_prefix ) );
 	$audit_tag           = substr( hash( 'sha256', 'p11audit-tag:' . $xnetvn_sp_run ), 0, 12 );
 	$admin_password      = bin2hex( random_bytes( 16 ) );
 	$xnetvn_sp_secrets[] = $admin_password;
@@ -2396,12 +2531,9 @@ try {
 						$effect_before = 403 === (int) ( $ip_call['status'] ?? 0 );
 						break;
 					case 'trusted_proxy_headers':
-						$probe         = xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'transport-probe', array( $xnetvn_sp_peer ) );
-						$effect_before = false === ( $probe['secure'] ?? true );
-						break;
 					case 'trusted_proxy_cidrs':
-						$probe         = xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'transport-probe', array( $xnetvn_sp_peer ) );
-						$effect_before = false === ( $probe['secure'] ?? true );
+						$proxied       = xnetvn_sp_plain_http_call( $xnetvn_sp_site, $xnetvn_sp_target_read['secret'], 'HTTPS' );
+						$effect_before = 403 === $proxied['status'] && 'xnetvn_agent_hub_wp_insecure_transport' === $proxied['code'];
 						break;
 					case 'fallback_header_enabled':
 						$fallback      = xnetvn_sp_call( $xnetvn_sp_client, null, 'xnetvn-get-site-info', array(), array( 'X-XNETVN-API-KEY' => 'Bearer ' . $xnetvn_sp_target_read['secret'] ) );
@@ -2567,12 +2699,11 @@ try {
 						$effect_after = xnetvn_sp_allowed( xnetvn_sp_call( $xnetvn_sp_client, $xnetvn_sp_target_read['secret'], 'xnetvn-get-site-info' ) );
 						break;
 					case 'trusted_proxy_headers':
-						$probe        = xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'transport-probe', array( $xnetvn_sp_peer ) );
-						$effect_after = true === ( $probe['secure'] ?? false );
-						break;
 					case 'trusted_proxy_cidrs':
-						$probe        = xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'transport-probe', array( $xnetvn_sp_peer ) );
-						$effect_after = true === ( $probe['secure'] ?? false );
+						// The same request without the header must stay refused: only the proxy settings open it.
+						$proxied      = xnetvn_sp_plain_http_call( $xnetvn_sp_site, $xnetvn_sp_target_read['secret'], 'HTTPS' );
+						$plain        = xnetvn_sp_plain_http_call( $xnetvn_sp_site, $xnetvn_sp_target_read['secret'], null );
+						$effect_after = 200 === $proxied['status'] && $proxied['success'] && 403 === $plain['status'] && 'xnetvn_agent_hub_wp_insecure_transport' === $plain['code'];
 						break;
 					case 'fallback_header_enabled':
 						$fallback     = xnetvn_sp_call( $xnetvn_sp_client, null, 'xnetvn-get-site-info', array(), array( 'X-XNETVN-API-KEY' => 'Bearer ' . $xnetvn_sp_target_read['secret'] ) );
@@ -2989,6 +3120,11 @@ try {
 	$xnetvn_sp_fatal           = true;
 	$xnetvn_sp_failure_message = $error->getMessage();
 } finally {
+	// Cleanup removes the web log lines of this run, so read them for the secret scan now.
+	if ( null !== $xnetvn_sp_web_log_offset && xnetvn_sp_log_size( $xnetvn_sp_web_log ) > $xnetvn_sp_web_log_offset ) {
+		$web_log_part              = file_get_contents( $xnetvn_sp_web_log, false, null, $xnetvn_sp_web_log_offset );
+		$xnetvn_sp_web_log_content = is_string( $web_log_part ) ? $web_log_part : null;
+	}
 	try {
 		$xnetvn_sp_cleanup = xnetvn_sp_wp( $xnetvn_sp_site, $xnetvn_sp_base, 'cleanup' );
 	} catch ( Throwable $error ) {
@@ -3012,6 +3148,7 @@ $notifications_ok = true === ( $xnetvn_sp_notify_checks['notify_key_created']['b
 $all_cleaned      = true === ( $xnetvn_sp_cleanup['cleanup'] ?? false )
 	&& true === ( $xnetvn_sp_cleanup['state_gone'] ?? false )
 	&& true === ( $xnetvn_sp_cleanup['mail_removed'] ?? false )
+	&& true === ( $xnetvn_sp_cleanup['log_restored'] ?? false )
 	&& 0 === (int) ( $xnetvn_sp_cleanup['isolated_cleanup']['remaining'] ?? -1 )
 	&& $xnetvn_sp_settings_restored
 	&& $xnetvn_sp_counts_equal;
@@ -3054,9 +3191,9 @@ $summary         = array(
 $log_readable    = is_file( $xnetvn_sp_log_file ) && ! is_link( $xnetvn_sp_log_file );
 $log_content     = $log_readable ? (string) file_get_contents( $xnetvn_sp_log_file ) : '';
 $summary_encoded = json_encode( $summary, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
-$no_secret       = $log_readable && is_string( $summary_encoded );
+$no_secret       = $log_readable && is_string( $summary_encoded ) && is_string( $xnetvn_sp_web_log_content );
 if ( $no_secret ) {
-	foreach ( array( $log_content, $summary_encoded ) as $artifact ) {
+	foreach ( array( $log_content, $summary_encoded, $xnetvn_sp_web_log_content ) as $artifact ) {
 		foreach ( $xnetvn_sp_secrets as $secret_value ) {
 			if ( '' !== $secret_value && str_contains( $artifact, $secret_value ) ) {
 				$no_secret = false;

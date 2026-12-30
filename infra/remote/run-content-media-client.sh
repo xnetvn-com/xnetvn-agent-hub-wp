@@ -15,9 +15,11 @@ if [[ "$site" == 'wp71' ]]; then
   trust_certificate='/work/.local/mcp-clients-trust/lab-public-cert-wp71.pem'
 fi
 test -f "$trust_certificate"
+. /work/infra/remote/driver-group.sh
 cleanup_content_client() {
   client_status=$?
   trap - EXIT
+  stop_driver || client_status=2
   bash /work/infra/remote/run-wp.sh "$site" --url="https://$alias" eval-file /work/tests/E2E/http-fixture.php cleanup --use-include || exit 2
   if [[ -d /work/.local/mcp-clients-run && ! -L /work/.local/mcp-clients-run ]]; then
     rm -r -- /work/.local/mcp-clients-run || exit 2
@@ -28,4 +30,4 @@ trap cleanup_content_client EXIT
 bash /work/infra/remote/run-wp.sh "$site" --url="https://$alias" eval-file /work/tests/E2E/http-fixture.php setup --use-include
 bash /work/infra/remote/run-wp.sh "$site" eval-file /work/tests/E2E/content-media-fixture.php setup --use-include
 bash /work/infra/remote/run-wp.sh "$site" eval-file /work/tests/E2E/client-config.php --use-include
-python3 -I -B /work/tests/E2E/content-media-real-client.py
+run_driver python3 -I -B /work/tests/E2E/content-media-real-client.py

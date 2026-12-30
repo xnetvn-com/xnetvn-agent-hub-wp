@@ -17,6 +17,19 @@ result_file="$base_dir/wrapper-$site.json"
 mkdir -p "$base_dir"
 exec 9>"$lock_file"
 flock -n 9 || { printf 'Another cached-concurrency wrapper holds the lock.\n' >&2; exit 2; }
+if [[ -L "$result_file" ]]; then
+  printf 'The cached-concurrency result target is a symlink.\n' >&2
+  exit 2
+fi
+# An old result must never stand in for a run that is refused below.
+rm -f -- "$result_file"
+revision=''
+if [[ -f /work/.local/sync-revision && ! -L /work/.local/sync-revision ]]; then
+  revision="$(tr -d '[:space:]' < /work/.local/sync-revision)"
+fi
+[[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { printf 'The synced source revision stamp is unavailable.\n' >&2; exit 2; }
+run_id="${XNETVN_CACHE_RUN:-run-$(date -u +%Y%m%d%H%M%S)-$$}"
+[[ "$run_id" =~ ^[a-z0-9-]{1,32}$ ]] || { printf 'Select a valid cached-concurrency run id.\n' >&2; exit 2; }
 for probe_site in wp69 wp71; do
   if [[ -e "$base_dir/$probe_site/owned-dropin.sha256" || -L "$base_dir/$probe_site/owned-dropin.sha256" || -e "/sites/$probe_site/wp-content/object-cache.php" || -L "/sites/$probe_site/wp-content/object-cache.php" ]]; then
     printf 'Reconcile the existing cache fixture before enabling.\n' >&2
@@ -27,11 +40,8 @@ if [[ -e "$base_dir/counter.json" || -L "$base_dir/counter.json" ]]; then
   printf 'Reconcile the existing concurrency counter before enabling.\n' >&2
   exit 2
 fi
-if [[ -L "$result_file" ]]; then
-  printf 'The cached-concurrency result target is a symlink.\n' >&2
-  exit 2
-fi
 
+. /work/infra/remote/driver-group.sh
 concurrency_code=2
 trap cleanup_on_exit EXIT
 
@@ -40,6 +50,7 @@ cleanup_on_exit() {
   trap - EXIT
   set +e
   local disable_ok=1
+  stop_driver || disable_ok=0
   local site_check=''
   for site_check in wp69 wp71; do
     local dropin="/sites/$site_check/wp-content/object-cache.php"
@@ -68,7 +79,7 @@ cleanup_on_exit() {
   if [[ "$disable_ok" != '1' || "$restored" != '1' ]]; then
     final_status=2
   fi
-  XNETVN_RESULT_FILE="$result_file" XNETVN_RESULT_SITE="$site" XNETVN_RESULT_RESTORED="$restored" XNETVN_RESULT_CONCURRENCY="$concurrency_ok" XNETVN_RESULT_DISABLE="$disable_ok" python3 -I -B - <<'PY'
+  XNETVN_RESULT_REVISION="$revision" XNETVN_RESULT_RUN="$run_id" XNETVN_RESULT_FILE="$result_file" XNETVN_RESULT_SITE="$site" XNETVN_RESULT_RESTORED="$restored" XNETVN_RESULT_CONCURRENCY="$concurrency_ok" XNETVN_RESULT_DISABLE="$disable_ok" python3 -I -B - <<'PY'
 import json
 import os
 
@@ -77,6 +88,8 @@ data = {
     'suite': 'cached-concurrency',
     'site': os.environ['XNETVN_RESULT_SITE'],
     'sites': ['wp69', 'wp71'],
+    'revision': os.environ['XNETVN_RESULT_REVISION'],
+    'run_id': os.environ['XNETVN_RESULT_RUN'],
     'cache_fixture_restored': os.environ['XNETVN_RESULT_RESTORED'] == '1',
     'object_cache_removed': os.environ['XNETVN_RESULT_RESTORED'] == '1',
     'concurrency_ok': os.environ['XNETVN_RESULT_CONCURRENCY'] == '1',
@@ -104,5 +117,5 @@ PY
 bash /work/infra/remote/cache-fixture.sh enable wp69 >/dev/null
 bash /work/infra/remote/cache-fixture.sh enable wp71 >/dev/null
 concurrency_code=0
-bash /work/infra/remote/run-cache-concurrency.sh || concurrency_code=$?
+run_driver bash /work/infra/remote/run-cache-concurrency.sh || concurrency_code=$?
 exit "$concurrency_code"

@@ -28,9 +28,11 @@ for component in [*reversed(path.parents), path]:
 if not path.is_file() or path.stat().st_mode & 0o777 != 0o600:
     raise SystemExit("Provision the trusted public lab certificate first")
 CHECK
+. /work/infra/remote/driver-group.sh
 cleanup_clients() {
   client_status=$?
   trap - EXIT
+  stop_driver || client_status=2
   set +e
   bash /work/infra/remote/run-wp.sh "$site" --url="https://$alias" eval-file /work/tests/E2E/http-fixture.php cleanup --use-include
   cleanup_status=$?
@@ -46,5 +48,6 @@ cleanup_clients() {
 }
 trap cleanup_clients EXIT
 bash /work/infra/remote/run-wp.sh "$site" --url="https://$alias" eval-file /work/tests/E2E/http-fixture.php setup --use-include
+bash /work/infra/remote/run-wp.sh "$site" --url="https://$alias" eval-file /work/tests/E2E/http-fixture.php client-groups --use-include
 bash /work/infra/remote/run-wp.sh "$site" eval-file /work/tests/E2E/client-config.php --use-include
-python3 -I -B /work/tests/E2E/real-clients.py
+run_driver python3 -I -B /work/tests/E2E/real-clients.py

@@ -1605,7 +1605,15 @@ $cache_result_file = (string) getenv( 'XNETVN_CACHE_FIXTURE_RESULT' );
 $cache_result      = false;
 if ( '' !== $cache_result_file && ! is_link( $cache_result_file ) && is_file( $cache_result_file ) ) {
 	$cache_decoded = json_decode( (string) file_get_contents( $cache_result_file ), true, 16 );
-	$cache_result  = is_array( $cache_decoded ) && 'cached-concurrency' === ( $cache_decoded['suite'] ?? '' ) && (string) ( $cache_decoded['site'] ?? '' ) === $xnetvn_kl_site && true === ( $cache_decoded['cache_fixture_restored'] ?? false );
+	$cache_result  = is_array( $cache_decoded )
+		&& 'cached-concurrency' === ( $cache_decoded['suite'] ?? '' )
+		&& (string) ( $cache_decoded['site'] ?? '' ) === $xnetvn_kl_site
+		// Only the wrapper run that this runner started may count.
+		&& (string) getenv( 'XNETVN_KEY_RUN' ) === ( $cache_decoded['run_id'] ?? null )
+		&& (string) getenv( 'XNETVN_REVISION' ) === ( $cache_decoded['revision'] ?? null )
+		&& true === ( $cache_decoded['concurrency_ok'] ?? false )
+		&& true === ( $cache_decoded['disable_ok'] ?? false )
+		&& true === ( $cache_decoded['cache_fixture_restored'] ?? false );
 }
 $dropins_removed = true;
 foreach ( array( 'wp69', 'wp71' ) as $cache_site ) {

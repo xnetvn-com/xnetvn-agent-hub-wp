@@ -31,10 +31,16 @@ if [[ -e /work/.local/http-matrix/state.json || -L /work/.local/http-matrix/stat
   printf 'Reconcile existing benchmark state before starting another run.\n' >&2
   exit 2
 fi
+revision="$(cat /work/.local/sync-revision 2>/dev/null | tr -d '[:space:]' || true)"
+[[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { printf 'The synced source revision stamp is unavailable.\n' >&2; exit 2; }
 install -d -m 0700 "$benchmark_dir"
+# An old report must never stand in for a run that stops before it writes one.
+rm -f -- "$benchmark_dir/latest-$site.json"
+. /work/infra/remote/driver-group.sh
 cleanup_benchmark() {
   benchmark_status=$?
   trap - EXIT
+  stop_driver || benchmark_status=2
   set +e
   if [[ -e "$benchmark_dropin" ]]; then
     if ! cmp -s /work/tests/E2E/benchmark-mu-plugin.php "$benchmark_dropin"; then
@@ -154,10 +160,13 @@ adapter_version="$(bash /work/infra/remote/run-wp.sh "$site" plugin get mcp-adap
 [[ -n "$adapter_version" ]] || { printf 'Installed adapter version is unavailable.\n' >&2; exit 2; }
 cp /work/tests/E2E/benchmark-mu-plugin.php "$benchmark_dropin"
 export XNETVN_BENCHMARK_SITE="$site"
+export XNETVN_BENCHMARK_REVISION="$revision"
 export XNETVN_BENCHMARK_ALIAS="$alias"
 export XNETVN_BENCHMARK_WP="$core"
 export XNETVN_BENCHMARK_ADAPTER="$adapter_version"
 export XNETVN_BENCHMARK_SNAPSHOT="$benchmark_snapshot"
-set -o pipefail
-php /work/tests/E2E/benchmark.php | tee "$benchmark_dir/latest-$site.json"
+benchmark_code=0
+run_driver php /work/tests/E2E/benchmark.php > "$benchmark_dir/latest-$site.json" || benchmark_code=$?
 chmod 0600 "$benchmark_dir/latest-$site.json"
+cat "$benchmark_dir/latest-$site.json"
+exit "$benchmark_code"

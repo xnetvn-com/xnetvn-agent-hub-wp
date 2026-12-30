@@ -17,6 +17,22 @@ ms_path="/work/.local/package-ms-$site"
 [[ "$ms_path" != '/work/.local/package-ms-' && ! -L "$ms_path" ]] || { printf 'Unexpected package multisite path.\n' >&2; exit 2; }
 package_prefix="package_${site}_"
 ms_prefix="package_ms_${site}_"
+state_file="/work/.local/package-lifecycle-${site}.state.json"
+output_json="/work/.local/package-lifecycle-${site}.json"
+[[ ! -L "$state_file" && ! -L "$output_json" ]] || { printf 'Unexpected package lifecycle output symlink.\n' >&2; exit 2; }
+# An old report must never stand in for a run that stops before it writes one.
+rm -f -- "$state_file" "$output_json"
+tested_commit=''
+if [[ -f /work/.local/sync-revision && ! -L /work/.local/sync-revision ]]; then
+  tested_commit="$(tr -d '[:space:]' < /work/.local/sync-revision)"
+fi
+[[ "$tested_commit" =~ ^[0-9a-f]{40}$ ]] || { printf 'The synced source revision stamp is unavailable.\n' >&2; exit 2; }
+backup_path="${XNETVN_PACKAGE_BACKUP_PATH:-}"
+backup_sha256="${XNETVN_PACKAGE_BACKUP_SHA256:-}"
+if [[ -z "$backup_path" || ! "$backup_sha256" =~ ^[0-9a-f]{64}$ ]]; then
+  printf 'Pass XNETVN_PACKAGE_BACKUP_PATH and XNETVN_PACKAGE_BACKUP_SHA256 of the database backup taken before this run.\n' >&2
+  exit 2
+fi
 mkdir -p "$site_path/wp-content/plugins" "$site_path/wp-content/mu-plugins"
 # Copy core only; do not reuse browser-site configuration, plugins or database tables.
 rsync -a --exclude=wp-content --exclude=wp-config.php "/sites/$site/" "$site_path/"
@@ -46,7 +62,7 @@ add_filter('pre_wp_mail', static function () { return true; });
 PHP
 cli=(wp --allow-root --path="$site_path")
 if ! "${cli[@]}" core is-installed >/dev/null 2>&1; then
-  "${cli[@]}" core install --url=https://example.test --title='Isolated package validation' --admin_user=admin --admin_password="$RTL_ADMIN_PASSWORD" --admin_email=admin@example.test --skip-email
+  "${cli[@]}" core install --url=https://example.test --title='Isolated package validation' --admin_user=admin --admin_password="$(openssl rand -hex 24)" --admin_email=admin@example.test --skip-email
 fi
 cp -a "/sites/$site/wp-content/plugins/mcp-adapter" "$site_path/wp-content/plugins/"
 # Install the official WordPress.org checker when this lab site does not carry it.
@@ -73,24 +89,7 @@ ms_helper_file="$ms_path/xnetvn-package-helper.php"
 ms_token_main="$ms_path/xnetvn-package-token-main"
 ms_token_child="$ms_path/xnetvn-package-token-child"
 ms_manifest_file="$ms_path/xnetvn-package-ms-manifest"
-state_file="/work/.local/package-lifecycle-${site}.state.json"
-output_json="/work/.local/package-lifecycle-${site}.json"
-[[ ! -L "$state_file" && ! -L "$output_json" ]] || { printf 'Unexpected package lifecycle output symlink.\n' >&2; exit 2; }
-rm -f -- "$state_file" "$output_json"
 archive_sha256="$(sha256sum "$archive" | awk '{print $1}')"
-tested_commit='unavailable'
-if [[ -f /work/.local/sync-revision && ! -L /work/.local/sync-revision ]]; then
-  candidate_commit="$(tr -d '\n' < /work/.local/sync-revision)"
-  if [[ "$candidate_commit" =~ ^[0-9a-f]{40}$ ]]; then
-    tested_commit="$candidate_commit"
-  fi
-fi
-backup_path="${XNETVN_PACKAGE_BACKUP_PATH:-}"
-backup_sha256="${XNETVN_PACKAGE_BACKUP_SHA256:-}"
-if [[ -n "$backup_sha256" && ! "$backup_sha256" =~ ^[0-9a-f]{64}$ ]]; then
-  printf 'Unexpected package backup checksum format.\n' >&2
-  exit 2
-fi
 shared_plugin="/sites/$site/wp-content/plugins/xnetvn-agent-hub-wp"
 fingerprint_shared_site() {
   if [[ ! -d "$shared_plugin" || -L "$shared_plugin" ]]; then
@@ -355,10 +354,10 @@ function xnetvn_package_seed(): array {
 	if ('' === $target || 1 !== preg_match('#\A/work/\.local/package-(site|ms)-(wp69|wp71)/[A-Za-z0-9._-]+\z#', $target) || is_link($target)) {
 		return array('ok' => false, 'error' => 'token_path');
 	}
-	if (false === file_put_contents($target, $token, LOCK_EX)) {
+	// The file must be private before it holds the token.
+	if (!touch($target) || !chmod($target, 0600) || false === file_put_contents($target, $token, LOCK_EX)) {
 		return array('ok' => false, 'error' => 'token_write');
 	}
-	chmod($target, 0600);
 	$audit = new \XNetVN\AgentHubWP\Persistence\WpdbAuditRepository($wpdb);
 	$audit->insert_batch(
 		array(
@@ -488,12 +487,14 @@ PHP
 }
 write_package_helper "$helper_file"
 
+. /work/infra/remote/driver-group.sh
 planted=0
 cleanup_package_fixture() {
+  stop_driver || true
   if [[ "$planted" == '1' ]]; then
     "${cli[@]}" option delete xnetvn_agent_hub_wp_planted_leftover >/dev/null 2>&1 || true
   fi
-  rm -f -- "$token_file" "$ms_token_main" "$ms_token_child" "$ms_manifest_file" "$helper_file" "$ms_helper_file" "$state_file" 2>/dev/null || true
+  rm -f -- "$token_file" "$ms_token_main" "$ms_token_child" "$helper_file" "$ms_helper_file" "$state_file" 2>/dev/null || true
 }
 trap cleanup_package_fixture EXIT
 
@@ -652,7 +653,16 @@ counts_single() {
 
 seed_single() {
   local delete_flag="$1" extra_cron="$2"
-  helper_call "$site_path" seed "XNETVN_PACKAGE_DELETE=$delete_flag XNETVN_PACKAGE_EXTRA_CRON=$extra_cron XNETVN_PACKAGE_TOKEN_FILE=$token_file XNETVN_PACKAGE_KEY_USER=p11pkgkey"
+  local seeded='' counts=''
+  seeded="$(helper_call "$site_path" seed "XNETVN_PACKAGE_DELETE=$delete_flag XNETVN_PACKAGE_EXTRA_CRON=$extra_cron XNETVN_PACKAGE_TOKEN_FILE=$token_file XNETVN_PACKAGE_KEY_USER=p11pkgkey")"
+  assert_json_true "package seed" "$seeded" "ok"
+  counts="$(counts_single)"
+  python3 - "$counts" "$extra_cron" <<'PY' || { printf 'Package seed counts are incomplete.\n' >&2; exit 1; }
+import json, sys
+data = json.loads(sys.argv[1])
+minimum_cron = 2 if sys.argv[2] == "1" else 1
+sys.exit(0 if data["tables"] == 2 and data["keys"] == 1 and data["audit"] == 1 and data["options"] >= 1 and data["cron"] >= minimum_cron else 1)
+PY
 }
 
 key_check_single() {
@@ -690,7 +700,7 @@ install_package
 # last uninstall, where the planted leftover option must be reported.
 delete_rounds=()
 for round in 1 2; do
-  seed_single 1 1 >/dev/null
+  seed_single 1 1
   "${cli[@]}" eval 'if (0 >= (int) get_option("xnetvn_agent_hub_wp_db_version", 0)) { WP_CLI::error("Package fixture migration version missing."); }'
   before_delete="$(counts_single)"
   uninstall_package
@@ -708,7 +718,7 @@ PY
   install_package
 done
 # Preserve the existing final uninstall and optional planted-leftover check.
-seed_single 1 1 >/dev/null
+seed_single 1 1
 final_before_delete="$(counts_single)"
 uninstall_package
 if [[ "${XNETVN_PACKAGE_PLANT_LEFTOVER:-0}" == '1' ]]; then
@@ -747,7 +757,7 @@ json_set 'uninstall_data_deleted' 'true' bool
 # and audit rows; after reinstall and activation the stored key authenticates.
 reset_single_site
 install_package
-seed_single 0 0 >/dev/null
+seed_single 0 0
 kept_before="$(counts_single)"
 uninstall_package
 [[ ! -e "$package_plugin" && ! -L "$package_plugin" ]] || { printf 'Data-kept uninstall removed plugin directory.\n' >&2; exit 1; }
@@ -786,7 +796,7 @@ PY
 # Same ZIP installed over itself while the plugin is active.
 reset_single_site
 install_package
-seed_single 1 0 >/dev/null
+seed_single 1 0
 over_before="$(counts_single)"
 over_output="$(mktemp /work/.local/package-install-over-XXXXXX)"
 set +e
@@ -821,7 +831,7 @@ PY
 # Deactivate and reactivate the plugin on the isolated site.
 reset_single_site
 install_package
-seed_single 1 0 >/dev/null
+seed_single 1 0
 react_before="$(counts_single)"
 "${cli[@]}" plugin deactivate xnetvn-agent-hub-wp
 "${cli[@]}" plugin activate xnetvn-agent-hub-wp
@@ -848,9 +858,17 @@ PY
 # Disposable multisite package install with its own package_ms_<site>_ prefix.
 if [[ -e "$ms_path" ]]; then
   [[ ! -L "$ms_path" ]] || { printf 'Unexpected package multisite symlink.\n' >&2; exit 2; }
+  # Prove right before the drop that an earlier run of this script made it.
+  if [[ ! -f "$ms_manifest_file" || -L "$ms_manifest_file" || "$(cat "$ms_manifest_file")" != "package-ms-owner $site $ms_prefix" ]]; then
+    printf 'The package multisite at %s has no valid owner manifest; reconcile it first.\n' "$ms_path" >&2
+    exit 2
+  fi
   drop_owned_tables "$ms_prefix" "/\\Apackage_ms_${site}_[A-Za-z0-9_]+\\z/"
   rm -rf -- "$ms_path"
 fi
+mkdir "$ms_path"
+printf 'package-ms-owner %s %s\n' "$site" "$ms_prefix" > "$ms_manifest_file"
+chmod 0600 "$ms_manifest_file"
 mkdir -p "$ms_path/wp-content/plugins" "$ms_path/wp-content/mu-plugins"
 rsync -a --exclude=wp-content --exclude=wp-config.php "/sites/$site/" "$ms_path/"
 rsync -a "/sites/$site/wp-content/themes/" "$ms_path/wp-content/themes/"
@@ -879,10 +897,10 @@ add_filter('pre_wp_mail', static function () { return true; });
 PHP
 write_package_helper "$ms_helper_file"
 ms_cli=(wp --allow-root --path="$ms_path")
-"${ms_cli[@]}" core install --url=https://example.test --title='Isolated package multisite validation' --admin_user=admin --admin_password="$RTL_ADMIN_PASSWORD" --admin_email=admin@example.test --skip-email
+"${ms_cli[@]}" core install --url=https://example.test --title='Isolated package multisite validation' --admin_user=admin --admin_password="$(openssl rand -hex 24)" --admin_email=admin@example.test --skip-email
 ms_install_exit=0
 set +e
-"${ms_cli[@]}" core multisite-install --subdomains=0 --url=https://example.test --title='Isolated package multisite validation' --admin_user=admin --admin_password="$RTL_ADMIN_PASSWORD" --admin_email=admin@example.test --skip-email >/dev/null 2>&1
+"${ms_cli[@]}" core multisite-install --subdomains=0 --url=https://example.test --title='Isolated package multisite validation' --admin_user=admin --admin_password="$(openssl rand -hex 24)" --admin_email=admin@example.test --skip-email >/dev/null 2>&1
 ms_install_exit=$?
 set -e
 assert_json_eq "multisite install exit" "$ms_install_exit" '0'

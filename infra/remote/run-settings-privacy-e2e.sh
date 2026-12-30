@@ -40,6 +40,8 @@ if [[ -L "$base_dir" || -L "$private_parent" || -L "$log_file" || -L "$summary_f
   printf 'Settings output paths must not be links.\n' >&2
   exit 2
 fi
+# An old summary must never stand in for a run that dies before it writes one.
+rm -f -- "$summary_file"
 export XNETVN_SP_SITE="$site"
 export XNETVN_SP_RUN="$run_id"
 export XNETVN_SP_PRIVATE_DIR="$private_dir"
@@ -51,9 +53,11 @@ fixture() {
   bash /work/infra/remote/run-wp.sh "$site" --url="$base_url" eval-file /work/tests/E2E/settings-privacy-e2e.php "$@" --use-include
 }
 
+. /work/infra/remote/driver-group.sh
 cleanup_runner() {
   local status=$?
   trap - EXIT
+  stop_driver || status=2
   if [[ -e "$state_file" && ! -L "$state_file" ]]; then
     # Restore with the plugin skipped first: a killed run may leave corrupt settings.
     fixture restore-settings --skip-plugins=xnetvn-agent-hub-wp >/dev/null 2>&1 || status=2
@@ -67,7 +71,7 @@ cleanup_runner() {
 trap cleanup_runner EXIT
 
 driver_code=0
-php /work/tests/E2E/settings-privacy-e2e.php "$site" >"$log_file" 2>&1 || driver_code=$?
+run_driver php /work/tests/E2E/settings-privacy-e2e.php "$site" >"$log_file" 2>&1 || driver_code=$?
 
 if [[ -e "$state_file" && ! -L "$state_file" ]]; then
   cleanup_code=0

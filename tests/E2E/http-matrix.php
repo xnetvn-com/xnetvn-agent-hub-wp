@@ -744,6 +744,8 @@ $xnetvn_agent_hub_wp_required              = array_merge(
 	array( 'N-36' )
 );
 $xnetvn_agent_hub_wp_report                = array(
+	'site'      => (string) getenv( 'XNETVN_HTTP_SITE' ),
+	'revision'  => (string) getenv( 'XNETVN_HTTP_REVISION' ),
 	'cases'     => $xnetvn_agent_hub_wp_rows,
 	'passed'    => count( array_filter( $xnetvn_agent_hub_wp_rows ) ),
 	'failed'    => count( array_filter( $xnetvn_agent_hub_wp_rows, static fn( bool $v ): bool => ! $v ) ),

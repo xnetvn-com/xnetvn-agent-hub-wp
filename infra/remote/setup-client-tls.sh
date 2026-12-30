@@ -29,9 +29,16 @@ if [[ ! -e "$cert" && ! -e "$key" ]]; then
 fi
 [[ -f "$cert" && -f "$key" && ! -L "$cert" && ! -L "$key" ]] || exit 2
 openssl x509 -in "$cert" -noout -checkend 86400 >/dev/null
-openssl x509 -in "$cert" -noout -checkhost "$site" >/dev/null
+# openssl returns 0 for a host mismatch too, so read its answer.
+certificate_covers() {
+  [[ "$(openssl x509 -in "$cert" -noout -checkhost "$1")" == *'does match certificate'* ]] || {
+    printf 'The client test certificate does not cover %s.\n' "$1" >&2
+    exit 2
+  }
+}
+certificate_covers "$site"
 if [[ -n "$alias" ]]; then
-  openssl x509 -in "$cert" -noout -checkhost "$alias" >/dev/null
+  certificate_covers "$alias"
 fi
 chmod 0600 "$key"
 a2enmod ssl >/dev/null

@@ -130,8 +130,10 @@ counts_stable() {
   php -r '$a = json_decode( stream_get_contents( STDIN ), true ); $b = json_decode( $argv[1], true ); foreach ( array( "users", "keys", "posts", "terms", "media", "comments" ) as $k ) { if ( ( $a[ $k ] ?? null ) !== ( $b[ $k ] ?? null ) ) { exit( 1 ); } }' "$1"
 }
 
+. /work/infra/remote/driver-group.sh
 cleanup_role_catalog() {
   trap - EXIT
+  stop_driver || printf 'The catalog driver could not be stopped.\n' >&2
   local code=0
   fixture cleanup >"$run_dir/cleanup-trap.json" 2>/dev/null || code="$?"
   if [[ "$code" == '0' && ! -e "$state_file" && ! -L "$state_file" ]]; then
@@ -149,7 +151,6 @@ if [[ "$phase" == 'main' ]]; then
   catalog_code=0
   matrix_code=2
   state_before_code=0
-  state_after_code=1
   audit_code=0
   cleanup_code=1
   reconcile_code=1
@@ -159,7 +160,7 @@ if [[ "$phase" == 'main' ]]; then
     fixture state before >"$run_dir/state-before-report.json" 2>"$run_dir/state-before.stderr" || state_before_code="$?"
     if [[ "$verify_code" == '0' && "$catalog_code" == '0' && "$state_before_code" == '0' ]]; then
       matrix_code=0
-      php /work/tests/E2E/catalog-role-matrix.php >"$run_dir/matrix-main.stdout" 2>"$run_dir/matrix.stderr" || matrix_code="$?"
+      run_driver php /work/tests/E2E/catalog-role-matrix.php >"$run_dir/matrix-main.stdout" 2>"$run_dir/matrix.stderr" || matrix_code="$?"
     fi
   fi
 elif [[ "$phase" == 'finish' ]]; then
@@ -170,10 +171,9 @@ elif [[ "$phase" == 'finish' ]]; then
   catalog_code=0
   state_before_code=0
   matrix_code=0
-  php /work/tests/E2E/catalog-role-matrix.php >"$run_dir/matrix.json" 2>"$run_dir/matrix.stderr" || matrix_code="$?"
-  state_after_code=0
+  run_driver php /work/tests/E2E/catalog-role-matrix.php >"$run_dir/matrix.json" 2>"$run_dir/matrix.stderr" || matrix_code="$?"
   audit_code=0
-  fixture state after >"$run_dir/state-after-report.json" 2>"$run_dir/state-after.stderr" || state_after_code="$?"
+  fixture state after >"$run_dir/state-after-report.json" 2>"$run_dir/state-after.stderr" || true
   fixture audit >"$run_dir/audit-report.json" 2>"$run_dir/audit.stderr" || audit_code="$?"
   cleanup_code=1
   reconcile_code=1
@@ -185,7 +185,6 @@ elif [[ "$phase" == 'all' ]]; then
   catalog_code=0
   matrix_code=2
   state_before_code=0
-  state_after_code=1
   audit_code=0
   cleanup_code=1
   reconcile_code=1
@@ -195,8 +194,8 @@ elif [[ "$phase" == 'all' ]]; then
     fixture state before >"$run_dir/state-before-report.json" 2>"$run_dir/state-before.stderr" || state_before_code="$?"
     if [[ "$verify_code" == '0' && "$catalog_code" == '0' && "$state_before_code" == '0' ]]; then
       matrix_code=0
-      php /work/tests/E2E/catalog-role-matrix.php >"$run_dir/matrix.json" 2>"$run_dir/matrix.stderr" || matrix_code="$?"
-      fixture state after >"$run_dir/state-after-report.json" 2>"$run_dir/state-after.stderr" || state_after_code="$?"
+      run_driver php /work/tests/E2E/catalog-role-matrix.php >"$run_dir/matrix.json" 2>"$run_dir/matrix.stderr" || matrix_code="$?"
+      fixture state after >"$run_dir/state-after-report.json" 2>"$run_dir/state-after.stderr" || true
       fixture audit >"$run_dir/audit-report.json" 2>"$run_dir/audit.stderr" || audit_code="$?"
     fi
   fi
@@ -208,8 +207,7 @@ else
   catalog_code=0
   state_before_code=0
   matrix_code=0
-  php /work/tests/E2E/catalog-role-matrix.php >"$run_dir/matrix-$phase.stdout" 2>"$run_dir/matrix.stderr" || matrix_code="$?"
-  state_after_code=1
+  run_driver php /work/tests/E2E/catalog-role-matrix.php >"$run_dir/matrix-$phase.stdout" 2>"$run_dir/matrix.stderr" || matrix_code="$?"
   audit_code=0
   cleanup_code=1
   reconcile_code=1
@@ -246,14 +244,13 @@ final_cron="$(php -r '$d=json_decode($argv[1],true); echo (string)($d["cron_dige
 cron_drift=0
 [[ "$baseline_cron" == "$final_cron" ]] || cron_drift=1
 
-disposable_code=0
-bash /work/infra/remote/run-catalog-purge-disposable.sh "$target" "$campaign" "$revision" >"$run_dir/disposable-purge.stdout" 2>"$run_dir/disposable-purge.stderr" || disposable_code="$?"
+# The merge below reads the evidence file and fails closed without it.
+bash /work/infra/remote/run-catalog-purge-disposable.sh "$target" "$campaign" "$revision" >"$run_dir/disposable-purge.stdout" 2>"$run_dir/disposable-purge.stderr" || true
 
 export CR_RUN_DIR="$run_dir"
 export CR_TARGET="$target"
 export CR_CAMPAIGN="$campaign"
 export CR_REVISION="$revision"
-export CR_DISPOSABLE_EXIT="$disposable_code"
 export CR_MATRIX_EXIT="$matrix_code"
 export CR_PREPARE_EXIT="$prepare_code"
 export CR_VERIFY_EXIT="$verify_code"

@@ -9,7 +9,16 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from client_safety import client_environment, require_plain_path, revocation_confirmed
+from client_safety import (
+    GROUP_READS,
+    GROUP_WRITES,
+    client_environment,
+    execution_delta,
+    group_output_ok,
+    require_plain_path,
+    revocation_confirmed,
+    revoked_call_refused,
+)
 
 UNIFORM_TEXT = "The tool is unavailable."
 CLIENTS = ("inspector", "fastmcp")
@@ -311,7 +320,7 @@ def invoke(client, method, name=None, config=None, arguments=None):
         if name:
             argv += ["--tool-name", name]
             for key, value in (arguments or {}).items():
-                argv += ["--tool-arg", key + "=" + value]
+                argv += ["--tool-arg", key + "=" + (value if isinstance(value, str) else json.dumps(value))]
     else:
         argv = [
             str(TOOLS / "python/bin/fastmcp"),
@@ -743,6 +752,70 @@ def verify_unlisted_probe(raw, client, token, tool, run):
     return "client_local_unlisted_refusal", merged, exit_class
 
 
+def executions():
+    """Read the server-side count of started tools."""
+    counts = fixture_json("status").get("executions")
+    if not isinstance(counts, (dict, list)):
+        raise EvidenceError("fixture_action_failed", exit_class="not_run")
+    return counts
+
+
+def exercise_groups(client, prefix, control, owner, post):
+    """Read every tool group and write to every writable one with a run-owned write key."""
+    global phase
+    phase = client + "_groups"
+    config = RUN / (client + "-groups.json")
+    if config.exists() or config.is_symlink():
+        raise EvidenceError("harness_error", exit_class="not_run")
+    content = json.loads((RUN / (client + ".json")).read_text())
+    content["mcpServers"]["agent"]["headers"] = {"Authorization": "Bearer " + state["keys"]["groups"]["token"]}
+    config.touch(mode=0o600)
+    config.write_text(json.dumps(content))
+    # The fixture cleanup finds the term by this name; everything else belongs to the owner account.
+    label = "P11 client " + control[:12] + " " + client
+    arguments = {
+        "list-posts": {"per_page": 1},
+        "list-terms": {"taxonomy": "post_tag"},
+        "create-post": {"title": label},
+        "create-term": {"taxonomy": "post_tag", "name": label},
+        "upload-media-from-data": {
+            "filename": "p11-" + client + ".png",
+            "mime_type": "image/png",
+            "data_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF9sAAAAASUVORK5CYII=",
+        },
+        "create-comment": {"post": post, "content": label},
+    }
+    before = executions()
+    for name in (*GROUP_READS, *GROUP_WRITES):
+        phase = client + "_group_" + name
+        request = arguments.get(name, {})
+        result = invoke(client, "tools/call", prefix + "xnetvn-" + name, config=config, arguments=request)
+        data = logical(client, result.body) if isinstance(result.body, dict) else None
+        if result.code != 0 or not group_output_ok(name, data, request, owner):
+            raise EvidenceError(
+                "client_protocol_error",
+                flags={"client_json_parsed": bool(result.json_parsed), "client_protocol_error": True},
+                exit_class=exit_class_for(client, result.code),
+            )
+    phase = client + "_group_executions"
+    if execution_delta(before, executions()) != {name: 1 for name in (*GROUP_READS, *GROUP_WRITES)}:
+        raise EvidenceError("execution_mismatch", exit_class="not_run")
+
+
+def refuse_revoked_call(client, prefix, control):
+    """A revoked key must not start the tool that it could call a moment before."""
+    global phase
+    phase = client + "_revoked_call"
+    config = RUN / (client + ".json")
+    token = fresh_phase_token(phase, control)
+    add_headers(config, evidence_headers(client, control, token))
+    before = executions()
+    result = invoke(client, "tools/call", prefix + "xnetvn-get-site-info", config=config)
+    records, flags = _select_bucket(fixture_json("client-denials"), client, token)
+    if not revoked_call_refused(result.code, records) or execution_delta(before, executions()):
+        raise EvidenceError("revocation_unconfirmed", flags=flags, exit_class=exit_class_for(client, result.code))
+
+
 def failure_diagnostic(phase_label, error):
     if not isinstance(error, EvidenceError):
         error = EvidenceError("harness_error", exit_class="not_run")
@@ -820,6 +893,7 @@ def main():
     env["NODE_EXTRA_CA_CERTS"] = str(certificate)
     env["SSL_CERT_FILE"] = str(certificate)
     reports = {}
+    prefixes = {}
     control = state.get("control")
     if not isinstance(control, str) or not control:
         raise EvidenceError("principal_evidence_missing", exit_class="not_run")
@@ -857,6 +931,7 @@ def main():
                 },
                 exit_class=exit_class_for(client, result.code),
             )
+        prefixes[client] = prefix
         expected_user = state.get("users", {}).get("owner")
         phase_labels = {
             "xnetvn-get-site-info": client + "_site_info",
@@ -927,7 +1002,10 @@ def main():
                 requested_tool,
                 result,
             )
+        exercise_groups(client, prefix, control, expected_user, state["client_post"])
         reports[client] = {
+            "group_reads": True,
+            "group_writes": True,
             "scoped_list": True,
             "site_info": True,
             "list_posts": True,
@@ -963,11 +1041,16 @@ def main():
                 flags=flags,
                 exit_class=exit_class_for(client, result.code),
             )
+        refuse_revoked_call(client, prefixes[client], control)
         reports[client]["revoked"] = True
     sys.stdout.write(
         json.dumps(
             {
                 "clients": len(reports),
+                "group_reads": list(GROUP_READS),
+                "group_writes": list(GROUP_WRITES),
+                "revoked_calls_refused": True,
+                "site": site,
                 "listed_denials": True,
                 "revocations": True,
                 "unlisted_local_refusals": True,
