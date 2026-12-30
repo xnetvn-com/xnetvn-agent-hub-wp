@@ -731,6 +731,13 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 /**
  * Plugin Name: P11 settings mail sink
  */
+// The lab sites run with WP_DEBUG off, so web errors reach no readable file.
+// Log them for this run, with one line per request that proves the log is live.
+if ( 'cli' !== PHP_SAPI ) {
+	ini_set( 'log_errors', '1' );
+	ini_set( 'error_log', WP_CONTENT_DIR . '/debug.log' );
+	error_log( 'P11-SETTINGS-LOG-LIVE' );
+}
 add_filter(
 	'pre_wp_mail',
 	static function ( $return, $atts ) {
@@ -1074,7 +1081,6 @@ PHP;
 				(string) wp_json_encode(
 					array(
 						'corrupt' => $refused && xnetvn_sp_settings_snapshot()['value'] === $corrupt,
-						'logging' => defined( 'WP_DEBUG' ) && WP_DEBUG && defined( 'WP_DEBUG_LOG' ) && true === WP_DEBUG_LOG,
 						'counts'  => xnetvn_sp_counts(),
 					)
 				)
@@ -1810,26 +1816,26 @@ function xnetvn_sp_log_size( string $file ): int {
 }
 
 /**
- * Count PHP fatal and parse errors logged after one offset.
+ * Count logged requests and PHP fatal or parse errors after one offset.
  *
  * @param string $file   Log path.
  * @param int    $offset Size before the window.
- * @return int
+ * @return array{requests:int,fatals:int}
  * @throws RuntimeException For a truncated or unreadable log.
  */
-function xnetvn_sp_fatals_since( string $file, int $offset ): int {
+function xnetvn_sp_log_since( string $file, int $offset ): array {
 	$size = xnetvn_sp_log_size( $file );
 	if ( $size < $offset ) {
 		throw new RuntimeException( 'The site error log was truncated.' );
 	}
-	if ( $size === $offset ) {
-		return 0;
-	}
-	$new = file_get_contents( $file, false, null, $offset );
+	$new = $size === $offset ? '' : file_get_contents( $file, false, null, $offset );
 	if ( ! is_string( $new ) ) {
 		throw new RuntimeException( 'The site error log is unreadable.' );
 	}
-	return (int) preg_match_all( '/PHP (?:Fatal|Parse) error/', $new );
+	return array(
+		'requests' => substr_count( $new, 'P11-SETTINGS-LOG-LIVE' ),
+		'fatals'   => (int) preg_match_all( '/PHP (?:Fatal|Parse) error/', $new ),
+	);
 }
 
 /**
@@ -1864,7 +1870,7 @@ function xnetvn_sp_corrupt_case( string $site, string $base, string $host, McpCl
 				'status' => 'draft',
 			)
 		);
-		$result['corrupt']    = true === ( $window['corrupt'] ?? false ) && true === ( $window['logging'] ?? false );
+		$result['corrupt']    = true === ( $window['corrupt'] ?? false );
 		$result['mcp_status'] = (int) ( $mcp['status'] ?? 0 );
 		$result['mcp_code']   = is_string( $mcp['body']['code'] ?? null ) ? $mcp['body']['code'] : '';
 		$result['front']      = xnetvn_sp_public_status( $host, '/' );
@@ -1881,8 +1887,10 @@ function xnetvn_sp_corrupt_case( string $site, string $base, string $host, McpCl
 	if ( true !== ( $restored['restored'] ?? false ) || ! hash_equals( $digest, (string) ( $restored['digest'] ?? '' ) ) ) {
 		throw new RuntimeException( 'Controlled settings were not restored after corrupting: ' . $field );
 	}
+	$logged              = xnetvn_sp_log_since( $log, $offset );
 	$result['restored']  = true;
-	$result['fatals']    = xnetvn_sp_fatals_since( $log, $offset );
+	$result['fatals']    = $logged['fatals'];
+	$result['logged']    = $logged['requests'];
 	$result['key_works'] = xnetvn_sp_allowed( xnetvn_sp_call( $client, $token, 'xnetvn-list-posts', array( 'per_page' => 1 ) ) );
 	$result['ok']        = true === ( $result['corrupt'] ?? false )
 		&& 503 === ( $result['mcp_status'] ?? 0 )
@@ -1891,6 +1899,8 @@ function xnetvn_sp_corrupt_case( string $site, string $base, string $host, McpCl
 		&& 200 === ( $result['rest_index'] ?? 0 )
 		&& true === ( $result['unchanged'] ?? false )
 		&& 0 === $result['fatals']
+		// The MCP call, the front page and the REST index each write one live line.
+		&& $result['logged'] >= 3
 		&& $result['key_works'];
 	return $result;
 }
