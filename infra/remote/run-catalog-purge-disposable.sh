@@ -264,7 +264,8 @@ chmod( (string) getenv( "XNETVN_PURGE_STATE" ), 0600 );
 ' >/dev/null
 chmod 0600 "$state_json"
 
-apache2 -f "$httpd_conf" -DFOREGROUND >"$base/foreground.log" 2>&1 &
+# Own session/process group so stopping Apache cannot signal the runner shell.
+setsid apache2 -f "$httpd_conf" -DFOREGROUND >"$base/foreground.log" 2>&1 &
 apache_pid=$!
 apache_started=1
 ready=0
