@@ -29,6 +29,8 @@ use XNetVN\AgentHubWP\Policy\CapabilityMemo;
 final class ServerGateway implements ServiceProvider {
 	/** Stable server identity. */
 	public const SERVER_ID = 'xnetvn-agent-hub-wp';
+	/** Fixed STDIO refusal while the stored settings cannot be read. */
+	private const STDIO_SETTINGS_ERROR = 'Agent Hub settings are unavailable, so the MCP server was not started. Repair the stored settings, then run this command again.';
 	/** Bounded HTTP payload; media upload limits remain stricter in its pack. */
 	private const MAX_INPUT_BYTES = 16777216;
 	/** Runtime version reader.
@@ -157,9 +159,14 @@ final class ServerGateway implements ServiceProvider {
 		}
 	}
 
-	/** Replace the adapter STDIO serve leaf command for this plugin's server only. */
+	/**
+	 * Replace the adapter STDIO serve leaf command for this plugin's server only.
+	 *
+	 * Unreadable settings still register the wrapper, because the server can already
+	 * exist and the adapter's own command would serve it without the refusal audit.
+	 */
 	public function wrap_stdio_command(): void {
-		if ( ! defined( 'WP_CLI' ) || ! constant( 'WP_CLI' ) || 'stdio' !== $this->request->transport() || true !== $this->settings->get( 'enabled' ) || array() !== Requirements::adapter_failures( ( $this->version )() ) ) {
+		if ( ! defined( 'WP_CLI' ) || ! constant( 'WP_CLI' ) || 'stdio' !== $this->request->transport() || array() !== Requirements::adapter_failures( ( $this->version )() ) || false === $this->enabled_or_null() ) {
 			return;
 		}
 		$wp_cli = 'WP_CLI';
@@ -194,9 +201,17 @@ final class ServerGateway implements ServiceProvider {
 	public function stdio_serve_command( array $args, array $assoc_args ): void {
 		$server_id = $assoc_args['server'] ?? null;
 		$server    = null;
+		$enabled   = false;
+		if ( self::SERVER_ID === $server_id ) {
+			$enabled = $this->enabled_or_null();
+			if ( null === $enabled ) {
+				self::call_static( 'WP_CLI', 'error', array( self::STDIO_SETTINGS_ERROR ) );
+				return;
+			}
+		}
 		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Adapter STDIO enable filter parity.
 		$stdio_enabled = (bool) apply_filters( 'mcp_adapter_enable_stdio_transport', true );
-		if ( is_string( $server_id ) && self::SERVER_ID === $server_id && 'stdio' === $this->request->transport() && $stdio_enabled && true === $this->settings->get( 'enabled' ) && Requirements::adapter_failures( ( $this->version )() ) === array() ) {
+		if ( is_string( $server_id ) && self::SERVER_ID === $server_id && 'stdio' === $this->request->transport() && $stdio_enabled && $enabled && Requirements::adapter_failures( ( $this->version )() ) === array() ) {
 			$adapter_class = 'WP\\MCP\\Core\\McpAdapter';
 			if ( class_exists( $adapter_class ) && is_callable( array( $adapter_class, 'instance' ) ) ) {
 				$registry = call_user_func( array( $adapter_class, 'instance' ) );
@@ -242,6 +257,19 @@ final class ServerGateway implements ServiceProvider {
 			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- STDIO is the protocol transport.
 			fwrite( STDOUT, $out . "\n" );
 			fflush( STDOUT );
+		}
+	}
+
+	/**
+	 * Read the stored enable choice without letting an unavailable read escape.
+	 *
+	 * @return bool|null Stored choice, or null when the settings cannot be read.
+	 */
+	private function enabled_or_null(): ?bool {
+		try {
+			return true === $this->settings->get( 'enabled' );
+		} catch ( \Throwable ) {
+			return null;
 		}
 	}
 
