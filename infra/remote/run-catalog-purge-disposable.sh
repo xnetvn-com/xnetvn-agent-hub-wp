@@ -463,7 +463,7 @@ foreach ( $cases as $index => $case ) {
 			$docroot,
 			'global $wpdb; $spam_id = ' . $spam_id . '; $sentinel_id = ' . $sentinel_id . '; $row = $wpdb->get_row( $wpdb->prepare( "SELECT comment_ID FROM {$wpdb->comments} WHERE comment_ID = %d", $spam_id ), ARRAY_A ); $remaining = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->comments} WHERE comment_approved = \'spam\'" ); $sentinel = $wpdb->get_row( $wpdb->prepare( "SELECT comment_ID, comment_approved, comment_content, comment_post_ID FROM {$wpdb->comments} WHERE comment_ID = %d", $sentinel_id ), ARRAY_A ); echo json_encode( array( "spam_present" => is_array( $row ), "spam_remaining" => $remaining, "sentinel" => is_array( $sentinel ) ? array( "id" => (int) $sentinel["comment_ID"], "status" => (string) $sentinel["comment_approved"], "content" => (string) $sentinel["comment_content"], "post" => (int) $sentinel["comment_post_ID"] ) : null ) );'
 		);
-		$sentinel_ok = is_array( $readback['sentinel'] ?? null ) && $sentinel_id === (int) ( $readback['sentinel']['id'] ?? 0 ) && 'approve' === ( $readback['sentinel']['status'] ?? '' ) && $sentinel['content'] === ( $readback['sentinel']['content'] ?? '' ) && $sentinel['post'] === ( $readback['sentinel']['post'] ?? -1 );
+		$sentinel_ok = is_array( $readback['sentinel'] ?? null ) && $sentinel_id === (int) ( $readback['sentinel']['id'] ?? 0 ) && $sentinel['status'] === ( $readback['sentinel']['status'] ?? '' ) && $sentinel['content'] === ( $readback['sentinel']['content'] ?? '' ) && $sentinel['post'] === ( $readback['sentinel']['post'] ?? -1 );
 		$case_ok     = $allowed && false === ( $readback['spam_present'] ?? true ) && 0 === (int) ( $readback['spam_remaining'] ?? -1 ) && $sentinel_ok;
 		$results[]   = array(
 			'id'          => (string) $case['id'],
