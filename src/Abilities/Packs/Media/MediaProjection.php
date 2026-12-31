@@ -43,11 +43,13 @@ final class MediaProjection {
 			$result[ $field ] = $row[ $source ][ $key ];
 		}
 		if ( isset( $result['media_details'] ) ) {
-			$details = array_intersect_key( (array) $result['media_details'], array_flip( array( 'width', 'height', 'filesize', 'file' ) ) );
+			// Core sends an empty object, not an array, when an attachment has no stored metadata.
+			$stored  = (array) $result['media_details'];
+			$details = array_intersect_key( $stored, array_flip( array( 'width', 'height', 'filesize', 'file' ) ) );
 			if ( isset( $details['file'] ) && ( ! is_string( $details['file'] ) || str_starts_with( $details['file'], '/' ) || str_contains( $details['file'], '..' ) || str_contains( $details['file'], '\\' ) || 1 === preg_match( '/^[A-Za-z]:/', $details['file'] ) ) ) {
 				unset( $details['file'] ); }
 			$sizes = array();
-			foreach ( (array) ( $row['media_details']['sizes'] ?? array() ) as $key => $size ) {
+			foreach ( (array) ( $stored['sizes'] ?? array() ) as $key => $size ) {
 				if ( is_array( $size ) ) {
 					$sizes[ $key ] = array_intersect_key( $size, array_flip( array( 'width', 'height', 'mime_type', 'source_url' ) ) ); }
 			}

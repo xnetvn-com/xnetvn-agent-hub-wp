@@ -397,8 +397,8 @@ final class MediaPackTest extends WP_UnitTestCase {
 	public function test_upload_projection_exception_retains_receipt(): void {
 		$corrupt = static function ( $response, $handler, $request ) {
 			if ( 'POST' === $request->get_method() && '/wp/v2/media' === $request->get_route() && $response instanceof \WP_REST_Response ) {
-				$row                  = $response->get_data();
-				$row['media_details'] = new \stdClass();
+				$row          = $response->get_data();
+				$row['title'] = new \stdClass();
 				$response->set_data( $row ); }
 			return $response;
 		};
@@ -434,5 +434,72 @@ final class MediaPackTest extends WP_UnitTestCase {
 		);
 		self::assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
 		self::assertSame( 'audio/wav', $result['mime_type'] );
+	}
+	/**
+	 * Create an attachment for which core has no stored metadata.
+	 *
+	 * @return int Attachment ID.
+	 */
+	private function attachment_without_metadata(): int {
+		$id = wp_insert_attachment(
+			array(
+				'post_title'     => 'No metadata',
+				'post_mime_type' => 'text/csv',
+				'post_status'    => 'inherit',
+				'post_author'    => get_current_user_id(),
+			),
+			'no-metadata.csv'
+		);
+		self::assertFalse( wp_get_attachment_metadata( $id ) );
+		return $id;
+	}
+	/**
+	 * Check that a normal result carries empty media details.
+	 *
+	 * @param mixed $result Tool result or list item.
+	 */
+	private static function assert_empty_media_details( mixed $result ): void {
+		self::assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_code() : '' );
+		self::assertSame( '{"sizes":{}}', wp_json_encode( $result['media_details'] ) );
+	}
+	/** One attachment without metadata is readable. */
+	public function test_get_media_without_metadata(): void {
+		self::assert_empty_media_details( $this->call( 'get-media', array( 'id' => $this->attachment_without_metadata() ) ) );
+	}
+	/** One attachment without metadata does not break the page that holds it. */
+	public function test_list_media_mixes_attachments_with_and_without_metadata(): void {
+		$image = $this->call( 'upload-media-from-data', $this->fixture() );
+		self::assertIsArray( $image );
+		$id     = $this->attachment_without_metadata();
+		$result = $this->call( 'list-media', array( 'per_page' => 100 ) );
+		self::assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_code() : '' );
+		$items = array_column( $result['items'], null, 'id' );
+		self::assertArrayHasKey( $image['id'], $items );
+		self::assertArrayHasKey( $id, $items );
+		self::assertSame( 1, $items[ $image['id'] ]['media_details']->width );
+		self::assert_empty_media_details( $items[ $id ] );
+	}
+	/** A saved change of such an attachment is reported as a success. */
+	public function test_update_media_without_metadata(): void {
+		$id = $this->attachment_without_metadata();
+		self::assert_empty_media_details(
+			$this->call(
+				'update-media',
+				array(
+					'id'    => $id,
+					'title' => 'Renamed file',
+				)
+			)
+		);
+		self::assertSame( 'Renamed file', get_post( $id )->post_title );
+	}
+	/** A saved upload whose metadata another plugin empties is reported as a success. */
+	public function test_upload_whose_metadata_is_emptied(): void {
+		add_filter( 'wp_generate_attachment_metadata', '__return_empty_array' );
+		try {
+			self::assert_empty_media_details( $this->call( 'upload-media-from-data', $this->fixture() ) );
+		} finally {
+			remove_filter( 'wp_generate_attachment_metadata', '__return_empty_array' );
+		}
 	}
 }
