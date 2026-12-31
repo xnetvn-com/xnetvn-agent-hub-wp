@@ -60,14 +60,35 @@ final class CommentsReviewExpiry {
 	/**
 	 * Select the missing IDs whose trash retention period has passed.
 	 *
-	 * @param array<int>                                                                    $missing    Known IDs that no longer exist.
+	 * @param array<int>                                                            $missing    Known IDs that no longer exist.
 	 * @param array<int,array{started_at:int|null,statuses:array<int,string>}>|null $journals   Result of journals().
-	 * @param int                                                                           $trash_days Value of EMPTY_TRASH_DAYS.
-	 * @param int                                                                           $now        Current Unix time.
+	 * @param int                                                                   $trash_days Value of EMPTY_TRASH_DAYS.
+	 * @param int                                                                   $now        Current Unix time.
 	 * @return array<int>
 	 */
 	public static function expired( array $missing, ?array $journals, int $trash_days, int $now ): array {
-		return array();
+		if ( null === $journals || $trash_days < 1 ) {
+			return array();
+		}
+		$expired = array();
+		foreach ( $missing as $id ) {
+			$records = array_filter( $journals, static fn( array $journal ): bool => isset( $journal['statuses'][ $id ] ) );
+			if ( in_array( null, array_column( $records, 'started_at' ), true ) ) {
+				continue;
+			}
+			usort( $records, static fn( array $a, array $b ): int => $b['started_at'] <=> $a['started_at'] );
+			$since = null;
+			foreach ( $records as $record ) {
+				if ( 'trash' !== $record['statuses'][ $id ] ) {
+					break;
+				}
+				$since = $record['started_at'];
+			}
+			if ( null !== $since && $now - $since > $trash_days * 86400 ) {
+				$expired[] = $id;
+			}
+		}
+		return $expired;
 	}
 
 	/**
