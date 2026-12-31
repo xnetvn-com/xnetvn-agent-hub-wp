@@ -459,14 +459,14 @@ final class CommentsReviewRun {
 			)
 		);
 		$this->assert_case( 'CMT-02-list-before', 0 === (int) ( $before['total'] ?? -1 ), 'before_not_empty' );
-		$this->expect_error( 'CMT-02-invalid-status', 'editor', 'list-comments', array( 'status' => 'pending' ), array( 'invalid_params', 'internal_error' ) );
-		$this->expect_error( 'CMT-02-invalid-type', 'editor', 'list-comments', array( 'type' => 'note' ), array( 'invalid_params', 'internal_error' ) );
-		$this->expect_error( 'CMT-02-invalid-page', 'editor', 'list-comments', array( 'page' => 0 ), array( 'invalid_params', 'internal_error' ) );
-		$this->expect_error( 'CMT-02-invalid-per-page', 'editor', 'list-comments', array( 'per_page' => 101 ), array( 'invalid_params', 'internal_error' ) );
-		$this->expect_error( 'CMT-02-invalid-search', 'editor', 'list-comments', array( 'search' => str_repeat( 's', 201 ) ), array( 'invalid_params', 'internal_error' ) );
-		$this->expect_error( 'CMT-02-invalid-posts', 'editor', 'list-comments', array( 'post' => range( 1, 21 ) ), array( 'invalid_params', 'internal_error' ) );
-		$this->expect_error( 'CMT-02-invalid-fields', 'editor', 'list-comments', array( 'fields' => array( 'ip' ) ), array( 'invalid_params', 'internal_error' ) );
-		$this->expect_error( 'CMT-02-invalid-date', 'editor', 'list-comments', array( 'after' => 'not-a-date' ), array( 'invalid_params', 'internal_error' ) );
+		$this->expect_error( 'CMT-02-invalid-status', 'editor', 'list-comments', array( 'status' => 'pending' ), array( 'invalid_params' ) );
+		$this->expect_error( 'CMT-02-invalid-type', 'editor', 'list-comments', array( 'type' => 'note' ), array( 'invalid_params' ) );
+		$this->expect_error( 'CMT-02-invalid-page', 'editor', 'list-comments', array( 'page' => 0 ), array( 'invalid_params' ) );
+		$this->expect_error( 'CMT-02-invalid-per-page', 'editor', 'list-comments', array( 'per_page' => 101 ), array( 'invalid_params' ) );
+		$this->expect_error( 'CMT-02-invalid-search', 'editor', 'list-comments', array( 'search' => str_repeat( 's', 201 ) ), array( 'invalid_params' ) );
+		$this->expect_error( 'CMT-02-invalid-posts', 'editor', 'list-comments', array( 'post' => range( 1, 21 ) ), array( 'invalid_params' ) );
+		$this->expect_error( 'CMT-02-invalid-fields', 'editor', 'list-comments', array( 'fields' => array( 'ip' ) ), array( 'invalid_params' ) );
+		$this->expect_error( 'CMT-02-invalid-date', 'editor', 'list-comments', array( 'after' => 'not-a-date' ), array( 'invalid_params' ) );
 		$closed = (int) $this->setup['posts']['closed'];
 		$this->expect_error(
 			'CMT-02-closed',
@@ -496,7 +496,17 @@ final class CommentsReviewRun {
 				'post'    => $post,
 				'content' => str_repeat( 'X', 65526 ),
 			),
-			array( 'payload_too_large', 'internal_error' )
+			array( 'invalid_params' )
+		);
+		$this->expect_error(
+			'CMT-02-oversize-bytes',
+			'editor',
+			'create-comment',
+			array(
+				'post'    => $post,
+				'content' => str_repeat( 'é', 32763 ),
+			),
+			array( 'payload_too_large' )
 		);
 		$this->expect_error(
 			'CMT-02-unknown-field',
@@ -507,7 +517,7 @@ final class CommentsReviewRun {
 				'content' => 'Unknown field',
 				'author'  => 'x',
 			),
-			array( 'invalid_params', 'internal_error' )
+			array( 'invalid_params' )
 		);
 		$this->expect_error( 'CMT-02-get-unknown', 'editor', 'get-comment', array( 'id' => 999999999 ), array( 'not_found' ) );
 		$this->assert_list_contains(
@@ -632,7 +642,17 @@ final class CommentsReviewRun {
 				'id'          => $r2,
 				'author_name' => str_repeat( 'A', 246 ),
 			),
-			array( 'payload_too_large', 'internal_error' )
+			array( 'invalid_params' )
+		);
+		$this->expect_error(
+			'CMT-03-name-bytes',
+			'editor',
+			'update-comment',
+			array(
+				'id'          => $r2,
+				'author_name' => str_repeat( 'é', 123 ),
+			),
+			array( 'payload_too_large' )
 		);
 		$this->expect_error(
 			'CMT-03-name-blank',
@@ -664,7 +684,17 @@ final class CommentsReviewRun {
 				'id'         => $r2,
 				'author_url' => $url . 'x',
 			),
-			array( 'payload_too_large', 'internal_error' )
+			array( 'invalid_params' )
+		);
+		$this->expect_error(
+			'CMT-03-url-bytes',
+			'editor',
+			'update-comment',
+			array(
+				'id'         => $r2,
+				'author_url' => 'https://example.test/' . str_repeat( 'é', 90 ),
+			),
+			array( 'payload_too_large' )
 		);
 		$this->expect_error(
 			'CMT-03-url-scheme',
@@ -686,7 +716,7 @@ final class CommentsReviewRun {
 			)
 		);
 		$this->assert_case( 'CMT-03-url-empty', '' === (string) ( $empty['author_url'] ?? 'x' ), 'url_empty_mismatch' );
-		$this->expect_error( 'CMT-03-empty', 'editor', 'update-comment', array( 'id' => $r2 ), array( 'invalid_params', 'internal_error' ) );
+		$this->expect_error( 'CMT-03-empty', 'editor', 'update-comment', array( 'id' => $r2 ), array( 'invalid_params' ) );
 		$this->expect_error(
 			'CMT-03-forbidden-field',
 			'editor',
@@ -695,7 +725,7 @@ final class CommentsReviewRun {
 				'id'     => $r2,
 				'status' => 'approved',
 			),
-			array( 'invalid_params', 'internal_error' )
+			array( 'invalid_params' )
 		);
 		$this->expect_error(
 			'CMT-03-unknown',
@@ -889,7 +919,7 @@ final class CommentsReviewRun {
 				'content'   => 'Post field',
 				'post'      => $post,
 			),
-			array( 'invalid_params', 'internal_error' )
+			array( 'invalid_params' )
 		);
 		$this->expect_error(
 			'CMT-04-blank',
@@ -1150,7 +1180,7 @@ final class CommentsReviewRun {
 				'id'     => $r8,
 				'action' => 'feature',
 			),
-			array( 'invalid_params', 'internal_error' )
+			array( 'invalid_params' )
 		);
 		$this->expect_error(
 			'CMT-05-unknown',
@@ -1217,7 +1247,7 @@ final class CommentsReviewRun {
 				'ids'    => array( $r13, $r13 ),
 				'action' => 'approve',
 			),
-			array( 'invalid_params', 'internal_error' )
+			array( 'invalid_params' )
 		);
 		$this->expect_error(
 			'CMT-06-over-limit',
@@ -1227,7 +1257,7 @@ final class CommentsReviewRun {
 				'ids'    => range( 1, 51 ),
 				'action' => 'approve',
 			),
-			array( 'invalid_params', 'internal_error' )
+			array( 'invalid_params' )
 		);
 		$trash = $this->invoke(
 			'CMT-06-trash',
@@ -1295,7 +1325,7 @@ final class CommentsReviewRun {
 				'ids'    => array(),
 				'action' => 'approve',
 			),
-			array( 'invalid_params', 'internal_error' )
+			array( 'invalid_params' )
 		);
 	}
 
@@ -1686,7 +1716,7 @@ final class CommentsReviewRun {
 				'status' => 'spam',
 				'limit'  => 0,
 			),
-			array( 'invalid_params', 'internal_error' )
+			array( 'invalid_params' )
 		);
 		$this->expect_error(
 			'CMT-09-limit-high',
@@ -1696,7 +1726,7 @@ final class CommentsReviewRun {
 				'status' => 'spam',
 				'limit'  => 101,
 			),
-			array( 'invalid_params', 'internal_error' )
+			array( 'invalid_params' )
 		);
 		$this->expect_error(
 			'CMT-09-invalid-before',
@@ -1706,7 +1736,7 @@ final class CommentsReviewRun {
 				'status' => 'spam',
 				'before' => 'not-a-date',
 			),
-			array( 'invalid_params', 'internal_error' )
+			array( 'invalid_params' )
 		);
 		$empty = $this->invoke(
 			'CMT-09-empty-spam',
@@ -2575,6 +2605,7 @@ final class CommentsReviewRun {
 			'suite'           => 'comments-review',
 			'site'            => $this->site,
 			'run_id'          => $this->run_id,
+			'started_at'      => (string) ( $this->state['created_at'] ?? '' ),
 			'retention'       => $this->retention,
 			'revision'        => (string) getenv( 'XNETVN_REVISION' ),
 			'fingerprint'     => (string) getenv( 'XNETVN_FINGERPRINT' ),

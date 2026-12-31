@@ -30,6 +30,8 @@ if ( ! defined( 'WP_CLI' ) || ! WP_CLI || '1' !== getenv( 'XNETVN_RTL' ) || ! in
 	exit( 2 );
 }
 
+require_once __DIR__ . '/CommentsReviewExpiry.php';
+
 /**
  * Owned review fixture. It never deletes a review comment, post, user or option.
  */
@@ -155,10 +157,9 @@ final class CommentsReviewFixture {
 		chmod( $this->run_dir, 0700 );
 		wp_mkdir_p( dirname( $this->state_path ) );
 		chmod( dirname( $this->state_path ), 0700 );
-		$live    = $this->live_review_ids();
-		$missing = array_values( array_diff( $this->review['known_review_ids'], $live ) );
-		if ( ! empty( $missing ) ) {
-			throw new RuntimeException( 'Review comment missing before setup: ' . implode( ',', array_map( 'intval', $missing ) ) );
+		$gone = $this->missing_review();
+		if ( ! empty( $gone['missing'] ) ) {
+			throw new RuntimeException( 'Review comment missing before setup: ' . implode( ',', array_map( 'intval', $gone['missing'] ) ) );
 		}
 		$cleaned                               = $this->cleanup_disposable();
 		$missing                               = new \stdClass();
@@ -206,6 +207,7 @@ final class CommentsReviewFixture {
 			'pingback'                 => $pingback,
 			'sentinel'                 => $sentinel,
 			'cleaned_prior_disposable' => $cleaned,
+			'expired_review'           => $gone['expired'],
 		);
 	}
 
@@ -395,15 +397,15 @@ final class CommentsReviewFixture {
 				}
 			}
 		}
-		$live    = $this->live_review_ids();
-		$missing = array_values( array_diff( $this->review['known_review_ids'], $live ) );
+		$gone = $this->missing_review();
 		return array(
 			'suite'            => 'comments-review-restore',
 			'site'             => $this->site,
 			'restored'         => $restored,
 			'failed'           => $failed,
 			'remaining_review' => $remaining,
-			'missing_review'   => $missing,
+			'missing_review'   => $gone['missing'],
+			'expired_review'   => $gone['expired'],
 		);
 	}
 
@@ -555,6 +557,25 @@ final class CommentsReviewFixture {
 		}
 		( new WpSiteSettings() )->update( array( 'rate_limit_key_per_min' => (int) $state['rate_limit_key_per_min'] ) );
 		return 'restored';
+	}
+
+	/**
+	 * Split known review IDs that no longer exist into losses and trash past its retention period.
+	 *
+	 * @return array{missing:array<int>,expired:array<int>}
+	 */
+	private function missing_review(): array {
+		$gone    = array_values( array_diff( $this->review['known_review_ids'], $this->live_review_ids() ) );
+		$expired = CommentsReviewExpiry::expired(
+			$gone,
+			CommentsReviewExpiry::journals( dirname( $this->run_dir ) ),
+			defined( 'EMPTY_TRASH_DAYS' ) ? (int) EMPTY_TRASH_DAYS : 0,
+			time()
+		);
+		return array(
+			'missing' => array_values( array_diff( $gone, $expired ) ),
+			'expired' => $expired,
+		);
 	}
 
 	/**
