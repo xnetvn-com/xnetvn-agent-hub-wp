@@ -44,6 +44,7 @@ The system provides two completely independent API surfaces with different purpo
 - **Output Schema:**
   - Response structure must be clear, with explicit data types.
   - Collections must be wrapped in a paginated object: `{ items: [...], total: int, page: int, total_pages: int }`.
+  - A value declared as `object` is returned as a JSON object even when it is empty (`{}`). `OutputPipeline` ensures this for every pack, so a projection needs no cast.
 
 ### 2.3 Risk Tier Management (Risk Tiers)
 Every tool must belong to exactly 1 of 4 tiers:

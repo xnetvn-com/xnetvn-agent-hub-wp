@@ -608,4 +608,68 @@ final class TaxonomyPackTest extends WP_UnitTestCase {
 		// Five system tools and the own-profile read tool bring the managed total to fifty.
 		self::assertSame( 50, $count + 6 );
 	}
+	/** Terms without metadata carry an empty JSON object, which strict clients require. */
+	public function test_empty_term_meta_is_a_json_object(): void {
+		$this->unregister_all_meta_keys();
+		$created = $this->call(
+			'create-term',
+			array(
+				'taxonomy' => 'post_tag',
+				'name'     => 'Empty meta ' . wp_generate_uuid4(),
+			)
+		);
+		self::assertIsArray( $created );
+		$id      = $created['id'];
+		$results = array(
+			'create-term' => $created,
+			'update-term' => $this->call(
+				'update-term',
+				array(
+					'taxonomy'    => 'post_tag',
+					'id'          => $id,
+					'description' => 'Changed description',
+				)
+			),
+			'get-term'    => $this->call(
+				'get-term',
+				array(
+					'taxonomy' => 'post_tag',
+					'id'       => $id,
+					'fields'   => array( 'meta' ),
+				)
+			),
+			'list-terms'  => $this->call(
+				'list-terms',
+				array(
+					'taxonomy'   => 'post_tag',
+					'include'    => array( $id ),
+					'hide_empty' => false,
+					'fields'     => array( 'meta' ),
+				)
+			),
+		);
+		$texts   = array();
+		foreach ( $results as $tool => $result ) {
+			self::assertIsArray( $result, $tool );
+			$texts[ $tool ] = (string) wp_json_encode( $result );
+		}
+		self::assertSame( array(), array_keys( array_filter( $texts, static fn( string $text ): bool => ! str_contains( $text, '"meta":{}' ) ) ) );
+		$validator = new \Opis\JsonSchema\Validator();
+		foreach ( $texts as $tool => $text ) {
+			$schema = json_decode( (string) wp_json_encode( $this->tools[ 'xnetvn/' . $tool ]->output_schema() ) );
+			self::assertTrue( $validator->validate( json_decode( $text ), $schema )->isValid(), $tool );
+		}
+	}
+	/** An empty collection is still a JSON list. */
+	public function test_an_empty_term_list_stays_a_json_list(): void {
+		$result = $this->call(
+			'list-terms',
+			array(
+				'taxonomy' => 'post_tag',
+				'search'   => 'absent-' . wp_generate_uuid4(),
+			)
+		);
+		self::assertIsArray( $result );
+		self::assertStringContainsString( '"items":[]', (string) wp_json_encode( $result ) );
+	}
 }

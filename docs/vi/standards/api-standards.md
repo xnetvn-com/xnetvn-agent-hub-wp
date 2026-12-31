@@ -44,6 +44,7 @@ Hệ thống cung cấp hai bề mặt API hoàn toàn độc lập với các m
 - **Output Schema:**
   - Cấu trúc phản hồi phải rõ ràng, có kiểu dữ liệu tường minh.
   - Các mảng dữ liệu (collections) phải được bọc trong object có phân trang: `{ items: [...], total: int, page: int, total_pages: int }`.
+  - Giá trị khai báo là `object` luôn được trả về dưới dạng JSON object, kể cả khi rỗng (`{}`). `OutputPipeline` bảo đảm điều này cho mọi pack, nên projection không cần ép kiểu.
 
 ### 2.3 Quản Lý Cấp Độ Rủi Ro (Risk Tiers)
 Mọi công cụ phải thuộc đúng 1 trong 3 cấp độ:
