@@ -75,8 +75,10 @@ thái trash hoặc auto-draft bị từ chối gán (ET-13).
 
 DTO term nghiêm ngặt chỉ cho `id`, `taxonomy`, `name`, `slug`, `description`,
 `description_truncated`, `parent` (chỉ taxonomy phân cấp), `count` (chỉ bài đã
-xuất bản), `link` (chỉ chuỗi), `meta` (chỉ khóa đã đăng ký, khi xin rõ trường)
-và `slug_adjusted` (chỉ ở thao tác ghi). `term_taxonomy_id`, `term_group`,
+xuất bản), `link` (chỉ chuỗi), `meta` (chỉ khóa đã đăng ký và hiện qua REST;
+`get-term` và `list-terms` khi xin rõ trường, `create-term` và `update-term`
+luôn trả, nhưng bỏ đi, kèm `truncated=true`, khi term có hơn 20 khóa như vậy
+hoặc không đọc lại được) và `slug_adjusted` (chỉ ở thao tác ghi). `term_taxonomy_id`, `term_group`,
 `_links`, `_embedded` và trường do plugin thêm không bao giờ rời khỏi hệ thống.
 Collection dùng `items,total,total_pages,page` từ header của core. Gán term trả
 `post_id,taxonomy,mode,term_ids,added,removed,default_term_applied`. Bulk gán
