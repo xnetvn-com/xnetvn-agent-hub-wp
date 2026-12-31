@@ -75,8 +75,10 @@ cannot be deleted (ET-10) and refill emptied assignments where core does
 
 The strict term DTO permits id, taxonomy, name, slug, description,
 description_truncated, parent (hierarchical only), count (published posts
-only), link (string only), meta (registered keys only, on explicit fields
-request) and slug_adjusted (writes only). term_taxonomy_id, term_group,
+only), link (string only), meta (registered REST-visible keys only; get-term
+and list-terms on explicit fields request, create-term and update-term always,
+but left out, with truncated=true, when a term has more than 20 such keys or
+they cannot be read back) and slug_adjusted (writes only). term_taxonomy_id, term_group,
 _links, _embedded and plugin-added fields never leave. Collections use
 items,total,total_pages,page from core headers. Assignment returns
 post_id,taxonomy,mode,term_ids,added,removed,default_term_applied. Bulk
