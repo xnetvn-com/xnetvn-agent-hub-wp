@@ -688,6 +688,17 @@ else
   fx06_ok=0; fx06_reason='unavailable'
 fi
 
+# A child that is signalled before it execs still carries this shell's TERM
+# handler (installed for the EXIT trap) and can leave with status 0.
+wait_for_exec() {
+  local i
+  for ((i = 0; i < 500; i++)); do
+    [[ "$(cat "/proc/$1/comm" 2>/dev/null)" == "$2" ]] && return 0
+    sleep 0.01
+  done
+  return 1
+}
+
 # FX-08: trap mechanics and SIGKILL ledger recovery on scratch runs.
 # Runs before the main seed so scratch states never collide with it.
 if [[ "$fx06_ok" == '1' ]]; then
@@ -696,7 +707,7 @@ if [[ "$fx06_ok" == '1' ]]; then
   mkdir -p "$probe_dir"
   code=0; ( trap 'touch "$probe_dir/normal"' EXIT; exit 0 ) || code="$?"; [[ "$code" == '0' && -f "$probe_dir/normal" ]] || trap_ok=0
   code=0; ( trap 'touch "$probe_dir/assert"' EXIT; exit 1 ) || code="$?"; [[ "$code" == '1' && -f "$probe_dir/assert" ]] || trap_ok=0
-  code=0; ( trap 'touch "$probe_dir/term"' EXIT; sleep 30 & child="$!"; kill -TERM "$child"; wait "$child" ) || code="$?"; [[ "$code" == '143' && -f "$probe_dir/term" ]] || trap_ok=0
+  code=0; ( trap 'touch "$probe_dir/term"' EXIT; sleep 30 & child="$!"; wait_for_exec "$child" sleep; kill -TERM "$child"; wait "$child" ) || code="$?"; [[ "$code" == '143' && -f "$probe_dir/term" ]] || trap_ok=0
   scratch_fx08="${run_id}-fx08"
   XNETVN_ROLE_SEO_RUN_ID="$scratch_fx08" fixture seed >/dev/null 2>&1 || trap_ok=0
   sleep 60 &
