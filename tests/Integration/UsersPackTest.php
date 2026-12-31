@@ -103,4 +103,15 @@ final class UsersPackTest extends WP_UnitTestCase {
 		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY id DESC LIMIT 20', $table ), ARRAY_A );
 		self::assertStringNotContainsString( $canary, wp_json_encode( $rows ? $rows : array() ) );
 	}
+
+	/** A profile without visible metadata carries an empty JSON object. */
+	public function test_empty_profile_meta_is_a_json_object(): void {
+		$this->unregister_all_meta_keys();
+		$result = $this->call( 'get-my-profile', array( 'fields' => array( 'meta' ) ) );
+		self::assertIsArray( $result );
+		$text = (string) wp_json_encode( $result );
+		self::assertStringContainsString( '"meta":{}', $text );
+		$schema = json_decode( (string) wp_json_encode( $this->tools['xnetvn/get-my-profile']->output_schema() ) );
+		self::assertTrue( ( new \Opis\JsonSchema\Validator() )->validate( json_decode( $text ), $schema )->isValid() );
+	}
 }

@@ -40,6 +40,7 @@ Changes use Semantic Versioning and the Keep a Changelog format.
 
 ### Fixed
 - Return attachments that have no stored metadata with an empty `media_details` object. Before, one such attachment made `get-media` and a whole `list-media` page fail, and `update-media` or an upload reported a partial failure although the change was saved.
+- Return an empty object, not an empty list, wherever a tool's output schema declares an object. MCP clients that validate results no longer reject a successful `create-term` or `update-term` call, or a `get-term`, `list-terms` or `get-my-profile` call that asks for metadata when there is none.
 - Keep unrelated WP-CLI commands working when the stored settings cannot be read; in that state `wp mcp-adapter serve --server=xnetvn-agent-hub-wp` starts no session and exits with an error.
 - Confirm that a plugin option is really missing before its default value is used or a first value is created, and ask for a complete replacement when the stored settings contain an unknown field.
 - Show the read-only notice instead of the WordPress critical error page when the stored settings are corrupt: the profile page, the user edit page and every Agent Hub page load completely, leave out the script that needs those settings, and tell users who can edit posts that the settings need a repair. The notice never names a stored value, and showing it writes nothing.
