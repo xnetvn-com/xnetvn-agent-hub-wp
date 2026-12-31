@@ -76,9 +76,9 @@ final class TaxonomyOperations {
 			case 'get-term':
 				return $this->get_term( $args );
 			case 'create-term':
-				return $this->create_term( $args );
+				return $this->with_saved_meta( $this->create_term( $args ), (string) ( $args['taxonomy'] ?? '' ) );
 			case 'update-term':
-				return $this->update_term( $args );
+				return $this->with_saved_meta( $this->update_term( $args ), (string) ( $args['taxonomy'] ?? '' ) );
 			case 'assign-post-terms':
 				return $this->assign_terms( $args );
 			case 'bulk-create-terms':
@@ -317,7 +317,6 @@ final class TaxonomyOperations {
 				} else {
 					$item['slug_adjusted'] = false;
 				}
-				$item = $this->filter_meta( $item, (string) $tax->name, array( 'meta' ) );
 				return $item;
 			}
 		);
@@ -412,7 +411,6 @@ final class TaxonomyOperations {
 				} else {
 					$item['slug_adjusted'] = false;
 				}
-				$item = $this->filter_meta( $item, (string) $tax->name, array( 'meta' ) );
 				return $item;
 			}
 		);
@@ -927,6 +925,40 @@ final class TaxonomyOperations {
 		}
 		$item['meta'] = $filtered;
 		return $item;
+	}
+	/**
+	 * Add the metadata that get-term shows to the receipt of a single write.
+	 *
+	 * @param mixed  $result Write result.
+	 * @param string $taxonomy Taxonomy.
+	 * @return mixed
+	 */
+	private function with_saved_meta( mixed $result, string $taxonomy ): mixed {
+		if ( ! $result instanceof MutationResult ) {
+			return $result;
+		}
+		return MutationResult::project(
+			$result->object_id,
+			$result->created,
+			function () use ( $result, $taxonomy ): array {
+				$item = $result->data;
+				// Core answers a write in the edit context, so read the term again as get-term does.
+				$read = $this->get_term(
+					array(
+						'taxonomy' => $taxonomy,
+						'id'       => $result->object_id,
+						'fields'   => array( 'meta' ),
+					)
+				);
+				// The output schema allows 20 keys; more must not turn a saved write into a failure.
+				if ( is_array( $read ) && isset( $read['meta'] ) && is_array( $read['meta'] ) && count( $read['meta'] ) <= 20 ) {
+					$item['meta'] = $read['meta'];
+				} else {
+					$item['truncated'] = true;
+				}
+				return $item;
+			}
+		);
 	}
 
 	/**
