@@ -14,7 +14,11 @@ use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use XNetVN\AgentHubWP\Abilities\MutationResult;
 use XNetVN\AgentHubWP\Abilities\OutputPipeline;
+use XNetVN\AgentHubWP\Abilities\Packs\Media\MediaSchemas;
+use XNetVN\AgentHubWP\Abilities\Packs\Taxonomy\TaxonomySchemas;
+use XNetVN\AgentHubWP\Abilities\Packs\Users\UserSchemas;
 use XNetVN\AgentHubWP\Abilities\PartialFailure;
+use XNetVN\AgentHubWP\Support\Json;
 use XNetVN\AgentHubWP\Tests\Support\MemorySettings;
 
 /** The pipeline never returns values that fail its declared schema. */
@@ -175,6 +179,197 @@ final class OutputPipelineTest extends TestCase {
 		self::assertIsArray( $result );
 		self::assertTrue( $result['truncated'] );
 		self::assertGreaterThanOrEqual( 2, count( $result['items'] ) );
+	}
+
+	/** An empty value is encoded as an object wherever the schema declares one. */
+	public function test_empty_declared_objects_are_encoded_as_objects(): void {
+		Functions\when( 'rest_validate_value_from_schema' )->justReturn( true );
+		$holder        = new \stdClass();
+		$holder->inner = array();
+		$result        = $this->pipeline( 8192 )->process(
+			array(
+				'meta'    => array(),
+				'key'     => array(),
+				'records' => array(
+					array(
+						'id'   => 1,
+						'meta' => array(),
+					),
+				),
+				'sizes'   => array( 'thumb' => array() ),
+				'holder'  => $holder,
+			),
+			array(
+				'type'       => 'object',
+				'properties' => array(
+					'meta'    => array( 'type' => 'object' ),
+					'key'     => array( 'type' => array( 'object', 'null' ) ),
+					'records' => array(
+						'type'  => 'array',
+						'items' => array(
+							'type'       => 'object',
+							'properties' => array(
+								'id'   => array( 'type' => 'integer' ),
+								'meta' => array( 'type' => 'object' ),
+							),
+						),
+					),
+					'sizes'   => array(
+						'type'                 => 'object',
+						'additionalProperties' => array( 'type' => 'object' ),
+					),
+					'holder'  => array(
+						'type'       => 'object',
+						'properties' => array( 'inner' => array( 'type' => 'object' ) ),
+					),
+				),
+			)
+		);
+
+		self::assertSame( '{"meta":{},"key":{},"records":[{"id":1,"meta":{}}],"sizes":{"thumb":{}},"holder":{"inner":{}}}', Json::encode( $result ) );
+	}
+
+	/** Lists, both-shape unions and values without a reviewed schema keep their shape. */
+	public function test_lists_and_undeclared_values_keep_their_shape(): void {
+		Functions\when( 'rest_validate_value_from_schema' )->justReturn( true );
+		$inner       = new \stdClass();
+		$inner->meta = new \stdClass();
+		$result      = $this->pipeline( 8192 )->process(
+			array(
+				'list'    => array(),
+				'either'  => array(),
+				'result'  => $inner,
+				'nothing' => null,
+				'free'    => array( 'child' => array() ),
+			),
+			array(
+				'type'       => 'object',
+				'properties' => array(
+					'list'    => array(
+						'type'  => 'array',
+						'items' => array( 'type' => 'string' ),
+					),
+					'either'  => array( 'type' => array( 'object', 'array' ) ),
+					'result'  => array( 'type' => array( 'object', 'array', 'string', 'null' ) ),
+					'nothing' => array( 'type' => array( 'object', 'null' ) ),
+					'free'    => array( 'type' => 'object' ),
+				),
+			)
+		);
+
+		self::assertSame( '{"list":[],"either":[],"result":{"meta":{}},"nothing":null,"free":{"child":[]}}', Json::encode( $result ) );
+	}
+
+	/** A map that redaction empties is still an object. */
+	public function test_a_map_emptied_by_redaction_stays_an_object(): void {
+		Functions\when( 'rest_validate_value_from_schema' )->justReturn( true );
+		$result = $this->pipeline( 8192 )->process(
+			array( 'meta' => array( 'token' => 'hidden' ) ),
+			array(
+				'type'       => 'object',
+				'properties' => array( 'meta' => array( 'type' => 'object' ) ),
+			)
+		);
+
+		self::assertSame( '{"meta":{}}', Json::encode( $result ) );
+	}
+
+	/** A saved write returns the same shapes as a read. */
+	public function test_a_mutation_result_keeps_empty_objects(): void {
+		Functions\when( 'rest_validate_value_from_schema' )->justReturn( true );
+		$result = $this->pipeline( 8192 )->process(
+			new MutationResult(
+				array(
+					'id'   => 42,
+					'meta' => array(),
+				),
+				42,
+				true
+			),
+			array(
+				'type'       => 'object',
+				'properties' => array(
+					'id'   => array( 'type' => 'integer' ),
+					'meta' => array( 'type' => 'object' ),
+				),
+			)
+		);
+
+		self::assertNotInstanceOf( PartialFailure::class, $result );
+		self::assertSame( '{"id":42,"meta":{}}', Json::encode( $result ) );
+	}
+
+	/** Shortening a list does not turn an empty object back into a list. */
+	public function test_size_reduction_keeps_empty_objects(): void {
+		Functions\when( 'rest_validate_value_from_schema' )->justReturn( true );
+		$result = $this->pipeline( 120 )->process(
+			array(
+				'items' => array( str_repeat( 'a', 60 ), str_repeat( 'b', 60 ), str_repeat( 'c', 60 ), str_repeat( 'd', 60 ) ),
+				'meta'  => array(),
+			),
+			array(
+				'type'       => 'object',
+				'properties' => array(
+					'items'     => array(
+						'type'  => 'array',
+						'items' => array( 'type' => 'string' ),
+					),
+					'meta'      => array( 'type' => 'object' ),
+					'truncated' => array( 'type' => 'boolean' ),
+				),
+			)
+		);
+
+		self::assertIsArray( $result );
+		self::assertTrue( $result['truncated'] );
+		self::assertCount( 1, $result['items'] );
+		self::assertStringContainsString( '"meta":{}', Json::encode( $result ) );
+	}
+
+	/** A strict validator accepts the encoded empty objects of the reviewed schemas. */
+	public function test_reviewed_schemas_accept_the_encoded_empty_objects(): void {
+		Functions\when( 'rest_validate_value_from_schema' )->justReturn( true );
+		$term             = array(
+			'id'       => 7,
+			'taxonomy' => 'post_tag',
+			'meta'     => array(),
+		);
+		$sizes            = new \stdClass();
+		$sizes->thumbnail = array();
+		$details          = new \stdClass();
+		$details->sizes   = $sizes;
+		$rows             = array(
+			'create-term'    => array( TaxonomySchemas::output( 'create-term' ), $term ),
+			'list-terms'     => array(
+				TaxonomySchemas::output( 'list-terms' ),
+				array(
+					'items'       => array( $term ),
+					'total'       => 1,
+					'total_pages' => 1,
+					'page'        => 1,
+				),
+			),
+			'get-my-profile' => array(
+				UserSchemas::output( 'get-my-profile' ),
+				array(
+					'id'   => 7,
+					'meta' => array(),
+				),
+			),
+			'get-media'      => array(
+				MediaSchemas::output( 'get-media' ),
+				array(
+					'id'            => 7,
+					'status'        => 'inherit',
+					'media_details' => $details,
+				),
+			),
+		);
+		$validator        = new \Opis\JsonSchema\Validator();
+		foreach ( $rows as $tool => list( $schema, $data ) ) {
+			$result = $this->pipeline( 8192 )->process( $data, $schema );
+			self::assertTrue( $validator->validate( json_decode( Json::encode( $result ) ), json_decode( Json::encode( $schema ) ) )->isValid(), $tool );
+		}
 	}
 
 	/**
