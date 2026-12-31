@@ -470,6 +470,55 @@ final class CatalogRoleMatrixTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Protected purge-comments cases stay declared for every original target.
+	 */
+	public function test_protected_purge_allowed_cases_are_declared(): void {
+		foreach ( array(
+			'CAT-comments-purge-comments-admin-allowed'  => 'comment_purge_admin',
+			'CAT-comments-purge-comments-editor-allowed' => 'comment_purge_editor',
+		) as $id => $target ) {
+			$case = self::$declarations['cases'][ $id ] ?? null;
+			self::assertIsArray( $case, $id );
+			self::assertSame( 'comments.purge_comments', $case['payload'], $id );
+			self::assertSame( 'allowed', $case['expected'], $id );
+			self::assertSame( 'editor', $case['actor'], $id );
+			self::assertSame( $target, $case['target'], $id );
+		}
+	}
+
+	/**
+	 * Malformed schema-layer probes exist so adapter enforcement is observed, not assumed.
+	 */
+	public function test_schema_layer_probes_are_declared(): void {
+		$schema = array_filter(
+			self::$declarations['cases'],
+			static fn( array $case ): bool => 'schema' === ( $case['layer'] ?? '' )
+		);
+		self::assertGreaterThanOrEqual( 2, count( $schema ) );
+		foreach ( $schema as $id => $case ) {
+			self::assertSame( 'denied', $case['expected'], $id );
+			self::assertSame( 'invalid_params', $case['reason'], $id );
+			self::assertContains( $case['payload'], array( 'schema.invalid_get_post', 'schema.invalid_create_post' ), $id );
+		}
+	}
+
+	/**
+	 * Purge refusal rows stay executable over HTTPS and are never replaced by N/A.
+	 */
+	public function test_purge_refusal_cases_stay_declared(): void {
+		$refusals = array_filter(
+			self::$declarations['cases'],
+			static fn( array $case ): bool => 'comments.purge_comments' === $case['payload'] && 'denied' === $case['expected']
+		);
+		self::assertNotEmpty( $refusals );
+		foreach ( $refusals as $id => $case ) {
+			self::assertNotSame( 'na', $case['expected'], $id );
+			self::assertNotSame( 'na', $case['layer'], $id );
+			self::assertFalse( \XNetVN\AgentHubWP\Tests\Support\CatalogPurgePolicy::is_protected_allowed_purge( $case['payload'], $case['expected'] ), $id );
+		}
+	}
+
+	/**
 	 * The fixture setting snapshot restores the exact option value.
 	 */
 	public function test_settings_snapshot_restore_is_exact(): void {

@@ -22,6 +22,15 @@ case "$phase" in
   *) printf 'Select a reviewed catalog phase.\n' >&2; exit 2;;
 esac
 
+revision="${XNETVN_MATRIX_REVISION:-}"
+[[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { printf 'Pass XNETVN_MATRIX_REVISION as the tested 40-hex commit.\n' >&2; exit 2; }
+[[ ! -L /work/.local/sync-revision && -f /work/.local/sync-revision ]] || { printf 'The synced source revision stamp is unavailable.\n' >&2; exit 2; }
+sync_stamp="$(tr -d '[:space:]' < /work/.local/sync-revision 2>/dev/null || true)"
+if [[ ! "$sync_stamp" =~ ^[0-9a-f]{40}$ || "$sync_stamp" != "$revision" ]]; then
+  printf 'The tested commit does not match /work/.local/sync-revision.\n' >&2
+  exit 2
+fi
+
 network=0
 site_path="/sites/$target"
 prefix="site${target#wp}_"
@@ -102,7 +111,7 @@ export XNETVN_MATRIX_BLOG="$blog_id"
 export XNETVN_MATRIX_BASE_URL="$base_url"
 export XNETVN_MATRIX_OTHER_URL="$other_url"
 export XNETVN_MATRIX_PRIVATE_DIR="$private_dir"
-export XNETVN_MATRIX_REVISION="${XNETVN_MATRIX_REVISION:-$(git -C /work rev-parse HEAD 2>/dev/null || true)}"
+export XNETVN_MATRIX_REVISION="$revision"
 export XNETVN_MATRIX_PHASE="$phase"
 
 fixture() {
@@ -121,8 +130,10 @@ counts_stable() {
   php -r '$a = json_decode( stream_get_contents( STDIN ), true ); $b = json_decode( $argv[1], true ); foreach ( array( "users", "keys", "posts", "terms", "media", "comments" ) as $k ) { if ( ( $a[ $k ] ?? null ) !== ( $b[ $k ] ?? null ) ) { exit( 1 ); } }' "$1"
 }
 
+. /work/infra/remote/driver-group.sh
 cleanup_role_catalog() {
   trap - EXIT
+  stop_driver || printf 'The catalog driver could not be stopped.\n' >&2
   local code=0
   fixture cleanup >"$run_dir/cleanup-trap.json" 2>/dev/null || code="$?"
   if [[ "$code" == '0' && ! -e "$state_file" && ! -L "$state_file" ]]; then
@@ -140,7 +151,6 @@ if [[ "$phase" == 'main' ]]; then
   catalog_code=0
   matrix_code=2
   state_before_code=0
-  state_after_code=1
   audit_code=0
   cleanup_code=1
   reconcile_code=1
@@ -150,7 +160,7 @@ if [[ "$phase" == 'main' ]]; then
     fixture state before >"$run_dir/state-before-report.json" 2>"$run_dir/state-before.stderr" || state_before_code="$?"
     if [[ "$verify_code" == '0' && "$catalog_code" == '0' && "$state_before_code" == '0' ]]; then
       matrix_code=0
-      php /work/tests/E2E/catalog-role-matrix.php >"$run_dir/matrix-main.stdout" 2>"$run_dir/matrix.stderr" || matrix_code="$?"
+      run_driver php /work/tests/E2E/catalog-role-matrix.php >"$run_dir/matrix-main.stdout" 2>"$run_dir/matrix.stderr" || matrix_code="$?"
     fi
   fi
 elif [[ "$phase" == 'finish' ]]; then
@@ -161,10 +171,9 @@ elif [[ "$phase" == 'finish' ]]; then
   catalog_code=0
   state_before_code=0
   matrix_code=0
-  php /work/tests/E2E/catalog-role-matrix.php >"$run_dir/matrix.json" 2>"$run_dir/matrix.stderr" || matrix_code="$?"
-  state_after_code=0
+  run_driver php /work/tests/E2E/catalog-role-matrix.php >"$run_dir/matrix.json" 2>"$run_dir/matrix.stderr" || matrix_code="$?"
   audit_code=0
-  fixture state after >"$run_dir/state-after-report.json" 2>"$run_dir/state-after.stderr" || state_after_code="$?"
+  fixture state after >"$run_dir/state-after-report.json" 2>"$run_dir/state-after.stderr" || true
   fixture audit >"$run_dir/audit-report.json" 2>"$run_dir/audit.stderr" || audit_code="$?"
   cleanup_code=1
   reconcile_code=1
@@ -176,7 +185,6 @@ elif [[ "$phase" == 'all' ]]; then
   catalog_code=0
   matrix_code=2
   state_before_code=0
-  state_after_code=1
   audit_code=0
   cleanup_code=1
   reconcile_code=1
@@ -186,8 +194,8 @@ elif [[ "$phase" == 'all' ]]; then
     fixture state before >"$run_dir/state-before-report.json" 2>"$run_dir/state-before.stderr" || state_before_code="$?"
     if [[ "$verify_code" == '0' && "$catalog_code" == '0' && "$state_before_code" == '0' ]]; then
       matrix_code=0
-      php /work/tests/E2E/catalog-role-matrix.php >"$run_dir/matrix.json" 2>"$run_dir/matrix.stderr" || matrix_code="$?"
-      fixture state after >"$run_dir/state-after-report.json" 2>"$run_dir/state-after.stderr" || state_after_code="$?"
+      run_driver php /work/tests/E2E/catalog-role-matrix.php >"$run_dir/matrix.json" 2>"$run_dir/matrix.stderr" || matrix_code="$?"
+      fixture state after >"$run_dir/state-after-report.json" 2>"$run_dir/state-after.stderr" || true
       fixture audit >"$run_dir/audit-report.json" 2>"$run_dir/audit.stderr" || audit_code="$?"
     fi
   fi
@@ -199,8 +207,7 @@ else
   catalog_code=0
   state_before_code=0
   matrix_code=0
-  php /work/tests/E2E/catalog-role-matrix.php >"$run_dir/matrix-$phase.stdout" 2>"$run_dir/matrix.stderr" || matrix_code="$?"
-  state_after_code=1
+  run_driver php /work/tests/E2E/catalog-role-matrix.php >"$run_dir/matrix-$phase.stdout" 2>"$run_dir/matrix.stderr" || matrix_code="$?"
   audit_code=0
   cleanup_code=1
   reconcile_code=1
@@ -237,9 +244,13 @@ final_cron="$(php -r '$d=json_decode($argv[1],true); echo (string)($d["cron_dige
 cron_drift=0
 [[ "$baseline_cron" == "$final_cron" ]] || cron_drift=1
 
+# The merge below reads the evidence file and fails closed without it.
+bash /work/infra/remote/run-catalog-purge-disposable.sh "$target" "$campaign" "$revision" >"$run_dir/disposable-purge.stdout" 2>"$run_dir/disposable-purge.stderr" || true
+
 export CR_RUN_DIR="$run_dir"
 export CR_TARGET="$target"
 export CR_CAMPAIGN="$campaign"
+export CR_REVISION="$revision"
 export CR_MATRIX_EXIT="$matrix_code"
 export CR_PREPARE_EXIT="$prepare_code"
 export CR_VERIFY_EXIT="$verify_code"
@@ -275,7 +286,142 @@ $settings_equal = "1" === (string) getenv( "CR_SETTINGS_EQUAL" );
 $matrix_exit = (int) getenv( "CR_MATRIX_EXIT" );
 $failed = (int) ( $matrix["counts"]["failed"] ?? 0 );
 $audit_ok = "0" === (string) getenv( "CR_AUDIT_EXIT" ) && (int) ( $audit["rows"] ?? 0 ) > 0 && 0 === (int) ( $audit["bad"] ?? 0 ) && 0 === (int) ( $audit["canary_hits"] ?? 0 ) && 0 === (int) ( $audit["value_like"] ?? 0 ) && 0 === (int) ( $audit["campaign_hits"] ?? 0 );
-$blocked = true === ( $matrix["blocked"] ?? false ) || $matrix_exit === 2 || "0" !== (string) getenv( "CR_PREPARE_EXIT" );
+$expected_revision = (string) getenv( "CR_REVISION" );
+$matrix_revision = (string) ( $matrix["revision"] ?? "" );
+$revision_ok = 1 === preg_match( "/\A[0-9a-f]{40}\z/", $matrix_revision ) && $matrix_revision === $expected_revision;
+$blocked = true === ( $matrix["blocked"] ?? false ) || $matrix_exit === 2 || "0" !== (string) getenv( "CR_PREPARE_EXIT" ) || ! $revision_ok;
+$purge_tool = "xnetvn-purge-comments";
+$purge_admin_id = "CAT-comments-purge-comments-admin-allowed";
+$purge_editor_id = "CAT-comments-purge-comments-editor-allowed";
+$allowed_purge_ids = array( $purge_admin_id, $purge_editor_id );
+$allowed_purge_reasons = array( "foreign_purge_candidates", "retained_site_purge_prohibited" );
+$raw_cases = is_array( $matrix["cases"] ?? null ) ? $matrix["cases"] : array();
+$raw_tools_missing_allowed = is_array( $matrix["tools_missing_allowed"] ?? null ) ? array_values( $matrix["tools_missing_allowed"] ) : array();
+$raw_tools_missing_denied = is_array( $matrix["tools_missing_denied"] ?? null ) ? array_values( $matrix["tools_missing_denied"] ) : array();
+$raw_scope_gaps = is_array( $matrix["scope_gaps"] ?? null ) ? array_values( $matrix["scope_gaps"] ) : array();
+$protected_na_reasons = array();
+foreach ( $raw_cases as $case_id => $raw_case ) {
+  if ( ! is_array( $raw_case ) ) { continue; }
+  $raw_reason = (string) ( $raw_case["reason"] ?? "" );
+  if ( "na" === ( $raw_case["expected"] ?? null ) && "na" === ( $raw_case["outcome"] ?? null ) && in_array( $raw_reason, $allowed_purge_reasons, true ) ) {
+    $protected_na_reasons[ (string) $case_id ] = $raw_reason;
+  }
+}
+$original_purge_protected = in_array( $purge_tool, $raw_tools_missing_allowed, true ) && array() === $raw_tools_missing_denied;
+foreach ( $allowed_purge_ids as $allowed_id ) {
+  $row = $raw_cases[ $allowed_id ] ?? null;
+  $row_reason = is_array( $row ) ? (string) ( $row["reason"] ?? "" ) : "";
+  if ( ! is_array( $row )
+    || "na" !== ( $row["expected"] ?? null )
+    || "na" !== ( $row["outcome"] ?? null )
+    || true !== ( $row["ok"] ?? null )
+    || ! array_key_exists( "http", $row )
+    || null !== $row["http"]
+    || ! in_array( $row_reason, $allowed_purge_reasons, true ) ) {
+    $original_purge_protected = false;
+  }
+}
+foreach ( $raw_cases as $raw_case ) {
+  if ( ! is_array( $raw_case ) ) { continue; }
+  $row_id = (string) ( $raw_case["id"] ?? "" );
+  if ( ! in_array( $row_id, $allowed_purge_ids, true ) ) { continue; }
+  if ( "allowed" === ( $raw_case["outcome"] ?? null ) || ( array_key_exists( "http", $raw_case ) && null !== $raw_case["http"] ) ) {
+    $original_purge_protected = false;
+  }
+}
+$evidence_file = "/work/.local/catalog-role/disposable-purge/" . (string) getenv( "CR_TARGET" ) . "/" . (string) getenv( "CR_CAMPAIGN" ) . ".json";
+$evidence = null;
+$evidence_present = false;
+if ( ! is_link( $evidence_file ) && is_file( $evidence_file ) ) {
+  $evidence_raw = file_get_contents( $evidence_file );
+  $evidence_decoded = is_string( $evidence_raw ) ? json_decode( $evidence_raw, true, 64 ) : null;
+  if ( is_array( $evidence_decoded ) && ( array() === $evidence_decoded || ! array_is_list( $evidence_decoded ) ) ) {
+    $evidence = $evidence_decoded;
+    $evidence_present = true;
+  }
+}
+$evidence_target = is_array( $evidence ) && is_string( $evidence["target"] ?? null ) ? $evidence["target"] : "";
+$evidence_campaign = is_array( $evidence ) && is_string( $evidence["campaign"] ?? null ) ? $evidence["campaign"] : "";
+$evidence_revision = is_array( $evidence ) && is_string( $evidence["revision"] ?? null ) ? $evidence["revision"] : "";
+$evidence_tool = is_array( $evidence ) && is_string( $evidence["tool"] ?? null ) ? $evidence["tool"] : "";
+$evidence_prefix = is_array( $evidence ) && is_string( $evidence["prefix"] ?? null ) ? $evidence["prefix"] : "";
+$evidence_cleanup_ok = is_array( $evidence ) && true === ( $evidence["cleanup_ok"] ?? null );
+$evidence_remaining_ok = is_array( $evidence ) && array_key_exists( "remaining_tables", $evidence ) && 0 === $evidence["remaining_tables"];
+$allowed_cases_ok = 0;
+$verified_cases = array();
+if ( is_array( $evidence ) && is_array( $evidence["allowed_cases"] ?? null ) ) {
+  foreach ( $evidence["allowed_cases"] as $evidence_case ) {
+    if ( ! is_array( $evidence_case ) ) { continue; }
+    $evidence_case_id = (string) ( $evidence_case["id"] ?? "" );
+    if ( ! in_array( $evidence_case_id, $allowed_purge_ids, true ) || isset( $verified_cases[ $evidence_case_id ] ) ) { continue; }
+    if ( $purge_tool !== ( $evidence_case["tool"] ?? null )
+      || "allowed" !== ( $evidence_case["outcome"] ?? null )
+      || true !== ( $evidence_case["ok"] ?? null )
+      || 200 !== ( $evidence_case["http"] ?? null )
+      || ! is_string( $evidence_case["state_proof"] ?? null )
+      || "" === trim( (string) ( $evidence_case["state_proof"] ?? "" ) ) ) {
+      continue;
+    }
+    $verified_cases[ $evidence_case_id ] = true;
+    ++$allowed_cases_ok;
+  }
+}
+$disposable_ok = $evidence_present
+  && $evidence_target === (string) getenv( "CR_TARGET" )
+  && $evidence_campaign === (string) getenv( "CR_CAMPAIGN" )
+  && $revision_ok
+  && $evidence_revision === $matrix_revision
+  && $purge_tool === $evidence_tool
+  && true === ( is_array( $evidence ) ? ( $evidence["ok"] ?? null ) : null )
+  && $evidence_cleanup_ok
+  && $evidence_remaining_ok
+  && false === ( is_array( $evidence ) ? ( $evidence["foreign_candidates_attempted_on_retained"] ?? null ) : null )
+  && 1 === preg_match( "/\Ap11purge_[0-9a-f]{8}_\z/", $evidence_prefix )
+  && 2 === $allowed_cases_ok;
+$disposable_purge = array(
+  "present" => $evidence_present,
+  "ok" => $disposable_ok,
+  "target" => $evidence_target,
+  "campaign" => $evidence_campaign,
+  "revision" => $evidence_revision,
+  "tool" => $purge_tool,
+  "prefix" => $evidence_prefix,
+  "cleanup_ok" => $evidence_cleanup_ok,
+  "allowed_cases_ok" => $allowed_cases_ok,
+);
+$purge_joined = $original_purge_protected && $disposable_ok;
+$tools_missing_allowed = array();
+foreach ( $raw_tools_missing_allowed as $missing_name ) {
+  if ( $purge_joined && $missing_name === $purge_tool ) { continue; }
+  $tools_missing_allowed[] = $missing_name;
+}
+if ( ! $purge_joined && ! in_array( $purge_tool, $tools_missing_allowed, true ) ) {
+  $tools_missing_allowed[] = $purge_tool;
+  sort( $tools_missing_allowed, SORT_STRING );
+}
+$tools_missing_denied = $raw_tools_missing_denied;
+$scope_gaps = array();
+$has_purge_unproven = false;
+foreach ( $raw_scope_gaps as $raw_gap ) {
+  if ( ! is_array( $raw_gap ) ) { $scope_gaps[] = $raw_gap; continue; }
+  $gap_tool = (string) ( $raw_gap["tool"] ?? "" );
+  $gap_reason = (string) ( $raw_gap["reason"] ?? "" );
+  if ( $purge_tool === $gap_tool && in_array( $gap_reason, $allowed_purge_reasons, true ) ) {
+    if ( $purge_joined ) { continue; }
+    $scope_gaps[] = $raw_gap;
+    continue;
+  }
+  if ( $purge_tool === $gap_tool && "purge_coverage_unproven" === $gap_reason ) {
+    $has_purge_unproven = true;
+  }
+  $scope_gaps[] = $raw_gap;
+}
+if ( ! $purge_joined && ! $has_purge_unproven ) {
+  $scope_gaps[] = array(
+    "tool"   => $purge_tool,
+    "reason" => "purge_coverage_unproven",
+  );
+}
 $report = array(
   "suite" => "catalog-role-matrix",
   "target" => (string) getenv( "CR_TARGET" ),
@@ -284,7 +430,7 @@ $report = array(
   "blocked" => $blocked,
   "network" => (bool) ( $matrix["network"] ?? false ),
   "blog" => (int) ( $matrix["blog"] ?? 0 ),
-  "revision" => (string) ( $matrix["revision"] ?? "unavailable" ),
+  "revision" => $matrix_revision,
   "inputs" => $matrix["inputs"] ?? array(),
   "catalog" => $matrix["catalog"] ?? array(),
   "cases" => $matrix["cases"] ?? array(),
@@ -298,9 +444,15 @@ $report = array(
     "requests" => (int) ( $matrix["counts"]["requests"] ?? 0 ),
     "tools" => (int) ( $matrix["counts"]["tools"] ?? 0 ),
   ),
-  "tools_missing_allowed" => $matrix["tools_missing_allowed"] ?? array(),
-  "tools_missing_denied" => $matrix["tools_missing_denied"] ?? array(),
-  "scope_gaps" => $matrix["scope_gaps"] ?? array(),
+  "raw_tools_missing_allowed" => $raw_tools_missing_allowed,
+  "raw_tools_missing_denied" => $raw_tools_missing_denied,
+  "raw_scope_gaps" => $raw_scope_gaps,
+  "protected_na_reasons" => $protected_na_reasons,
+  "original_purge_protected" => $original_purge_protected,
+  "disposable_purge" => $disposable_purge,
+  "tools_missing_allowed" => $tools_missing_allowed,
+  "tools_missing_denied" => $tools_missing_denied,
+  "scope_gaps" => $scope_gaps,
   "a_h" => $matrix["a_h"] ?? array(),
   "auth" => $matrix["auth"] ?? array(),
   "rate" => $matrix["rate"] ?? array(),
@@ -335,6 +487,8 @@ $report = array(
   ),
   "gates" => array(
     "matrix" => 0 === $matrix_exit,
+    "revision" => $revision_ok,
+    "purge" => $purge_joined,
     "prepare" => "0" === (string) getenv( "CR_PREPARE_EXIT" ),
     "verify" => "0" === (string) getenv( "CR_VERIFY_EXIT" ),
     "catalog" => "0" === (string) getenv( "CR_CATALOG_EXIT" ),
@@ -353,7 +507,7 @@ if ( false !== $json ) {
 }
 $exit = 0;
 if ( $blocked || ! $cleanup_ok || ! $counts_ok || ! $settings_equal ) { $exit = 2; }
-elseif ( 0 !== $matrix_exit || $failed > 0 || ! $mail_safe || ! $audit_ok ) { $exit = 1; }
+elseif ( 0 !== $matrix_exit || $failed > 0 || ! $mail_safe || ! $audit_ok || ! $purge_joined ) { $exit = 1; }
 exit( $exit );
 ')" || merge_code="$?"
 if [[ "$merge_code" != '0' && "$merge_code" != '1' && "$merge_code" != '2' ]]; then

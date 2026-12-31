@@ -34,6 +34,34 @@ class ClientSafetyTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 safety.require_plain_path(base / "real/../new")
 
+    def test_revoked_call_needs_every_server_record_refused(self):
+        refused = {"status": 401, "revoked": True, "anonymous": True, "response": "other"}
+        self.assertTrue(safety.revoked_call_refused(1, [refused, refused]))
+        self.assertFalse(safety.revoked_call_refused(0, [refused]))
+        self.assertFalse(safety.revoked_call_refused(1, []))
+        self.assertFalse(safety.revoked_call_refused(1, [refused, {**refused, "status": 200}]))
+        self.assertFalse(safety.revoked_call_refused(1, [{**refused, "revoked": False}]))
+
+    def test_execution_delta_counts_only_changed_tools(self):
+        before = {"xnetvn/list-posts": 2, "xnetvn/get-site-info": 1}
+        self.assertEqual(safety.execution_delta(before, before), {})
+        after = {"xnetvn/list-posts": 3, "xnetvn/get-site-info": 1, "xnetvn/create-term": 1}
+        self.assertEqual(safety.execution_delta(before, after), {"list-posts": 1, "create-term": 1})
+        # PHP encodes an empty array as a list.
+        self.assertEqual(safety.execution_delta([], {"xnetvn/list-posts": 1}), {"list-posts": 1})
+
+    def test_group_output_must_match_the_request(self):
+        arguments = {"name": "P11 client a"}
+        self.assertTrue(safety.group_output_ok("create-term", {"id": 4, "name": "P11 client a"}, arguments, 7))
+        self.assertFalse(safety.group_output_ok("create-term", {"id": 4, "name": "other"}, arguments, 7))
+        self.assertFalse(safety.group_output_ok("create-term", {"id": "4", "name": "P11 client a"}, arguments, 7))
+        self.assertTrue(safety.group_output_ok("get-my-profile", {"id": 7}, {}, 7))
+        self.assertFalse(safety.group_output_ok("get-my-profile", {"id": 8}, {}, 7))
+        self.assertTrue(safety.group_output_ok("list-terms", {"items": []}, {}, 7))
+        self.assertFalse(safety.group_output_ok("list-terms", {"items": None}, {}, 7))
+        self.assertFalse(safety.group_output_ok("list-terms", None, {}, 7))
+        self.assertFalse(safety.group_output_ok("unknown-tool", {"id": 1}, {}, 7))
+
 
 if __name__ == "__main__":
     unittest.main()

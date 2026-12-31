@@ -1806,6 +1806,35 @@ function xnetvn_agent_hub_wp_catalog_role_cases( array $data ): array {
 				'variant'  => 'allowed',
 			),
 			array(
+				'id'       => 'CAT-schema-content-get-post-editor-denied',
+				'tool'     => 'xnetvn-get-post',
+				'name'     => 'xnetvn/get-post',
+				'pack'     => 'content',
+				'actor'    => 'editor',
+				'key'      => 'editor',
+				'expected' => 'denied',
+				'reason'   => 'invalid_params',
+				'layer'    => 'schema',
+				// The payload never names this post; it is read back to prove unchanged state.
+				'target'   => 'post_own_editor',
+				'payload'  => 'schema.invalid_get_post',
+				'variant'  => 'denied',
+			),
+			array(
+				'id'       => 'CAT-schema-content-create-post-editor-denied',
+				'tool'     => 'xnetvn-create-post',
+				'name'     => 'xnetvn/create-post',
+				'pack'     => 'content',
+				'actor'    => 'editor',
+				'key'      => 'editor',
+				'expected' => 'denied',
+				'reason'   => 'invalid_params',
+				'layer'    => 'schema',
+				'target'   => 'none',
+				'payload'  => 'schema.invalid_create_post',
+				'variant'  => 'denied',
+			),
+			array(
 				'id'       => 'CAT-pagination-content-list-posts-admin-allowed',
 				'tool'     => 'xnetvn-list-posts',
 				'name'     => 'xnetvn/list-posts',
@@ -2187,6 +2216,15 @@ function xnetvn_agent_hub_wp_catalog_role_payload( array $case, array $ctx ): ar
 			return array(
 				'id'     => $target,
 				'values' => array( 'seo08_unregistered' => 'x' ),
+			);
+		case 'schema.invalid_get_post':
+			// The required integer id arrives as a string: adapter schema refusal, never a handler call.
+			return array( 'id' => 'not-an-integer' );
+		case 'schema.invalid_create_post':
+			// The title must be a string: the malformed create must not reach a handler.
+			return array(
+				'title'  => array( 'not-a-string' ),
+				'status' => 'draft',
 			);
 		default:
 			return array();

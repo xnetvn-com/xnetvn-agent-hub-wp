@@ -158,6 +158,25 @@ if ( 'setup' === $xnetvn_agent_hub_wp_action ) {
 			}
 		}
 	}
+	if ( isset( $xnetvn_agent_hub_wp_state['keys']['groups'] ) ) {
+		// Terms have no author, so the real clients put the private run control in their names.
+		$xnetvn_agent_hub_wp_term_prefix = 'P11 client ' . substr( $xnetvn_agent_hub_wp_state['control'], 0, 12 ) . ' ';
+		$xnetvn_agent_hub_wp_terms       = get_terms(
+			array(
+				'taxonomy'   => 'post_tag',
+				'hide_empty' => false,
+				'name__like' => $xnetvn_agent_hub_wp_term_prefix,
+			)
+		);
+		if ( ! is_array( $xnetvn_agent_hub_wp_terms ) ) {
+			throw new RuntimeException( 'HTTP fixture term lookup failed.' );
+		}
+		foreach ( $xnetvn_agent_hub_wp_terms as $xnetvn_agent_hub_wp_term ) {
+			if ( str_starts_with( $xnetvn_agent_hub_wp_term->name, $xnetvn_agent_hub_wp_term_prefix ) && true !== wp_delete_term( $xnetvn_agent_hub_wp_term->term_id, 'post_tag' ) ) {
+				throw new RuntimeException( 'HTTP fixture term cleanup failed.' );
+			}
+		}
+	}
 	require_once ABSPATH . 'wp-admin/includes/user.php';
 	foreach ( $xnetvn_agent_hub_wp_state['users'] as $xnetvn_agent_hub_wp_kind => $xnetvn_agent_hub_wp_user ) {
 		$xnetvn_agent_hub_wp_profile = get_userdata( $xnetvn_agent_hub_wp_user );
@@ -238,6 +257,34 @@ if ( 'setup' === $xnetvn_agent_hub_wp_action ) {
 	}
 	xnetvn_agent_hub_wp_http_save( $xnetvn_agent_hub_wp_file, $xnetvn_agent_hub_wp_state );
 	WP_CLI::line( Json::encode( array( 'ids' => $xnetvn_agent_hub_wp_state['bulk_posts'] ) ) );
+} elseif ( 'client-groups' === $xnetvn_agent_hub_wp_action && $xnetvn_agent_hub_wp_state ) {
+	if ( isset( $xnetvn_agent_hub_wp_state['keys']['groups'] ) ) {
+		throw new RuntimeException( 'HTTP fixture client groups already exist.' );
+	}
+	// Comments need a published target; cleanup removes it through its owned author.
+	$xnetvn_agent_hub_wp_post = wp_insert_post(
+		array(
+			'post_title'     => 'HTTP matrix client target',
+			'post_status'    => 'publish',
+			'post_author'    => $xnetvn_agent_hub_wp_state['users']['owner'],
+			'comment_status' => 'open',
+		),
+		true
+	);
+	if ( is_wp_error( $xnetvn_agent_hub_wp_post ) ) {
+		throw new RuntimeException( 'HTTP fixture client target creation failed.' );
+	}
+	$xnetvn_agent_hub_wp_state['client_post'] = $xnetvn_agent_hub_wp_post;
+	xnetvn_agent_hub_wp_http_save( $xnetvn_agent_hub_wp_file, $xnetvn_agent_hub_wp_state );
+	$xnetvn_agent_hub_wp_pepper                  = ( new PepperStore() )->current();
+	$xnetvn_agent_hub_wp_key                     = ( new KeyGenerator() )->generate();
+	$xnetvn_agent_hub_wp_scope                   = new Scope( RiskTier::Write, array( 'system', 'content', 'taxonomy', 'media', 'comments', 'users' ), array(), array(), array(), new DateTimeImmutable( '+1 day' ) );
+	$xnetvn_agent_hub_wp_row                     = $xnetvn_agent_hub_wp_keys->insert( $xnetvn_agent_hub_wp_key->id, $xnetvn_agent_hub_wp_state['users']['owner'], 'HTTP matrix groups', $xnetvn_agent_hub_wp_scope, $xnetvn_agent_hub_wp_key->hash_with( $xnetvn_agent_hub_wp_pepper ), $xnetvn_agent_hub_wp_pepper->id );
+	$xnetvn_agent_hub_wp_state['keys']['groups'] = array(
+		'id'    => $xnetvn_agent_hub_wp_row->id,
+		'token' => $xnetvn_agent_hub_wp_key->reveal(),
+	);
+	xnetvn_agent_hub_wp_http_save( $xnetvn_agent_hub_wp_file, $xnetvn_agent_hub_wp_state );
 } elseif ( 'client-denials' === $xnetvn_agent_hub_wp_action && $xnetvn_agent_hub_wp_state ) {
 	WP_CLI::line( Json::encode( get_option( 'xnetvn_agent_hub_wp_http_client_denials', array() ) ) );
 } elseif ( 'refresh-cookie' === $xnetvn_agent_hub_wp_action && $xnetvn_agent_hub_wp_state ) {

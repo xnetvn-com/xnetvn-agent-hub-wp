@@ -253,7 +253,9 @@ function xnetvn_agent_hub_wp_net_counts(): array {
 	$xnetvn_agent_hub_wp_net_posts = (int) $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->posts WHERE post_type IN ('post','attachment')" );
 	$xnetvn_agent_hub_wp_net_terms = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . $wpdb->term_taxonomy );
 	$xnetvn_agent_hub_wp_net_media = (int) $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->posts WHERE post_type = 'attachment'" );
+	$xnetvn_agent_hub_wp_net_users = (int) $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->users" );
 	return array(
+		'users' => $xnetvn_agent_hub_wp_net_users,
 		'keys'  => $xnetvn_agent_hub_wp_net_keys,
 		'posts' => $xnetvn_agent_hub_wp_net_posts,
 		'terms' => $xnetvn_agent_hub_wp_net_terms,
@@ -1072,10 +1074,21 @@ try {
 					if ( is_super_admin( $xnetvn_agent_hub_wp_net_id ) ) {
 						revoke_super_admin( $xnetvn_agent_hub_wp_net_id );
 					}
-					if ( false === $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE user_id = %d', $wpdb->prefix . 'xnetvn_agent_hub_wp_audit', $xnetvn_agent_hub_wp_net_id ) ) ) {
-						throw new RuntimeException( 'Role SEO network fixture audit cleanup failed.' );
+					foreach ( $xnetvn_agent_hub_wp_net_blogs as $xnetvn_agent_hub_wp_net_audit_blog ) {
+						xnetvn_agent_hub_wp_net_on_blog(
+							$xnetvn_agent_hub_wp_net_audit_blog,
+							static function () use ( $xnetvn_agent_hub_wp_net_id ): void {
+								global $wpdb;
+								if ( false === $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE user_id = %d', $wpdb->prefix . 'xnetvn_agent_hub_wp_audit', $xnetvn_agent_hub_wp_net_id ) ) ) {
+									throw new RuntimeException( 'Role SEO network fixture audit cleanup failed.' );
+								}
+							}
+						);
 					}
-					if ( ! wp_delete_user( $xnetvn_agent_hub_wp_net_id ) ) {
+					if ( ! wpmu_delete_user( $xnetvn_agent_hub_wp_net_id ) ) {
+						throw new RuntimeException( 'Role SEO network fixture user cleanup failed.' );
+					}
+					if ( get_userdata( $xnetvn_agent_hub_wp_net_id ) instanceof WP_User || 0 !== (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE ID = %d', $wpdb->users, $xnetvn_agent_hub_wp_net_id ) ) ) {
 						throw new RuntimeException( 'Role SEO network fixture user cleanup failed.' );
 					}
 					++$xnetvn_agent_hub_wp_net_removed['users'];
@@ -1138,9 +1151,16 @@ try {
 		foreach ( $xnetvn_agent_hub_wp_net_blogs as $xnetvn_agent_hub_wp_net_blog ) {
 			xnetvn_agent_hub_wp_net_on_blog(
 				$xnetvn_agent_hub_wp_net_blog,
-				static function (): void {
+				static function () use ( $xnetvn_agent_hub_wp_net_state ): void {
+					// Deleting a user only trashes their posts. Remove the trash of this
+					// run's own accounts and never the retained content of anyone else.
+					$xnetvn_agent_hub_wp_net_owners = array_values( array_filter( array_map( 'intval', $xnetvn_agent_hub_wp_net_state['users'] ), static fn( int $id ): bool => $id > 0 ) );
+					if ( array() === $xnetvn_agent_hub_wp_net_owners ) {
+						return;
+					}
 					$xnetvn_agent_hub_wp_net_trashed = get_posts(
 						array(
+							'author__in'  => $xnetvn_agent_hub_wp_net_owners,
 							'post_type'   => array( 'post', 'attachment' ),
 							'post_status' => 'trash',
 							'numberposts' => -1,

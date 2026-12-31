@@ -13,8 +13,10 @@
 
 declare(strict_types=1);
 
+use XNetVN\AgentHubWP\Mcp\ErrorMapper;
 use XNetVN\AgentHubWP\Support\Json;
 use XNetVN\AgentHubWP\Tests\E2E\McpClient;
+use XNetVN\AgentHubWP\Tests\Support\CatalogPurgePolicy;
 
 // phpcs:disable WordPress.WP.AlternativeFunctions -- Standalone owned HTTP test client; no WordPress bootstrap or logged credentials.
 // phpcs:disable WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- Fixed owned fixture variant actions with no user-supplied command.
@@ -583,7 +585,7 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_probe( string $case_id, array $
  * @return string read, create, update, delete, purge or effect.
  */
 function xnetvn_agent_hub_wp_catalog_role_matrix_mutation( string $payload ): string {
-	if ( in_array( $payload, array( 'content.create_post', 'content.duplicate_post', 'media.upload_data', 'taxonomy.create_term', 'taxonomy.bulk_create_terms', 'comments.create_comment', 'comments.reply_comment', 'invalid.unregistered_meta', 'system.execute_denied' ), true ) ) {
+	if ( in_array( $payload, array( 'content.create_post', 'content.duplicate_post', 'media.upload_data', 'taxonomy.create_term', 'taxonomy.bulk_create_terms', 'comments.create_comment', 'comments.reply_comment', 'invalid.unregistered_meta', 'system.execute_denied', 'schema.invalid_create_post' ), true ) ) {
 		return 'create';
 	}
 	if ( in_array( $payload, array( 'content.delete_post', 'media.delete_media', 'comments.delete_comment' ), true ) ) {
@@ -864,7 +866,8 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_read_counts( McpClient $client,
  * @return array<string,mixed>
  */
 function xnetvn_agent_hub_wp_catalog_role_matrix_read_plan( array $case, array $context, string $mutation ): array {
-	if ( 'read' === $mutation ) {
+	// A refused malformed call needs a state proof even when its tool only reads.
+	if ( 'read' === $mutation && 'schema' !== (string) $case['layer'] ) {
 		return array( 'needed' => false );
 	}
 	$denied = 'denied' === $case['expected'];
@@ -1422,7 +1425,7 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_merge( string $private, array $
 	$missing                         = xnetvn_agent_hub_wp_catalog_role_matrix_missing_sets( $coverage );
 	$report['tools_missing_allowed'] = $missing['allowed'];
 	$report['tools_missing_denied']  = $missing['denied'];
-	$report['gate']                  = 0 === $failed && $a_h_ok && 0 === $auth['http'][429] && count( $data['tools'] ) * count( $data['auth_denied_actors'] ) === $auth['attempts'] && true === ( $rate['ok'] ?? false ) && xnetvn_agent_hub_wp_catalog_role_matrix_missing_ok( $missing['allowed'], $missing['denied'], (int) ( $main['foreign_purge'] ?? 0 ) );
+	$report['gate']                  = 0 === $failed && $a_h_ok && 0 === $auth['http'][429] && count( $data['tools'] ) * count( $data['auth_denied_actors'] ) === $auth['attempts'] && true === ( $rate['ok'] ?? false ) && xnetvn_agent_hub_wp_catalog_role_matrix_missing_ok( $missing['allowed'], $missing['denied'], (int) ( $main['foreign_purge'] ?? 0 ), (string) ( $main['target'] ?? '' ) );
 	return $report;
 }
 
@@ -1657,13 +1660,28 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_case( array $case, array $state
 		$result['redacted'] = xnetvn_agent_hub_wp_catalog_role_matrix_redacted( $response, $token, $canary );
 		$observed           = xnetvn_agent_hub_wp_catalog_role_matrix_reason( $response );
 		if ( 'schema' === $case['layer'] ) {
-			$code                      = (int) ( $body['error']['code'] ?? 0 );
-			$encoded                   = json_encode( $body, JSON_THROW_ON_ERROR );
-			$result['ok']              = ( 400 === $result['http'] || -32602 === $code ) && ( -32602 === $code || str_contains( $encoded, 'invalid params' ) || str_contains( $encoded, '-32602' ) );
+			$code             = (int) ( $body['error']['code'] ?? 0 );
+			$encoded          = json_encode( $body, JSON_THROW_ON_ERROR );
+			$protocol_refused = ( 400 === $result['http'] || -32602 === $code ) && ( -32602 === $code || str_contains( $encoded, 'invalid params' ) || str_contains( $encoded, '-32602' ) );
+			// The plugin boundary sanitizes an adapter input-schema refusal into the reviewed
+			// invalid_params execution envelope; it must match exactly, with no structured data.
+			$reviewed_refused = 200 === $result['http'] && is_array( $body['result'] ?? null ) && ErrorMapper::is_invalid_input_result( $body['result'] );
+			$refused          = $protocol_refused || $reviewed_refused;
+			// Without a completed read-back the refusal is not proven.
+			$state_ok    = false;
+			$state_proof = 'none';
+			if ( isset( $read_plan['needed'] ) && true === $read_plan['needed'] ) {
+				// The malformed request must be refused before any handler writes state.
+				$state_ok    = is_array( $before_read ) && is_array( $after_read ) && true === ( $before_read['ok'] ?? false ) && true === ( $after_read['ok'] ?? false ) && hash_equals( (string) ( $before_read['digest'] ?? '' ), (string) ( $after_read['digest'] ?? '' ) );
+				$state_proof = 'read_back';
+			}
+			$result['ok']              = $refused && $state_ok;
 			$result['outcome']         = $result['ok'] ? 'denied' : 'failed';
 			$result['reason']          = $result['ok'] ? 'invalid_params' : 'internal_error';
 			$result['observed_reason'] = $result['ok'] ? 'invalid_params' : 'internal_error';
 			$result['redacted']        = $result['ok'] && $result['redacted'];
+			$result['state_unchanged'] = $state_ok;
+			$result['state_proof']     = $state_proof;
 			return $result;
 		}
 		$is_error = true === ( $body['result']['isError'] ?? false );
@@ -1765,16 +1783,16 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_missing_sets( array $coverage )
 /**
  * Return the exact wire set that may legitimately lack an allowed path.
  *
- * @param int $foreign_purge Foreign spam and trash count.
+ * Permitted purge-comments is blocked before dispatch on every original
+ * catalog target at count 0 and at count greater than 0.
+ *
+ * @param int    $foreign_purge Foreign spam and trash count.
+ * @param string $target        Original catalog target.
  * @return array<int,string>
+ * @throws InvalidArgumentException For an unknown target.
  */
-function xnetvn_agent_hub_wp_catalog_role_matrix_missing_allowed_expected( int $foreign_purge ): array {
-	$expected = array();
-	if ( 0 < $foreign_purge ) {
-		$expected[] = 'xnetvn-purge-comments';
-	}
-	sort( $expected, SORT_STRING );
-	return $expected;
+function xnetvn_agent_hub_wp_catalog_role_matrix_missing_allowed_expected( int $foreign_purge, string $target = '' ): array {
+	return CatalogPurgePolicy::missing_allowed_expected( $foreign_purge, $target );
 }
 
 /**
@@ -1783,12 +1801,12 @@ function xnetvn_agent_hub_wp_catalog_role_matrix_missing_allowed_expected( int $
  * @param array<int,string> $missing_allowed Reported names without an allowed path.
  * @param array<int,string> $missing_denied  Reported names without a denied path.
  * @param int               $foreign_purge   Foreign spam and trash count.
+ * @param string            $target          Original catalog target.
  * @return bool
+ * @throws InvalidArgumentException For an unknown target.
  */
-function xnetvn_agent_hub_wp_catalog_role_matrix_missing_ok( array $missing_allowed, array $missing_denied, int $foreign_purge ): bool {
-	sort( $missing_allowed, SORT_STRING );
-	$expected = xnetvn_agent_hub_wp_catalog_role_matrix_missing_allowed_expected( $foreign_purge );
-	return $expected === $missing_allowed && array() === $missing_denied;
+function xnetvn_agent_hub_wp_catalog_role_matrix_missing_ok( array $missing_allowed, array $missing_denied, int $foreign_purge, string $target = '' ): bool {
+	return CatalogPurgePolicy::missing_ok( $missing_allowed, $missing_denied, $foreign_purge, $target );
 }
 
 /**
@@ -1890,21 +1908,8 @@ try {
 	}
 
 	$foreign_purge = (int) ( $state_before['foreign_purge']['spam'] ?? 0 ) + (int) ( $state_before['foreign_purge']['trash'] ?? 0 );
-	$scope_gaps    = array(
-		array(
-			'tool'   => 'xnetvn/get-post',
-			'reason' => 'mcp_adapter_input_schema_not_enforced',
-			'note'   => 'Malformed tools/call params reached the tool instead of returning JSON-RPC invalid params; the static input-schema contract stays pinned by CatalogRoleMatrixTest.',
-		),
-	);
-	if ( 0 < $foreign_purge ) {
-		$scope_gaps[] = array(
-			'tool'   => 'xnetvn-purge-comments',
-			'reason' => 'foreign_purge_candidates',
-			'note'   => 'The lab holds ' . $foreign_purge . ' foreign spam/trash comments; the safe fixture records N/A instead of deleting them.',
-		);
-	}
-	$deferred = array(
+	$scope_gaps    = array();
+	$deferred      = array(
 		array(
 			'area'  => 'schema_validator',
 			'owner' => 'reviewer/planner',
@@ -1959,29 +1964,12 @@ try {
 				xnetvn_agent_hub_wp_catalog_role_matrix_record( $row, $coverage );
 				continue;
 			}
-			if ( 'comments.purge_comments' === $case['payload'] && 'allowed' === $case['expected'] ) {
+			if ( CatalogPurgePolicy::is_protected_allowed_purge( (string) $case['payload'], (string) $case['expected'] ) ) {
+				// Permitted purge-comments is blocked BEFORE dispatch on all four
+				// original catalog targets, whatever the foreign candidate count.
 				$foreign = (int) ( $state_before['foreign_purge']['spam'] ?? 0 ) + (int) ( $state_before['foreign_purge']['trash'] ?? 0 );
-				if ( 0 < $foreign ) {
-					$row = array(
-						'id'              => (string) $case['id'],
-						'tool'            => (string) $case['tool'],
-						'pack'            => (string) $case['pack'],
-						'actor'           => (string) $case['actor'],
-						'expected'        => 'na',
-						'layer'           => 'na',
-						'reason'          => 'foreign_purge_candidates',
-						'ok'              => true,
-						'outcome'         => 'na',
-						'http'            => null,
-						'schema'          => null,
-						'redacted'        => true,
-						'state_unchanged' => true,
-						'state_proof'     => 'n/a_foreign_purge',
-						'observed_reason' => 'foreign_purge_candidates',
-					);
-					xnetvn_agent_hub_wp_catalog_role_matrix_record( $row, $coverage );
-					continue;
-				}
+				xnetvn_agent_hub_wp_catalog_role_matrix_record( CatalogPurgePolicy::protected_na_row( $case, $foreign ), $coverage );
+				continue;
 			}
 			if ( 'catalog.tools_list_other' === $case['payload'] && ! $xnetvn_catalog_role_matrix_network ) {
 				$row = array(
@@ -2174,6 +2162,32 @@ try {
 			xnetvn_agent_hub_wp_catalog_role_matrix_record( $row, $coverage );
 		}
 	}
+	// Scope gaps come from observed schema probes and the protected purge guard only.
+	if ( $run_main ) {
+		$schema_failures = array();
+		foreach ( $GLOBALS['xnetvn_catalog_role_matrix_results'] as $matrix_row ) {
+			if ( ! is_array( $matrix_row ) || 'schema' !== ( $matrix_row['layer'] ?? '' ) || true === ( $matrix_row['ok'] ?? false ) ) {
+				continue;
+			}
+			$declared_id                     = (string) ( $matrix_row['id'] ?? '' );
+			$schema_tool                     = isset( $cases[ $declared_id ]['name'] ) ? (string) $cases[ $declared_id ]['name'] : (string) ( $matrix_row['tool'] ?? '' );
+			$schema_failures[ $schema_tool ] = true;
+		}
+		foreach ( array_keys( $schema_failures ) as $schema_tool ) {
+			$scope_gaps[] = array(
+				'tool'   => (string) $schema_tool,
+				'reason' => 'mcp_adapter_input_schema_not_enforced',
+				'note'   => 'Malformed tools/call params reached the tool instead of returning JSON-RPC invalid params; the static input-schema contract stays pinned by CatalogRoleMatrixTest.',
+			);
+		}
+		$scope_gaps[] = array(
+			'tool'   => CatalogPurgePolicy::REQUIRED_TOOL,
+			'reason' => CatalogPurgePolicy::protected_reason( $foreign_purge ),
+			'note'   => 0 < $foreign_purge
+				? 'The lab holds ' . $foreign_purge . ' foreign spam/trash comments; the safe fixture records N/A instead of deleting them.'
+				: 'Permitted purge-comments is prohibited on every retained catalog target; only the isolated disposable purge probe may exercise it.',
+		);
+	}
 	$rate_ok    = true;
 	$auth_total = count( $auth_sequence );
 	$first_429  = 0;
@@ -2257,7 +2271,7 @@ try {
 	chmod( $matrix_file, 0600 );
 	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Machine-readable JSON evidence only.
 	echo Json::encode( $report ) . "\n";
-	$missing_ok = xnetvn_agent_hub_wp_catalog_role_matrix_missing_ok( (array) $summary['tools_missing_allowed'], (array) $summary['tools_missing_denied'], $foreign_purge );
+	$missing_ok = xnetvn_agent_hub_wp_catalog_role_matrix_missing_ok( (array) $summary['tools_missing_allowed'], (array) $summary['tools_missing_denied'], $foreign_purge, $GLOBALS['xnetvn_catalog_role_matrix_target'] );
 	if ( 'main' === $phase ) {
 		$fail = $summary['failed'] > 0 || ! $a_h_ok || ! $rate_ok;
 	} elseif ( str_starts_with( $phase, 'auth-' ) ) {
