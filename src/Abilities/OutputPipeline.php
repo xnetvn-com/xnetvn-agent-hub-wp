@@ -43,7 +43,7 @@ final class OutputPipeline {
 			if ( true !== rest_validate_value_from_schema( $result, $schema ) ) {
 				return $this->invalid();
 			}
-			$data = $this->redact( $result, 0 );
+			$data = $this->keep_objects( $this->redact( $result, 0 ), $schema );
 			if ( true !== rest_validate_value_from_schema( $data, $schema ) ) {
 				return $this->invalid();
 			}
@@ -100,6 +100,39 @@ final class OutputPipeline {
 			$result[ $key ] = $this->redact( $item, $depth + 1 );
 		}
 		return $object ? (object) $result : $result;
+	}
+	/**
+	 * Keep an empty map distinguishable from a list, so it is encoded as a JSON object.
+	 *
+	 * @param mixed               $value Redacted data.
+	 * @param array<string,mixed> $schema Reviewed schema of this value.
+	 * @return mixed
+	 */
+	private function keep_objects( mixed $value, array $schema ): mixed {
+		$types = (array) ( $schema['type'] ?? array() );
+		$map   = in_array( 'object', $types, true );
+		$list  = in_array( 'array', $types, true );
+		// A scalar, an undeclared type, or a type that allows both shapes gives no reviewed answer.
+		if ( $map === $list ) {
+			return $value;
+		}
+		if ( array() === $value ) {
+			return $map ? new \stdClass() : $value;
+		}
+		$object = $value instanceof \stdClass;
+		if ( $object ) {
+			$value = get_object_vars( $value );
+		}
+		if ( ! is_array( $value ) ) {
+			return $value;
+		}
+		foreach ( $value as $key => $item ) {
+			$child = $list ? ( $schema['items'] ?? null ) : ( $schema['properties'][ $key ] ?? $schema['additionalProperties'] ?? null );
+			if ( is_array( $child ) ) {
+				$value[ $key ] = $this->keep_objects( $item, $child );
+			}
+		}
+		return $object ? (object) $value : $value;
 	}
 	/**
 	 * Reduce the largest eligible subtree, respecting declared minimum sizes.
