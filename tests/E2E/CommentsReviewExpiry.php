@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace XNetVN\AgentHubWP\Tests\E2E;
 
+// phpcs:disable WordPress.WP.AlternativeFunctions -- Local journal files, no WordPress runtime.
+
 use XNetVN\AgentHubWP\Support\Json;
 
 /**
