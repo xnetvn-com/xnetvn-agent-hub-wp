@@ -672,4 +672,200 @@ final class TaxonomyPackTest extends WP_UnitTestCase {
 		self::assertIsArray( $result );
 		self::assertStringContainsString( '"items":[]', (string) wp_json_encode( $result ) );
 	}
+	/**
+	 * Register a fresh taxonomy with string term meta, then restart the REST server.
+	 *
+	 * @param array<string,mixed> $keys Meta key to show_in_rest value.
+	 */
+	private function register_topic_meta( array $keys ): void {
+		register_taxonomy( 'agent_hub_topic', 'post', array( 'show_in_rest' => true ) );
+		foreach ( $keys as $key => $show ) {
+			register_term_meta(
+				'agent_hub_topic',
+				$key,
+				array(
+					'type'         => 'string',
+					'single'       => true,
+					'show_in_rest' => $show,
+				)
+			);
+		}
+		global $wp_rest_server;
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- Reset the core REST fixture.
+		$wp_rest_server = new \WP_REST_Server();
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Register real core controller fixtures.
+		do_action( 'rest_api_init', $wp_rest_server );
+	}
+	/**
+	 * Create a term in the fixture taxonomy.
+	 *
+	 * @param array<string,string> $meta Meta to store.
+	 */
+	private function create_topic( array $meta = array() ): mixed {
+		$args = array(
+			'taxonomy' => 'agent_hub_topic',
+			'name'     => 'Topic ' . wp_generate_uuid4(),
+		);
+		if ( array() !== $meta ) {
+			$args['meta'] = $meta;
+		}
+		return $this->call( 'create-term', $args );
+	}
+	/**
+	 * Read a fixture term with its metadata.
+	 *
+	 * @param int $id Term ID.
+	 */
+	private function read_topic_meta( int $id ): mixed {
+		return $this->call(
+			'get-term',
+			array(
+				'taxonomy' => 'agent_hub_topic',
+				'id'       => $id,
+				'fields'   => array( 'meta' ),
+			)
+		);
+	}
+	/** A create receipt carries the saved metadata. */
+	public function test_create_term_returns_the_saved_metadata(): void {
+		try {
+			$this->register_topic_meta( array( 'agent_hub_open_meta' => true ) );
+			$result = $this->create_topic( array( 'agent_hub_open_meta' => 'first' ) );
+			self::assertIsArray( $result );
+			self::assertSame( array( 'agent_hub_open_meta' => 'first' ), (array) $result['meta'] );
+		} finally {
+			unregister_taxonomy( 'agent_hub_topic' );
+		}
+	}
+	/** An update receipt matches what get-term shows. */
+	public function test_update_term_returns_the_stored_metadata(): void {
+		try {
+			$this->register_topic_meta( array( 'agent_hub_open_meta' => true ) );
+			$created = $this->create_topic( array( 'agent_hub_open_meta' => 'first' ) );
+			self::assertIsArray( $created );
+			$changes = array(
+				'first'  => array( 'name' => 'Renamed ' . wp_generate_uuid4() ),
+				'second' => array( 'meta' => array( 'agent_hub_open_meta' => 'second' ) ),
+			);
+			foreach ( $changes as $value => $change ) {
+				$updated = $this->call(
+					'update-term',
+					array(
+						'taxonomy' => 'agent_hub_topic',
+						'id'       => $created['id'],
+					) + $change
+				);
+				self::assertIsArray( $updated );
+				self::assertSame( array( 'agent_hub_open_meta' => $value ), (array) $updated['meta'] );
+				$read = $this->read_topic_meta( $created['id'] );
+				self::assertIsArray( $read );
+				self::assertSame( (array) $read['meta'], (array) $updated['meta'] );
+			}
+		} finally {
+			unregister_taxonomy( 'agent_hub_topic' );
+		}
+	}
+	/** Writes never show keys that get-term hides. */
+	public function test_term_writes_hide_the_metadata_that_get_term_hides(): void {
+		try {
+			$this->register_topic_meta(
+				array(
+					'agent_hub_open_meta'       => true,
+					'agent_hub_hidden_meta'     => false,
+					'_agent_hub_protected_meta' => true,
+					'agent_hub_edit_meta'       => array(
+						'schema' => array(
+							'type'    => 'string',
+							'context' => array( 'edit' ),
+						),
+					),
+					'agent_hub_context_meta'    => array(
+						'prepare_callback' => static fn( $value, $request ): string => 'edit' === $request['context'] ? 'CANARY' : (string) $value,
+					),
+				)
+			);
+			$created = $this->create_topic();
+			self::assertIsArray( $created );
+			foreach ( array( 'agent_hub_hidden_meta', '_agent_hub_protected_meta', 'agent_hub_edit_meta' ) as $key ) {
+				update_term_meta( $created['id'], $key, 'CANARY' );
+			}
+			$updated = $this->call(
+				'update-term',
+				array(
+					'taxonomy' => 'agent_hub_topic',
+					'id'       => $created['id'],
+					'name'     => 'Renamed ' . wp_generate_uuid4(),
+				)
+			);
+			$results = array( $created, $updated, $this->read_topic_meta( $created['id'] ) );
+			foreach ( $results as $result ) {
+				self::assertIsArray( $result );
+				$text = (string) wp_json_encode( $result );
+				foreach ( array( 'CANARY', 'agent_hub_hidden_meta', '_agent_hub_protected_meta', 'agent_hub_edit_meta' ) as $hidden ) {
+					self::assertStringNotContainsString( $hidden, $text );
+				}
+			}
+		} finally {
+			unregister_taxonomy( 'agent_hub_topic' );
+		}
+	}
+	/** Too many keys never turn a saved write into a failure. */
+	public function test_term_writes_leave_out_metadata_above_the_key_limit(): void {
+		try {
+			$keys = array();
+			for ( $i = 1; $i <= 21; $i++ ) {
+				$keys[ 'agent_hub_meta_' . $i ] = true;
+			}
+			$this->register_topic_meta( $keys );
+			$created = $this->create_topic();
+			self::assertIsArray( $created );
+			$updated = $this->call(
+				'update-term',
+				array(
+					'taxonomy' => 'agent_hub_topic',
+					'id'       => $created['id'],
+					'name'     => 'Renamed ' . wp_generate_uuid4(),
+				)
+			);
+			foreach ( array( $created, $updated ) as $result ) {
+				self::assertIsArray( $result );
+				self::assertSame( $created['id'], $result['id'] );
+				self::assertArrayNotHasKey( 'meta', $result );
+				self::assertTrue( $result['truncated'] ?? false );
+			}
+		} finally {
+			unregister_taxonomy( 'agent_hub_topic' );
+		}
+	}
+	/** Reads stay without metadata unless asked. */
+	public function test_term_reads_return_metadata_only_on_request(): void {
+		try {
+			$this->register_topic_meta( array( 'agent_hub_open_meta' => true ) );
+			$created = $this->create_topic( array( 'agent_hub_open_meta' => 'first' ) );
+			self::assertIsArray( $created );
+			$read = $this->call(
+				'get-term',
+				array(
+					'taxonomy' => 'agent_hub_topic',
+					'id'       => $created['id'],
+				)
+			);
+			self::assertIsArray( $read );
+			self::assertArrayNotHasKey( 'meta', $read );
+			$list = $this->call(
+				'list-terms',
+				array(
+					'taxonomy'   => 'agent_hub_topic',
+					'hide_empty' => false,
+				)
+			);
+			self::assertIsArray( $list );
+			self::assertNotEmpty( $list['items'] );
+			foreach ( $list['items'] as $item ) {
+				self::assertArrayNotHasKey( 'meta', (array) $item );
+			}
+		} finally {
+			unregister_taxonomy( 'agent_hub_topic' );
+		}
+	}
 }
