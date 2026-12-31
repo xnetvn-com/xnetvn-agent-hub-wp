@@ -397,8 +397,8 @@ final class MediaPackTest extends WP_UnitTestCase {
 	public function test_upload_projection_exception_retains_receipt(): void {
 		$corrupt = static function ( $response, $handler, $request ) {
 			if ( 'POST' === $request->get_method() && '/wp/v2/media' === $request->get_route() && $response instanceof \WP_REST_Response ) {
-				$row                  = $response->get_data();
-				$row['media_details'] = new \stdClass();
+				$row          = $response->get_data();
+				$row['title'] = new \stdClass();
 				$response->set_data( $row ); }
 			return $response;
 		};
