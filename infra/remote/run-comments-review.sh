@@ -59,8 +59,8 @@ if [[ "$revision" == 'unavailable' ]] && git -C /work rev-parse HEAD >/dev/null 
   revision="$(git -C /work rev-parse HEAD)"
 fi
 fingerprint='unavailable'
-if [[ -f /work/tests/E2E/comments-review.php && -f /work/tests/E2E/comments-review-fixture.php && -f /work/infra/remote/run-comments-review.sh ]]; then
-  fingerprint="$(sha256sum /work/tests/E2E/comments-review.php /work/tests/E2E/comments-review-fixture.php /work/infra/remote/run-comments-review.sh | sha256sum | cut -d' ' -f1)"
+if [[ -f /work/tests/E2E/comments-review.php && -f /work/tests/E2E/comments-review-fixture.php && -f /work/tests/E2E/CommentsReviewExpiry.php && -f /work/infra/remote/run-comments-review.sh ]]; then
+  fingerprint="$(sha256sum /work/tests/E2E/comments-review.php /work/tests/E2E/comments-review-fixture.php /work/tests/E2E/CommentsReviewExpiry.php /work/infra/remote/run-comments-review.sh | sha256sum | cut -d' ' -f1)"
 fi
 export XNETVN_REVISION="$revision"
 export XNETVN_FINGERPRINT="$fingerprint"

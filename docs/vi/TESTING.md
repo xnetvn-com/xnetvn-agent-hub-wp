@@ -116,7 +116,7 @@ Dự án áp dụng mô hình Kim Tự Tháp Kiểm Thử (Test Pyramid) nghiêm
 
 - **Vị trí:** `infra/remote/run-comments-review.sh`, `tests/E2E/comments-review.php` và `tests/E2E/comments-review-fixture.php`.
 - **Mục đích:** Chạy mười ability bình luận qua MCP HTTPS thật: tạo, đọc, liệt kê, đếm, trả lời, sửa, duyệt, hold, spam, unspam, trash, untrash, bulk moderation, xóa và purge.
-- **Giữ lại:** `wp69` giữ bình luận review ở approved, hold, spam và trash và không gọi purge; pha CMT-09 chỉ audit read-only và xóa sentinel đích danh. `wp71` khôi phục mọi review spam/trash, audit lại ngay trước từng lệnh purge và chặn purge khi còn review, sentinel hoặc ứng viên lạ. Chỉ bình luận disposable được đánh dấu rõ mới được xóa; journal ghi từng lần xóa có chủ đích.
+- **Giữ lại:** `wp69` giữ bình luận review ở approved, hold, spam và trash và không gọi purge; pha CMT-09 chỉ audit read-only và xóa sentinel đích danh. `wp71` khôi phục mọi review spam/trash, audit lại ngay trước từng lệnh purge và chặn purge khi còn review, sentinel hoặc ứng viên lạ. Chỉ bình luận disposable được đánh dấu rõ mới được xóa; journal ghi từng lần xóa có chủ đích. WordPress tự làm trống thùng rác sau `EMPTY_TRASH_DAYS` ngày. Bước chuẩn bị chỉ chấp nhận một bình luận review bị thiếu khi nhật ký các lần chạy ghi trạng thái cuối của nó là thùng rác và đã quá số ngày đó kể từ lần ghi đầu tiên của chuỗi trạng thái thùng rác ấy, đồng thời liệt kê nó trong báo cáo là `expired_review`; mọi bình luận review bị thiếu khác đều làm lần chạy dừng lại. Nhật ký không cho biết ai đã xóa bình luận.
 - **Lệnh chạy (Remote Test Lab `toolbox`):**
   ```bash
   bash /work/infra/remote/run-comments-review.sh wp69
