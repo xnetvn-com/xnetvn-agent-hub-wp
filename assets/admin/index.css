@@ -269,6 +269,9 @@
 .xnetvn-agent-hub .xnetvn-empty {
 	margin: 0 0 var(--xnetvn-gap);
 }
+.xnetvn-agent-hub .xnetvn-empty:empty {
+	margin: 0;
+}
 .xnetvn-agent-hub [data-tools] article {
 	border: 1px solid #dcdcde;
 	border-radius: 4px;
@@ -383,6 +386,14 @@
 		background-color: ButtonFace;
 		border-color: ButtonBorder;
 		color: ButtonText;
+	}
+	/*
+	 * The browser greys only a button with the native attribute, not one with
+	 * aria-disabled. The core states its colour for both with !important.
+	 */
+	.wp-core-ui .xnetvn-agent-hub .button.disabled {
+		border-color: GrayText !important;
+		color: GrayText !important;
 	}
 }
 

@@ -979,3 +979,127 @@ test('UI-KY-15 a malformed owner filter is reported and not sent', async ({ page
 	expect(await owner.evaluate(node => [node.value, node.validity.badInput])).toEqual(['', false]);
 	expect(reads).toBe(baseline + 1);
 });
+
+/** What one element, held since before an action, now shows: [still on the page, role, text]. */
+function liveState(handle) {
+	return handle.evaluate(node => [node.isConnected, node.getAttribute('role'), node.textContent]);
+}
+
+test('UI-KY-16 an empty key list is announced', async ({ page }) => {
+	await loginAs(page, 'administrator');
+	await page.goto(KEYS_URL);
+	const root = page.locator('.xnetvn-agent-hub[data-view="keys"]');
+	await expect(root.locator('[data-keys] tr').nth(1)).toBeVisible();
+	// The live region must be on the page, empty, before the text arrives.
+	const empty = await root.locator('[data-empty]').elementHandle();
+	expect(await liveState(empty)).toEqual([true, 'status', '']);
+	await root.locator('[data-filter="owner"]').fill('999999');
+	await root.locator('[data-apply]').click();
+	await expect.poll(() => liveState(empty)).toEqual([true, 'status', 'No keys found.']);
+	await expect(root.locator('[data-empty]')).toBeVisible();
+
+	// The same result again is a new text change: cleared while loading, then written.
+	await page.route('**/xnetvn-agent-hub-wp/v1/keys*', async route => {
+		await new Promise(resolve => setTimeout(resolve, 1000));
+		await route.continue();
+	});
+	await root.locator('[data-apply]').click();
+	await expect(root.locator('[data-loading]')).toBeVisible();
+	expect(await liveState(empty)).toEqual([true, 'status', '']);
+	await expect.poll(() => liveState(empty)).toEqual([true, 'status', 'No keys found.']);
+	await page.unroute('**/xnetvn-agent-hub-wp/v1/keys*');
+});
+
+test('UI-KY-17 focus survives revoke, a refused rotate and paging', async ({ page }) => {
+	test.slow();
+	await loginAs(page, 'editor');
+	await page.goto('/wp-admin/profile.php');
+	const ownerId = await myId(page);
+	const keys = syntheticRows('UI-KY focus kept', 25, ownerId);
+	let reads = 0;
+	let loseAnswer = false;
+	await page.route('**/xnetvn-agent-hub-wp/v1/keys**', async route => {
+		const request = route.request();
+		const url = new URL(request.url());
+		const removal = request.method() === 'DELETE' || request.headers()['x-http-method-override'] === 'DELETE';
+		if (request.method() === 'GET') {
+			reads += 1;
+		}
+		await new Promise(resolve => setTimeout(resolve, 1000));
+		if (removal) {
+			const id = Number(url.pathname.split('/').pop());
+			keys.find(entry => entry.id === id).status = 'revoked';
+			await (loseAnswer ? route.abort('failed') : route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+			return;
+		}
+		if (request.method() !== 'GET') {
+			await route.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ code: 'xnetvn_agent_hub_wp_rate_limited', message: 'Refused', data: { status: 429 } }) });
+			return;
+		}
+		const wanted = Number(url.searchParams.get('page') || '1');
+		await route.fulfill({
+			status: 200,
+			headers: { 'Content-Type': 'application/json', 'X-WP-Total': String(keys.length) },
+			body: JSON.stringify(keys.slice((wanted - 1) * 20, wanted * 20)),
+		});
+	});
+	await page.reload();
+	const root = page.locator('.xnetvn-agent-hub[data-view="keys"]');
+	const region = root.getByRole('region', { name: 'Agent Hub API keys', exact: true });
+	const row = index => root.locator('[data-keys] tr').nth(index);
+	await expect(row(0)).toContainText('UI-KY focus kept row 0');
+	const settled = () => expect(root).toHaveAttribute('aria-busy', 'false');
+	/** Open the dialog of one row and confirm it, by keyboard only. */
+	const confirm = async (index, name) => {
+		await row(index).getByRole('button', { name }).focus();
+		await page.keyboard.press('Enter');
+		await expect(root.locator('[data-confirm]')).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(root).toHaveAttribute('aria-busy', 'true');
+	};
+
+	// The button that opened the dialog is gone after a revoke.
+	await confirm(0, 'Revoke key');
+	await expect(row(0).getByRole('button')).toHaveCount(0);
+	await settled();
+	await expect(region).toBeFocused();
+
+	// The same when the answer is lost and only the reload shows the revoked key.
+	loseAnswer = true;
+	await confirm(1, 'Revoke key');
+	await expect(row(1).getByRole('button')).toHaveCount(0);
+	await settled();
+	await expect(region).toBeFocused();
+	loseAnswer = false;
+
+	// A user who has moved on keeps the focus.
+	await confirm(2, 'Revoke key');
+	await root.locator('[data-field="name"]').focus();
+	await expect(row(2).getByRole('button')).toHaveCount(0);
+	await settled();
+	await expect(root.locator('[data-field="name"]')).toBeFocused();
+
+	await confirm(3, 'Rotate key');
+	await settled();
+	await expect(row(3).getByRole('button', { name: 'Rotate key' })).toBeFocused();
+
+	/** Press one paging button and press it again while it loads and once it is unavailable. */
+	const turn = async (button, label) => {
+		const baseline = reads;
+		await button.focus();
+		await page.keyboard.press('Enter');
+		await expect(root.locator('[data-loading]')).toBeVisible();
+		await expect(button).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(root.locator('[data-page]')).toHaveText(label);
+		await settled();
+		await expect(button).toBeFocused();
+		await expect(button).toHaveAttribute('aria-disabled', 'true');
+		await page.keyboard.press('Enter');
+		await page.waitForTimeout(400);
+		expect(reads, 'an unavailable button sends no request').toBe(baseline + 1);
+	};
+	await turn(root.locator('[data-next]'), 'Page 2');
+	await turn(root.locator('[data-prev]'), 'Page 1');
+	await page.unroute('**/xnetvn-agent-hub-wp/v1/keys**');
+});

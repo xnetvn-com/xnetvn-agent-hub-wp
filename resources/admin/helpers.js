@@ -184,6 +184,20 @@ export function fieldErrorProps( message, errorId, helpId = '' ) {
 }
 
 /**
+ * Attributes of a button that keeps the focus while it is unavailable.
+ *
+ * The native attribute would drop the focus to the page, so the handler of the
+ * button must ignore a press instead.
+ *
+ * @param {string}  className   Classes of the button.
+ * @param {boolean} unavailable Whether a press does nothing now.
+ * @return {Object} Class and ARIA attributes.
+ */
+export function focusableButtonProps( className, unavailable ) {
+	return { className: unavailable ? className + ' disabled' : className, 'aria-disabled': unavailable ? true : undefined };
+}
+
+/**
  * Render the error of one control, or nothing.
  *
  * @param {string} message Error text, or an empty value without an error.

@@ -39,6 +39,8 @@ Changes use Semantic Versioning and the Keep a Changelog format.
 - Store plugin data in two tables per site, keys and audit. Schema version 4 adds no `site_keys` table and no `principal_type`, `credential_ref` or `blog_id` audit column; a development site that ran version 3 keeps its unused table and columns until they are removed by hand.
 
 ### Fixed
+- The keyboard focus is no longer lost after an action: it stays on the button after a page change or a save, and after a key is revoked or a rotation is refused it goes to the button that opened the dialog or to the key table (WCAG 2.2 SC 2.4.3). Before, no control had it afterwards.
+- Screen readers announce an empty result on the Keys and Activity screens and the server state at the top of every screen when its check ends (WCAG 2.2 SC 4.1.3). Before, these texts only appeared on the page.
 - The key form and the filters of the Keys and Activity screens say what is wrong at the field: an empty key name, a wrong current password, an address range that the server cannot accept, or a malformed filter value. A refused key operation names its cause, and a malformed filter no longer widens the list without a word (WCAG 2.2 SC 3.3.1 and 3.3.3).
 - A rejected save on the Settings screen keeps every edit, says that nothing was saved and ties each error to its field for assistive technology (WCAG 2.2 SC 1.3.1, 1.3.3 and 3.3.7). Before, the other edits silently went back to their stored values.
 - The account step of the Overview checklist links to the Users list and says what to do there. Before, its link opened the profile of the signed-in administrator, where no key can be created.

@@ -402,7 +402,9 @@ async function measureContrast( page, selector ) {
 	for ( let index = 0; index < count; index++ ) {
 		const control = page.locator( `${ selector } [data-a11y-contrast="${ index }"]` );
 		const read = () => control.evaluate( element => window.a11yContrast( element ) );
-		const button = await control.evaluate( element => element.tagName === 'BUTTON' );
+		// WCAG 2.2 SC 1.4.3 exempts the text of an inactive control. One with aria-disabled still takes
+		// the focus, so its ring is measured; one with the native attribute is not in the list at all.
+		const button = await control.evaluate( element => element.tagName === 'BUTTON' && element.getAttribute( 'aria-disabled' ) !== 'true' );
 		const name = await control.evaluate( element => [ element.tagName.toLowerCase(), element.type, ...element.getAttributeNames().filter( attribute => attribute.startsWith( 'data-' ) && ! attribute.startsWith( 'data-a11y-' ) ) ].join( ' ' ) );
 		const entry = { name };
 		await control.evaluate( element => element.blur() );

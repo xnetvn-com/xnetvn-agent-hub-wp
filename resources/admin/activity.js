@@ -8,7 +8,7 @@
 import { createElement as h, useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { announceMessage, isSessionError, request } from './client.js';
-import { fieldErrorProps, fieldErrorText, isMalformedFilter, ownerErrorMessage, ownerFilterValue } from './helpers.js';
+import { fieldErrorProps, fieldErrorText, focusableButtonProps, isMalformedFilter, ownerErrorMessage, ownerFilterValue } from './helpers.js';
 import { setRootBusy } from './shell.js';
 
 /** Rows per activity page. */
@@ -418,7 +418,8 @@ export function Activity( { announce } ) {
 			h( 'p', { 'data-error-text': '' }, error ),
 			h( 'button', { type: 'button', className: 'button', 'data-retry': '', disabled: loading, onClick: retryRead }, __( 'Try again', 'xnetvn-agent-hub-wp' ) )
 		),
-		h( 'p', { className: 'xnetvn-empty', 'data-empty': '', hidden: ! empty }, __( 'No activity found.', 'xnetvn-agent-hub-wp' ) ),
+		// The region stays on the page, so a new text in it is announced.
+		h( 'p', { className: 'xnetvn-empty', 'data-empty': '', role: 'status' }, empty ? __( 'No activity found.', 'xnetvn-agent-hub-wp' ) : '' ),
 		h(
 			'div',
 			{ className: 'xnetvn-filters xnetvn-activity-filters', role: 'group', 'aria-label': __( 'Agent Hub activity filters', 'xnetvn-agent-hub-wp' ) },
@@ -566,7 +567,7 @@ export function Activity( { announce } ) {
 		h(
 			'nav',
 			{ className: 'xnetvn-pagination', 'aria-label': __( 'Result pages', 'xnetvn-agent-hub-wp' ) },
-			h( 'button', { type: 'button', className: 'button', 'data-prev': '', disabled: loading || page <= 1, onClick: previousPage }, __( 'Previous page', 'xnetvn-agent-hub-wp' ) ),
+			h( 'button', { type: 'button', ...focusableButtonProps( 'button', loading || page <= 1 ), 'data-prev': '', onClick: previousPage }, __( 'Previous page', 'xnetvn-agent-hub-wp' ) ),
 			' ',
 			h( 'span', { 'data-page': '' }, sprintf(
 				/* translators: %d: page number. */
@@ -574,7 +575,7 @@ export function Activity( { announce } ) {
 				page
 			) ),
 			' ',
-			h( 'button', { type: 'button', className: 'button', 'data-next': '', disabled: loading || page * perPage >= total, onClick: nextPage }, __( 'Next page', 'xnetvn-agent-hub-wp' ) )
+			h( 'button', { type: 'button', ...focusableButtonProps( 'button', loading || page * perPage >= total ), 'data-next': '', onClick: nextPage }, __( 'Next page', 'xnetvn-agent-hub-wp' ) )
 		)
 	);
 }

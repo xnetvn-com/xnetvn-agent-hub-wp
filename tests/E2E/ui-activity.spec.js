@@ -567,3 +567,81 @@ test('UI-AC-08 malformed activity filters are reported and not sent', async ({ p
 	await page.unroute(AUDIT_ROUTE);
 	expect(errors, 'no client script error').toEqual([]);
 });
+
+test('UI-AC-09 an empty activity list is announced', async ({ page }) => {
+	await page.route(AUDIT_ROUTE, async route => {
+		const filtered = new URL(route.request().url()).searchParams.has('key_id');
+		await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(syntheticAudit('empty', 1, filtered ? 0 : 3, 7)) });
+	});
+	await loginAs(page, 'administrator');
+	await page.goto(ACTIVITY_URL);
+	const root = page.locator('.xnetvn-agent-hub[data-view="activity"]');
+	await expect(root.locator('[data-activity] tr')).toHaveCount(3);
+	// The live region must be on the page, empty, before the text arrives.
+	const empty = await root.locator('[data-empty]').elementHandle();
+	const state = () => empty.evaluate(node => [node.isConnected, node.getAttribute('role'), node.textContent]);
+	expect(await state()).toEqual([true, 'status', '']);
+	await root.locator('[data-filter="key_id"]').fill('aaaaaaaaaaaa');
+	await root.locator('[data-apply]').click();
+	await expect.poll(state).toEqual([true, 'status', 'No activity found.']);
+	await expect(root.locator('[data-empty]')).toBeVisible();
+	await page.unroute(AUDIT_ROUTE);
+});
+
+test('UI-AC-10 focus survives paging', async ({ page, browserName }) => {
+	let reads = 0;
+	await page.route(AUDIT_ROUTE, async route => {
+		reads += 1;
+		await new Promise(resolve => setTimeout(resolve, 1000));
+		await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(syntheticAudit('focus', Number(new URL(route.request().url()).searchParams.get('page')), 25, 7)) });
+	});
+	await loginAs(page, 'administrator');
+	await page.goto(ACTIVITY_URL);
+	const root = page.locator('.xnetvn-agent-hub[data-view="activity"]');
+	await expect(root.locator('[data-activity] tr')).toHaveCount(20);
+	for (const [button, label] of [[root.locator('[data-next]'), 'Page 2'], [root.locator('[data-prev]'), 'Page 1']]) {
+		const baseline = reads;
+		await button.focus();
+		await page.keyboard.press('Enter');
+		await expect(root.locator('[data-loading]')).toBeVisible();
+		await expect(button).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(root.locator('[data-page]')).toHaveText(label);
+		await expect(root).toHaveAttribute('aria-busy', 'false');
+		await expect(button).toBeFocused();
+		await expect(button).toHaveAttribute('aria-disabled', 'true');
+		await page.keyboard.press('Enter');
+		await page.waitForTimeout(400);
+		expect(reads, 'an unavailable button sends no request').toBe(baseline + 1);
+	}
+
+	// An unavailable button looks like a button with the native attribute. In forced colours each
+	// browser paints the box of a native button in its own way, so only the grey text is compared;
+	// WebKit matches the media query but has no forced palette, so there is nothing to compare.
+	for (const forcedColors of browserName === 'webkit' ? ['none'] : ['none', 'active']) {
+		await page.emulateMedia({ forcedColors });
+		const looks = await root.locator('.xnetvn-pagination').evaluate((nav, textOnly) => [...document.querySelectorAll('[data-prev]')].concat(['button', 'button button-primary']).map(source => {
+			const shown = typeof source === 'string' ? document.createElement('button') : source;
+			if (typeof source === 'string') {
+				shown.className = `${source} disabled`;
+				shown.setAttribute('aria-disabled', 'true');
+				nav.append(shown);
+			}
+			shown.blur();
+			const native = document.createElement('button');
+			native.className = shown.className.replace(' disabled', '');
+			native.disabled = true;
+			nav.append(native);
+			const look = node => {
+				node.style.transition = 'none';
+				const style = window.getComputedStyle(node);
+				return textOnly ? style.color : [style.color, style.backgroundColor, style.borderTopColor, style.boxShadow, style.textShadow, style.cursor, style.opacity].join(' | ');
+			};
+			return [look(shown), look(native)];
+		}), forcedColors === 'active');
+		for (const [shown, native] of looks) {
+			expect(shown, `forced colours: ${forcedColors}`).toBe(native);
+		}
+	}
+	await page.unroute(AUDIT_ROUTE);
+});

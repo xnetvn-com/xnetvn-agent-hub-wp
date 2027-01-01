@@ -103,7 +103,7 @@ export function Shell( { view, status, message, children } ) {
 		'div',
 		{ className: 'xnetvn-shell' },
 		h( 'h1', null, viewTitle( view ) ),
-		h( 'p', { className: 'xnetvn-server-state', 'data-server-state': '' }, serverStateText( status ) ),
+		h( 'p', { className: 'xnetvn-server-state', 'data-server-state': '', role: 'status' }, serverStateText( status ) ),
 		h(
 			'nav',
 			{
