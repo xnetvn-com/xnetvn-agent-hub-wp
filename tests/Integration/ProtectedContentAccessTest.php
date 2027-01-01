@@ -139,6 +139,19 @@ final class ProtectedContentAccessTest extends WP_UnitTestCase {
 		foreach ( array( 'post', 'page' ) as $type ) {
 			unregister_post_meta( $type, 'p12_note' );
 		}
+		$uploads = get_posts(
+			array(
+				'post_type'   => 'attachment',
+				'post_status' => 'any',
+				'numberposts' => -1,
+				'fields'      => 'ids',
+			)
+		);
+		foreach ( $uploads as $upload ) {
+			if ( str_contains( (string) get_post_meta( $upload, '_wp_attached_file', true ), 'p12-upload' ) ) {
+				wp_delete_attachment( $upload, true );
+			}
+		}
 		wp_set_current_user( 0 );
 		parent::tear_down();
 	}
@@ -146,6 +159,13 @@ final class ProtectedContentAccessTest extends WP_UnitTestCase {
 	/** Reads of a protected post never return the password, and follow the table. */
 	public function test_protected_post_reads(): void {
 		$this->assert_cases( self::READS, array( 'protected' ) );
+		foreach ( array( 'editor', 'author' ) as $key ) {
+			$fixture = $this->fixture( 'protected', $key );
+			$outcome = $this->run_tool( 'get-post', $fixture, $key, array( 'content_format' => 'raw' ) );
+			// The editor may edit the post, so the raw body proves that the search for it works.
+			self::assertSame( 'editor' === $key ? self::OK : self::NO, $outcome['result'], $key . ' ' . $outcome['detail'] );
+			self::assertSame( 'editor' === $key, str_contains( $outcome['raw'], $fixture['canary'] ), $key );
+		}
 	}
 
 	/** Writes on a protected post follow the table; a refused write changes nothing. */
@@ -211,8 +231,19 @@ final class ProtectedContentAccessTest extends WP_UnitTestCase {
 					if ( str_contains( $outcome['raw'], $fixture['password'] ) ) {
 						$wrong[] = $label . ': the password is in the result';
 					}
-					if ( self::OK !== $outcome['result'] && ! in_array( $tool, self::READS, true ) && $this->snapshot( $fixture ) !== $before ) {
-						$wrong[] = $label . ': a refused call changed the target';
+					// Core withholds a protected body from everybody in the view context.
+					if ( 'protected' === $target && ( 'author' === $key || in_array( $tool, array( 'list-posts', 'get-post', 'search-content' ), true ) ) && str_contains( $outcome['raw'], $fixture['canary'] ) ) {
+						$wrong[] = $label . ': the protected body is in the result';
+					}
+					if ( ! in_array( $tool, self::READS, true ) ) {
+						$changed = $this->snapshot( $fixture ) !== $before;
+						if ( self::OK !== $outcome['result'] && $changed ) {
+							$wrong[] = $label . ': a refused call changed the target';
+						}
+						// A duplicate creates another post and leaves the target alone.
+						if ( self::OK === $outcome['result'] && ! $changed && 'duplicate-post' !== $tool ) {
+							$wrong[] = $label . ': an accepted write changed nothing';
+						}
 					}
 					if ( self::NO === $expected || self::BAD === $expected ) {
 						// The same call on an ordinary object proves that the tool works.
@@ -286,7 +317,7 @@ final class ProtectedContentAccessTest extends WP_UnitTestCase {
 	 *
 	 * @param string $target Target kind.
 	 * @param string $key Key name; an ordinary object belongs to this user.
-	 * @return array{kind:string,post:int,type:string,password:string,title:string,comment:int,spam:int,media:int,revision:int,term:int}
+	 * @return array{kind:string,post:int,type:string,password:string,title:string,comment:int,spam:int,media:int,revision:int,term:int,canary:string}
 	 */
 	private function fixture( string $target, string $key ): array {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
@@ -305,12 +336,15 @@ final class ProtectedContentAccessTest extends WP_UnitTestCase {
 				'comment_status' => 'open',
 			)
 		);
-		wp_update_post(
-			array(
-				'ID'           => $post,
-				'post_content' => 'Second body',
-			)
-		);
+		$canary   = 'p12body-' . bin2hex( random_bytes( 8 ) );
+		foreach ( array( 'Second body', 'Current body ' . $canary ) as $body ) {
+			wp_update_post(
+				array(
+					'ID'           => $post,
+					'post_content' => $body,
+				)
+			);
+		}
 		$revisions = wp_get_post_revisions( $post );
 		if ( 'front' === $target || 'posts' === $target ) {
 			update_option( 'show_on_front', 'page' );
@@ -347,7 +381,8 @@ final class ProtectedContentAccessTest extends WP_UnitTestCase {
 			'comment'  => $id,
 			'spam'     => $spam,
 			'media'    => $media,
-			'revision' => (int) ( array_key_first( $revisions ) ?? 0 ),
+			'revision' => (int) ( array_key_last( $revisions ) ?? 0 ),
+			'canary'   => $canary,
 			'term'     => $term,
 		);
 	}
@@ -366,6 +401,8 @@ final class ProtectedContentAccessTest extends WP_UnitTestCase {
 			array(
 				'post_id' => $fixture['post'],
 				'status'  => 'any',
+				// A stable order: the purge cells move a comment date.
+				'orderby' => 'comment_ID',
 			)
 		);
 		$spam = get_comment( $fixture['spam'] );
@@ -463,7 +500,7 @@ final class ProtectedContentAccessTest extends WP_UnitTestCase {
 			'purge-comments'         => array(
 				'status' => 'spam',
 				'limit'  => 100,
-				'before' => gmdate( 'Y-m-d\TH:i:s\Z', time() + 60 ),
+				'before' => gmdate( 'Y-m-d\TH:i:s\Z', time() - HOUR_IN_SECONDS ),
 			),
 			'assign-post-terms'      => array(
 				'post_id'  => $id,
@@ -497,9 +534,28 @@ final class ProtectedContentAccessTest extends WP_UnitTestCase {
 	 * @param string              $tool Tool.
 	 * @param array<string,mixed> $fixture Fixture.
 	 * @param string              $key Key name.
+	 * @param array<string,mixed> $extra Arguments that replace the default ones.
 	 * @return array{result:string,raw:string,detail:string}
 	 */
-	private function run_tool( string $tool, array $fixture, string $key ): array {
+	private function run_tool( string $tool, array $fixture, string $key, array $extra = array() ): array {
+		if ( 'purge-comments' === $tool ) {
+			// Only a caller that cannot purge runs it without the opt-in: another key would delete comments.
+			if ( ! XNETVN_AGENT_HUB_WP_TESTS_ALLOW_DESTRUCTIVE && 'editor' === $key ) {
+				return array(
+					'result' => self::NO,
+					'raw'    => '',
+					'detail' => 'not executed without the opt-in',
+				);
+			}
+			// The cutoff is exclusive and never in the future, so the comment must be older than it.
+			wp_update_comment(
+				array(
+					'comment_ID'       => $fixture['spam'],
+					'comment_date'     => wp_date( 'Y-m-d H:i:s', time() - 2 * HOUR_IN_SECONDS ),
+					'comment_date_gmt' => gmdate( 'Y-m-d H:i:s', time() - 2 * HOUR_IN_SECONDS ),
+				)
+			);
+		}
 		$registry = $this->plugin_registry();
 		$property = new \ReflectionProperty( Registry::class, 'request' );
 		$request  = $property->getValue( $registry );
@@ -508,7 +564,7 @@ final class ProtectedContentAccessTest extends WP_UnitTestCase {
 		$previous         = $request->context;
 		$request->context = $this->context( $this->users[ $key ] );
 		try {
-			$result = $registry->execute( 'xnetvn/' . $tool, $this->arguments( $tool, $fixture ) );
+			$result = $registry->execute( 'xnetvn/' . $tool, $extra + $this->arguments( $tool, $fixture ) );
 		} finally {
 			$request->context = $previous;
 			wp_set_current_user( 0 );
@@ -520,7 +576,8 @@ final class ProtectedContentAccessTest extends WP_UnitTestCase {
 				str_contains( $code, 'invalid_state' )         => self::ST,
 				str_contains( $code, 'unsupported_operation' ) => self::NA,
 				str_contains( $code, 'invalid_params' )        => self::BAD,
-				default                                        => self::NO,
+				$this->is_refusal( $code )                     => self::NO,
+				default                                        => 'error',
 			};
 			return array(
 				'result' => $kind,
@@ -537,22 +594,37 @@ final class ProtectedContentAccessTest extends WP_UnitTestCase {
 		);
 		if ( ! empty( $data['failed'] ) ) {
 			$code             = (string) ( $data['failed'][0]['code'] ?? '' );
-			$answer['result'] = str_contains( $code, 'unsupported_operation' ) ? self::NA : self::NO;
+			$answer['result'] = match ( true ) {
+				str_contains( $code, 'unsupported_operation' ) => self::NA,
+				$this->is_refusal( $code )                     => self::NO,
+				default                                        => 'error',
+			};
 			$answer['detail'] = $code;
 		} elseif ( 'purge-comments' === $tool ) {
 			// A purge that skipped the spam comment of the target was refused for it.
 			clean_comment_cache( $fixture['spam'] );
 			if ( null !== get_comment( $fixture['spam'] ) ) {
-				$answer['result'] = self::NO;
+				$answer['result'] = (int) ( $data['skipped'] ?? 0 ) > 0 ? self::NO : 'kept';
 				$answer['detail'] = 'skipped';
 			}
-		} elseif ( in_array( $tool, array( 'list-posts', 'search-content' ), true ) ) {
-			if ( ! in_array( $fixture['post'], array_column( (array) ( $data['items'] ?? array() ), 'id' ), true ) ) {
+		} elseif ( in_array( $tool, array( 'list-posts', 'search-content', 'list-comments' ), true ) ) {
+			$wanted = 'list-comments' === $tool ? $fixture['comment'] : $fixture['post'];
+			if ( ! in_array( $wanted, array_column( (array) ( $data['items'] ?? array() ), 'id' ), true ) ) {
 				$answer['result'] = self::NONE;
 				$answer['detail'] = 'target not listed';
 			}
 		}
 		return $answer;
+	}
+
+	/**
+	 * Only a permission refusal counts; any other failure is a wrong answer.
+	 *
+	 * @param string $code Error code.
+	 * @return bool
+	 */
+	private function is_refusal( string $code ): bool {
+		return str_ends_with( $code, 'forbidden' ) || str_ends_with( $code, 'tool_unavailable' );
 	}
 
 	/**

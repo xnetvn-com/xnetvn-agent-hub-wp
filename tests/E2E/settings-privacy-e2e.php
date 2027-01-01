@@ -607,7 +607,7 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	function xnetvn_sp_cli( array $args ): void {
 		global $wpdb;
 		$action = $args[0] ?? '';
-		$shared = array( 'setup', 'record-key', 'key-ips', 'key-ip-set', 'install-mail', 'clear-mail', 'read-mail', 'remove-mail', 'privacy-export', 'privacy-count', 'privacy-erase', 'audit-query', 'audit-raw-ip', 'default-server-filter', 'cron-hooks', 'counts', 'record-isolated-prefix', 'drop-isolated', 'corrupt-setting', 'restore-controlled', 'restore-settings', 'cleanup' );
+		$shared = array( 'setup', 'record-key', 'key-ips', 'key-ip-set', 'install-mail', 'clear-mail', 'read-mail', 'remove-mail', 'privacy-export', 'privacy-count', 'privacy-erase', 'audit-query', 'audit-raw-ip', 'default-server-filter', 'drop-sessions', 'cron-hooks', 'counts', 'record-isolated-prefix', 'drop-isolated', 'corrupt-setting', 'restore-controlled', 'restore-settings', 'cleanup' );
 		if ( ! in_array( $action, $shared, true ) ) {
 			throw new RuntimeException( 'Unknown settings fixture action.' );
 		}
@@ -1043,6 +1043,33 @@ PHP;
 		if ( 'default-server-filter' === $action ) {
 			$enabled = (bool) apply_filters( 'mcp_adapter_create_default_server', true );
 			WP_CLI::line( (string) wp_json_encode( array( 'enabled' => $enabled ) ) );
+			return;
+		}
+
+		if ( 'drop-sessions' === $action ) {
+			// Remove only the adapter sessions that this run opened.
+			$opened  = array_slice( $args, 1 );
+			$dropped = 0;
+			foreach ( get_users(
+				array(
+					'meta_key' => 'mcp_adapter_sessions', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- One-off lab cleanup.
+					'fields'   => 'ID',
+					'blog_id'  => 0,
+				)
+			) as $user ) {
+				$sessions = (array) get_user_meta( (int) $user, 'mcp_adapter_sessions', true );
+				$kept     = array_diff_key( $sessions, array_flip( $opened ) );
+				if ( count( $kept ) === count( $sessions ) ) {
+					continue;
+				}
+				$dropped += count( $sessions ) - count( $kept );
+				if ( $kept ) {
+					update_user_meta( (int) $user, 'mcp_adapter_sessions', $kept );
+				} else {
+					delete_user_meta( (int) $user, 'mcp_adapter_sessions' );
+				}
+			}
+			WP_CLI::line( (string) wp_json_encode( array( 'dropped' => $dropped ) ) );
 			return;
 		}
 
@@ -2046,7 +2073,7 @@ function xnetvn_sp_package_uninstall( string $site, string $revision ): array {
  *
  * @param McpClient            $client Transport.
  * @param array<string,string> $pair Cookie and REST nonce.
- * @return array{status:int,names:array<int,string>|null}
+ * @return array{status:int,names:array<int,string>|null,session:string}
  */
 function xnetvn_sp_default_abilities( McpClient $client, #[\SensitiveParameter] array $pair ): array {
 	$path    = '/wp-json/mcp/mcp-adapter-default-server';
@@ -2077,8 +2104,9 @@ function xnetvn_sp_default_abilities( McpClient $client, #[\SensitiveParameter] 
 	$session = (string) ( $start['headers']['mcp-session-id'] ?? '' );
 	if ( 200 !== $start['status'] || '' === $session ) {
 		return array(
-			'status' => $start['status'],
-			'names'  => null,
+			'status'  => $start['status'],
+			'names'   => null,
+			'session' => $session,
 		);
 	}
 	$headers['Mcp-Session-Id']       = $session;
@@ -2102,8 +2130,9 @@ function xnetvn_sp_default_abilities( McpClient $client, #[\SensitiveParameter] 
 	$result                          = $answer['body']['result'] ?? null;
 	$list                            = is_array( $result ) && true !== ( $result['isError'] ?? false ) ? ( $result['structuredContent']['abilities'] ?? null ) : null;
 	return array(
-		'status' => $answer['status'],
-		'names'  => is_array( $list ) ? array_values( array_map( static fn( $entry ): string => (string) ( $entry['name'] ?? '' ), $list ) ) : null,
+		'status'  => $answer['status'],
+		'names'   => is_array( $list ) ? array_values( array_map( static fn( $entry ): string => (string) ( $entry['name'] ?? '' ), $list ) ) : null,
+		'session' => $session,
 	);
 }
 
@@ -2152,6 +2181,14 @@ function xnetvn_sp_default_server_case( string $site, string $base, string $host
 	$own                        = static fn( array $names ): array => array_filter( $names, static fn( string $name ): bool => str_starts_with( $name, 'xnetvn' ) );
 	$state['no_plugin_ability'] = $usable( $open ) && $usable( $broken ) && array() === $own( $open['names'] ) && array() === $own( $broken['names'] );
 	$state['listed']            = $usable( $open ) ? count( $open['names'] ) : -1;
+
+	$opened = array_values( array_filter( array( $gone['session'], $broken['session'], $open['session'] ) ) );
+	if ( $opened ) {
+		$dropped = xnetvn_sp_wp( $site, $base, 'drop-sessions', $opened );
+		if ( ( $dropped['dropped'] ?? -1 ) < count( $opened ) ) {
+			throw new RuntimeException( 'Default server sessions were not removed.' );
+		}
+	}
 
 	$back = xnetvn_sp_put_settings( $host, $pair, array( $field => $baseline ) );
 	if ( 200 !== (int) $back['status'] ) {

@@ -873,7 +873,9 @@ xnetvn_agent_hub_wp_http_case(
 			&& count( $names ) < 100
 			&& array() === array_filter( $names, static fn( string $name ): bool => str_starts_with( $name, 'xnetvn' ) )
 			&& 404 === $item['status']
+			&& 'rest_ability_not_found' === ( $item['json']['code'] ?? null )
 			&& 404 === $run['status']
+			&& 'rest_ability_not_found' === ( $run['json']['code'] ?? null )
 			&& 401 === $key['status'];
 	}
 );

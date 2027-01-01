@@ -197,8 +197,14 @@ if ( 'setup' === $xnetvn_agent_hub_wp_action ) {
 			throw new RuntimeException( 'HTTP fixture user cleanup failed.' );
 		}
 	}
+	if ( array_key_exists( 'app_flag', $xnetvn_agent_hub_wp_state ) && false === $xnetvn_agent_hub_wp_state['app_flag'] ) {
+		delete_network_option( null, 'using_application_passwords' );
+	}
 	foreach ( $xnetvn_agent_hub_wp_state['users'] as $xnetvn_agent_hub_wp_user ) {
-		// Comments go with their owned post; anything left would be an unowned leftover of this run.
+		// A comment on a post of someone else does not go with the owned posts.
+		foreach ( $wpdb->get_col( $wpdb->prepare( 'SELECT comment_ID FROM %i WHERE user_id = %d', $wpdb->comments, $xnetvn_agent_hub_wp_user ) ) as $xnetvn_agent_hub_wp_comment ) {
+			wp_delete_comment( (int) $xnetvn_agent_hub_wp_comment, true );
+		}
 		if ( 0 !== (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE user_id = %d', $wpdb->comments, $xnetvn_agent_hub_wp_user ) ) ) {
 			throw new RuntimeException( 'HTTP fixture comment cleanup failed.' );
 		}
@@ -293,6 +299,9 @@ if ( 'setup' === $xnetvn_agent_hub_wp_action ) {
 	xnetvn_agent_hub_wp_http_save( $xnetvn_agent_hub_wp_file, $xnetvn_agent_hub_wp_state );
 } elseif ( 'app-password' === $xnetvn_agent_hub_wp_action && $xnetvn_agent_hub_wp_state ) {
 	// The password stays in the private state file; deleting the owned user removes it.
+	// Core sets this network flag on first use and never removes it.
+	$xnetvn_agent_hub_wp_state['app_flag'] = (bool) get_network_option( null, 'using_application_passwords' );
+	xnetvn_agent_hub_wp_http_save( $xnetvn_agent_hub_wp_file, $xnetvn_agent_hub_wp_state );
 	$xnetvn_agent_hub_wp_admin = get_userdata( $xnetvn_agent_hub_wp_state['users']['cookie'] );
 	$xnetvn_agent_hub_wp_made  = WP_Application_Passwords::create_new_application_password( $xnetvn_agent_hub_wp_admin->ID, array( 'name' => 'HTTP matrix ' . substr( $xnetvn_agent_hub_wp_state['control'], 0, 12 ) ) );
 	if ( is_wp_error( $xnetvn_agent_hub_wp_made ) ) {

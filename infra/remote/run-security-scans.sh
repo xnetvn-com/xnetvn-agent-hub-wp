@@ -63,11 +63,16 @@ finish() {
 
 "$semgrep" scan --config p/php --config p/javascript --metrics=off --disable-version-check \
   --exclude .local --exclude vendor --exclude node_modules --exclude dist --exclude build \
-  --json --output "$out/semgrep.json" . || true
+  --json --output "$out/semgrep.json" . || failed=1
 finish semgrep results
+# A report of a broken run also has the key: require scanned files and no error-level entry.
+python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); raise SystemExit(0 if d["paths"]["scanned"] and not [e for e in d["errors"] if e.get("level")=="error"] else 1)' "$out/semgrep.json" 2>/dev/null || {
+  printf 'semgrep: the scan was not complete\n' >&2
+  failed=1
+}
 # The plugin has no runtime dependency, so without the development ones Trivy reads no package.
 "$trivy" fs --scanners vuln --severity MEDIUM,HIGH,CRITICAL --include-dev-deps --skip-dirs .local --cache-dir "$tools/trivy-cache" \
-  --format json --output "$out/trivy.json" . || true
+  --format json --output "$out/trivy.json" . || failed=1
 finish trivy Results
 composer audit --locked --format=json > "$out/composer-audit.json" || true
 finish composer-audit advisories

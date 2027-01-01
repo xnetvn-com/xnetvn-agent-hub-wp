@@ -47,6 +47,7 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			'run'      => $xnetvn_sk_run,
 			'stored'   => $xnetvn_sk_stored !== $xnetvn_sk_missing,
 			'settings' => $xnetvn_sk_stored === $xnetvn_sk_missing ? null : $xnetvn_sk_stored,
+			'title'    => (string) get_option( 'blogname' ),
 		);
 		$xnetvn_sk_save( $xnetvn_sk_state );
 		$xnetvn_sk_user = wp_insert_user(
@@ -100,6 +101,8 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 				}
 			}
 		}
+		// The web container keeps the plugin folder on its own volume, so a file written there
+		// by PHP is outside this digest. Every other folder listed here is shared.
 		// PHP files are compared by content. The mounted checkout holds gigabytes of other files, so
 		// those are compared by size and change times, which any write moves. The lab working folder
 		// of the checkout holds the logs of this very run; only its PHP files are watched.
@@ -146,7 +149,17 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 		);
 		$xnetvn_sk_secrets = array_values( array_filter( $xnetvn_sk_secrets, static fn( mixed $value ): bool => is_string( $value ) && strlen( $value ) >= 8 ) );
 		$xnetvn_sk_text    = (string) file_get_contents( $xnetvn_sk_scan_file );
-		$xnetvn_sk_hits    = count( array_filter( $xnetvn_sk_secrets, static fn( string $secret ): bool => str_contains( $xnetvn_sk_text, $secret ) || str_contains( $xnetvn_sk_text, trim( (string) wp_json_encode( $secret ), '"' ) ) ) );
+		$xnetvn_sk_hits    = count(
+			array_filter(
+				$xnetvn_sk_secrets,
+				static function ( string $secret ) use ( $xnetvn_sk_text ): bool {
+					// The response text is encoded again when it is stored.
+					$once  = trim( (string) wp_json_encode( $secret ), '"' );
+					$twice = trim( (string) wp_json_encode( $once ), '"' );
+					return str_contains( $xnetvn_sk_text, $secret ) || str_contains( $xnetvn_sk_text, $once ) || str_contains( $xnetvn_sk_text, $twice );
+				}
+			)
+		);
 		WP_CLI::line(
 			(string) wp_json_encode(
 				array(
@@ -171,6 +184,20 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 			update_option( \XNetVN\AgentHubWP\Persistence\WpSiteSettings::OPTION, $xnetvn_sk_state['settings'], false );
 		} else {
 			delete_option( \XNetVN\AgentHubWP\Persistence\WpSiteSettings::OPTION );
+		}
+		// Undo what an attempt changed if it was ever accepted.
+		if ( isset( $xnetvn_sk_state['title'] ) && get_option( 'blogname' ) !== $xnetvn_sk_state['title'] && 'P12 changed title' === get_option( 'blogname' ) ) {
+			update_option( 'blogname', $xnetvn_sk_state['title'] );
+		}
+		$xnetvn_sk_intruder = get_user_by( 'login', 'p12-intruder' );
+		if ( $xnetvn_sk_intruder && 'p12-intruder@example.test' === $xnetvn_sk_intruder->user_email ) {
+			require_once ABSPATH . 'wp-admin/includes/user.php';
+			if ( is_multisite() ) {
+				require_once ABSPATH . 'wp-admin/includes/ms.php';
+				wpmu_delete_user( $xnetvn_sk_intruder->ID );
+			} else {
+				wp_delete_user( $xnetvn_sk_intruder->ID );
+			}
 		}
 		if ( isset( $xnetvn_sk_state['user'] ) ) {
 			$xnetvn_sk_user    = (int) $xnetvn_sk_state['user'];
@@ -325,12 +352,20 @@ try {
 		&& is_array( $response['body']['result']['structuredContent'] ?? null )
 		&& true !== ( $response['body']['result']['isError'] ?? false );
 	$xnetvn_sk_no   = static fn( array $response ): bool => ! $xnetvn_sk_ok( $response );
-	$xnetvn_sk_rest = static function ( string $route, array $body ) use ( $xnetvn_sk_client, $xnetvn_sk_keep, $xnetvn_sk_url, $xnetvn_sk_token ): bool {
-		$response = $xnetvn_sk_keep( $xnetvn_sk_client( $xnetvn_sk_url )->request( '/wp-json' . $route, json_encode( (object) $body, JSON_THROW_ON_ERROR ), $xnetvn_sk_token ) );
-		return in_array( $response['status'], array( 401, 403, 404 ), true );
+	$xnetvn_sk_rest = static function ( string $route, array $body, array $headers = array(), ?string $code = null ) use ( $xnetvn_sk_client, $xnetvn_sk_keep, $xnetvn_sk_url, $xnetvn_sk_token ): bool {
+		$response = $xnetvn_sk_keep( $xnetvn_sk_client( $xnetvn_sk_url )->request( '/wp-json' . $route, json_encode( (object) $body, JSON_THROW_ON_ERROR ), $xnetvn_sk_token, $headers ) );
+		// A missing route (404) proves nothing about permissions.
+		return in_array( $response['status'], array( 401, 403 ), true ) && ( null === $code || ( $response['body']['code'] ?? null ) === $code );
 	};
 	// A forbidden name must look exactly like a name that does not exist, on both tool paths.
-	$xnetvn_sk_forbidden = static function ( array $names ) use ( $xnetvn_sk_tool, $xnetvn_sk_no ): bool {
+	$xnetvn_sk_forbidden = static function ( array $names ) use ( $xnetvn_sk_tool, $xnetvn_sk_ok, $xnetvn_sk_no ): bool {
+		$works     = $xnetvn_sk_tool(
+			'xnetvn-execute-ability',
+			array(
+				'name'      => 'xnetvn/get-site-info',
+				'arguments' => (object) array(),
+			)
+		);
 		$unknown   = $xnetvn_sk_tool( 'xnetvn-no-such-tool' );
 		$delegated = $xnetvn_sk_tool(
 			'xnetvn-execute-ability',
@@ -339,7 +374,7 @@ try {
 				'arguments' => (object) array(),
 			)
 		);
-		$all       = true;
+		$all       = $xnetvn_sk_ok( $works );
 		foreach ( $names as $name ) {
 			$direct = $xnetvn_sk_tool( 'xnetvn-' . $name );
 			$via    = $xnetvn_sk_tool(
@@ -446,7 +481,8 @@ try {
 		'SK-03',
 		static fn(): bool => $xnetvn_sk_forbidden( array( 'update-settings-sensitive' ) )
 			&& $xnetvn_sk_rest( '/wp/v2/settings', array( 'title' => 'P12 changed title' ) )
-			&& $xnetvn_sk_rest( '/xnetvn-agent-hub-wp/v1/settings', array( 'enabled' => false ) )
+			// The route registers PUT only; core takes the method from this header.
+			&& $xnetvn_sk_rest( '/xnetvn-agent-hub-wp/v1/settings', array( 'enabled' => false ), array( 'X-HTTP-Method-Override' => 'PUT' ), 'xnetvn_agent_hub_wp_cookie_required' )
 	);
 	$xnetvn_sk_case(
 		'SK-04',
