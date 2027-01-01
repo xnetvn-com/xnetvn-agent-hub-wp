@@ -2041,6 +2041,125 @@ function xnetvn_sp_package_uninstall( string $site, string $revision ): array {
 	);
 }
 
+/**
+ * Ask the adapter default server for its abilities as a signed-in administrator.
+ *
+ * @param McpClient            $client Transport.
+ * @param array<string,string> $pair Cookie and REST nonce.
+ * @return array{status:int,names:array<int,string>|null}
+ */
+function xnetvn_sp_default_abilities( McpClient $client, #[\SensitiveParameter] array $pair ): array {
+	$path    = '/wp-json/mcp/mcp-adapter-default-server';
+	$headers = array(
+		'Cookie'     => $pair['cookie'],
+		'X-WP-Nonce' => $pair['nonce'],
+	);
+	$start   = $client->request(
+		$path,
+		(string) json_encode(
+			array(
+				'jsonrpc' => '2.0',
+				'id'      => 1,
+				'method'  => 'initialize',
+				'params'  => array(
+					'protocolVersion' => '2025-06-18',
+					'capabilities'    => new stdClass(),
+					'clientInfo'      => array(
+						'name'    => 'p12-default-server',
+						'version' => '1.0.0',
+					),
+				),
+			)
+		),
+		null,
+		$headers
+	);
+	$session = (string) ( $start['headers']['mcp-session-id'] ?? '' );
+	if ( 200 !== $start['status'] || '' === $session ) {
+		return array(
+			'status' => $start['status'],
+			'names'  => null,
+		);
+	}
+	$headers['Mcp-Session-Id']       = $session;
+	$headers['MCP-Protocol-Version'] = (string) ( $start['body']['result']['protocolVersion'] ?? '2025-06-18' );
+	$answer                          = $client->request(
+		$path,
+		(string) json_encode(
+			array(
+				'jsonrpc' => '2.0',
+				'id'      => 2,
+				'method'  => 'tools/call',
+				'params'  => array(
+					'name'      => 'mcp-adapter-discover-abilities',
+					'arguments' => new stdClass(),
+				),
+			)
+		),
+		null,
+		$headers
+	);
+	$result                          = $answer['body']['result'] ?? null;
+	$list                            = is_array( $result ) && true !== ( $result['isError'] ?? false ) ? ( $result['structuredContent']['abilities'] ?? null ) : null;
+	return array(
+		'status' => $answer['status'],
+		'names'  => is_array( $list ) ? array_values( array_map( static fn( $entry ): string => (string) ( $entry['name'] ?? '' ), $list ) ) : null,
+	);
+}
+
+/**
+ * The adapter default server follows the setting and lists no tool of this plugin.
+ *
+ * @param string               $site Target.
+ * @param string               $base Base URL.
+ * @param string               $host Lab host.
+ * @param McpClient            $client Transport.
+ * @param array<string,string> $pair Administrator cookie and nonce.
+ * @param bool                 $baseline Setting value to restore.
+ * @return array<string,mixed>
+ * @throws RuntimeException When the settings are not restored.
+ */
+function xnetvn_sp_default_server_case( string $site, string $base, string $host, McpClient $client, #[\SensitiveParameter] array $pair, bool $baseline ): array {
+	$field                      = 'disable_adapter_default_server';
+	$usable                     = static function ( array $answer ): bool {
+		return 200 === $answer['status'] && is_array( $answer['names'] );
+	};
+	$off                        = xnetvn_sp_put_settings( $host, $pair, array( $field => true ) );
+	$filter                     = xnetvn_sp_wp( $site, $base, 'default-server-filter' );
+	$gone                       = xnetvn_sp_default_abilities( $client, $pair );
+	$state                      = array( 'disabled_status' => $gone['status'] );
+	$state['disabled_honoured'] = 200 === (int) $off['status'] && false === ( $filter['enabled'] ?? null ) && 404 === $gone['status'];
+
+	// The stored value stays true while the option as a whole cannot be read.
+	$digest = (string) ( xnetvn_sp_wp( $site, $base, 'counts' )['settings_digest'] ?? '' );
+	try {
+		$window = xnetvn_sp_wp( $site, $base, 'corrupt-setting', array( 'tier_ceiling', $digest ) );
+		$kept   = xnetvn_sp_wp( $site, $base, 'default-server-filter' );
+		$broken = xnetvn_sp_default_abilities( $client, $pair );
+	} finally {
+		$restored = xnetvn_sp_wp( $site, $base, 'restore-controlled' );
+	}
+	if ( true !== ( $restored['restored'] ?? false ) || ! hash_equals( $digest, (string) ( $restored['digest'] ?? '' ) ) ) {
+		throw new RuntimeException( 'Controlled settings were not restored after the default server case.' );
+	}
+	$state['unreadable_keeps_upstream'] = true === ( $window['corrupt'] ?? false ) && true === ( $kept['enabled'] ?? null ) && $usable( $broken );
+
+	$on                        = xnetvn_sp_put_settings( $host, $pair, array( $field => false ) );
+	$filter                    = xnetvn_sp_wp( $site, $base, 'default-server-filter' );
+	$open                      = xnetvn_sp_default_abilities( $client, $pair );
+	$state['enabled_honoured'] = 200 === (int) $on['status'] && true === ( $filter['enabled'] ?? null ) && $usable( $open );
+
+	$own                        = static fn( array $names ): array => array_filter( $names, static fn( string $name ): bool => str_starts_with( $name, 'xnetvn' ) );
+	$state['no_plugin_ability'] = $usable( $open ) && $usable( $broken ) && array() === $own( $open['names'] ) && array() === $own( $broken['names'] );
+	$state['listed']            = $usable( $open ) ? count( $open['names'] ) : -1;
+
+	$back = xnetvn_sp_put_settings( $host, $pair, array( $field => $baseline ) );
+	if ( 200 !== (int) $back['status'] ) {
+		throw new RuntimeException( 'Default server setting was not restored.' );
+	}
+	return $state;
+}
+
 $xnetvn_sp_fields            = array_keys( WpSiteSettings::DEFAULTS );
 $xnetvn_sp_settings_total    = count( $xnetvn_sp_fields );
 $xnetvn_sp_secrets           = array();
@@ -2052,6 +2171,12 @@ $xnetvn_sp_valid_tested      = 0;
 $xnetvn_sp_invalid_refused   = 0;
 $xnetvn_sp_corrupt_safe      = 0;
 $xnetvn_sp_corrupt_results   = array();
+$xnetvn_sp_default_server    = array(
+	'disabled_honoured'         => false,
+	'enabled_honoured'          => false,
+	'unreadable_keeps_upstream' => false,
+	'no_plugin_ability'         => false,
+);
 $xnetvn_sp_iso               = array(
 	'retention_ok'       => false,
 	'expiry_ok'          => false,
@@ -2831,6 +2956,9 @@ try {
 		}
 	}
 
+	$xnetvn_sp_stage          = 'default-server';
+	$xnetvn_sp_default_server = xnetvn_sp_default_server_case( $xnetvn_sp_site, $xnetvn_sp_base, $xnetvn_sp_host, $xnetvn_sp_client, $xnetvn_sp_cookies['admin'], (bool) $xnetvn_sp_baseline_settings['disable_adapter_default_server'] );
+
 	$xnetvn_sp_stage      = 'audit';
 	$audit_allowed        = xnetvn_sp_call( $xnetvn_sp_client, $xnetvn_sp_target_write['secret'], 'xnetvn-list-posts', array( 'per_page' => 1 ) );
 	$audit_denied         = xnetvn_sp_call( $xnetvn_sp_client, $xnetvn_sp_target_read['secret'], 'xnetvn-list-posts', array( 'per_page' => 1 ) );
@@ -3163,6 +3291,7 @@ $summary         = array(
 	'invalid_refused'           => $xnetvn_sp_invalid_refused,
 	'corrupt_safe'              => $xnetvn_sp_corrupt_safe,
 	'corrupt_results'           => $xnetvn_sp_corrupt_results,
+	'default_server'            => $xnetvn_sp_default_server,
 	'settings_restored'         => $xnetvn_sp_settings_restored,
 	'audit_ok'                  => $xnetvn_sp_audit_ok,
 	'retention_ok'              => true === $xnetvn_sp_iso['retention_ok'],
@@ -3222,6 +3351,9 @@ $ok                                = ! $xnetvn_sp_fatal
 	&& $xnetvn_sp_corrupt_safe === $xnetvn_sp_settings_total;
 foreach ( $required as $key ) {
 	$ok = $ok && true === $summary[ $key ];
+}
+foreach ( array( 'disabled_honoured', 'enabled_honoured', 'unreadable_keeps_upstream', 'no_plugin_ability' ) as $key ) {
+	$ok = $ok && true === ( $xnetvn_sp_default_server[ $key ] ?? false );
 }
 $summary['ok'] = $ok;
 $summary_dir   = dirname( $xnetvn_sp_summary_file );
