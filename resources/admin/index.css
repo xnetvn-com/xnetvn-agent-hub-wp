@@ -596,3 +596,14 @@
 		color: LinkText;
 	}
 }
+
+/* Below 782 px WordPress enlarges check boxes to 25 px; keep that size and give the rows room (WCAG 2.5.8). */
+@media screen and (max-width: 782px) {
+	.xnetvn-agent-hub .xnetvn-choice input[type="checkbox"],
+	.xnetvn-agent-hub .xnetvn-settings input[type="checkbox"] {
+		width: 1.5625rem;
+	}
+	.xnetvn-agent-hub .xnetvn-choice {
+		min-height: 28px;
+	}
+}
