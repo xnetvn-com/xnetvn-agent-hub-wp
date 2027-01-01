@@ -65,9 +65,10 @@ finish() {
   --exclude .local --exclude vendor --exclude node_modules --exclude dist --exclude build \
   --json --output "$out/semgrep.json" . || true
 finish semgrep results
-"$trivy" fs --scanners vuln --severity MEDIUM,HIGH,CRITICAL --skip-dirs .local --cache-dir "$tools/trivy-cache" \
+# The plugin has no runtime dependency, so without the development ones Trivy reads no package.
+"$trivy" fs --scanners vuln --severity MEDIUM,HIGH,CRITICAL --include-dev-deps --skip-dirs .local --cache-dir "$tools/trivy-cache" \
   --format json --output "$out/trivy.json" . || true
-finish trivy SchemaVersion
+finish trivy Results
 composer audit --locked --format=json > "$out/composer-audit.json" || true
 finish composer-audit advisories
 npm audit --package-lock-only --json > "$out/npm-audit.json" || true
