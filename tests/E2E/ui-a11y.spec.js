@@ -35,8 +35,8 @@ const SCREENS = [
 
 async function settle( page, root ) {
 	await expect( root.locator( '[data-loading]:visible' ) ).toHaveCount( 0, { timeout: 20000 } );
-	// This wait only lets the page settle; the check above is the assertion. Firefox sometimes never
-	// reports an idle network after many page changes, so a timeout here, and nothing else, is accepted.
+	// This wait only lets the page settle; the check above is the assertion. One slow request can keep
+	// the network busy, so a timeout here, and nothing else, is accepted.
 	await page.waitForLoadState( 'networkidle', { timeout: 10000 } ).catch( error => {
 		if ( error.name !== 'TimeoutError' ) {
 			throw error;
@@ -191,6 +191,8 @@ test.beforeEach( async ( { page, browserName }, testInfo ) => {
 	// A project that only has a browser's name would silently run in Chromium.
 	expect( browserName, 'the project runs its own engine' ).toBe( testInfo.project.name );
 	errors.length = 0;
+	// Avatars come from another site over the internet; a slow or broken one is not a defect of the screens.
+	await page.route( /^https:\/\/([a-z0-9]+\.)?gravatar\.com\//, route => route.fulfill( { contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26"/>' } ) );
 	page.on( 'pageerror', error => errors.push( `pageerror ${ error.name }` ) );
 	// Core wp-admin turns on view transitions; Firefox reports a skipped one for a hidden
 	// document as an error. The plugin has no view transition code.
