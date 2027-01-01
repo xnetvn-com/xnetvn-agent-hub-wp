@@ -8,6 +8,7 @@
 import { createElement as h, useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { announceMessage, isSessionError, request } from './client.js';
+import { fieldErrorProps, fieldErrorText, isMalformedFilter, ownerErrorMessage, ownerFilterValue } from './helpers.js';
 import { setRootBusy } from './shell.js';
 
 /** Rows per activity page. */
@@ -68,6 +69,49 @@ function timezoneText() {
 }
 
 /**
+ * Accept one trimmed key ID.
+ *
+ * @param {string} value Typed value.
+ * @return {string} The key ID, or an empty string when malformed.
+ */
+function keyFilterValue( value ) {
+	return /^[a-z2-7]{12}$/.test( value ) ? value : '';
+}
+
+/**
+ * Accept one trimmed full tool name.
+ *
+ * @param {string} value Typed value.
+ * @return {string} The tool name, or an empty string when malformed.
+ */
+function abilityFilterValue( value ) {
+	return /^xnetvn\/[a-z][a-z0-9-]{0,120}$/.test( value ) ? value : '';
+}
+
+/**
+ * Find the filters that the listing cannot use, in the order of the screen.
+ *
+ * @param {Object} refs Filter control refs.
+ * @return {Object<string,string>} Error texts keyed by filter name.
+ */
+function filterErrors( refs ) {
+	const checks = [
+		[ 'owner', ownerFilterValue, ownerErrorMessage() ],
+		[ 'key_id', keyFilterValue, __( 'Enter the 12 characters of the key ID: letters a to z and digits 2 to 7.', 'xnetvn-agent-hub-wp' ) ],
+		[ 'ability', abilityFilterValue, __( 'Enter the full tool name, for example xnetvn/get-post.', 'xnetvn-agent-hub-wp' ) ],
+		[ 'after', toUtcIso, __( 'Enter a complete date and time.', 'xnetvn-agent-hub-wp' ) ],
+		[ 'before', toUtcIso, __( 'Enter a complete date and time.', 'xnetvn-agent-hub-wp' ) ],
+	];
+	const errors = {};
+	checks.forEach( ( [ name, parse, message ] ) => {
+		if ( isMalformedFilter( refs[ name ].current, parse ) ) {
+			errors[ name ] = message;
+		}
+	} );
+	return errors;
+}
+
+/**
  * Read one filter value from the visible controls without widening access.
  *
  * @param {Object} refs Filter control refs.
@@ -75,14 +119,11 @@ function timezoneText() {
  */
 export function readFilters( refs ) {
 	const raw = name => ( refs[ name ] && refs[ name ].current ? String( refs[ name ].current.value ).trim() : '' );
-	const ownerRaw = raw( 'owner' );
-	const keyRaw = raw( 'key_id' );
-	const abilityRaw = raw( 'ability' );
 	const outcomeRaw = refs.outcome && refs.outcome.current ? refs.outcome.current.value : 'all';
 	return {
-		owner: /^[1-9][0-9]*$/.test( ownerRaw ) ? ownerRaw : '',
-		key_id: /^[a-z2-7]{12}$/.test( keyRaw ) ? keyRaw : '',
-		ability: /^xnetvn\/[a-z][a-z0-9-]{0,120}$/.test( abilityRaw ) ? abilityRaw : '',
+		owner: ownerFilterValue( raw( 'owner' ) ),
+		key_id: keyFilterValue( raw( 'key_id' ) ),
+		ability: abilityFilterValue( raw( 'ability' ) ),
 		outcome: OUTCOMES.includes( outcomeRaw ) ? outcomeRaw : 'all',
 		after: refs.after && refs.after.current ? toUtcIso( refs.after.current.value ) : '',
 		before: refs.before && refs.before.current ? toUtcIso( refs.before.current.value ) : '',
@@ -134,6 +175,8 @@ export function Activity( { announce } ) {
 	const [ rows, setRows ] = useState( null );
 	const [ loading, setLoading ] = useState( true );
 	const [ error, setError ] = useState( '' );
+	const [ fieldErrors, setFieldErrors ] = useState( {} );
+	const focusErrorRef = useRef( '' );
 	const [ page, setPage ] = useState( 1 );
 	const [ total, setTotal ] = useState( 0 );
 	const [ perPage, setPerPage ] = useState( PER_PAGE );
@@ -235,8 +278,20 @@ export function Activity( { announce } ) {
 		}
 	};
 
-	/** Apply the visible filters to a new first page. */
-	const applyFilters = () => {
+	/**
+	 * Apply the visible filters to a new first page, or report the wrong ones.
+	 *
+	 * @param {boolean} moveFocus Whether the first wrong field takes the focus.
+	 */
+	const applyFilters = moveFocus => {
+		const wrong = filterErrors( refs );
+		const [ first ] = Object.keys( wrong );
+		focusErrorRef.current = moveFocus && first ? first : '';
+		setFieldErrors( wrong );
+		if ( first ) {
+			say( '' );
+			return;
+		}
 		const candidate = readFilters( refs );
 		if ( candidate.after && candidate.before && new Date( candidate.after ) > new Date( candidate.before ) ) {
 			say( __( 'The From time must be before the To time. Adjust the range and try again.', 'xnetvn-agent-hub-wp' ) );
@@ -257,8 +312,24 @@ export function Activity( { announce } ) {
 				node.value = key === 'outcome' ? 'all' : '';
 			}
 		} );
-		applyFilters();
+		applyFilters( true );
 	};
+
+	/**
+	 * Remove the error of a filter that the user changes.
+	 *
+	 * @param {string} name Filter name.
+	 */
+	const clearFieldError = name => setFieldErrors( previous => ( previous[ name ] ? Object.assign( {}, previous, { [ name ]: '' } ) : previous ) );
+
+	// Focus the first wrong field once its error is on the page and linked to it.
+	useEffect( () => {
+		const node = focusErrorRef.current ? refs[ focusErrorRef.current ].current : null;
+		focusErrorRef.current = '';
+		if ( node ) {
+			node.focus();
+		}
+	}, [ fieldErrors ] );
 
 	/** Navigate one page back. */
 	const previousPage = () => {
@@ -352,7 +423,7 @@ export function Activity( { announce } ) {
 			'div',
 			{ className: 'xnetvn-filters xnetvn-activity-filters', role: 'group', 'aria-label': __( 'Agent Hub activity filters', 'xnetvn-agent-hub-wp' ) },
 			h(
-				'p',
+				'div',
 				{ className: 'xnetvn-filter' },
 				h( 'label', { htmlFor: 'xnetvn-activity-owner' }, __( 'Owner ID (optional)', 'xnetvn-agent-hub-wp' ) ),
 				h( 'input', {
@@ -366,10 +437,13 @@ export function Activity( { announce } ) {
 					placeholder: __( 'All owners', 'xnetvn-agent-hub-wp' ),
 					ref: ownerRef,
 					defaultValue: '',
-				} )
+					onInput: () => clearFieldError( 'owner' ),
+					...fieldErrorProps( fieldErrors.owner, 'xnetvn-activity-owner-error' ),
+				} ),
+				fieldErrorText( fieldErrors.owner, 'xnetvn-activity-owner-error' )
 			),
 			h(
-				'p',
+				'div',
 				{ className: 'xnetvn-filter' },
 				h( 'label', { htmlFor: 'xnetvn-activity-key' }, __( 'Key ID', 'xnetvn-agent-hub-wp' ) ),
 				h( 'input', {
@@ -383,10 +457,13 @@ export function Activity( { announce } ) {
 					placeholder: __( 'All keys', 'xnetvn-agent-hub-wp' ),
 					ref: keyRef,
 					defaultValue: '',
-				} )
+					onInput: () => clearFieldError( 'key_id' ),
+					...fieldErrorProps( fieldErrors.key_id, 'xnetvn-activity-key-error' ),
+				} ),
+				fieldErrorText( fieldErrors.key_id, 'xnetvn-activity-key-error' )
 			),
 			h(
-				'p',
+				'div',
 				{ className: 'xnetvn-filter' },
 				h( 'label', { htmlFor: 'xnetvn-activity-ability' }, __( 'Ability', 'xnetvn-agent-hub-wp' ) ),
 				h( 'input', {
@@ -399,7 +476,10 @@ export function Activity( { announce } ) {
 					placeholder: __( 'All abilities', 'xnetvn-agent-hub-wp' ),
 					ref: abilityRef,
 					defaultValue: '',
-				} )
+					onInput: () => clearFieldError( 'ability' ),
+					...fieldErrorProps( fieldErrors.ability, 'xnetvn-activity-ability-error' ),
+				} ),
+				fieldErrorText( fieldErrors.ability, 'xnetvn-activity-ability-error' )
 			),
 			h(
 				'p',
@@ -412,28 +492,48 @@ export function Activity( { announce } ) {
 						'data-filter': 'outcome',
 						ref: outcomeRef,
 						defaultValue: 'all',
-						onChange: applyFilters,
+						onChange: () => applyFilters( false ),
 					},
 					outcomeOptions.map( ( [ value, label ] ) => h( 'option', { key: value, value }, label ) )
 				)
 			),
 			h(
-				'p',
+				'div',
 				{ className: 'xnetvn-filter' },
 				h( 'label', { htmlFor: 'xnetvn-activity-after' }, __( 'From', 'xnetvn-agent-hub-wp' ) ),
-				h( 'input', { id: 'xnetvn-activity-after', 'data-filter': 'after', type: 'datetime-local', autoComplete: 'off', ref: afterRef, defaultValue: '' } )
+				h( 'input', {
+					id: 'xnetvn-activity-after',
+					'data-filter': 'after',
+					type: 'datetime-local',
+					autoComplete: 'off',
+					ref: afterRef,
+					defaultValue: '',
+					onInput: () => clearFieldError( 'after' ),
+					...fieldErrorProps( fieldErrors.after, 'xnetvn-activity-after-error' ),
+				} ),
+				fieldErrorText( fieldErrors.after, 'xnetvn-activity-after-error' )
 			),
 			h(
-				'p',
+				'div',
 				{ className: 'xnetvn-filter' },
 				h( 'label', { htmlFor: 'xnetvn-activity-before' }, __( 'To', 'xnetvn-agent-hub-wp' ) ),
-				h( 'input', { id: 'xnetvn-activity-before', 'data-filter': 'before', type: 'datetime-local', autoComplete: 'off', ref: beforeRef, defaultValue: '' } )
+				h( 'input', {
+					id: 'xnetvn-activity-before',
+					'data-filter': 'before',
+					type: 'datetime-local',
+					autoComplete: 'off',
+					ref: beforeRef,
+					defaultValue: '',
+					onInput: () => clearFieldError( 'before' ),
+					...fieldErrorProps( fieldErrors.before, 'xnetvn-activity-before-error' ),
+				} ),
+				fieldErrorText( fieldErrors.before, 'xnetvn-activity-before-error' )
 			),
 			h( 'p', { className: 'xnetvn-help', 'data-timezone': '' }, timezoneText() ),
 			h(
 				'p',
 				{ className: 'xnetvn-filter xnetvn-filter-actions' },
-				h( 'button', { type: 'button', className: 'button', 'data-apply': '', onClick: applyFilters }, __( 'Apply filters', 'xnetvn-agent-hub-wp' ) ),
+				h( 'button', { type: 'button', className: 'button', 'data-apply': '', onClick: () => applyFilters( true ) }, __( 'Apply filters', 'xnetvn-agent-hub-wp' ) ),
 				h( 'button', { type: 'button', className: 'button', 'data-clear': '', onClick: clearFilters }, __( 'Clear filters', 'xnetvn-agent-hub-wp' ) )
 			),
 			h( 'p', { className: 'xnetvn-help' }, __( 'Filters only narrow this listing. Choosing an owner shows that owner’s activity; clearing shows every owner. Times are converted to UTC before the request.', 'xnetvn-agent-hub-wp' ) )

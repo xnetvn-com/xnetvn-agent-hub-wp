@@ -304,6 +304,13 @@
 		transition: none;
 	}
 }
+.xnetvn-agent-hub .xnetvn-field-error {
+	color: #8a2424;
+	font-weight: 600;
+	margin: 4px 0 0;
+	max-width: 70ch;
+	overflow-wrap: anywhere;
+}
 /* A read-only field has the colour of the page, so its border alone shows it (WCAG 2.2 SC 1.4.11). */
 .xnetvn-agent-hub input[readonly] {
 	border-color: #646970;

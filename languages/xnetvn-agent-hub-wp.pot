@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2027-01-01T14:59:32+00:00\n"
+"POT-Creation-Date: 2027-01-01T15:27:29+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: xnetvn-agent-hub-wp\n"
@@ -100,13 +100,13 @@ msgstr ""
 
 #: src/Admin/Pages.php:406
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:101
+#: resources/admin/keys.js:140
 msgid "MCP keys are not available for this account. Administrators cannot hold a key: sign in with an account that has a role with fewer permissions, and create the key there."
 msgstr ""
 
 #: src/Admin/Pages.php:408
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:111
+#: resources/admin/keys.js:150
 msgid "Create a new account"
 msgstr ""
 
@@ -429,15 +429,15 @@ msgstr ""
 
 #: src/Audit/PrivacyExporter.php:62
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:967
-#: resources/admin/keys.js:972
+#: resources/admin/keys.js:1083
+#: resources/admin/keys.js:1088
 msgid "Agent Hub API keys"
 msgstr ""
 
 #: src/Audit/PrivacyExporter.php:63
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:443
-#: resources/admin/activity.js:447
+#: resources/admin/activity.js:543
+#: resources/admin/activity.js:547
 msgid "Agent Hub activity"
 msgstr ""
 
@@ -569,52 +569,57 @@ msgid "Agent Hub sections"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:44
-#: resources/admin/activity.js:48
-#: resources/admin/activity.js:327
-#: resources/admin/helpers.js:14
-#: resources/admin/helpers.js:30
-#: resources/admin/helpers.js:34
+#: resources/admin/activity.js:45
+#: resources/admin/activity.js:49
+#: resources/admin/activity.js:398
+#: resources/admin/helpers.js:15
+#: resources/admin/helpers.js:31
+#: resources/admin/helpers.js:35
 msgid "Unavailable"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/helpers.js:17
+#: resources/admin/helpers.js:18
 msgid "Yes"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/helpers.js:17
+#: resources/admin/helpers.js:18
 msgid "No"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/helpers.js:184
+#: resources/admin/helpers.js:152
+msgid "Enter a whole number of 1 or more."
+msgstr ""
+
+#: assets/admin/index.js:1
+#: resources/admin/helpers.js:260
 msgid "HTTPS"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/helpers.js:185
+#: resources/admin/helpers.js:261
 msgid "Transport permitted"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/helpers.js:186
+#: resources/admin/helpers.js:262
 msgid "Adapter version"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/helpers.js:189
+#: resources/admin/helpers.js:265
 msgid "Registered abilities"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/helpers.js:190
+#: resources/admin/helpers.js:266
 msgid "Stored keys"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/helpers.js:191
+#: resources/admin/helpers.js:267
 msgid "Database version"
 msgstr ""
 
@@ -701,7 +706,7 @@ msgstr ""
 
 #: assets/admin/index.js:1
 #: assets/admin/index.js:2
-#: resources/admin/activity.js:231
+#: resources/admin/activity.js:274
 #: resources/admin/keys.js:49
 #: resources/admin/overview.js:118
 #: resources/admin/settings.js:203
@@ -711,7 +716,7 @@ msgstr ""
 
 #: assets/admin/index.js:1
 #: assets/admin/index.js:2
-#: resources/admin/activity.js:232
+#: resources/admin/activity.js:275
 #: resources/admin/keys.js:58
 #: resources/admin/overview.js:119
 #: resources/admin/overview.js:136
@@ -736,8 +741,8 @@ msgstr ""
 
 #: assets/admin/index.js:1
 #: assets/admin/index.js:2
-#: resources/admin/activity.js:343
-#: resources/admin/keys.js:1260
+#: resources/admin/activity.js:414
+#: resources/admin/keys.js:1386
 #: resources/admin/overview.js:155
 #: resources/admin/tools.js:113
 msgid "Loading…"
@@ -745,8 +750,8 @@ msgstr ""
 
 #: assets/admin/index.js:1
 #: assets/admin/index.js:2
-#: resources/admin/activity.js:348
-#: resources/admin/keys.js:1269
+#: resources/admin/activity.js:419
+#: resources/admin/keys.js:1395
 #: resources/admin/overview.js:175
 #: resources/admin/tools.js:133
 msgid "Try again"
@@ -807,473 +812,524 @@ msgid "Metadata refresh failed. The key change was saved; reload the page to see
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:69
 #: resources/admin/keys.js:73
+msgid "Enter one network per line with its prefix length, for example 203.0.113.0/24."
+msgstr ""
+
+#: assets/admin/index.js:1
+#: resources/admin/keys.js:86
+msgid "Too many attempts. Wait two minutes and try again."
+msgstr ""
+
+#: assets/admin/index.js:1
+#: resources/admin/keys.js:89
+msgid "This account already has the highest number of active keys allowed. Revoke a key first."
+msgstr ""
+
+#: assets/admin/index.js:1
+#: resources/admin/keys.js:92
+msgid "The key was not rotated because the current password is not correct. Choose Rotate key to try again."
+msgstr ""
+
+#: assets/admin/index.js:1
+#: resources/admin/keys.js:95
+msgid "The key was not created. Check the key name, the expiry and the blocked abilities."
+msgstr ""
+
+#: assets/admin/index.js:1
+#: resources/admin/keys.js:108
+#: resources/admin/keys.js:112
 msgid "Never"
 msgstr ""
 
 #: assets/admin/index.js:1
 #: assets/admin/index.js:2
-#: resources/admin/keys.js:86
+#: resources/admin/keys.js:125
 #: resources/admin/tools.js:19
 msgid "Write: create or change content"
 msgstr ""
 
 #: assets/admin/index.js:1
 #: assets/admin/index.js:2
-#: resources/admin/keys.js:89
+#: resources/admin/keys.js:128
 #: resources/admin/tools.js:20
 msgid "Destructive: permanently delete permitted data"
 msgstr ""
 
 #: assets/admin/index.js:1
 #: assets/admin/index.js:2
-#: resources/admin/keys.js:91
+#: resources/admin/keys.js:130
 #: resources/admin/tools.js:18
 msgid "Read: view permitted data"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:143
+#: resources/admin/keys.js:182
 msgid "Save your new key now"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:147
+#: resources/admin/keys.js:186
 msgid "This key is shown once. Closing this window clears it. Copy it now and store it securely."
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:149
+#: resources/admin/keys.js:188
 msgid "This key cannot be shown again: the key is never shown again after the dialog closes."
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:151
+#: resources/admin/keys.js:190
 msgid "API key"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:168
+#: resources/admin/keys.js:207
 msgid "Copy key"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:174
+#: resources/admin/keys.js:213
 msgid "I have saved the key"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:363
+#: resources/admin/keys.js:438
 msgid "Your new key is shown once. Save it now."
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:386
+#: resources/admin/keys.js:461
 msgid "Key copied. Store it securely before closing this window."
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:392
+#: resources/admin/keys.js:467
 msgid "Copy was unavailable. Use your keyboard copy command on the selected key."
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:625
+#: resources/admin/keys.js:596
+msgid "Enter a key name."
+msgstr ""
+
+#: assets/admin/index.js:1
+#: resources/admin/keys.js:652
+msgid "The current password is not correct. Enter it again."
+msgstr ""
+
+#: assets/admin/index.js:1
+#: resources/admin/keys.js:729
 msgid "Key revoked."
 msgstr ""
 
 #. translators: %s: key name.
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:778
+#: resources/admin/keys.js:899
 #, js-format
 msgid "Rotate \"%s\"? A new key inherits the same scope. The old key expires within 24 hours."
 msgstr ""
 
 #. translators: %s: key name.
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:783
+#: resources/admin/keys.js:904
 #, js-format
 msgid "Revoke \"%s\"? Future requests with this key will be denied."
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:813
+#: resources/admin/keys.js:934
 msgid "All states"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:814
+#: resources/admin/keys.js:935
 msgid "Active"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:815
+#: resources/admin/keys.js:936
 msgid "Expired"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:816
+#: resources/admin/keys.js:937
 msgid "Revoked"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:823
+#: resources/admin/keys.js:944
 msgid "Agent Hub key filters"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:828
+#: resources/admin/keys.js:949
 msgid "Key state"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:357
-#: resources/admin/keys.js:851
+#: resources/admin/activity.js:428
+#: resources/admin/keys.js:964
 msgid "Owner ID (optional)"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:366
-#: resources/admin/keys.js:860
+#: resources/admin/activity.js:437
+#: resources/admin/keys.js:973
 msgid "All owners"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:436
-#: resources/admin/keys.js:870
+#: resources/admin/activity.js:536
+#: resources/admin/keys.js:986
 msgid "Apply filters"
 msgstr ""
 
 #: assets/admin/index.js:1
 #: assets/admin/index.js:2
-#: resources/admin/activity.js:437
-#: resources/admin/keys.js:876
+#: resources/admin/activity.js:537
+#: resources/admin/keys.js:992
 #: resources/admin/tools.js:210
 msgid "Clear filters"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:882
+#: resources/admin/keys.js:998
 msgid "Filters only narrow this listing. Choosing an owner shows that owner’s keys; clearing shows every owner."
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:897
-#: resources/admin/keys.js:1279
+#: resources/admin/keys.js:1013
+#: resources/admin/keys.js:1405
 msgid "No keys found."
 msgstr ""
 
 #. translators: %s: key name.
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:927
+#: resources/admin/keys.js:1043
 #, js-format
 msgid "Rotate key: %s"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:932
+#: resources/admin/keys.js:1048
 msgid "Rotate key"
 msgstr ""
 
 #. translators: %s: key name.
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:944
+#: resources/admin/keys.js:1060
 #, js-format
 msgid "Revoke key: %s"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:949
+#: resources/admin/keys.js:1065
 msgid "Revoke key"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:980
+#: resources/admin/keys.js:1096
 msgid "Name"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:374
-#: resources/admin/keys.js:981
+#: resources/admin/activity.js:448
+#: resources/admin/keys.js:1097
 msgid "Key ID"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:982
+#: resources/admin/keys.js:1098
 msgid "Owner"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:983
-#: resources/admin/keys.js:1077
+#: resources/admin/keys.js:1099
+#: resources/admin/keys.js:1198
 msgid "Risk tier"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:984
+#: resources/admin/keys.js:1100
 msgid "Toolsets"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:985
+#: resources/admin/keys.js:1101
 msgid "Created"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:986
+#: resources/admin/keys.js:1102
 msgid "Last used"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:987
+#: resources/admin/keys.js:1103
 msgid "Expires"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:988
+#: resources/admin/keys.js:1104
 msgid "Status"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:989
+#: resources/admin/keys.js:1105
 msgid "Actions"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:468
-#: resources/admin/keys.js:1004
+#: resources/admin/activity.js:568
+#: resources/admin/keys.js:1120
 msgid "Result pages"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:469
-#: resources/admin/keys.js:1008
+#: resources/admin/activity.js:569
+#: resources/admin/keys.js:1124
 msgid "Previous page"
 msgstr ""
 
 #. translators: %d: page number.
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:473
-#: resources/admin/keys.js:1011
+#: resources/admin/activity.js:573
+#: resources/admin/keys.js:1127
 #, js-format
 msgid "Page %d"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:477
-#: resources/admin/keys.js:1016
+#: resources/admin/activity.js:577
+#: resources/admin/keys.js:1132
 msgid "Next page"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:1041
+#: resources/admin/keys.js:1157
 msgid "Create a key"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:1045
+#: resources/admin/keys.js:1161
 msgid "Basic settings"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:1049
+#: resources/admin/keys.js:1165
 msgid "Key name"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:1063
+#: resources/admin/keys.js:1184
 msgid "Expires in days"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:1093
+#: resources/admin/keys.js:1214
 msgid "Choose the lowest tier needed. Your current WordPress permissions still apply. Destructive keys require your current password."
 msgstr ""
 
 #. translators: 1: default expiry in days, 2: maximum key lifetime in days.
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:1100
+#: resources/admin/keys.js:1221
 #, js-format
 msgid "Keys expire after %1$d days by default; the longest allowed lifetime is %2$d days."
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:1108
-#: resources/admin/keys.js:1192
+#: resources/admin/keys.js:1229
+#: resources/admin/keys.js:1318
 msgid "Current password"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:1121
+#: resources/admin/keys.js:1245
 msgid "Enabled toolsets"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:1135
+#: resources/admin/keys.js:1259
 msgid "System is always enabled. Other toolsets limit which groups this key can use."
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:1141
+#: resources/admin/keys.js:1265
 msgid "Advanced settings"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:1145
+#: resources/admin/keys.js:1269
 msgid "Allowed IP networks (optional)"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:1153
+#: resources/admin/keys.js:1279
 msgid "One CIDR range per line, for example 203.0.113.0/24. Leave empty for no key-specific IP restriction."
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:1157
+#: resources/admin/keys.js:1283
 msgid "Blocked abilities"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:1174
+#: resources/admin/keys.js:1300
 msgid "Create key"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:1187
+#: resources/admin/keys.js:1313
 msgid "Confirm key operation"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:1207
+#: resources/admin/keys.js:1333
 msgid "Confirm"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:1213
+#: resources/admin/keys.js:1339
 msgid "Cancel"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/keys.js:1247
+#: resources/admin/keys.js:1373
 msgid "Email me about key creation, administrator revocation, expiry and unusual use."
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:62
+#: resources/admin/activity.js:63
 msgid "Times use your browser time zone:"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:67
+#: resources/admin/activity.js:68
 msgid "Times are converted to UTC before the request."
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:242
+#: resources/admin/activity.js:100
+msgid "Enter the 12 characters of the key ID: letters a to z and digits 2 to 7."
+msgstr ""
+
+#: assets/admin/index.js:1
+#: resources/admin/activity.js:101
+msgid "Enter the full tool name, for example xnetvn/get-post."
+msgstr ""
+
+#: assets/admin/index.js:1
+#: resources/admin/activity.js:102
+#: resources/admin/activity.js:103
+msgid "Enter a complete date and time."
+msgstr ""
+
+#: assets/admin/index.js:1
+#: resources/admin/activity.js:297
 msgid "The From time must be before the To time. Adjust the range and try again."
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:308
+#: resources/admin/activity.js:379
 msgid "All outcomes"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:309
+#: resources/admin/activity.js:380
 msgid "success"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:310
+#: resources/admin/activity.js:381
 msgid "denied"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:311
+#: resources/admin/activity.js:382
 msgid "error"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:312
+#: resources/admin/activity.js:383
 msgid "invalid_input"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:313
+#: resources/admin/activity.js:384
 msgid "rate_limited"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:314
+#: resources/admin/activity.js:385
 msgid "auth_failed"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:320
-#: resources/admin/activity.js:350
+#: resources/admin/activity.js:391
+#: resources/admin/activity.js:421
 msgid "No activity found."
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:326
+#: resources/admin/activity.js:397
 msgid "Anonymous"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:353
+#: resources/admin/activity.js:424
 msgid "Agent Hub activity filters"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:383
+#: resources/admin/activity.js:457
 msgid "All keys"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:391
-#: resources/admin/activity.js:457
+#: resources/admin/activity.js:468
+#: resources/admin/activity.js:557
 msgid "Ability"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:399
+#: resources/admin/activity.js:476
 msgid "All abilities"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:407
-#: resources/admin/activity.js:458
+#: resources/admin/activity.js:487
+#: resources/admin/activity.js:558
 msgid "Outcome"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:423
+#: resources/admin/activity.js:503
 msgid "From"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:429
+#: resources/admin/activity.js:519
 msgid "To"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:439
+#: resources/admin/activity.js:539
 msgid "Filters only narrow this listing. Choosing an owner shows that owner’s activity; clearing shows every owner. Times are converted to UTC before the request."
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:455
+#: resources/admin/activity.js:555
 msgid "Time"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:456
+#: resources/admin/activity.js:556
 msgid "User"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/activity.js:459
+#: resources/admin/activity.js:559
 msgid "Transport"
 msgstr ""
 
