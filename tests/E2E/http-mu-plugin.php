@@ -464,6 +464,8 @@ add_filter(
 			$response->header( 'X-Xnetvn-Test-Fallback-Present', isset( $_SERVER['HTTP_X_XNETVN_API_KEY'] ) ? '1' : '0' );
 			$response->header( 'X-Xnetvn-Test-Cached-Cookie-User', (string) ( $GLOBALS['xnetvn_agent_hub_wp_http_cached_user'] ?? 0 ) );
 			$response->header( 'X-Xnetvn-Test-Key-Lookups', (string) $GLOBALS['xnetvn_agent_hub_wp_http_key_lookups'] );
+			// Proves PHP received a forged forwarding header; the value is test data only.
+			$response->header( 'X-Xnetvn-Test-Forwarded-For', sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '' ) ) );
 		}
 		return $response;
 	}
