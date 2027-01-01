@@ -39,6 +39,7 @@ Changes use Semantic Versioning and the Keep a Changelog format.
 - Store plugin data in two tables per site, keys and audit. Schema version 4 adds no `site_keys` table and no `principal_type`, `credential_ref` or `blog_id` audit column; a development site that ran version 3 keeps its unused table and columns until they are removed by hand.
 
 ### Fixed
+- Let duplicate-post copy a page. Before, every page was refused with invalid_params because the copied ping status needs trackbacks support, which pages do not have.
 - Let the retained comments review suite run again after WordPress has emptied its trash, and expect the exact refusal code for each invalid comment input, with new checks for the byte limits.
 - Return the stored metadata of a term from `create-term` and `update-term`, limited to the keys that `get-term` shows. Before, both tools always answered that the term had no metadata.
 - Return attachments that have no stored metadata with an empty `media_details` object. Before, one such attachment made `get-media` and a whole `list-media` page fail, and `update-media` or an upload reported a partial failure although the change was saved.
