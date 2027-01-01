@@ -116,7 +116,10 @@ async function keyboard( page, root ) {
 			const clear = /rgba\([^)]*, 0\)|transparent/;
 			const outlined = style.outlineStyle !== 'none' && parseFloat( style.outlineWidth ) > 0 && ! clear.test( style.outlineColor );
 			const shadowed = style.boxShadow.split( /,(?![^(]*\))/ ).some( part => part !== 'none' && ! clear.test( part ) );
-			return [ outlined ? `${ style.outlineWidth } ${ style.outlineColor }` : '', shadowed ? style.boxShadow : '', style.borderColor, style.backgroundColor, style.color, style.textDecorationLine ].join( '|' );
+			const own = [ outlined ? `${ style.outlineWidth } ${ style.outlineColor }` : '', shadowed ? style.boxShadow : '', style.borderColor, style.backgroundColor, style.color, style.textDecorationLine ].join( '|' );
+			// WordPress components draw the ring of a select on a sibling backdrop.
+			const backdrop = element.parentElement?.querySelector( ':scope > .components-input-control__backdrop' );
+			return backdrop && backdrop !== element ? `${ own }|${ window.a11yStyle( backdrop ) }` : own;
 		};
 	} );
 	const expected = await root.evaluate( node => {
@@ -181,7 +184,9 @@ test.beforeEach( async ( { page, browserName }, testInfo ) => {
 	expect( browserName, 'the project runs its own engine' ).toBe( testInfo.project.name );
 	errors.length = 0;
 	page.on( 'pageerror', error => errors.push( `pageerror ${ error.name }` ) );
-	page.on( 'console', message => message.type() === 'error' && errors.push( `console ${ message.text().slice( 0, 120 ) }` ) );
+	// Core wp-admin turns on view transitions; Firefox reports a skipped one for a hidden
+	// document as an error. The plugin has no view transition code.
+	page.on( 'console', message => message.type() === 'error' && ! message.text().includes( 'Skipped ViewTransition due to document being hidden' ) && errors.push( `console ${ message.text().slice( 0, 120 ) }` ) );
 } );
 
 test.afterEach( async ( { page } ) => {
@@ -248,6 +253,8 @@ test( 'UI-A11Y key dialogs by keyboard', { tag: '@ui-a11y' }, async ( { page }, 
 	await root.locator( '[data-create]' ).focus();
 	await page.keyboard.press( 'Enter' );
 	await expect( page.locator( '[data-secret-dialog]' ) ).toBeVisible();
+	// The dialog takes the focus one tick after it appears.
+	await expect.poll( () => inside( '[data-secret-dialog]' ) ).toBe( true ).catch( () => {} );
 	result.secretFocusInside = await inside( '[data-secret-dialog]' );
 	result.secretAxe = await scan( page, '[data-secret-dialog]' );
 	for ( const key of [ 'Tab', 'Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab' ] ) {
