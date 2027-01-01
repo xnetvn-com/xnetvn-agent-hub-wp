@@ -249,7 +249,7 @@ composer test:http
 RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test --config=tests/E2E/playwright.remote.config.js --grep UI-OV'
 ```
 
-Thay tag `--grep` bằng bộ ở §2.7 (`UI-FX`, `UI-COM`, `UI-OV`, `UI-TL`, `UI-KY`, `UI-AC`, `UI-ST`, `UI-HP`, `UI-NT`). Bộ integration và HTTP dùng §2.2 và §2.6. Kiểm UI bao phủ viewport `390px`/`768px`/`1440px` và reflow `320px`, tiếng Anh và RTL, Unicode và tên dài, bàn phím, focus, nhãn, contrast, loading, empty, error, success và ca hết phiên hoặc mất quyền khi áp dụng.
+Thay tag `--grep` bằng bộ ở §2.7 (`UI-FX`, `UI-COM`, `UI-OV`, `UI-TL`, `UI-KY`, `UI-AC`, `UI-ST`, `UI-HP`, `UI-NT`, `UI-A11Y`). Bộ integration và HTTP dùng §2.2 và §2.6. Kiểm UI bao phủ viewport `390px`/`768px`/`1440px` và reflow `320px`, tiếng Anh và RTL, Unicode và tên dài, bàn phím, focus, nhãn, contrast, loading, empty, error, success và ca hết phiên hoặc mất quyền khi áp dụng.
 
 `UI-A11Y` nằm trong tập `ui-*.spec.js`, nên lệnh P13 bên dưới cần fixture giao diện và mu-plugin phải-sang-trái `tests/E2E/ui-a11y-rtl.php`. Các công cụ lab liên quan:
 

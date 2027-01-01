@@ -108,6 +108,8 @@ test('capture listing screenshots', async ({ page }) => {
 	});
 
 	await page.goto('/wp-login.php');
+	// WordPress moves the focus 200 ms after load; typing earlier can show the password.
+	await expect(page.locator('#user_login')).toBeFocused();
 	await page.locator('#user_login').fill('admin');
 	await page.locator('#user_pass').fill(password);
 	await page.locator('#wp-submit').click();
