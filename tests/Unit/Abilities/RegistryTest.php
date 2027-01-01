@@ -405,6 +405,65 @@ final class RegistryTest extends TestCase {
 		self::assertFalse( $called );
 	}
 
+	/** Over HTTP only the owner of the key may be the current user. */
+	public function test_http_with_another_current_user_is_denied(): void {
+		$calls      = 0;
+		$captured   = null;
+		$current    = 7;
+		$context    = new AuthContext( new ApiKey( 1, new KeyId( 'abcdefghijkl' ), 7, 'Fixture', new Scope( RiskTier::Write, array( 'system' ) ), new DateTimeImmutable() ), '0123456789abcdef' );
+		$registry   = $this->registry( 'http', $context );
+		$definition = $this->definition(
+			'xnetvn/get-post',
+			null,
+			'system',
+			static function () use ( &$calls ): array {
+				++$calls;
+				return array( 'value' => 'safe' );
+			}
+		);
+		$registry->add( $definition );
+		Functions\when( 'get_current_user_id' )->alias(
+			static function () use ( &$current ): int {
+				return $current;
+			}
+		);
+		Functions\when( 'did_action' )->justReturn( 1 );
+		$bound = null;
+		Functions\when( 'wp_has_ability' )->justReturn( false );
+		Functions\when( 'wp_get_ability' )->alias(
+			static function () use ( &$bound ): mixed {
+				return $bound;
+			}
+		);
+		Functions\expect( 'wp_register_ability' )->once()->andReturnUsing(
+			function ( string $name, array $arguments ) use ( &$captured, &$bound ): object {
+				$captured = $arguments;
+				$bound    = $this->ability(
+					array(
+						'public'       => false,
+						'show_in_rest' => false,
+					)
+				);
+				return $bound;
+			}
+		);
+		$registry->register_abilities();
+
+		self::assertTrue( $registry->allowed( $definition ) );
+		foreach ( array( 8, 0 ) as $other ) {
+			$current = $other;
+			self::assertFalse( $registry->allowed( $definition ), "user $other" );
+			self::assertSame( array(), $registry->visible(), "user $other" );
+			$result = ( $captured['execute_callback'] )( array() );
+			self::assertInstanceOf( \WP_Error::class, $result );
+			self::assertSame( 'xnetvn_agent_hub_wp_tool_unavailable', $result->code );
+			self::assertSame( 0, $calls, "user $other" );
+		}
+		$current = 7;
+		( $captured['execute_callback'] )( array() );
+		self::assertSame( 1, $calls, 'the owner runs the handler' );
+	}
+
 	/** HTTP policy requires a live identity that matches the current user. */
 	public function test_http_without_matching_identity_is_denied(): void {
 		$registry = $this->registry( 'http', null );

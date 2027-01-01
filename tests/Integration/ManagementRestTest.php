@@ -657,6 +657,22 @@ final class ManagementRestTest extends WP_UnitTestCase {
 		self::assertTrue( $this->gate( array( 'x-wp-nonce' => $this->nonce ), array( '_wpnonce' => 'invalid' ) ) );
 	}
 
+	/** An expired nonce and a nonce of another action or user are refused. */
+	public function test_gate_rejects_expired_and_foreign_nonces(): void {
+		// The previous tick is still inside the lifetime: the positive control.
+		self::assertTrue( $this->gate( array( 'x-wp-nonce' => $this->age_two_nonce() ) ) );
+		$expired = $this->nonce_for_tick( (int) wp_nonce_tick() - 2 );
+		$this->assert_nonce_denied( $this->gate( array( 'x-wp-nonce' => $expired ) ) );
+		$this->assert_nonce_denied( $this->gate( array( 'x-wp-nonce' => wp_create_nonce( 'another_action' ) ) ) );
+		$other = self::factory()->user->create( array( 'role' => 'editor' ) );
+		$owner = $this->user;
+		$this->login( $other );
+		$foreign = $this->nonce;
+		$this->login( $owner );
+		$this->assert_nonce_denied( $this->gate( array( 'x-wp-nonce' => $foreign ) ) );
+		self::assertTrue( $this->gate( array( 'x-wp-nonce' => $this->nonce ) ) );
+	}
+
 	/** NNC-G04/G05/G06/G07/G10/G14: malformed sources never fall back or coerce. */
 	public function test_gate_rejects_missing_or_malformed_sources_without_fallback(): void {
 		$valid = $this->nonce;

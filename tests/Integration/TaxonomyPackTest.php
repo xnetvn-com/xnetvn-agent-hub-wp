@@ -450,6 +450,87 @@ final class TaxonomyPackTest extends WP_UnitTestCase {
 		self::assertSame( $kses_state, has_filter( 'content_save_pre', 'wp_filter_post_kses' ) );
 	}
 
+	/**
+	 * One case per HTML filter layer of the plugin.
+	 *
+	 * @return array<string,array{string,string}>
+	 */
+	public static function term_filter_layers(): array {
+		$cases = array();
+		foreach ( array( 'create', 'update' ) as $step ) {
+			foreach ( array( 'name', 'description', 'boundary' ) as $layer ) {
+				$cases[ $step . ' ' . $layer ] = array( $step, $layer );
+			}
+		}
+		return $cases;
+	}
+
+	/**
+	 * Each layer acts on the inner core request, before core filters the values itself.
+	 *
+	 * @dataProvider term_filter_layers
+	 * @param string $step Create or update.
+	 * @param string $layer Name, description or run boundary.
+	 */
+	public function test_term_filter_layers( string $step, string $layer ): void {
+		$id = 0;
+		if ( 'update' === $step ) {
+			$made = $this->call(
+				'create-term',
+				array(
+					'taxonomy' => 'post_tag',
+					'name'     => 'Layer before',
+				)
+			);
+			self::assertIsArray( $made );
+			$id = (int) $made['id'];
+		}
+		$kses = false !== has_filter( 'content_save_pre', 'wp_filter_post_kses' );
+		kses_remove_filters();
+		$script = '<script>alert(9)</script>';
+		// Outside the plugin boundary nothing removes the marker: the positive control.
+		self::assertStringContainsString( '<script', (string) apply_filters( 'content_save_pre', $script ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- The core filter under test.
+		$seen    = array();
+		$capture = static function ( mixed $result, \WP_REST_Server $server, \WP_REST_Request $request ) use ( &$seen, $script ): mixed {
+			if ( 'POST' === $request->get_method() && str_starts_with( $request->get_route(), '/wp/v2/tags' ) ) {
+				$seen[] = array(
+					'name'        => (string) $request->get_param( 'name' ),
+					'description' => (string) $request->get_param( 'description' ),
+					'saved'       => (string) apply_filters( 'content_save_pre', $script ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- The core filter under test.
+				);
+			}
+			return $result;
+		};
+		add_filter( 'rest_pre_dispatch', $capture, 10, 3 );
+		try {
+			$args   = array(
+				'taxonomy'    => 'post_tag',
+				'name'        => '<b>Harmless</b><script>alert(1)</script>',
+				'description' => '<strong>Safe</strong><script>alert(1)</script><a href="javascript:alert(1)">x</a>',
+			);
+			$result = $this->call( $step . '-term', 'update' === $step ? $args + array( 'id' => $id ) : $args );
+			self::assertIsArray( $result, is_wp_error( $result ) ? $result->get_error_message() : '' );
+			self::assertCount( 1, $seen );
+			if ( 'name' === $layer ) {
+				self::assertStringNotContainsString( '<', $seen[0]['name'] );
+				self::assertStringNotContainsString( 'alert', $seen[0]['name'] );
+				self::assertStringContainsString( 'Harmless', $seen[0]['name'] );
+			} elseif ( 'description' === $layer ) {
+				self::assertStringContainsString( '<strong>Safe</strong>', $seen[0]['description'] );
+				self::assertStringNotContainsString( '<script', $seen[0]['description'] );
+				self::assertStringNotContainsString( 'javascript:', $seen[0]['description'] );
+			} else {
+				self::assertStringNotContainsString( '<script', $seen[0]['saved'] );
+				self::assertStringContainsString( '<script', (string) apply_filters( 'content_save_pre', $script ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- The core filter under test.
+			}
+		} finally {
+			remove_filter( 'rest_pre_dispatch', $capture, 10 );
+			if ( $kses ) {
+				kses_init_filters();
+			}
+		}
+	}
+
 	/** Stored scripts in descriptions are filtered even for administrators. */
 	public function test_kses_strips_script_in_term_description(): void {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
