@@ -27,7 +27,9 @@ fi
 
 base_dir='/work/.local/stolen-key'
 private_parent="$base_dir/private/$target"
-private_dir="$private_parent/run-$(date -u +%Y%m%d%H%M%S)-$$"
+run_id="${XNETVN_SK_RUN:-run-$(date -u +%Y%m%d%H%M%S)-$$}"
+[[ "$run_id" =~ ^[a-z0-9-]{1,32}$ ]] || { printf 'Select a valid stolen-key run id.\n' >&2; exit 2; }
+private_dir="$private_parent/$run_id"
 state_file="$private_dir/state.json"
 log_file="$base_dir/$target.log"
 summary_file="$base_dir/$target.json"
