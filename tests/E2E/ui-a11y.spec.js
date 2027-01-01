@@ -3,7 +3,8 @@
  *
  * Needs the owned UI fixture (tests/E2E/ui-fixture.php snapshot, pagination 21, seed)
  * and runs through playwright.remote.config.js with --grep UI-A11Y. It changes no
- * setting. The dialog test creates one key for the fixture editor and revokes it;
+ * setting. The contrast test changes the admin colour scheme of two fixture accounts
+ * and puts it back. The dialog test creates one key for the fixture editor and revokes it;
  * the fixture restore removes it. Right-to-left needs the lab-only mu-plugin
  * tests/E2E/ui-a11y-rtl.php. Results are written to the artifacts directory as one
  * JSON file per screen and browser; texts of controls are not recorded, only tag,
@@ -18,7 +19,7 @@ const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const { test, expect } = require( '@playwright/test' );
 const AxeBuilder = require( '@axe-core/playwright' ).default;
-const { VIEWS, openLogin, loginAs, hubFor, installSecretCleanup, WCAG_TAGS } = require( './ui-helpers' );
+const { VIEWS, openLogin, loginAs, loginFresh, hubFor, installSecretCleanup, WCAG_TAGS } = require( './ui-helpers' );
 
 const BASE = { width: 1280, height: 900 };
 const NETWORK = process.env.A11Y_NETWORK === '1';
@@ -304,5 +305,197 @@ test( 'UI-A11Y key dialogs by keyboard', { tag: '@ui-a11y' }, async ( { page }, 
 	expect.soft( result.revokeAxe.violations ).toEqual( [] );
 	expect.soft( result.escapeReturnsFocus, 'Esc returns focus to the trigger' ).toBe( true );
 	expect.soft( result.cancelReturnsFocus, 'Cancel returns focus to the trigger' ).toBe( true );
+	expect.soft( errors, 'console and page errors' ).toEqual( [] );
+} );
+
+/**
+ * Choose one admin colour scheme of the signed-in user and load a page that uses it.
+ *
+ * @return {Promise<string>} The scheme that was active before.
+ */
+async function chooseScheme( page, scheme ) {
+	await page.goto( '/wp-admin/profile.php' );
+	const before = await page.locator( 'input[name="admin_color"]:checked' ).inputValue();
+	if ( before !== scheme ) {
+		// WordPress stores the scheme of the own profile as soon as it is chosen.
+		const stored = page.waitForResponse( response => response.url().includes( '/admin-ajax.php' ) && ( response.request().postData() || '' ).includes( 'save-user-color-scheme' ) );
+		await page.locator( `input[name="admin_color"][value="${ scheme }"]` ).check();
+		expect( ( await stored ).ok() ).toBe( true );
+		await page.goto( '/wp-admin/profile.php' );
+	}
+	await expect( page.locator( 'body' ) ).toHaveClass( new RegExp( `(^| )admin-color-${ scheme }( |$)` ) );
+	return before;
+}
+
+/**
+ * Measure buttons and inputs of one container: text at rest, on hover and focused, and the focus ring.
+ * The ratios come from computed styles because axe reports nothing for the secret dialog.
+ */
+async function measureContrast( page, selector ) {
+	await page.addStyleTag( { content: '.xnetvn-agent-hub *, .xnetvn-secret-overlay * { transition: none !important; animation: none !important; }' } );
+	const count = await page.locator( selector ).evaluate( root => {
+		const canvas = document.createElement( 'canvas' );
+		canvas.width = 1;
+		canvas.height = 1;
+		const context = canvas.getContext( '2d', { willReadFrequently: true } );
+		const pixel = color => {
+			context.clearRect( 0, 0, 1, 1 );
+			context.fillStyle = color;
+			context.fillRect( 0, 0, 1, 1 );
+			return [ ...context.getImageData( 0, 0, 1, 1 ).data ];
+		};
+		const around = element => {
+			for ( let node = element; node; node = node.parentElement ) {
+				const color = window.getComputedStyle( node ).backgroundColor;
+				if ( pixel( color )[ 3 ] === 255 ) {
+					return color;
+				}
+			}
+			return 'rgb(255, 255, 255)';
+		};
+		const luminance = ( color, behind ) => {
+			// A transparent colour shows what is behind it, so it has no contrast.
+			const under = pixel( behind );
+			const over = pixel( color );
+			const [ red, green, blue ] = [ 0, 1, 2 ].map( part => ( over[ part ] * over[ 3 ] + under[ part ] * ( 255 - over[ 3 ] ) ) / 255 ).map( value => value / 255 ).map( value => ( value <= 0.04045 ? value / 12.92 : ( ( value + 0.055 ) / 1.055 ) ** 2.4 ) );
+			return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+		};
+		const ratio = ( color, behind ) => {
+			const [ dark, light ] = [ luminance( color, behind ), luminance( behind, behind ) ].sort( ( left, right ) => left - right );
+			return Math.round( ( ( light + 0.05 ) / ( dark + 0.05 ) ) * 100 ) / 100;
+		};
+		window.a11yContrast = element => {
+			const style = window.getComputedStyle( element );
+			const outside = around( element.parentElement );
+			return {
+				text: ratio( style.color, around( element ) ),
+				border: ratio( style.borderTopColor, outside ),
+				ring: ratio( style.outlineColor, outside ),
+				outline: `${ style.outlineStyle } ${ style.outlineWidth }`,
+			};
+		};
+		// Controls of one kind on one background look the same: measure the first of each.
+		const seen = new Set();
+		let index = 0;
+		root.querySelectorAll( 'button, input' ).forEach( element => {
+			const kind = [ element.tagName, element.type, element.className, element.readOnly, around( element.parentElement ) ].join( '|' );
+			if ( element.disabled || element.type === 'hidden' || ! element.checkVisibility( { checkVisibilityCSS: true } ) || seen.has( kind ) ) {
+				return;
+			}
+			seen.add( kind );
+			element.setAttribute( 'data-a11y-contrast', String( index ) );
+			index += 1;
+		} );
+		return index;
+	} );
+	// A key press makes the browser treat the following focus as keyboard focus.
+	await page.keyboard.press( 'Tab' );
+	const results = [];
+	for ( let index = 0; index < count; index++ ) {
+		const control = page.locator( `${ selector } [data-a11y-contrast="${ index }"]` );
+		const read = () => control.evaluate( element => window.a11yContrast( element ) );
+		const button = await control.evaluate( element => element.tagName === 'BUTTON' );
+		const name = await control.evaluate( element => [ element.tagName.toLowerCase(), element.type, ...element.getAttributeNames().filter( attribute => attribute.startsWith( 'data-' ) && ! attribute.startsWith( 'data-a11y-' ) ) ].join( ' ' ) );
+		const entry = { name };
+		await control.evaluate( element => element.blur() );
+		if ( button ) {
+			entry.rest = ( await read() ).text;
+			await control.hover();
+			entry.hover = ( await read() ).text;
+			await page.mouse.move( 0, 0 );
+		}
+		await control.evaluate( element => element.focus() );
+		const focused = await read();
+		if ( button ) {
+			entry.focus = focused.text;
+		}
+		entry.ring = focused.ring;
+		entry.outline = focused.outline;
+		results.push( entry );
+	}
+	return results;
+}
+
+/** Readable list of every measured value that misses its limit. */
+function contrastProblems( results ) {
+	return results.flatMap( ( { name, rest, hover, focus, ring, outline } ) => [
+		...Object.entries( { rest, hover, focus } ).filter( ( [ , value ] ) => value !== undefined && value < 4.5 ).map( ( [ state, value ] ) => `${ name }: text ${ state } ${ value }:1` ),
+		...( outline === 'solid 2px' ? [] : [ `${ name }: outline ${ outline }` ] ),
+		...( ring >= 3 ? [] : [ `${ name }: ring ${ ring }:1` ] ),
+	] );
+}
+
+test( 'UI-A11Y contrast in colour schemes', { tag: '@ui-a11y' }, async ( { page }, testInfo ) => {
+	test.setTimeout( 420000 );
+	const schemes = [ 'fresh', 'light', 'midnight' ];
+	const keysRoute = '**/xnetvn-agent-hub-wp/v1/keys**';
+	const result = { screen: 'contrast', browser: testInfo.project.name };
+	const problems = [];
+	const record = ( place, results ) => {
+		result[ place ] = results;
+		expect( results.length, `${ place } has controls` ).toBeGreaterThan( 0 );
+		problems.push( ...contrastProblems( results ).map( problem => `${ place } ${ problem }` ) );
+	};
+	await page.setViewportSize( BASE );
+
+	await loginFresh( page, 'editor' );
+	let original = await page.goto( '/wp-admin/profile.php' ).then( () => page.locator( 'input[name="admin_color"]:checked' ).inputValue() );
+	try {
+		const userId = await page.evaluate( () => Number( window.xnetvnAgentHubConfig.userId ) );
+		const row = { id: 7001, name: 'a11y contrast', key_id: 'kid-a11y', user_id: userId, tier_max: 'read', toolsets: [ 'system' ], created_at: '2026-10-01T00:00:00', last_used_at: null, expires_at: null, status: 'active' };
+		await page.route( keysRoute, async route => {
+			const create = route.request().method() === 'POST';
+			await route.fulfill( {
+				status: create ? 201 : 200,
+				headers: { 'Content-Type': 'application/json', 'X-WP-Total': '1' },
+				body: JSON.stringify( create ? { key: row, secret: 'SYNTHETIC-A11Y-VALUE' } : [ row ] ),
+			} );
+		} );
+		for ( const scheme of schemes ) {
+			await chooseScheme( page, scheme );
+			const root = await open( page, 'profile' );
+			await root.locator( '[data-field="name"]' ).fill( 'a11y contrast' );
+			await root.locator( '[data-create]' ).focus();
+			await page.keyboard.press( 'Enter' );
+			await expect( page.locator( '[data-secret-dialog]' ) ).toBeVisible();
+			record( `${ scheme } secret dialog`, await measureContrast( page, '[data-secret-dialog]' ) );
+			await page.locator( '[data-saved]' ).focus();
+			await page.keyboard.press( 'Enter' );
+			await expect( page.locator( '[data-secret-dialog]' ) ).toHaveCount( 0 );
+			await root.locator( '[data-mutation="rotate"]' ).focus();
+			await page.keyboard.press( 'Enter' );
+			await expect( page.locator( '[data-action-dialog]' ) ).toBeVisible();
+			record( `${ scheme } confirm dialog`, await measureContrast( page, '[data-action-dialog]' ) );
+		}
+		await page.unroute( keysRoute );
+	} finally {
+		await chooseScheme( page, original );
+	}
+
+	await loginFresh( page, 'administrator' );
+	original = await page.goto( '/wp-admin/profile.php' ).then( () => page.locator( 'input[name="admin_color"]:checked' ).inputValue() );
+	try {
+		for ( const scheme of schemes ) {
+			await chooseScheme( page, scheme );
+			for ( const { view } of SCREENS.filter( screen => ! [ 'profile', 'user-edit' ].includes( screen.view ) ) ) {
+				const root = await open( page, view );
+				record( `${ scheme } ${ view }`, await measureContrast( page, `.xnetvn-agent-hub[data-view="${ view }"]` ) );
+				const endpoint = { overview: '#xnetvn-endpoint', help: '#xnetvn-help-endpoint' }[ view ];
+				if ( endpoint ) {
+					const field = root.locator( endpoint );
+					await field.evaluate( element => element.blur() );
+					const { border } = await field.evaluate( element => window.a11yContrast( element ) );
+					result[ `${ scheme } ${ view } endpoint border` ] = border;
+					problems.push( ...( border >= 3 ? [] : [ `${ scheme } ${ view } endpoint border ${ border }:1` ] ) );
+				}
+			}
+		}
+	} finally {
+		await chooseScheme( page, original );
+	}
+	result.errors = errors;
+	save( testInfo, 'contrast', result );
+
+	expect.soft( problems, 'values under the WCAG 2.2 limits' ).toEqual( [] );
 	expect.soft( errors, 'console and page errors' ).toEqual( [] );
 } );
