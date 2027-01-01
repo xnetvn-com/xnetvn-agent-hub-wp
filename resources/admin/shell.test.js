@@ -210,7 +210,12 @@ test( 'tools renders accessible filters, the catalog count and collapsed details
 	expect( root.querySelector( '#xnetvn-tool-tier option[value="admin"]' ) ).toBeNull();
 	expect( root.querySelector( '[data-tools] article details' ).open ).toBe( false );
 	expect( root.querySelector( '[data-tools] article code' ).textContent ).toBe( 'content/publish-post' );
-	expect( root.querySelector( '[data-tools-no-results]' ).hidden ).toBe( true );
+	for ( const article of root.querySelectorAll( '[data-tools] article' ) ) {
+		const [ description, risk ] = article.querySelectorAll( ':scope > p' );
+		expect( article.querySelector( 'h2' ).getAttribute( 'lang' ) ).toBe( 'en' );
+		expect( description.getAttribute( 'lang' ) ).toBe( 'en' );
+		expect( risk.hasAttribute( 'lang' ) ).toBe( false );
+	}	expect( root.querySelector( '[data-tools-no-results]' ).hidden ).toBe( true );
 } );
 
 test( 'tools shows the empty catalog message and the live count', async () => {

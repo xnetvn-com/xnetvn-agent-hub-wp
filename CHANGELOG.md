@@ -39,6 +39,7 @@ Changes use Semantic Versioning and the Keep a Changelog format.
 - Store plugin data in two tables per site, keys and audit. Schema version 4 adds no `site_keys` table and no `principal_type`, `credential_ref` or `blog_id` audit column; a development site that ran version 3 keeps its unused table and columns until they are removed by hand.
 
 ### Fixed
+- Tool titles and descriptions on the Tools screen are marked as English, so a screen reader pronounces them correctly on an admin page in another language (WCAG 2.2 SC 3.1.2).
 - Buttons of the one-time key dialog, and the focus rings of buttons and one-line fields, keep enough contrast in every admin colour scheme; the border of the read-only endpoint field is darker (WCAG 2.2 SC 1.4.3 and 1.4.11). Before, they took the colour of the scheme and were too pale in "Light" and "Midnight".
 - The Keys, Activity, Tools, Settings and Help screens load under a translation that changes the menu title; before, they stayed empty.
 - The shipped translation template now references the enqueued admin bundle, so a translation made from it reaches the admin screens; before, their strings stayed in English.
