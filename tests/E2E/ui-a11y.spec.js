@@ -35,7 +35,13 @@ const SCREENS = [
 
 async function settle( page, root ) {
 	await expect( root.locator( '[data-loading]:visible' ) ).toHaveCount( 0, { timeout: 20000 } );
-	await page.waitForLoadState( 'networkidle' );
+	// This wait only lets the page settle; the check above is the assertion. Firefox sometimes never
+	// reports an idle network after many page changes, so a timeout here, and nothing else, is accepted.
+	await page.waitForLoadState( 'networkidle', { timeout: 10000 } ).catch( error => {
+		if ( error.name !== 'TimeoutError' ) {
+			throw error;
+		}
+	} );
 	// Closed disclosures are invisible to axe and to Tab, so open every one first.
 	await root.evaluate( node => node.querySelectorAll( 'details' ).forEach( item => {
 		item.open = true;
