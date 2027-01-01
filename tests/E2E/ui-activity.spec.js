@@ -484,3 +484,86 @@ test('UI-AC-07 non-managers cannot open the activity screen or request its listi
 	await page.unroute(AUDIT_ROUTE);
 	expect(errors, 'no client script error').toEqual([]);
 });
+
+test('UI-AC-08 malformed activity filters are reported and not sent', async ({ page }) => {
+	const errors = [];
+	page.on('pageerror', error => errors.push(error.message));
+	const seen = [];
+	await page.route(AUDIT_ROUTE, async route => {
+		seen.push(new URL(route.request().url()).searchParams);
+		await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(syntheticAudit('malformed', 1, 41, 7)) });
+	});
+	await loginAs(page, 'administrator');
+	await page.goto(ACTIVITY_URL);
+	const root = page.locator('.xnetvn-agent-hub[data-view="activity"]');
+	const rows = root.locator('[data-activity] tr');
+	await expect(rows).toHaveCount(20);
+	const baseline = seen.length;
+	const field = name => root.locator(`[data-filter="${name}"]`);
+	const apply = root.locator('[data-apply]');
+	const shows = async (name, id, text) => {
+		await expect(root.locator(`#${id}`)).toHaveText(text);
+		await expect(root.locator(`#${id}`)).toHaveAttribute('role', 'alert');
+		await expect(field(name)).toHaveAttribute('aria-invalid', 'true');
+		expect((await field(name).getAttribute('aria-describedby') || '').split(' ')).toContain(id);
+	};
+	const clean = async (name, id) => {
+		await expect(root.locator(`#${id}`)).toHaveCount(0);
+		await expect(field(name)).not.toHaveAttribute('aria-invalid', /.*/);
+	};
+	const cases = [
+		['owner', 'xnetvn-activity-owner-error', '-5', 'Enter a whole number of 1 or more.'],
+		['key_id', 'xnetvn-activity-key-error', 'BADKEY', 'Enter the 12 characters of the key ID: letters a to z and digits 2 to 7.'],
+		['ability', 'xnetvn-activity-ability-error', 'get posts', 'Enter the full tool name, for example xnetvn/get-post.'],
+	];
+	for (const [name, , value] of cases) {
+		await field(name).fill(value);
+	}
+	// Each round shows every wrong field, focuses the first one and then corrects it.
+	for (let index = 0; index < cases.length; index += 1) {
+		await apply.click();
+		for (const [name, id, , text] of cases.slice(index)) {
+			await shows(name, id, text);
+		}
+		await expect(field(cases[index][0])).toBeFocused();
+		await expect(root.locator('.xnetvn-status')).toHaveText('');
+		if (index < cases.length - 1) {
+			await field(cases[index][0]).fill('');
+			await clean(cases[index][0], cases[index][1]);
+		}
+	}
+	// A select that changes reports the wrong field but keeps the focus.
+	await field('outcome').focus();
+	await field('outcome').selectOption('denied');
+	await shows('ability', cases[2][1], cases[2][3]);
+	await expect(field('outcome')).toBeFocused();
+
+	// A half-typed date reads as an empty string, so only validity.badInput shows it.
+	await field('ability').fill('');
+	for (const [name, id] of [['after', 'xnetvn-activity-after-error'], ['before', 'xnetvn-activity-before-error']]) {
+		await field(name).focus();
+		await page.keyboard.type('10');
+		if (await field(name).evaluate(node => node.validity.badInput)) {
+			await apply.click();
+			await shows(name, id, 'Enter a complete date and time.');
+			await field(name).fill('2026-10-01T10:00');
+			await clean(name, id);
+		}
+		await field(name).fill('');
+	}
+	await field('owner').fill('-5');
+	await apply.click();
+	await shows('owner', cases[0][1], cases[0][3]);
+	await page.waitForTimeout(400);
+	expect(seen.length, 'a malformed filter sends no request').toBe(baseline);
+	await expect(rows).toHaveCount(20);
+
+	await root.locator('[data-clear]').click();
+	await expect.poll(() => seen.length).toBe(baseline + 1);
+	const { _locale, ...query } = Object.fromEntries(seen[baseline].entries());
+	expect(query).toEqual({ page: '1', per_page: '20', all: 'true' });
+	await expect(root.locator('.xnetvn-field-error')).toHaveCount(0);
+	await expect(root.locator('[aria-invalid]')).toHaveCount(0);
+	await page.unroute(AUDIT_ROUTE);
+	expect(errors, 'no client script error').toEqual([]);
+});

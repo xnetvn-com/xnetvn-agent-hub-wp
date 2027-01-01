@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from '@w
 import { Modal } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { announceMessage, config, isSessionError, request } from './client.js';
-import { buildKeysQuery, defaultKeyExpiry, ownerFilterValue, splitListValue } from './helpers.js';
+import { buildKeysQuery, defaultKeyExpiry, fieldErrorProps, fieldErrorText, isCertainlyBadNetwork, isMalformedFilter, ownerErrorMessage, ownerFilterValue, splitListValue } from './helpers.js';
 import { setRootBusy } from './shell.js';
 
 /** Rows per listing page. */
@@ -56,6 +56,45 @@ function sessionFailureMessage() {
  */
 function operationFailureMessage() {
 	return __( 'The operation could not complete. Check the fields and your permissions. Refresh the page if your session has expired.', 'xnetvn-agent-hub-wp' );
+}
+
+/** Common prefix of the machine-readable refusal codes of the key routes. */
+const CODE_PREFIX = 'xnetvn_agent_hub_wp_';
+
+/** The id of a control that can show an error is this prefix and the field name. */
+const FIELD_ID_PREFIX = 'xnetvn-key-';
+
+/**
+ * Message for a network list that the server does not accept.
+ *
+ * @return {string} Translated sentence.
+ */
+function networkErrorMessage() {
+	return __( 'Enter one network per line with its prefix length, for example 203.0.113.0/24.', 'xnetvn-agent-hub-wp' );
+}
+
+/**
+ * Message for a refused mutation whose cause the response code names.
+ *
+ * @param {string} kind   Operation: create, rotate or revoke.
+ * @param {string} code   Refusal code of the response.
+ * @param {number} status HTTP status.
+ * @return {string} Translated sentence, or an empty string for any other cause.
+ */
+function refusalMessage( kind, code, status ) {
+	if ( code === CODE_PREFIX + 'rate_limited' ) {
+		return __( 'Too many attempts. Wait two minutes and try again.', 'xnetvn-agent-hub-wp' );
+	}
+	if ( code === CODE_PREFIX + 'key_limit' ) {
+		return __( 'This account already has the highest number of active keys allowed. Revoke a key first.', 'xnetvn-agent-hub-wp' );
+	}
+	if ( kind === 'rotate' && code === CODE_PREFIX + 'reauthentication_required' ) {
+		return __( 'The key was not rotated because the current password is not correct. Choose Rotate key to try again.', 'xnetvn-agent-hub-wp' );
+	}
+	if ( kind === 'create' && status === 400 ) {
+		return __( 'The key was not created. Check the key name, the expiry and the blocked abilities.', 'xnetvn-agent-hub-wp' );
+	}
+	return '';
 }
 
 /**
@@ -213,6 +252,8 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 	const [ secret, setSecret ] = useState( null );
 	const [ action, setAction ] = useState( null );
 	const [ tier, setTier ] = useState( allowedTiers[ 0 ] || 'read' );
+	const [ fieldErrors, setFieldErrors ] = useState( {} );
+	const focusErrorRef = useRef( '' );
 	const [ notificationsEnabled, setNotificationsEnabled ] = useState( notifications ? notifications.enabled === true : false );
 	const pageRef = useRef( 1 );
 	const lastGoodPageRef = useRef( 1 );
@@ -246,6 +287,34 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 			announceMessage( undefined, message );
 		}
 	}, [] );
+
+	/** Empty the visible status line without announcing anything. */
+	const clearStatus = () => {
+		if ( typeof announceRef.current === 'function' ) {
+			announceRef.current( '' );
+		} else {
+			setLocalMessage( '' );
+		}
+	};
+
+	/**
+	 * Show errors at their fields; each one is announced by its own alert only.
+	 *
+	 * @param {Object<string,string>} wrong     Error texts keyed by field, in screen order.
+	 * @param {boolean}               moveFocus Whether the first field takes the focus.
+	 */
+	const showFieldErrors = ( wrong, moveFocus = true ) => {
+		focusErrorRef.current = moveFocus ? Object.keys( wrong )[ 0 ] : '';
+		clearStatus();
+		setFieldErrors( wrong );
+	};
+
+	/**
+	 * Remove the error of a field that the user changes.
+	 *
+	 * @param {string} name Field name.
+	 */
+	const clearFieldError = name => setFieldErrors( previous => ( previous[ name ] ? Object.assign( {}, previous, { [ name ]: '' } ) : previous ) );
 
 	/**
 	 * Put focus back on the control that opened the dialog, or on Create.
@@ -343,13 +412,19 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 	/**
 	 * Announce one failed mutation without guessing an unknown outcome.
 	 *
-	 * @param {any} mutationError Rejected request value or null.
+	 * @param {any}    mutationError Rejected request value or null.
+	 * @param {string} kind          Operation: create, rotate or revoke.
 	 */
-	const reportMutation = mutationError => {
+	const reportMutation = ( mutationError, kind ) => {
 		const status = mutationError && typeof mutationError === 'object'
 			? ( mutationError.status || ( mutationError.data && mutationError.data.status ) )
 			: null;
 		if ( typeof status === 'number' ) {
+			const message = refusalMessage( kind, mutationError.code, status );
+			if ( message !== '' ) {
+				say( message );
+				return;
+			}
 			say( status === 401 || status === 403 ? sessionFailureMessage() : operationFailureMessage() );
 			return;
 		}
@@ -446,8 +521,17 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 		}
 	};
 
-	/** Apply the visible filter controls and return to the first page. */
-	const applyFilters = () => {
+	/**
+	 * Apply the visible filter controls and return to the first page, or report a wrong owner.
+	 *
+	 * @param {boolean} moveFocus Whether a wrong owner field takes the focus.
+	 */
+	const applyFilters = moveFocus => {
+		if ( isMalformedFilter( ownerInputRef.current, ownerFilterValue ) ) {
+			showFieldErrors( { owner: ownerErrorMessage() }, moveFocus );
+			return;
+		}
+		clearFieldError( 'owner' );
 		const stateValue = stateSelectRef.current ? stateSelectRef.current.value : 'all';
 		const ownerRaw = ownerInputRef.current ? ownerInputRef.current.value : '';
 		filtersRef.current = {
@@ -466,7 +550,7 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 		if ( ownerInputRef.current ) {
 			ownerInputRef.current.value = '';
 		}
-		applyFilters();
+		applyFilters( true );
 	};
 
 	/** Retry the failed page or the current page once. */
@@ -503,6 +587,21 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 			return;
 		}
 		const group = createGroupRef.current;
+		const field = selector => ( group ? group.querySelector( selector ) : null );
+		const nameNode = field( '#xnetvn-key-name' );
+		const ipNode = field( '#xnetvn-key-ip' );
+		const networks = splitListValue( ipNode ? ipNode.value : '' );
+		const wrong = {};
+		if ( ! nameNode || nameNode.value.trim() === '' ) {
+			wrong.name = __( 'Enter a key name.', 'xnetvn-agent-hub-wp' );
+		}
+		if ( networks.some( isCertainlyBadNetwork ) ) {
+			wrong.ip = networkErrorMessage();
+		}
+		if ( Object.keys( wrong ).length > 0 ) {
+			showFieldErrors( wrong );
+			return;
+		}
 		if ( group ) {
 			const controls = Array.from( group.querySelectorAll( 'input, select, textarea' ) ).filter( control => ! control.disabled );
 			if ( ! controls.every( control => control.reportValidity() ) ) {
@@ -513,11 +612,8 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 				return;
 			}
 		}
-		const field = selector => ( group ? group.querySelector( selector ) : null );
-		const nameNode = field( '#xnetvn-key-name' );
 		const daysNode = field( '#xnetvn-key-days' );
 		const tierNode = field( '#xnetvn-key-tier' );
-		const ipNode = field( '#xnetvn-key-ip' );
 		const denyNode = field( '#xnetvn-key-deny' );
 		const tierValue = tierNode && tierNode.value ? tierNode.value : tier;
 		const needsPassword = tierValue === 'destructive';
@@ -531,16 +627,17 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 			selectedToolsets.unshift( 'system' );
 		}
 		const data = {
-			name: nameNode ? nameNode.value : '',
+			name: nameNode.value,
 			expires_in_days: daysNode ? Number( daysNode.value ) : 0,
 			tier_max: tierValue,
 			toolsets: selectedToolsets,
-			ip_allowlist: splitListValue( ipNode ? ipNode.value : '' ),
+			ip_allowlist: networks,
 			ability_deny: denyNode ? Array.from( denyNode.selectedOptions ).map( option => option.value ) : [],
 		};
 		if ( needsPassword ) {
 			data.current_password = password;
 		}
+		setFieldErrors( {} );
 		returnFocusRef.current = createButtonRef.current;
 		runMutation( async () => {
 			try {
@@ -550,7 +647,14 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 				} catch ( createError ) {
 					setSecret( null );
 					secretOpenRef.current = false;
-					reportMutation( createError );
+					const status = createError && ( createError.status || ( createError.data && createError.data.status ) );
+					if ( createError && createError.code === CODE_PREFIX + 'reauthentication_required' ) {
+						showFieldErrors( { password: __( 'The current password is not correct. Enter it again.', 'xnetvn-agent-hub-wp' ) } );
+					} else if ( status === 400 && networks.length > 0 ) {
+						showFieldErrors( { ip: networkErrorMessage() } );
+					} else {
+						reportMutation( createError, 'create' );
+					}
 					loadKeys().catch( () => {} );
 					return;
 				}
@@ -625,7 +729,7 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 						say( __( 'Key revoked.', 'xnetvn-agent-hub-wp' ) );
 					}
 				} catch ( mutationError ) {
-					reportMutation( mutationError );
+					reportMutation( mutationError, kind );
 					loadKeys().catch( () => {} );
 					return;
 				}
@@ -647,10 +751,27 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 	const changeTier = event => {
 		const next = event.target.value;
 		setTier( next );
-		if ( next !== 'destructive' && createPasswordRef.current ) {
-			createPasswordRef.current.value = '';
+		if ( next !== 'destructive' ) {
+			clearFieldError( 'password' );
+			if ( createPasswordRef.current ) {
+				createPasswordRef.current.value = '';
+			}
 		}
 	};
+
+	// Focus the first wrong field once its error is on the page and linked to it.
+	useEffect( () => {
+		const node = focusErrorRef.current ? document.getElementById( FIELD_ID_PREFIX + focusErrorRef.current ) : null;
+		focusErrorRef.current = '';
+		if ( ! node ) {
+			return;
+		}
+		const disclosure = node.closest( 'details' );
+		if ( disclosure ) {
+			disclosure.open = true;
+		}
+		node.focus();
+	}, [ fieldErrors ] );
 
 	// Load the first page once on mount.
 	useEffect( () => {
@@ -832,15 +953,7 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 						id: 'xnetvn-key-state',
 						'data-filter': 'state',
 						ref: stateSelectRef,
-						onChange: event => {
-							const next = event.target.value;
-							filtersRef.current = {
-								state: KEY_STATES.includes( next ) ? next : 'all',
-								owner: ownerFilterValue( ownerInputRef.current ? ownerInputRef.current.value : '' ),
-							};
-							failedPageRef.current = null;
-							loadKeys( { page: 1 } ).catch( () => {} );
-						},
+						onChange: () => applyFilters( false ),
 					},
 					states.map( ( [ value, label ] ) => h( 'option', { key: value, value }, label ) )
 				)
@@ -859,14 +972,17 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 					autoComplete: 'off',
 					placeholder: __( 'All owners', 'xnetvn-agent-hub-wp' ),
 					ref: ownerInputRef,
+					onInput: () => clearFieldError( 'owner' ),
+					...fieldErrorProps( fieldErrors.owner, 'xnetvn-key-owner-error' ),
 				} )
 			),
+			fieldErrorText( fieldErrors.owner, 'xnetvn-key-owner-error' ),
 			h(
 				'p',
 				null,
 				h(
 					'button',
-					{ type: 'button', className: 'button', 'data-apply': '', onClick: applyFilters },
+					{ type: 'button', className: 'button', 'data-apply': '', onClick: () => applyFilters( true ) },
 					__( 'Apply filters', 'xnetvn-agent-hub-wp' )
 				),
 				' ',
@@ -1054,9 +1170,14 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 						maxLength: 100,
 						required: true,
 						value: nameValue,
-						onChange: event => setNameValue( event.target.value ),
+						onChange: event => {
+							setNameValue( event.target.value );
+							clearFieldError( 'name' );
+						},
+						...fieldErrorProps( fieldErrors.name, 'xnetvn-key-name-error' ),
 					} )
 				),
+				fieldErrorText( fieldErrors.name, 'xnetvn-key-name-error' ),
 				h(
 					'p',
 					null,
@@ -1113,8 +1234,11 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 						autoComplete: 'current-password',
 						required: passwordRequired,
 						ref: createPasswordRef,
+						onInput: () => clearFieldError( 'password' ),
+						...fieldErrorProps( fieldErrors.password, 'xnetvn-key-password-error' ),
 					} )
 				),
+				fieldErrorText( fieldErrors.password, 'xnetvn-key-password-error' ),
 				h(
 					'fieldset',
 					null,
@@ -1147,9 +1271,11 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 						id: 'xnetvn-key-ip',
 						'data-field': 'ip_allowlist',
 						rows: 3,
-						'aria-describedby': 'xnetvn-ip-help',
+						onInput: () => clearFieldError( 'ip' ),
+						...fieldErrorProps( fieldErrors.ip, 'xnetvn-key-ip-error', 'xnetvn-ip-help' ),
 					} )
 				),
+				fieldErrorText( fieldErrors.ip, 'xnetvn-key-ip-error' ),
 				h( 'p', { id: 'xnetvn-ip-help' }, __( 'One CIDR range per line, for example 203.0.113.0/24. Leave empty for no key-specific IP restriction.', 'xnetvn-agent-hub-wp' ) ),
 				h(
 					'p',

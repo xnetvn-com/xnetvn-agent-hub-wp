@@ -43,9 +43,9 @@ test('UI-OV-01 administrator follows getting started and copies the endpoint', a
 		await expect(step, `checklist item ${item}`).toHaveCount(1);
 		expect(['open', 'done']).toContain(await step.getAttribute('data-state'));
 	}
-	const profileHref = await steps.locator('a[href$="profile.php"]').first().getAttribute('href');
-	expect(profileHref, 'profile link target').toMatch(/profile\.php$/);
-	expect(profileHref, 'profile link carries no credential').not.toMatch(/nonce|token|key=/i);
+	const usersHref = await steps.locator('[data-checklist-item="account"] a').getAttribute('href');
+	expect(usersHref, 'account link target').toMatch(/\/users\.php$/);
+	expect(usersHref, 'account link carries no credential').not.toMatch(/nonce|token|key=/i);
 	const keysHref = await steps.locator(`a[href*="${KEYS_SUFFIX}"]`).first().getAttribute('href');
 	expect(keysHref, 'keys link target').toContain(KEYS_SUFFIX);
 	const helpHref = await steps.locator(`a[href*="${HELP_SUFFIX}"]`).first().getAttribute('href');
@@ -336,6 +336,17 @@ test('UI-OV-07 overview announces loading until the status read settles', async 
 	await expect(root, 'settled after load').toHaveAttribute('aria-busy', 'false');
 	await expect(root.locator('[data-status-connection]')).toContainText('HTTPS');
 	expect(errors, 'no client script error').toEqual([]);
+});
+
+test('UI-OV-08 the account link opens the Users list', async ({ page }) => {
+	await loginAs(page, 'administrator');
+	const root = await hubFor(page, 'overview');
+	await root.locator('[data-checklist-item="account"]').getByRole('link', { name: 'Users list', exact: true }).click();
+	await expect(page).toHaveURL(/\/wp-admin\/users\.php$/);
+	// The lab site has more users than one page shows, so search the opened list.
+	await page.locator('#user-search-input').fill('xnetvn_ui_editor');
+	await page.locator('#search-submit').click();
+	await expect(page.locator('#the-list').getByRole('link', { name: 'xnetvn_ui_editor', exact: true })).toBeVisible();
 });
 
 test.describe('UI-OV-08 overview without JavaScript shows a clear message', () => {

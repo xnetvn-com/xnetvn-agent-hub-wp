@@ -255,6 +255,7 @@ final class Pages implements ServiceProvider {
 			'userId'    => get_current_user_id(),
 			'adminUrl'  => admin_url(),
 			'endpoint'  => rest_url( 'xnetvn-agent-hub-wp/mcp' ),
+			'usersUrl'  => current_user_can( 'list_users' ) ? admin_url( 'users.php' ) : '',
 		);
 		if ( 'keys' === $view || 'profile' === $view ) {
 			$owner          = $target_user > 0 ? $target_user : get_current_user_id();

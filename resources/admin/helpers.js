@@ -1,6 +1,7 @@
 /**
- * Pure helpers of the Agent Hub admin React screens.
+ * Helpers of the Agent Hub admin React screens without state or requests.
  */
+import { createElement as h } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
 /**
@@ -116,6 +117,81 @@ export function catalogToolsets( catalog ) {
 export function ownerFilterValue( value ) {
 	const trimmed = typeof value === 'string' || typeof value === 'number' ? String( value ).trim() : '';
 	return /^[1-9][0-9]*$/.test( trimmed ) ? trimmed : '';
+}
+
+/**
+ * Decide whether one trimmed network line is surely refused by the server.
+ *
+ * The server stays the judge (`src/Support/Cidr.php`): a value that is only
+ * doubtful returns false and is sent.
+ *
+ * @param {string} value One network in CIDR form.
+ * @return {boolean} True only when the server cannot accept the value.
+ */
+export function isCertainlyBadNetwork( value ) {
+	const parts = /^([^\/]+)\/(0|[1-9][0-9]{0,2})$/.exec( value );
+	if ( ! parts ) {
+		return true;
+	}
+	const [ , address, prefix ] = parts;
+	if ( address.includes( ':' ) ) {
+		return /[^0-9a-fA-F:.]/.test( address ) || Number( prefix ) > 128;
+	}
+	const numbers = address.split( '.' );
+	return numbers.length !== 4
+		|| numbers.some( number => ! /^(0|[1-9][0-9]{0,2})$/.test( number ) || Number( number ) > 255 )
+		|| Number( prefix ) > 32;
+}
+
+/**
+ * Fixed text for an owner filter that is not a positive whole number.
+ *
+ * @return {string} Translated sentence.
+ */
+export function ownerErrorMessage() {
+	return __( 'Enter a whole number of 1 or more.', 'xnetvn-agent-hub-wp' );
+}
+
+/**
+ * Whether one filter control holds text that the listing cannot use.
+ *
+ * A half-typed number or date reads as an empty string, so the browser flag
+ * `validity.badInput` is checked as well. An empty control is valid.
+ *
+ * @param {HTMLInputElement|null} node  Filter control.
+ * @param {Function}              parse Returns the accepted value, or an empty string.
+ * @return {boolean} True when the control must be corrected.
+ */
+export function isMalformedFilter( node, parse ) {
+	if ( ! node ) {
+		return false;
+	}
+	const raw = String( node.value ).trim();
+	return Boolean( node.validity && node.validity.badInput ) || ( raw !== '' && parse( raw ) === '' );
+}
+
+/**
+ * Attributes that tie one control to its visible error.
+ *
+ * @param {string} message Error text, or an empty value without an error.
+ * @param {string} errorId Id of the error paragraph.
+ * @param {string} helpId  Id of a permanent description, if any.
+ * @return {Object} ARIA attributes.
+ */
+export function fieldErrorProps( message, errorId, helpId = '' ) {
+	const ids = [ helpId, message ? errorId : '' ].filter( Boolean ).join( ' ' );
+	return { 'aria-describedby': ids || undefined, 'aria-invalid': message ? true : undefined };
+}
+
+/**
+ * Render the error of one control, or nothing.
+ *
+ * @param {string} message Error text, or an empty value without an error.
+ * @param {string} errorId Id of the error paragraph.
+ * @return {Object|null} Alert paragraph.
+ */
+export function fieldErrorText( message, errorId ) {
+	return message ? h( 'p', { className: 'xnetvn-field-error', id: errorId, role: 'alert' }, message ) : null;
 }
 
 /**

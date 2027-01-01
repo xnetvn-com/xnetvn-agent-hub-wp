@@ -132,7 +132,8 @@
 .xnetvn-agent-hub .xnetvn-filters .xnetvn-filter {
 	margin: 0 0 8px;
 }
-.xnetvn-agent-hub .button {
+.xnetvn-agent-hub .button,
+.xnetvn-secret-overlay .button {
 	min-height: 32px;
 	min-width: 24px;
 	margin: 2px;
@@ -150,21 +151,60 @@
  * reaches 4.81:1 in every scheme. The selector is more specific than the
  * rule of the core (".wp-core-ui .button" with the specificity 0-2-0)
  * because the stylesheet of the colour scheme is printed after the
- * stylesheet of the plugin.
+ * stylesheet of the plugin. The states are named too: the rules of the core
+ * for ":focus" and ":hover" have the same specificity as the rule at rest.
+ * The one-time key dialog is attached to the body, outside the hub, so its
+ * overlay is named beside the hub.
  */
-.wp-core-ui .xnetvn-agent-hub .button {
+.wp-core-ui .xnetvn-agent-hub .button,
+.wp-core-ui .xnetvn-agent-hub .button:focus,
+.wp-core-ui .xnetvn-secret-overlay .button,
+.wp-core-ui .xnetvn-secret-overlay .button:focus {
 	background-color: #f6f7f7;
 	border-color: #2271b1;
 	color: #2271b1;
 }
-.wp-core-ui .xnetvn-agent-hub .button.button-primary {
+.wp-core-ui .xnetvn-agent-hub .button.button-primary,
+.wp-core-ui .xnetvn-agent-hub .button.button-primary:focus,
+.wp-core-ui .xnetvn-secret-overlay .button.button-primary,
+.wp-core-ui .xnetvn-secret-overlay .button.button-primary:focus {
 	background-color: #2271b1;
 	border-color: #2271b1;
+	color: #fff;
+}
+.wp-core-ui .xnetvn-agent-hub .button:hover,
+.wp-core-ui .xnetvn-agent-hub .button:active,
+.wp-core-ui .xnetvn-secret-overlay .button:hover,
+.wp-core-ui .xnetvn-secret-overlay .button:active {
+	background-color: #f0f0f1;
+	border-color: #135e96;
+	color: #135e96;
+}
+.wp-core-ui .xnetvn-agent-hub .button.button-primary:hover,
+.wp-core-ui .xnetvn-agent-hub .button.button-primary:active,
+.wp-core-ui .xnetvn-secret-overlay .button.button-primary:hover,
+.wp-core-ui .xnetvn-secret-overlay .button.button-primary:active {
+	background-color: #135e96;
+	border-color: #135e96;
 	color: #fff;
 }
 .xnetvn-agent-hub :focus-visible {
 	outline: 2px solid #135e96;
 	outline-offset: 3px;
+}
+/*
+ * The core draws the ring of buttons and fields in the scheme colour with a
+ * higher specificity. WebKit gives ":focus-visible" to a part inside a date
+ * field, never to the field itself, so that field is named with ":focus".
+ */
+.wp-core-ui .xnetvn-agent-hub .button:focus-visible,
+.wp-core-ui .xnetvn-agent-hub input:focus-visible,
+.wp-core-ui .xnetvn-agent-hub input[type="datetime-local"]:focus,
+.wp-core-ui .xnetvn-secret-overlay .button:focus-visible,
+.wp-core-ui .xnetvn-secret-overlay input:focus-visible {
+	outline: 2px solid #135e96;
+	outline-offset: 3px;
+	box-shadow: none;
 }
 .xnetvn-agent-hub [hidden] {
 	display: none;
@@ -264,6 +304,17 @@
 		transition: none;
 	}
 }
+.xnetvn-agent-hub .xnetvn-field-error {
+	color: #8a2424;
+	font-weight: 600;
+	margin: 4px 0 0;
+	max-width: 70ch;
+	overflow-wrap: anywhere;
+}
+/* A read-only field has the colour of the page, so its border alone shows it (WCAG 2.2 SC 1.4.11). */
+.xnetvn-agent-hub input[readonly] {
+	border-color: #646970;
+}
 @media (forced-colors: active) {
 	/*
 	 * The operating system paints the page with its own palette. The
@@ -314,7 +365,21 @@
 		color: CanvasText;
 	}
 	.wp-core-ui .xnetvn-agent-hub .button,
-	.wp-core-ui .xnetvn-agent-hub .button.button-primary {
+	.wp-core-ui .xnetvn-agent-hub .button:focus,
+	.wp-core-ui .xnetvn-agent-hub .button:hover,
+	.wp-core-ui .xnetvn-agent-hub .button:active,
+	.wp-core-ui .xnetvn-agent-hub .button.button-primary,
+	.wp-core-ui .xnetvn-agent-hub .button.button-primary:focus,
+	.wp-core-ui .xnetvn-agent-hub .button.button-primary:hover,
+	.wp-core-ui .xnetvn-agent-hub .button.button-primary:active,
+	.wp-core-ui .xnetvn-secret-overlay .button,
+	.wp-core-ui .xnetvn-secret-overlay .button:focus,
+	.wp-core-ui .xnetvn-secret-overlay .button:hover,
+	.wp-core-ui .xnetvn-secret-overlay .button:active,
+	.wp-core-ui .xnetvn-secret-overlay .button.button-primary,
+	.wp-core-ui .xnetvn-secret-overlay .button.button-primary:focus,
+	.wp-core-ui .xnetvn-secret-overlay .button.button-primary:hover,
+	.wp-core-ui .xnetvn-secret-overlay .button.button-primary:active {
 		background-color: ButtonFace;
 		border-color: ButtonBorder;
 		color: ButtonText;

@@ -273,12 +273,14 @@ test('UI-ST-03 invalid input never submits and a rejected save stays readable', 
 		const field = active ? active.closest('[data-field]') : null;
 		return field ? field.getAttribute('data-field') : '';
 	})).toBe('allowed_origins');
-	await expect(form.locator('[data-field="max_keys_per_user"] input')).toHaveValue(String(before.settings.max_keys_per_user));
+	await expect(form.locator('[data-field="max_keys_per_user"] input')).toHaveValue('6');
 	expect(submissions).toEqual(['PUT /wp-json/xnetvn-agent-hub-wp/v1/settings']);
 
 	// A valid save after the failure works without a retry loop and without a reload.
 	// The still-visible invalid value is cleared before the save (setup line, not an assertion).
 	await form.locator('[data-field="allowed_origins"] textarea').fill('');
+	// The rejected save keeps the typed 6, so put the stored value back before saving.
+	await form.locator('[data-field="max_keys_per_user"] input').fill(String(before.settings.max_keys_per_user));
 	await form.locator('[data-field="output_max_bytes"] input').fill(String(before.settings.output_max_bytes));
 	const savedResponse = await saveSettings(page);
 	expect(savedResponse.status()).toBe(200);
@@ -407,6 +409,8 @@ test('UI-ST-06 the Settings screen states that the write level includes moving p
 
 test('UI-ST-07 groups reflow, keep keyboard focus and pass automated accessibility checks', async ({ page }) => {
 	await loginAs(page, 'administrator');
+	// Firefox can hang when the window is resized while the Dashboard still loads.
+	await page.waitForLoadState('load');
 	for (const size of [{ width: 1440, height: 900 }, { width: 768, height: 900 }, { width: 390, height: 844 }]) {
 		await page.setViewportSize(size);
 		await page.goto(SETTINGS_URL);
@@ -451,4 +455,79 @@ test('UI-ST-08 actors without management are denied the settings screen', async 
 	await expect(page.locator(SETTINGS_ROOT)).toHaveCount(0);
 	await expect(page.locator('form.xnetvn-agent-hub')).toHaveCount(0);
 	await expect(page.locator('body')).toContainText(/not allowed to access this page|You cannot manage Agent Hub/);
+});
+
+test('UI-ST-09 a rejected save keeps other edits and ties the error to its field', async ({ page }) => {
+	await loginAs(page, 'administrator');
+	const { submissions } = await recordSettingsPuts(page);
+	await page.goto(SETTINGS_URL);
+	const form = page.locator(SETTINGS_ROOT);
+	await expect(form).toBeVisible();
+	const number = form.locator('#xnetvn-setting-max_keys_per_user');
+	const box = form.locator('#xnetvn-setting-notify_unusual_ip');
+	const origins = form.locator('#xnetvn-setting-allowed_origins');
+	const general = form.locator('[data-settings-error]');
+	const watched = ['max_keys_per_user', 'notify_unusual_ip'];
+	const before = await readStored(page, watched);
+	expect(before.status).toBe(200);
+	const typed = before.settings.max_keys_per_user === 7 ? '8' : '7';
+	const ticked = !before.settings.notify_unusual_ip;
+	const linked = async (control, name) => {
+		const id = `xnetvn-error-${name}`;
+		await expect(form.locator(`#${id}`)).toHaveAttribute('role', 'alert');
+		await expect(control).toHaveAttribute('aria-invalid', 'true');
+		expect((await control.getAttribute('aria-describedby')).split(' ')).toEqual(expect.arrayContaining([`xnetvn-help-${name}`, id]));
+		await expect(control).toBeFocused();
+	};
+	const unlinked = async (control, name) => {
+		await expect(form.locator(`#xnetvn-error-${name}`)).toHaveCount(0);
+		await expect(control).not.toHaveAttribute('aria-invalid', /.*/);
+		expect((await control.getAttribute('aria-describedby')).split(' ')).not.toContain(`xnetvn-error-${name}`);
+	};
+	await unlinked(origins, 'allowed_origins');
+
+	await number.fill(typed);
+	await box.setChecked(ticked);
+	await origins.fill('example.com');
+	expect((await saveSettings(page)).status()).toBe(400);
+	await expect(general).toHaveText('Nothing was saved. Correct the marked fields and save again. Your other changes are still on this page.');
+	await linked(origins, 'allowed_origins');
+	await expect(number).toHaveValue(typed);
+	expect(await box.isChecked()).toBe(ticked);
+	await expect(origins).toHaveValue('example.com');
+	expect(await readStored(page, watched)).toEqual(before);
+	// The screen still counts as unsaved.
+	expect(await page.evaluate(() => {
+		const event = new Event('beforeunload', { cancelable: true });
+		window.dispatchEvent(event);
+		return event.defaultPrevented;
+	})).toBe(true);
+	await origins.press('End');
+	await origins.pressSequentially('x');
+	await unlinked(origins, 'allowed_origins');
+	expect(submissions.length).toBe(1);
+
+	// The error of the browser check is tied to its field in the same way.
+	await origins.fill('');
+	await number.fill('0');
+	await form.locator('[data-save]').click();
+	await linked(number, 'max_keys_per_user');
+	expect(submissions.length, 'an invalid number is not sent').toBe(1);
+	await number.fill(typed);
+	await unlinked(number, 'max_keys_per_user');
+
+	// A rejection that names no setting marks no field and mentions no marked field.
+	await page.route(SETTINGS_ROUTE, async route => {
+		if (!isPutRequest(route.request())) {
+			await route.fallback();
+			return;
+		}
+		await route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ code: 'rest_invalid_param', message: 'Rejected', data: { status: 400 } }) });
+	});
+	expect((await saveSettings(page)).status()).toBe(400);
+	await expect(general).toHaveText('The settings were not saved, and the server did not say which setting is wrong. Check your changes and try again.');
+	await expect(form.locator('[data-field-error], [aria-invalid]')).toHaveCount(0);
+	await expect(number).toHaveValue(typed);
+	expect(await readStored(page, watched)).toEqual(before);
+	await page.unroute(SETTINGS_ROUTE);
 });

@@ -142,7 +142,7 @@ Mỗi hành vi UI trong [Tiêu Chuẩn UI/UX](standards/ui-ux-standards.md) ánh
 | UI-NT | `tests/E2E/ui-notices.spec.js` | Thông báo môi trường kèm nguyên nhân và bước tiếp theo, chặn theo capability, reflow/focus/contrast. |
 | UI-A11Y | `tests/E2E/ui-a11y.spec.js` | Từng màn hình: axe WCAG 2.2 A/AA, thu phóng 200% và 400%, phải-sang-trái, đi hết bằng bàn phím, viền focus, hộp thoại khóa, lỗi console. Cần fixture giao diện và mu-plugin chỉ dùng trên lab ở dưới. |
 
-Hai file hỗ trợ `tests/E2E/admin.spec.js` (smoke admin và axe) và `tests/E2E/ui-artifacts.spec.js` (quét artifact dạng credential) không tính trong chín bộ UI trên.
+Hai file hỗ trợ `tests/E2E/admin.spec.js` (smoke admin và axe) và `tests/E2E/ui-artifacts.spec.js` (quét artifact dạng credential) không tính trong mười bộ UI trên.
 
 ### 2.8 Chiến Dịch Nghiệm Thu MCP Theo Vai Trò Và Nội Dung SEO
 

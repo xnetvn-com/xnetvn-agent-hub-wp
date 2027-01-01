@@ -299,3 +299,17 @@ test('UI-TL-07 tools announce loading until the catalog read settles', async ({ 
 	await expect(root.locator('[data-tools] article')).toHaveCount(5);
 	expect(errors, 'no client script error').toEqual([]);
 });
+
+test('UI-TL-08 tool titles and descriptions are marked as English', async ({ page }) => {
+	await loginAs(page, 'administrator');
+	const root = await hubFor(page, 'tools');
+	const articles = root.locator('[data-tools] article');
+	await expect(articles.first()).toBeVisible();
+	const marks = await articles.evaluateAll(nodes => nodes.map(node => {
+		const [description, risk] = node.querySelectorAll(':scope > p');
+		return [node.querySelector('h2').getAttribute('lang'), description.getAttribute('lang'), risk.getAttribute('lang')];
+	}));
+	expect(marks.length).toBeGreaterThan(0);
+	// The risk sentence is translated, so it keeps the language of the page.
+	expect(marks.filter(([title, description, risk]) => title !== 'en' || description !== 'en' || risk !== null)).toEqual([]);
+});

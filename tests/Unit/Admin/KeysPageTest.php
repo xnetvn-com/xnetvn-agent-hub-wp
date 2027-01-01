@@ -260,7 +260,7 @@ final class KeysPageTest extends TestCase {
 		self::assertContains( 'wp_rest', $this->nonce_actions, 'the script keeps the wp_rest nonce' );
 		self::assertContains( 'xnetvn_agent_hub_wp_notifications', $this->nonce_actions, 'the preference keeps its own nonce' );
 		self::assertSame( 'test-nonce', $config['nonce'] );
-		self::assertSame( array( 'adminUrl', 'endpoint', 'keys', 'namespace', 'nonce', 'notifications', 'userId' ), $this->sorted_keys( $config ) );
+		self::assertSame( array( 'adminUrl', 'endpoint', 'keys', 'namespace', 'nonce', 'notifications', 'userId', 'usersUrl' ), $this->sorted_keys( $config ) );
 		self::assertTrue( $config['keys']['eligible'] );
 		self::assertSame( array( 'system' ), $config['keys']['allowedToolsets'] );
 		self::assertSame( array(), $config['keys']['abilityNames'] );
@@ -272,6 +272,20 @@ final class KeysPageTest extends TestCase {
 		foreach ( array( 'bearer', 'secret', 'password', 'xnv_', 'xns_' ) as $needle ) {
 			self::assertStringNotContainsString( $needle, $flat, "the localized config never carries {$needle}" );
 		}
+	}
+
+	/**
+	 * The address of the Users list reaches only a user who may open it.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_users_list_address_needs_the_list_users_capability(): void {
+		$this->pages()->assets( 'toplevel_page_xnetvn-agent-hub-wp' );
+		self::assertSame( '', $this->localized['xnetvnAgentHubConfig']['usersUrl'] );
+		$this->effective[1][] = 'list_users';
+		$this->pages()->assets( 'toplevel_page_xnetvn-agent-hub-wp' );
+		self::assertSame( 'https://example.test/wp-admin/users.php', $this->localized['xnetvnAgentHubConfig']['usersUrl'] );
 	}
 
 	/**
