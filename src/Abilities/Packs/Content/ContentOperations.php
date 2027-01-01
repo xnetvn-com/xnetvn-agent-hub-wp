@@ -480,6 +480,9 @@ final class ContentOperations {
 			return $response; }
 		$row     = $response->get_data();
 		$changes = array_intersect_key( $row, array_flip( array( 'categories', 'tags', 'featured_media', 'parent', 'menu_order', 'template', 'comment_status', 'ping_status', 'format' ) ) );
+		// Core exposes ping_status under comments support; supported() needs trackbacks support.
+		if ( ! post_type_supports( $type->name, 'trackbacks' ) ) {
+			unset( $changes['ping_status'] ); }
 		foreach ( array( 'title', 'content', 'excerpt' ) as $field ) {
 			if ( isset( $row[ $field ]['raw'] ) ) {
 				$changes[ $field ] = $row[ $field ]['raw']; }

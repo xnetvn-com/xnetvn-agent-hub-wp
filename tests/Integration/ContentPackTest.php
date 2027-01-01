@@ -505,6 +505,56 @@ final class ContentPackTest extends WP_UnitTestCase {
 		self::assertSame( $author, $copy['author'] );
 		self::assertSame( '', get_post( $copy['id'] )->post_password );
 	}
+	/** A page has no trackbacks support, yet it can be duplicated; a post keeps its ping status. */
+	public function test_duplicate_page_and_ping_status(): void {
+		update_option( 'default_ping_status', 'open' );
+		$source = array(
+			'post_author'    => $this->editor,
+			'post_status'    => 'publish',
+			'post_title'     => 'Duplicate source',
+			'post_content'   => '<p>Duplicate body</p>',
+			'post_excerpt'   => 'Duplicate excerpt',
+			'comment_status' => 'open',
+			'ping_status'    => 'closed',
+		);
+		foreach ( array( 'page', 'post' ) as $post_type ) {
+			$id   = self::factory()->post->create( array( 'post_type' => $post_type ) + $source );
+			$copy = $this->call(
+				'duplicate-post',
+				array(
+					'post_type' => $post_type,
+					'id'        => $id,
+				)
+			);
+			self::assertIsArray( $copy, is_wp_error( $copy ) ? $post_type . ': ' . $copy->get_error_code() : '' );
+			self::assertNotSame( $id, $copy['id'] );
+			$stored = get_post( $copy['id'] );
+			self::assertSame( $post_type, $stored->post_type );
+			self::assertSame( 'draft', $stored->post_status );
+			self::assertSame( 'Duplicate source', $stored->post_title );
+			self::assertSame( '<p>Duplicate body</p>', $stored->post_content );
+			self::assertSame( 'Duplicate excerpt', $stored->post_excerpt );
+			self::assertSame( 'open', $stored->comment_status );
+			self::assertSame( 'closed', $stored->ping_status );
+		}
+		$page = self::factory()->post->create( array( 'post_type' => 'page' ) + $source );
+		foreach (
+			array(
+				'update-post' => array( 'id' => $page ),
+				'create-post' => array( 'title' => 'Refused page' ),
+			) as $tool => $args
+		) {
+			$result = $this->call(
+				$tool,
+				$args + array(
+					'post_type'   => 'page',
+					'ping_status' => 'open',
+				)
+			);
+			self::assertWPError( $result );
+			self::assertSame( 'xnetvn_agent_hub_wp_invalid_params', $result->get_error_code() );
+		}
+	}
 	/** All read and specialized write tools retain their real core contracts. */
 	public function test_read_revision_metadata_and_specialized_tools(): void {
 		$post = $this->call(
