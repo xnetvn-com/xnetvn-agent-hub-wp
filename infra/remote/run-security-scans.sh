@@ -9,6 +9,8 @@ set -euo pipefail
 # The versions that .github/workflows/security-scan.yml pins.
 semgrep_version='1.179.0'
 trivy_version='0.75.0'
+# Of trivy_0.75.0_Linux-64bit.tar.gz. Pinned here so that a replaced release asset fails.
+trivy_sha256='c6e65abddb348e25f10549df887045629cf28cc72453cd1c63acb717316b3f3f'
 revision="${XNETVN_REVISION:-}"
 [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || { printf 'Pass XNETVN_REVISION as the tested 40-hex commit.\n' >&2; exit 2; }
 [[ ! -L /work/.local/sync-revision && -f /work/.local/sync-revision ]] || { printf 'The synced source revision stamp is unavailable.\n' >&2; exit 2; }
@@ -33,8 +35,7 @@ if [[ ! -x "$trivy" ]]; then
   (
     cd "$tools/trivy-$trivy_version"
     curl --fail --location --silent --show-error "$release/$archive" --output "$archive"
-    curl --fail --location --silent --show-error "$release/trivy_${trivy_version}_checksums.txt" --output checksums.txt
-    grep -F "  $archive" checksums.txt | sha256sum --check --strict -
+    printf '%s  %s\n' "$trivy_sha256" "$archive" | sha256sum --check --strict -
     tar -xzf "$archive" trivy
   )
 fi
