@@ -280,8 +280,10 @@ test('UI-KY-02 overlapping key actions send at most one mutation', async ({ page
 	await expect(root.locator('[data-keys] tr').first()).toContainText('UI-KY single row 0');
 
 	await root.locator('[data-field="name"]').fill('UI-KY single create');
+	// Wait before clicking: the fulfilled route can answer before a later listener.
+	const createdResponse = page.waitForResponse(response => response.request().method() === 'POST' && response.url().includes('/v1/keys'));
 	await root.locator('[data-create]').evaluate(node => { node.click(); node.click(); });
-	await page.waitForResponse(response => response.request().method() === 'POST' && response.url().includes('/v1/keys'));
+	await createdResponse;
 	const created = page.locator('[data-secret-dialog]');
 	await expect(created).toBeVisible();
 	await created.locator('[data-saved]').click();
