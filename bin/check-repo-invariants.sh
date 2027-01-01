@@ -2,7 +2,8 @@
 #
 # Verify the repository invariants that must hold on every revision: the
 # license text, the license declarations, the changelog format, the security
-# contact and the secret-scanning and translation files.
+# contact, the secret-scanning and translation files and the calls that src/
+# must not contain.
 #
 # Usage: bash bin/check-repo-invariants.sh [--root PATH]
 #        bash bin/check-repo-invariants.sh --self-test
@@ -145,6 +146,22 @@ check_inv_010() {
   report_pass INV-010 "$description"
 }
 
+check_inv_011() {
+  local srcdir="$root/src"
+  local description="src/ calls no function that creates a login cookie"
+  local violation=""
+  if [ ! -d "$srcdir" ]; then
+    report_pass INV-011 "$description"
+    return
+  fi
+  violation="$(grep -REn --include='*.php' '\b(wp_set_auth_cookie|wp_signon)[[:space:]]*\(' "$srcdir" 2>/dev/null | head -n 1 || true)"
+  if [ -n "$violation" ]; then
+    report_fail INV-011 "$description ($violation)"
+    return
+  fi
+  report_pass INV-011 "$description"
+}
+
 run_checks() {
   root="$1"
   failures=0
@@ -164,6 +181,7 @@ run_checks() {
   check_exists INV-008 languages/xnetvn-agent-hub-wp.pot "the translation template exists"
   check_inv_009
   check_inv_010
+  check_inv_011
   if [ "$failures" -ne 0 ]; then
     return 1
   fi
@@ -257,7 +275,7 @@ run_fixture() {
 
   fixtures_run=$((fixtures_run + 1))
 
-  for invariant in INV-001 INV-002 INV-003 INV-004 INV-005 INV-006 INV-007 INV-008 INV-009 INV-010; do
+  for invariant in INV-001 INV-002 INV-003 INV-004 INV-005 INV-006 INV-007 INV-008 INV-009 INV-010 INV-011; do
     if [ "$invariant" != "$expected_fail" ]; then
       expected_pass_ids="$expected_pass_ids$invariant "
     fi
@@ -289,8 +307,8 @@ run_fixture() {
       failures=$((failures + 1))
       return
     fi
-    if [ "$stdout_lines" -ne 10 ]; then
-      printf 'FAIL: self-test %s: expected ten PASS lines, got %s\n' \
+    if [ "$stdout_lines" -ne 11 ]; then
+      printf 'FAIL: self-test %s: expected eleven PASS lines, got %s\n' \
         "$label" "$stdout_lines" >&2
       failures=$((failures + 1))
       return
@@ -307,8 +325,8 @@ run_fixture() {
       failures=$((failures + 1))
       return
     fi
-    if [ "$stdout_lines" -ne 9 ] || [ "$stderr_lines" -ne 1 ]; then
-      printf 'FAIL: self-test %s: expected nine PASS lines and one FAIL line\n' \
+    if [ "$stdout_lines" -ne 10 ] || [ "$stderr_lines" -ne 1 ]; then
+      printf 'FAIL: self-test %s: expected ten PASS lines and one FAIL line\n' \
         "$label" >&2
       failures=$((failures + 1))
       return
@@ -407,6 +425,17 @@ run_self_test() {
   copy_root "$positive" "$fixtures/inv-010-good"
   printf '%s\n' "<?php function fixture_good(): string { return 'no network'; }" > "$fixtures/inv-010-good/src/GoodSample.php"
   run_fixture "INV-010 accepts a file with no network call" "$fixtures/inv-010-good" ""
+
+  add_bad_login_fixture() {
+    local name="$1"
+    local label="$2"
+    local source="$3"
+    copy_root "$positive" "$fixtures/$name"
+    printf '%s\n' "$source" > "$fixtures/$name/src/BadLoginFixture.php"
+    run_fixture "$label" "$fixtures/$name" "INV-011"
+  }
+  add_bad_login_fixture "inv-011-auth-cookie" "INV-011 rejects wp_set_auth_cookie calls" "<?php wp_set_auth_cookie( 1 );"
+  add_bad_login_fixture "inv-011-signon" "INV-011 rejects wp_signon calls" "<?php wp_signon( array() );"
 
   if [ "$failures" -ne 0 ]; then
     return 1
