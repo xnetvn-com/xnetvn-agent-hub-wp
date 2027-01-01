@@ -30,6 +30,8 @@ final class ProtectedContentAccessTest extends WP_UnitTestCase {
 	/** Fixed one-pixel PNG payload, never executable code. */
 	private const PIXEL_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aF9sAAAAASUVORK5CYII=';
 
+	/** Core itself rejects the request as invalid. */
+	private const BAD = 'invalid';
 	/** Allowed and the result names or changes the target. */
 	private const OK = 'ok';
 	/** Refused by a permission check. */
@@ -68,7 +70,7 @@ final class ProtectedContentAccessTest extends WP_UnitTestCase {
 		'restore-revision'       => array( array( self::OK, self::NO ), array( self::OK, self::NO ), array( self::OK, self::NO ), array( self::NO, self::NO ) ),
 		'set-featured-media'     => array( array( self::OK, self::NO ), array( self::OK, self::NO ), array( self::OK, self::NO ), array( self::NO, self::NO ) ),
 		// Core refuses a sticky protected post; only the post type "post" can be sticky.
-		'stick-post'             => array( array( self::NO, self::NO ), array( self::NA, self::NA ), array( self::NA, self::NA ), array( self::NA, self::NA ) ),
+		'stick-post'             => array( array( self::BAD, self::NO ), array( self::NA, self::NA ), array( self::NA, self::NA ), array( self::NA, self::NA ) ),
 		'get-post-meta'          => array( array( self::OK, self::OK ), array( self::OK, self::OK ), array( self::OK, self::OK ), array( self::OK, self::OK ) ),
 		'update-post-meta'       => array( array( self::OK, self::NO ), array( self::OK, self::NO ), array( self::OK, self::NO ), array( self::NO, self::NO ) ),
 		// Search covers only post types the user can edit, so an author does not find pages.
@@ -212,7 +214,7 @@ final class ProtectedContentAccessTest extends WP_UnitTestCase {
 					if ( self::OK !== $outcome['result'] && ! in_array( $tool, self::READS, true ) && $this->snapshot( $fixture ) !== $before ) {
 						$wrong[] = $label . ': a refused call changed the target';
 					}
-					if ( self::NO === $expected ) {
+					if ( self::NO === $expected || self::BAD === $expected ) {
 						// The same call on an ordinary object proves that the tool works.
 						$control = $this->control( $tool, $target, $key );
 						if ( self::OK !== $control['result'] ) {
@@ -434,7 +436,9 @@ final class ProtectedContentAccessTest extends WP_UnitTestCase {
 				'subtype' => $fixture['type'],
 			),
 			'list-comments'          => array( 'post' => $id ),
-			'get-comment', 'delete-comment' => array( 'id' => $fixture['comment'] ),
+			'get-comment'            => array( 'id' => $fixture['comment'] ),
+			// Only a spam or trashed comment can be deleted for good.
+			'delete-comment'         => array( 'id' => $fixture['spam'] ),
 			'get-comment-counts'     => array( 'post' => $id ),
 			'create-comment'         => array(
 				'post'    => $id,
@@ -450,11 +454,11 @@ final class ProtectedContentAccessTest extends WP_UnitTestCase {
 			),
 			'moderate-comment'       => array(
 				'id'     => $fixture['comment'],
-				'action' => 'unapprove',
+				'action' => 'hold',
 			),
 			'bulk-moderate-comments' => array(
 				'ids'    => array( $fixture['comment'] ),
-				'action' => 'unapprove',
+				'action' => 'hold',
 			),
 			'purge-comments'         => array(
 				'status' => 'spam',
@@ -515,7 +519,7 @@ final class ProtectedContentAccessTest extends WP_UnitTestCase {
 			$kind = match ( true ) {
 				str_contains( $code, 'invalid_state' )         => self::ST,
 				str_contains( $code, 'unsupported_operation' ) => self::NA,
-				str_contains( $code, 'invalid_params' )        => 'invalid',
+				str_contains( $code, 'invalid_params' )        => self::BAD,
 				default                                        => self::NO,
 			};
 			return array(
