@@ -468,15 +468,19 @@ xnetvn_agent_hub_wp_http_case(
  * Run only a fixed, owned fixture action without credential command arguments.
  *
  * @param string $action Allowlisted action.
+ * @param string $peer Peer address, used by proxy-trust only.
  * @return array<string,mixed>|null Safe diagnostic output.
  * @throws RuntimeException For failed fixture control.
  */
-function xnetvn_agent_hub_wp_http_action( string $action ): ?array {
+function xnetvn_agent_hub_wp_http_action( string $action, string $peer = '' ): ?array {
 	$json = array( 'seed-bulk', 'settings', 'status', 'keys-digest', 'counts', 'content-state' );
 	if ( ! in_array( $action, array_merge( $json, array( 'delete-owner', 'demote', 'restore-role', 'ceiling-write', 'ceiling-destructive', 'key-rate', 'restore-rate', 'reset-rate', 'client-groups', 'app-password', 'proxy-trust', 'proxy-clear' ) ), true ) ) {
 		throw new RuntimeException( 'Invalid fixture action.' );
 	}
-	exec( 'bash /work/infra/remote/run-wp.sh ' . $GLOBALS['xnetvn_agent_hub_wp_http_site'] . ' eval-file /work/tests/E2E/http-fixture.php ' . $action . ' --use-include', $output, $status ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- Fixed owned toolbox actions with no credential arguments.
+	if ( '' !== $peer && false === filter_var( $peer, FILTER_VALIDATE_IP ) ) {
+		throw new RuntimeException( 'Invalid fixture peer.' );
+	}
+	exec( 'bash /work/infra/remote/run-wp.sh ' . $GLOBALS['xnetvn_agent_hub_wp_http_site'] . ' eval-file /work/tests/E2E/http-fixture.php ' . $action . ( '' === $peer ? '' : ' ' . escapeshellarg( $peer ) ) . ' --use-include', $output, $status ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- Fixed owned toolbox actions with no credential arguments.
 	if ( 0 !== $status ) {
 		throw new RuntimeException( 'Fixture action failed.' );
 	}
@@ -766,7 +770,7 @@ function xnetvn_agent_hub_wp_http_depth( mixed $value ): int {
 }
 
 // McpClient only sends POST, so REST routes with other verbs and public pages use this bounded helper.
-$xnetvn_agent_hub_wp_web = static function ( string $method, string $path, #[\SensitiveParameter] array $headers = array(), #[\SensitiveParameter] ?string $body = null ) use ( $xnetvn_agent_hub_wp_host ): array {
+$xnetvn_agent_hub_wp_web        = static function ( string $method, string $path, #[\SensitiveParameter] array $headers = array(), #[\SensitiveParameter] ?string $body = null ) use ( $xnetvn_agent_hub_wp_host ): array {
 	if ( ! in_array( $method, array( 'GET', 'POST', 'PATCH', 'DELETE' ), true ) || ! str_starts_with( $path, '/' ) || str_starts_with( $path, '//' ) ) {
 		throw new RuntimeException( 'Invalid test request.' );
 	}
@@ -813,8 +817,8 @@ $xnetvn_agent_hub_wp_web = static function ( string $method, string $path, #[\Se
 		'json'   => json_decode( $response, true, 64 ),
 	);
 };
-$xnetvn_agent_hub_wp_token = static fn( string $kind ): string => (string) xnetvn_agent_hub_wp_http_state()['keys'][ $kind ]['token'];
-$xnetvn_agent_hub_wp_call  = static function ( string $kind, string $tool, array $arguments ) use ( $xnetvn_agent_hub_wp_http, $xnetvn_agent_hub_wp_route, $xnetvn_agent_hub_wp_token ): array {
+$xnetvn_agent_hub_wp_token      = static fn( string $kind ): string => (string) xnetvn_agent_hub_wp_http_state()['keys'][ $kind ]['token'];
+$xnetvn_agent_hub_wp_call       = static function ( string $kind, string $tool, array $arguments ) use ( $xnetvn_agent_hub_wp_http, $xnetvn_agent_hub_wp_route, $xnetvn_agent_hub_wp_token ): array {
 	return $xnetvn_agent_hub_wp_http->request(
 		$xnetvn_agent_hub_wp_route,
 		xnetvn_agent_hub_wp_http_message(
@@ -849,7 +853,7 @@ $xnetvn_agent_hub_wp_page = static function ( string $needle ) use ( $xnetvn_age
 	throw new RuntimeException( 'Owned test post not found.' );
 };
 // No script element with the marker and no event handler on an image.
-$xnetvn_agent_hub_wp_inert = static fn( string $html ): bool => 0 === preg_match( '/<script[^>]*>\s*p12XssMarker/i', $html )
+$xnetvn_agent_hub_wp_inert  = static fn( string $html ): bool => 0 === preg_match( '/<script[^>]*>\s*p12XssMarker/i', $html )
 	&& 0 === preg_match( '/<img[^>]*\sonerror\s*=/i', $html )
 	&& ! str_contains( $html, 'onerror="p12XssMarker' );
 $xnetvn_agent_hub_wp_marker = '<script>p12XssMarker()</script><img src=x onerror="p12XssMarker()">';
@@ -920,13 +924,25 @@ xnetvn_agent_hub_wp_http_case(
 				)
 			);
 		};
-		xnetvn_agent_hub_wp_http_action( 'proxy-trust' );
+		// The web server names the peer it sees on the direct path; only that address is trusted.
+		$probe = $direct( null, '198.51.100.7' );
+		xnetvn_agent_hub_wp_http_action( 'reset-rate' );
+		xnetvn_agent_hub_wp_http_action( 'proxy-trust', (string) ( $probe['headers']['x-xnetvn-test-peer'] ?? '' ) );
 		try {
 			$allowed = $direct( $xnetvn_agent_hub_wp_token( 'read' ), '198.51.100.7' );
 			$listed  = $direct( $xnetvn_agent_hub_wp_token( 'ip' ), '198.51.100.7' );
 			for ( $attempt = 0; $attempt < 11; ++$attempt ) {
 				$last = $direct( null, '198.51.100.' . ( 10 + $attempt ) );
 			}
+			global $xnetvn_agent_hub_wp_diagnostics;
+			$xnetvn_agent_hub_wp_diagnostics['P12-XFF-FORGE'] = array(
+
+				'allowed'   => $allowed['status'],
+				'code'      => $allowed['body']['code'] ?? null,
+				'forwarded' => '198.51.100.7' === ( $allowed['headers']['x-xnetvn-test-forwarded-for'] ?? null ),
+				'listed'    => $listed['status'],
+				'last'      => $last['status'],
+			);
 			return 200 === $allowed['status']
 				&& '198.51.100.7' === ( $allowed['headers']['x-xnetvn-test-forwarded-for'] ?? null )
 				&& 403 === $listed['status']
@@ -982,12 +998,24 @@ xnetvn_agent_hub_wp_http_case(
 			array(
 				'post'    => $target,
 				'content' => $harmless . ' ' . $xnetvn_agent_hub_wp_marker,
+				// Held comments are not public; the editor approves so the page can be checked.
+				'status'  => 'approved',
 			)
 		);
 		$state    = xnetvn_agent_hub_wp_http_action( 'content-state' );
 		$stored   = implode( "\n", array_filter( $state['comments'], static fn( string $text ): bool => str_contains( $text, $harmless ) ) );
 		$post     = array_values( array_filter( $state['posts'], static fn( array $row ): bool => $row['id'] === $target ) )[0];
 		$page     = $xnetvn_agent_hub_wp_web( 'GET', $post['path'] . ( '' === $post['query'] ? '' : '?' . $post['query'] ) );
+		global $xnetvn_agent_hub_wp_diagnostics;
+		$xnetvn_agent_hub_wp_diagnostics['P12-XSS-COMMENT'] = array(
+			'made'    => $xnetvn_agent_hub_wp_succeeded( $made ),
+			'status'  => $made['body']['result']['structuredContent']['status'] ?? null,
+			'stored'  => '' !== $stored,
+			'clean'   => 0 === preg_match( '/<script|onerror/i', $stored ),
+			'page'    => $page['status'],
+			'visible' => str_contains( $page['raw'], $harmless ),
+			'inert'   => $xnetvn_agent_hub_wp_inert( $page['raw'] ),
+		);
 		return $xnetvn_agent_hub_wp_succeeded( $made )
 			&& '' !== $stored
 			&& 0 === preg_match( '/<script|onerror/i', $stored )
@@ -999,8 +1027,8 @@ xnetvn_agent_hub_wp_http_case(
 xnetvn_agent_hub_wp_http_case(
 	'P12-XSS-FILENAME',
 	static function () use ( $xnetvn_agent_hub_wp_call, $xnetvn_agent_hub_wp_succeeded, $xnetvn_agent_hub_wp_error_code ): bool {
-		$png    = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-		$upload = static fn( string $filename ): array => $xnetvn_agent_hub_wp_call(
+		$png         = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+		$upload      = static fn( string $filename ): array => $xnetvn_agent_hub_wp_call(
 			'groups',
 			'xnetvn-upload-media-from-data',
 			array(
@@ -1040,7 +1068,7 @@ xnetvn_agent_hub_wp_http_case(
 			return array_column( $list, 'description', 'name' );
 		};
 		// The text may appear only as result data, never in any other part of the response.
-		$contained = static function ( array $response ) use ( $canary ): bool {
+		$contained     = static function ( array $response ) use ( $canary ): bool {
 			$body = $response['body'] ?? array();
 			$data = json_encode( $body['result']['structuredContent'] ?? null );
 			unset( $body['result']['structuredContent'], $body['result']['content'] );
@@ -1124,8 +1152,8 @@ xnetvn_agent_hub_wp_http_case(
 				)
 			);
 		};
-		$over  = $nested( 33 );
-		$under = $nested( 31 );
+		$over   = $nested( 33 );
+		$under  = $nested( 31 );
 		return $xnetvn_agent_hub_wp_error_code( $large, 'payload_too_large' )
 			&& xnetvn_agent_hub_wp_http_action( 'counts' )['attachments'] === $before
 			&& 400 === $over['status']

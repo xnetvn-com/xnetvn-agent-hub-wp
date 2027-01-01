@@ -304,8 +304,8 @@ if ( 'setup' === $xnetvn_agent_hub_wp_action ) {
 	);
 	xnetvn_agent_hub_wp_http_save( $xnetvn_agent_hub_wp_file, $xnetvn_agent_hub_wp_state );
 } elseif ( 'proxy-trust' === $xnetvn_agent_hub_wp_action && $xnetvn_agent_hub_wp_state ) {
-	// Trust only this toolbox as a proxy; cleanup restores the whole stored option.
-	$xnetvn_agent_hub_wp_peer = gethostbyname( (string) gethostname() );
+	// Trust only the observed direct peer as a proxy; cleanup restores the whole stored option.
+	$xnetvn_agent_hub_wp_peer = (string) ( $args[1] ?? '' );
 	if ( false === filter_var( $xnetvn_agent_hub_wp_peer, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) ) {
 		throw new RuntimeException( 'HTTP fixture proxy peer unavailable.' );
 	}
