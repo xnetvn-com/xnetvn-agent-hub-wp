@@ -322,7 +322,7 @@ final class ProtectedContentAccessTest extends WP_UnitTestCase {
 	private function fixture( string $target, string $key ): array {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$type     = in_array( $target, array( 'protected', 'ordinary-post' ), true ) ? 'post' : 'page';
-		$password = 'p12pw-' . bin2hex( random_bytes( 8 ) );
+		$password = bin2hex( random_bytes( 8 ) );
 		$title    = 'P12 target ' . bin2hex( random_bytes( 6 ) );
 		$author   = str_starts_with( $target, 'ordinary-' ) ? $this->users[ $key ] : $this->users['owner'];
 		$post     = self::factory()->post->create(
