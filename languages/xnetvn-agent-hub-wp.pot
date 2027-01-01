@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2027-01-01T14:56:23+00:00\n"
+"POT-Creation-Date: 2027-01-01T14:59:32+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: xnetvn-agent-hub-wp\n"
@@ -1296,16 +1296,21 @@ msgstr ""
 
 #: assets/admin/index.js:2
 #: resources/admin/settings.js:230
-msgid "The settings were not saved. Check the highlighted fields and try again."
+msgid "The settings were not saved, and the server did not say which setting is wrong. Check your changes and try again."
 msgstr ""
 
 #: assets/admin/index.js:2
-#: resources/admin/settings.js:529
+#: resources/admin/settings.js:239
+msgid "Nothing was saved. Correct the marked fields and save again. Your other changes are still on this page."
+msgstr ""
+
+#: assets/admin/index.js:2
+#: resources/admin/settings.js:535
 msgid "Settings metadata is unavailable. Reload the page."
 msgstr ""
 
 #: assets/admin/index.js:2
-#: resources/admin/settings.js:563
+#: resources/admin/settings.js:569
 msgid "Save settings"
 msgstr ""
 

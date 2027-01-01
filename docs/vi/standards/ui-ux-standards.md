@@ -85,7 +85,7 @@ Mọi mục đọc (`overview`, `activity`, `tools`, danh sách Keys) đều k�
 - Error: `data-error` kèm nội dung lỗi và một nút `Try again` (`data-retry`) chỉ gửi đúng một GET đọc; mutation không bao giờ tự retry. Hết phiên (`401`/`403`) hướng dẫn tải lại và đăng nhập, không in lỗi thô.
 - Empty: `data-empty` (`No keys found.`, `No activity found.`, `No tools available.`, `No status data available.`).
 - Kết quả chưa xác định: response tạo hoặc xoay vòng bị mất không gửi request lần hai, thông báo `The result is uncertain: the request may have completed. Reload the list, and if the new key appears, revoke it. Do not create a replacement before checking.`, và tải lại danh sách. Field thiếu hoặc không đọc được hiển thị `Unavailable`; giá trị đã thu hồi hoặc chưa xác định hiển thị `REDACTED`. Request lỗi không bao giờ giữ bí mật hay mật khẩu trong state hoặc trang; chỉ dialog khóa đang mở hiện khóa một lần.
-- Settings: field không hợp lệ giữ giá trị đã nhập và hiện thông báo cố định từ `PUT /settings` `data.params` tại field, được focus và thông báo; không lưu gì. Rời trang với thay đổi chưa lưu có cảnh báo trước unload.
+- Settings: lần lưu bị từ chối không lưu gì và giữ mọi chỉnh sửa trên trang, kể cả ở các field đúng; một thông báo phía trên các field nói rõ điều đó. Mỗi field sai hiện thông báo cố định từ `PUT /settings` `data.params`, được focus và thông báo; điều khiển của nó trỏ tới thông báo bằng `aria-describedby` và có `aria-invalid="true"` trong lúc thông báo hiện; lỗi do trình duyệt kiểm cũng được liên kết như vậy. Rời trang với thay đổi chưa lưu có cảnh báo trước unload.
 
 ---
 

@@ -85,7 +85,7 @@ Every read section (`overview`, `activity`, `tools`, Keys listing) renders the s
 - Error: `data-error` with message text plus one `Try again` button (`data-retry`) that sends exactly one read GET; mutations are never retried automatically. Session expiry (`401`/`403`) guides reload and login without printing raw errors.
 - Empty: `data-empty` (`No keys found.`, `No activity found.`, `No tools available.`, `No status data available.`).
 - Unknown result: a lost create or rotate response sends no second request, announces `The result is uncertain: the request may have completed. Reload the list, and if the new key appears, revoke it. Do not create a replacement before checking.`, and reloads the list. Missing or unreadable facts read `Unavailable`; revoked or unknown values read as `REDACTED`. A failed request never keeps a secret or password in state or the page; only the open key dialog shows the one-time key.
-- Settings: invalid fields keep the typed value and show a fixed message from `PUT /settings` `data.params` at the field, focused and announced; nothing is stored. Leaving with unsaved changes warns before unload.
+- Settings: a rejected save stores nothing and keeps every edit on the page, also in the fields that are right; a message above the fields says so. Each wrong field shows a fixed message from `PUT /settings` `data.params`, focused and announced, and its control refers to it with `aria-describedby` and has `aria-invalid="true"` while it shows; errors of the browser check are linked in the same way. Leaving with unsaved changes warns before unload.
 
 ---
 
