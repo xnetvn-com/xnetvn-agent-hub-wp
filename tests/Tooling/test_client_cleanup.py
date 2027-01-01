@@ -17,6 +17,7 @@ RUNNERS = {
     "run-settings-privacy-e2e.sh": ("settings-privacy-e2e.php", "settings-privacy/private/wp69/{run}/state.json"),
     "run-key-lifecycle-e2e.sh": ("key-lifecycle-e2e.php", "key-lifecycle/private/wp69/{run}/state.json"),
     "run-http-matrix.sh": ("http-matrix.php", None),
+    "run-stolen-key.sh": ("stolen-key-e2e.php", "stolen-key/private/wp69/{run}/state.json"),
 }
 
 
@@ -81,7 +82,9 @@ class DriverGroupTest(unittest.TestCase):
             drop_state = f"rm -f '{state_path}'" if state else ":"
             # The driver writes its baseline again and again, like the real catch block.
             (commands / "php").write_text(
-                f"#!/bin/bash\n[[ \"$1\" == *{driver} ]] || exit 0\n{make_state}\n"
+                f"#!/bin/bash\n[[ \"$1\" == *{driver} ]] || exit 0\n"
+                # A PHP driver restores through its own cleanup action instead of run-wp.sh.
+                f"if [[ \"$2\" == cleanup ]]; then printf ORIGINAL > '{value}'; {drop_state}; exit 0; fi\n{make_state}\n"
                 f"for _ in $(seq 1 30); do printf BASELINE > '{value}'; printf 1 > '{ready}'; sleep 0.1; done\n"
             )
             (commands / "php").chmod(0o700)
@@ -97,6 +100,7 @@ class DriverGroupTest(unittest.TestCase):
             env = {
                 "PATH": f"{commands}:/usr/bin:/bin", "XNETVN_RTL": "1", "RTL_ALIAS_WP69": "example.test",
                 "XNETVN_REVISION": REVISION, "XNETVN_SP_RUN": "run-test", "XNETVN_KEY_RUN": "run-test",
+                "RTL_ALIAS_WP71": "other.test", "XNETVN_SK_RUN": "run-test",
             }
             process = subprocess.Popen(
                 ["bash", str(work / "infra/remote" / runner_name), "wp69"],
@@ -169,7 +173,7 @@ class DriverGroupTest(unittest.TestCase):
                     (work / "infra/remote" / name).write_text(text)
                 result = subprocess.run(
                     ["bash", str(work / "infra/remote" / runner_name), "wp69"], text=True, capture_output=True, timeout=20,
-                    env={"PATH": "/usr/bin:/bin", "XNETVN_RTL": "1", "RTL_ALIAS_WP69": "example.test", "XNETVN_REVISION": REVISION},
+                    env={"PATH": "/usr/bin:/bin", "XNETVN_RTL": "1", "RTL_ALIAS_WP69": "example.test", "RTL_ALIAS_WP71": "other.test", "XNETVN_REVISION": REVISION},
                 )
                 self.assertEqual(result.returncode, 2)
                 self.assertIn(str(kept), result.stderr)

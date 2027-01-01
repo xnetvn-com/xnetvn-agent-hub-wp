@@ -197,6 +197,18 @@ if ( 'setup' === $xnetvn_agent_hub_wp_action ) {
 			throw new RuntimeException( 'HTTP fixture user cleanup failed.' );
 		}
 	}
+	if ( array_key_exists( 'app_flag', $xnetvn_agent_hub_wp_state ) && false === $xnetvn_agent_hub_wp_state['app_flag'] ) {
+		delete_network_option( null, 'using_application_passwords' );
+	}
+	foreach ( $xnetvn_agent_hub_wp_state['users'] as $xnetvn_agent_hub_wp_user ) {
+		// A comment on a post of someone else does not go with the owned posts.
+		foreach ( $wpdb->get_col( $wpdb->prepare( 'SELECT comment_ID FROM %i WHERE user_id = %d', $wpdb->comments, $xnetvn_agent_hub_wp_user ) ) as $xnetvn_agent_hub_wp_comment ) {
+			wp_delete_comment( (int) $xnetvn_agent_hub_wp_comment, true );
+		}
+		if ( 0 !== (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE user_id = %d', $wpdb->comments, $xnetvn_agent_hub_wp_user ) ) ) {
+			throw new RuntimeException( 'HTTP fixture comment cleanup failed.' );
+		}
+	}
 	wp_delete_file( $xnetvn_agent_hub_wp_mu_file );
 	if ( file_exists( $xnetvn_agent_hub_wp_mu_file ) || is_link( $xnetvn_agent_hub_wp_mu_file ) || ! unlink( $xnetvn_agent_hub_wp_file ) ) {
 		throw new RuntimeException( 'HTTP fixture file cleanup failed.' );
@@ -285,6 +297,79 @@ if ( 'setup' === $xnetvn_agent_hub_wp_action ) {
 		'token' => $xnetvn_agent_hub_wp_key->reveal(),
 	);
 	xnetvn_agent_hub_wp_http_save( $xnetvn_agent_hub_wp_file, $xnetvn_agent_hub_wp_state );
+} elseif ( 'app-password' === $xnetvn_agent_hub_wp_action && $xnetvn_agent_hub_wp_state ) {
+	// The password stays in the private state file; deleting the owned user removes it.
+	// Core sets this network flag on first use and never removes it.
+	$xnetvn_agent_hub_wp_state['app_flag'] = (bool) get_network_option( null, 'using_application_passwords' );
+	xnetvn_agent_hub_wp_http_save( $xnetvn_agent_hub_wp_file, $xnetvn_agent_hub_wp_state );
+	$xnetvn_agent_hub_wp_admin = get_userdata( $xnetvn_agent_hub_wp_state['users']['cookie'] );
+	$xnetvn_agent_hub_wp_made  = WP_Application_Passwords::create_new_application_password( $xnetvn_agent_hub_wp_admin->ID, array( 'name' => 'HTTP matrix ' . substr( $xnetvn_agent_hub_wp_state['control'], 0, 12 ) ) );
+	if ( is_wp_error( $xnetvn_agent_hub_wp_made ) ) {
+		throw new RuntimeException( 'HTTP fixture application password failed.' );
+	}
+	$xnetvn_agent_hub_wp_state['app'] = array(
+		'login'    => $xnetvn_agent_hub_wp_admin->user_login,
+		'password' => $xnetvn_agent_hub_wp_made[0],
+	);
+	xnetvn_agent_hub_wp_http_save( $xnetvn_agent_hub_wp_file, $xnetvn_agent_hub_wp_state );
+} elseif ( 'proxy-trust' === $xnetvn_agent_hub_wp_action && $xnetvn_agent_hub_wp_state ) {
+	// Trust only the observed direct peer as a proxy; cleanup restores the whole stored option.
+	$xnetvn_agent_hub_wp_peer = (string) ( $args[1] ?? '' );
+	if ( false === filter_var( $xnetvn_agent_hub_wp_peer, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) ) {
+		throw new RuntimeException( 'HTTP fixture proxy peer unavailable.' );
+	}
+	( new WpSiteSettings() )->update(
+		array(
+			'trusted_proxy_headers' => array( 'X-Forwarded-Proto' ),
+			'trusted_proxy_cidrs'   => array( $xnetvn_agent_hub_wp_peer . '/32' ),
+		)
+	);
+} elseif ( 'proxy-clear' === $xnetvn_agent_hub_wp_action && $xnetvn_agent_hub_wp_state ) {
+	( new WpSiteSettings() )->update(
+		array(
+			'trusted_proxy_headers' => array(),
+			'trusted_proxy_cidrs'   => array(),
+		)
+	);
+} elseif ( 'keys-digest' === $xnetvn_agent_hub_wp_action && $xnetvn_agent_hub_wp_state ) {
+	$xnetvn_agent_hub_wp_rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY id', $wpdb->prefix . 'xnetvn_agent_hub_wp_keys' ), ARRAY_A );
+	WP_CLI::line( Json::encode( array( 'digest' => hash( 'sha256', Json::encode( $xnetvn_agent_hub_wp_rows ) ) ) ) );
+} elseif ( 'counts' === $xnetvn_agent_hub_wp_action && $xnetvn_agent_hub_wp_state ) {
+	WP_CLI::line(
+		Json::encode(
+			array(
+				'posts'       => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE post_type <> 'revision' AND post_status <> 'trash'", $wpdb->posts ) ),
+				'attachments' => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE post_type = 'attachment'", $wpdb->posts ) ),
+				'settings'    => hash( 'sha256', Json::encode( get_option( WpSiteSettings::OPTION, array() ) ) ),
+			)
+		)
+	);
+} elseif ( 'content-state' === $xnetvn_agent_hub_wp_action && $xnetvn_agent_hub_wp_state ) {
+	// Only rows written by the owned key owner: raw stored values and the public path of each post.
+	$xnetvn_agent_hub_wp_owner = $xnetvn_agent_hub_wp_state['users']['owner'];
+	$xnetvn_agent_hub_wp_posts = array();
+	foreach ( $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM %i WHERE post_author = %d AND post_type <> 'revision' ORDER BY ID", $wpdb->posts, $xnetvn_agent_hub_wp_owner ) ) as $xnetvn_agent_hub_wp_id ) {
+		$xnetvn_agent_hub_wp_post    = get_post( (int) $xnetvn_agent_hub_wp_id );
+		$xnetvn_agent_hub_wp_posts[] = array(
+			'id'      => $xnetvn_agent_hub_wp_post->ID,
+			'type'    => $xnetvn_agent_hub_wp_post->post_type,
+			'title'   => $xnetvn_agent_hub_wp_post->post_title,
+			'slug'    => $xnetvn_agent_hub_wp_post->post_name,
+			'content' => $xnetvn_agent_hub_wp_post->post_content,
+			'file'    => basename( (string) get_post_meta( $xnetvn_agent_hub_wp_post->ID, '_wp_attached_file', true ) ),
+			'path'    => (string) wp_parse_url( (string) get_permalink( $xnetvn_agent_hub_wp_post ), PHP_URL_PATH ),
+			'query'   => (string) wp_parse_url( (string) get_permalink( $xnetvn_agent_hub_wp_post ), PHP_URL_QUERY ),
+		);
+	}
+	$xnetvn_agent_hub_wp_comments = $wpdb->get_col( $wpdb->prepare( 'SELECT comment_content FROM %i WHERE user_id = %d ORDER BY comment_ID', $wpdb->comments, $xnetvn_agent_hub_wp_owner ) );
+	WP_CLI::line(
+		Json::encode(
+			array(
+				'posts'    => $xnetvn_agent_hub_wp_posts,
+				'comments' => $xnetvn_agent_hub_wp_comments,
+			)
+		)
+	);
 } elseif ( 'client-denials' === $xnetvn_agent_hub_wp_action && $xnetvn_agent_hub_wp_state ) {
 	WP_CLI::line( Json::encode( get_option( 'xnetvn_agent_hub_wp_http_client_denials', array() ) ) );
 } elseif ( 'refresh-cookie' === $xnetvn_agent_hub_wp_action && $xnetvn_agent_hub_wp_state ) {
