@@ -29,7 +29,7 @@ python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" exec
 python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" exec toolbox -- bash -lc 'cd /work && XNETVN_PACKAGE_BACKUP_PATH=<backup> XNETVN_PACKAGE_BACKUP_SHA256=<sha256> bash infra/remote/check-package.sh /work/dist/xnetvn-agent-hub-wp-1.0.0.zip wp71'
 ```
 
-Chạy WordPress 6.9 trước, rồi 7.1.2. Tham số thứ hai chọn bản core và tiền tố bảng biệt lập; bỏ qua sẽ mặc định `wp71` để tương thích.
+Chạy WordPress 6.9 trước, rồi 7.2. Tham số thứ hai chọn bản core và tiền tố bảng biệt lập: `wp69` sao chép core của site WordPress 6.9, còn `wp71` sao chép core WordPress 7.2 trong image toolbox. Bỏ qua sẽ mặc định `wp71` để tương thích. Bộ chạy in cả hai phiên bản core và dừng khi có phiên bản không đúng mong đợi.
 
 Bản ghi này không phải phê duyệt của WordPress.org.
 
@@ -48,3 +48,17 @@ Tương thích WordPress 7.2 đã được chứng minh trước khi đặt `Tes
 Nguồn chính thức, đã xác minh ngày 2026-12-17:
 - https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&request%5Bslug%5D=plugin-check
 - https://downloads.wordpress.org/plugin/plugin-check.2.2.0.zip
+
+## Đánh giá báo cáo nghiêm ngặt
+
+`infra/remote/check-package.sh` yêu cầu Plugin Check xuất `strict-json` với các trường `file,line,column,type,code,message` rồi chuyển báo cáo cho `bin/check-plugin-check-report.py`. Mọi lỗi đều làm lần chạy dừng. Mỗi nhóm cảnh báo cùng tệp và cùng mã cần một mục trong `infra/remote/plugin-check-allowed-warnings.json` với đúng số lượng và một lý do đã rà soát. Báo cáo rỗng, văn bản thừa quanh báo cáo, số lượng khác và mục không có cảnh báo tương ứng cũng làm lần chạy dừng. `composer check:plugin-check` chạy phần tự kiểm thử của bộ phân tích.
+
+Plugin Check 2.2.0 chỉ bật các kiểm tra lúc chạy khi `plugin check` đứng ngay sau `wp` trên dòng lệnh; nếu có tùy chọn đứng trước, các kiểm tra đó bị bỏ qua mà không có thông báo. Bộ chạy đặt tùy chọn ở cuối và trước hết yêu cầu một kiểm tra lúc chạy, lệnh này thất bại khi kiểm tra lúc chạy bị tắt. Các lần chạy trước của script này trên lab đặt tùy chọn ở đầu, nên theo mã nguồn của bộ kiểm tra chúng chỉ bao phủ kiểm tra tĩnh.
+
+Danh sách cảnh báo ban đầu để trống. Chưa ghi nhận lần chạy gói nào dưới 2.2.0 với cách đánh giá này.
+
+## Danh tính của yêu cầu MCP
+
+`src/` gọi `wp_set_current_user` tại một nơi duy nhất, `rest_result()` trong `src/Auth/Authenticator.php`, trên bộ lọc `rest_authentication_errors`. Lời gọi chỉ giới hạn ở route MCP: phương thức trả nguyên kết quả trước đó khi `RouteMatcher::is_mcp_route()` là false hoặc khi một kiểm tra khác đã từ chối yêu cầu. Trước thời điểm này WordPress có thể đã lưu tạm một người dùng từ cookie đăng nhập, nên phương thức thay người dùng đó bằng chủ sở hữu đã xác minh của khóa bearer, hoặc bằng người dùng 0 khi khóa bị từ chối.
+
+Danh tính chỉ tồn tại trong yêu cầu này. Plugin không tạo cookie đăng nhập và không tạo phiên: bất biến `INV-011` trong `bin/check-repo-invariants.sh` từ chối lời gọi `wp_set_auth_cookie` hoặc `wp_signon` trong `src/`. `test_identity_is_reset_after_failure` trong `tests/Integration/AuthenticatorTest.php` bao phủ việc chuyển từ khóa được chấp nhận sang khóa đã thu hồi.

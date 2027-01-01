@@ -29,7 +29,7 @@ python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" exec
 python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" exec toolbox -- bash -lc 'cd /work && XNETVN_PACKAGE_BACKUP_PATH=<backup> XNETVN_PACKAGE_BACKUP_SHA256=<sha256> bash infra/remote/check-package.sh /work/dist/xnetvn-agent-hub-wp-1.0.0.zip wp71'
 ```
 
-Run WordPress 6.9 first, then 7.1.2. The second argument selects the core copy and the isolated table prefix; omitting it defaults to `wp71` for compatibility.
+Run WordPress 6.9 first, then 7.2. The second argument selects the core copy and the isolated table prefix: `wp69` copies the WordPress 6.9 site core, and `wp71` copies the WordPress 7.2 core of the toolbox image. Omitting it defaults to `wp71` for compatibility. The runner prints both core versions and stops when one is not the expected version.
 
 This record is not WordPress.org approval.
 
@@ -48,3 +48,17 @@ WordPress 7.2 compatibility was proved before setting `Tested up to: 7.2`. On 20
 Official sources, verified 2026-12-17:
 - https://api.wordpress.org/plugins/info/1.2/?action=plugin_information&request%5Bslug%5D=plugin-check
 - https://downloads.wordpress.org/plugin/plugin-check.2.2.0.zip
+
+## Strict evaluation of the report
+
+`infra/remote/check-package.sh` asks Plugin Check for `strict-json` with the fields `file,line,column,type,code,message` and passes the report to `bin/check-plugin-check-report.py`. Every error stops the run. Each group of warnings with the same file and code needs one entry in `infra/remote/plugin-check-allowed-warnings.json` with the same count and a reviewed reason. An empty report, text around the report, another count and an entry without a matching warning also stop the run. `composer check:plugin-check` runs the self-test of the parser.
+
+Plugin Check 2.2.0 enables its runtime checks only when `plugin check` directly follows `wp` on the command line; with an option before it, the checks are left out without a message. The runner puts the options last and first requests one runtime check, which fails when runtime checks are off. Earlier lab runs of this script had the options first, so by the checker source they covered the static checks only.
+
+The warning list starts empty. No packaged run under 2.2.0 with this evaluation has been recorded yet.
+
+## Identity of an MCP request
+
+`src/` calls `wp_set_current_user` in one place, `rest_result()` in `src/Auth/Authenticator.php`, on the `rest_authentication_errors` filter. The call is limited to the MCP route: the method returns the earlier result unchanged when `RouteMatcher::is_mcp_route()` is false or when another check has already refused the request. WordPress may have cached a user from a login cookie before this point, so the method replaces that user with the verified owner of the bearer key, or with user 0 when the key is refused.
+
+The identity lasts for this request only. The plugin creates no login cookie and no session: invariant `INV-011` in `bin/check-repo-invariants.sh` rejects a call of `wp_set_auth_cookie` or `wp_signon` in `src/`. `test_identity_is_reset_after_failure` in `tests/Integration/AuthenticatorTest.php` covers the change from an accepted key to a revoked one.
