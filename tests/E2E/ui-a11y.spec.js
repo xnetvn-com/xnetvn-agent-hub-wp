@@ -8,23 +8,28 @@
  * tests/E2E/ui-a11y-rtl.php. Results are written to the artifacts directory as one
  * JSON file per screen and browser; texts of controls are not recorded, only tag,
  * type and data attributes. A11Y_BREAK_FOCUS is the negative control: `1` hides
- * every focus indicator, `transparent` keeps only a transparent outline; the
- * keyboard check must fail with both.
+ * every focus indicator, `transparent` leaves a focused control only a transparent
+ * outline; the keyboard check must fail with both. On the multisite network set
+ * A11Y_NETWORK=1 (the network fixture must be seeded) and A11Y_BLOG=/ui-second
+ * for the child site.
  */
 
 const fs = require( 'node:fs' );
 const path = require( 'node:path' );
 const { test, expect } = require( '@playwright/test' );
 const AxeBuilder = require( '@axe-core/playwright' ).default;
-const { loginAs, hubFor, installSecretCleanup, WCAG_TAGS } = require( './ui-helpers' );
+const { VIEWS, openLogin, loginAs, hubFor, installSecretCleanup, WCAG_TAGS } = require( './ui-helpers' );
 
 const BASE = { width: 1280, height: 900 };
+const NETWORK = process.env.A11Y_NETWORK === '1';
+const BLOG = process.env.A11Y_BLOG || '';
 // Browser zoom shrinks the CSS viewport: 200% of 1280 is 640, 400% is 320.
 const ZOOMS = { 'zoom-200': { width: 640, height: 450 }, 'zoom-400': { width: 320, height: 256 } };
 const SCREENS = [
 	...[ 'overview', 'keys', 'activity', 'tools', 'settings', 'help' ].map( view => ( { view, role: 'administrator' } ) ),
 	{ view: 'profile', role: 'editor' },
-	{ view: 'user-edit', role: 'administrator' },
+	// On a network only a super administrator may edit another user.
+	{ view: 'user-edit', role: NETWORK ? 'super_admin' : 'administrator' },
 ];
 
 async function settle( page, root ) {
@@ -36,13 +41,29 @@ async function settle( page, root ) {
 	} ) );
 }
 
+async function signIn( page, role ) {
+	if ( role !== 'super_admin' ) {
+		await loginAs( page, role );
+		return;
+	}
+	await openLogin( page );
+	await page.locator( '#user_login' ).fill( 'xnetvn_ui_super_admin' );
+	await page.locator( '#user_pass' ).fill( process.env.XNETVN_TEST_PASSWORD );
+	await page.locator( '#wp-submit' ).click();
+	await expect( page ).toHaveURL( /wp-admin/ );
+}
+
 async function open( page, view ) {
 	let root;
 	if ( view === 'user-edit' ) {
-		await page.goto( '/wp-admin/users.php?s=xnetvn_ui_editor' );
+		await page.goto( `${ BLOG }/wp-admin/users.php?s=xnetvn_ui_editor` );
 		const href = await page.getByRole( 'link', { name: 'xnetvn_ui_editor', exact: true } ).getAttribute( 'href' );
 		await page.goto( href );
 		root = page.locator( '.xnetvn-agent-hub[data-view="keys"]' );
+		await expect( root ).toBeVisible();
+	} else if ( BLOG ) {
+		await page.goto( `${ BLOG }${ VIEWS[ view ].url }` );
+		root = page.locator( VIEWS[ view ].root );
 		await expect( root ).toBeVisible();
 	} else {
 		root = await hubFor( page, view );
@@ -82,8 +103,10 @@ function smallCheckboxes( root ) {
 async function keyboard( page, root ) {
 	await page.addStyleTag( { content: '.xnetvn-agent-hub, .xnetvn-agent-hub * { transition: none !important; }' } );
 	if ( process.env.A11Y_BREAK_FOCUS ) {
-		const outline = process.env.A11Y_BREAK_FOCUS === 'transparent' ? '2px solid transparent' : 'none';
-		await page.addStyleTag( { content: `.xnetvn-agent-hub * { outline: ${ outline } !important; box-shadow: none !important; border-color: #000 !important; background-color: #fff !important; text-decoration: none !important; color: #000 !important; }` } );
+		const outline = process.env.A11Y_BREAK_FOCUS === 'transparent' ? 'kept' : 'none';
+		// The transparent outline appears on focus only, like a broken focus style would.
+		const target = process.env.A11Y_BREAK_FOCUS === 'transparent' ? '.xnetvn-agent-hub *:focus { outline: 2px solid transparent !important; } .xnetvn-agent-hub *' : '.xnetvn-agent-hub *';
+		await page.addStyleTag( { content: `${ target } { ${ outline === 'none' ? 'outline: none !important;' : '' } box-shadow: none !important; border-color: #000 !important; background-color: #fff !important; text-decoration: none !important; color: #000 !important; }` } );
 	}
 	await page.evaluate( () => {
 		document.activeElement?.blur();
@@ -93,7 +116,10 @@ async function keyboard( page, root ) {
 			const clear = /rgba\([^)]*, 0\)|transparent/;
 			const outlined = style.outlineStyle !== 'none' && parseFloat( style.outlineWidth ) > 0 && ! clear.test( style.outlineColor );
 			const shadowed = style.boxShadow.split( /,(?![^(]*\))/ ).some( part => part !== 'none' && ! clear.test( part ) );
-			return [ outlined ? `${ style.outlineWidth } ${ style.outlineColor }` : '', shadowed ? style.boxShadow : '', style.borderColor, style.backgroundColor, style.color, style.textDecorationLine ].join( '|' );
+			const own = [ outlined ? `${ style.outlineWidth } ${ style.outlineColor }` : '', shadowed ? style.boxShadow : '', style.borderColor, style.backgroundColor, style.color, style.textDecorationLine ].join( '|' );
+			// WordPress components draw the ring of a select on a sibling backdrop.
+			const backdrop = element.parentElement?.querySelector( ':scope > .components-input-control__backdrop' );
+			return backdrop && backdrop !== element ? `${ own }|${ window.a11yStyle( backdrop ) }` : own;
 		};
 	} );
 	const expected = await root.evaluate( node => {
@@ -158,7 +184,9 @@ test.beforeEach( async ( { page, browserName }, testInfo ) => {
 	expect( browserName, 'the project runs its own engine' ).toBe( testInfo.project.name );
 	errors.length = 0;
 	page.on( 'pageerror', error => errors.push( `pageerror ${ error.name }` ) );
-	page.on( 'console', message => message.type() === 'error' && errors.push( `console ${ message.text().slice( 0, 120 ) }` ) );
+	// Core wp-admin turns on view transitions; Firefox reports a skipped one for a hidden
+	// document as an error. The plugin has no view transition code.
+	page.on( 'console', message => message.type() === 'error' && ! message.text().includes( 'Skipped ViewTransition due to document being hidden' ) && errors.push( `console ${ message.text().slice( 0, 120 ) }` ) );
 } );
 
 test.afterEach( async ( { page } ) => {
@@ -176,7 +204,7 @@ for ( const { view, role } of SCREENS ) {
 		test.slow();
 		const result = { screen: view, browser: testInfo.project.name };
 		await page.setViewportSize( BASE );
-		await loginAs( page, role );
+		await signIn( page, role );
 		let root = await open( page, view );
 		// Proof of the active script mode: unminified core scripts mean SCRIPT_DEBUG is on.
 		result.scriptDebug = await page.evaluate( () => [ ...document.scripts ].some( script => /\/wp-includes\/js\/dist\/element\.js/.test( script.src ) ) );
@@ -225,6 +253,8 @@ test( 'UI-A11Y key dialogs by keyboard', { tag: '@ui-a11y' }, async ( { page }, 
 	await root.locator( '[data-create]' ).focus();
 	await page.keyboard.press( 'Enter' );
 	await expect( page.locator( '[data-secret-dialog]' ) ).toBeVisible();
+	// The dialog takes the focus one tick after it appears.
+	await expect.poll( () => inside( '[data-secret-dialog]' ) ).toBe( true ).catch( () => {} );
 	result.secretFocusInside = await inside( '[data-secret-dialog]' );
 	result.secretAxe = await scan( page, '[data-secret-dialog]' );
 	for ( const key of [ 'Tab', 'Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab' ] ) {
