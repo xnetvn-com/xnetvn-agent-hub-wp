@@ -418,7 +418,8 @@ export function Activity( { announce } ) {
 			h( 'p', { 'data-error-text': '' }, error ),
 			h( 'button', { type: 'button', className: 'button', 'data-retry': '', disabled: loading, onClick: retryRead }, __( 'Try again', 'xnetvn-agent-hub-wp' ) )
 		),
-		h( 'p', { className: 'xnetvn-empty', 'data-empty': '', hidden: ! empty }, __( 'No activity found.', 'xnetvn-agent-hub-wp' ) ),
+		// The region stays on the page, so a new text in it is announced.
+		h( 'p', { className: 'xnetvn-empty', 'data-empty': '', role: 'status' }, empty ? __( 'No activity found.', 'xnetvn-agent-hub-wp' ) : '' ),
 		h(
 			'div',
 			{ className: 'xnetvn-filters xnetvn-activity-filters', role: 'group', 'aria-label': __( 'Agent Hub activity filters', 'xnetvn-agent-hub-wp' ) },

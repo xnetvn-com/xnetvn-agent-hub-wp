@@ -979,3 +979,33 @@ test('UI-KY-15 a malformed owner filter is reported and not sent', async ({ page
 	expect(await owner.evaluate(node => [node.value, node.validity.badInput])).toEqual(['', false]);
 	expect(reads).toBe(baseline + 1);
 });
+
+/** What one element, held since before an action, now shows: [still on the page, role, text]. */
+function liveState(handle) {
+	return handle.evaluate(node => [node.isConnected, node.getAttribute('role'), node.textContent]);
+}
+
+test('UI-KY-16 an empty key list is announced', async ({ page }) => {
+	await loginAs(page, 'administrator');
+	await page.goto(KEYS_URL);
+	const root = page.locator('.xnetvn-agent-hub[data-view="keys"]');
+	await expect(root.locator('[data-keys] tr').nth(1)).toBeVisible();
+	// The live region must be on the page, empty, before the text arrives.
+	const empty = await root.locator('[data-empty]').elementHandle();
+	expect(await liveState(empty)).toEqual([true, 'status', '']);
+	await root.locator('[data-filter="owner"]').fill('999999');
+	await root.locator('[data-apply]').click();
+	await expect.poll(() => liveState(empty)).toEqual([true, 'status', 'No keys found.']);
+	await expect(root.locator('[data-empty]')).toBeVisible();
+
+	// The same result again is a new text change: cleared while loading, then written.
+	await page.route('**/xnetvn-agent-hub-wp/v1/keys*', async route => {
+		await new Promise(resolve => setTimeout(resolve, 1000));
+		await route.continue();
+	});
+	await root.locator('[data-apply]').click();
+	await expect(root.locator('[data-loading]')).toBeVisible();
+	expect(await liveState(empty)).toEqual([true, 'status', '']);
+	await expect.poll(() => liveState(empty)).toEqual([true, 'status', 'No keys found.']);
+	await page.unroute('**/xnetvn-agent-hub-wp/v1/keys*');
+});

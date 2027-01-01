@@ -269,6 +269,9 @@
 .xnetvn-agent-hub .xnetvn-empty {
 	margin: 0 0 var(--xnetvn-gap);
 }
+.xnetvn-agent-hub .xnetvn-empty:empty {
+	margin: 0;
+}
 .xnetvn-agent-hub [data-tools] article {
 	border: 1px solid #dcdcde;
 	border-radius: 4px;

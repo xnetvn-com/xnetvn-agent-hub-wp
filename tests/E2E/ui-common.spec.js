@@ -285,3 +285,18 @@ test('UI-COM-04 lab artifacts stay free of credentials', async ({ page }) => {
 		await assertSafeArtifacts(ARTIFACTS_DIR);
 	}
 });
+
+test('UI-COM-05 the server state is announced', async ({ page }) => {
+	await loginAs(page, 'administrator');
+	await page.route('**/xnetvn-agent-hub-wp/v1/status*', async route => {
+		await new Promise(resolve => setTimeout(resolve, 2500));
+		await route.continue();
+	});
+	await page.goto(VIEW_URL.help);
+	const line = await page.locator('[data-server-state]').elementHandle();
+	const state = () => line.evaluate(node => [node.isConnected, node.getAttribute('role'), node.textContent]);
+	expect(await state()).toEqual([true, 'status', 'Checking the server state…']);
+	await expect.poll(async () => (await state())[2], { timeout: 15000 }).toMatch(/^Server is (enabled|disabled)\.$/);
+	expect((await state()).slice(0, 2)).toEqual([true, 'status']);
+	await page.unroute('**/xnetvn-agent-hub-wp/v1/status*');
+});

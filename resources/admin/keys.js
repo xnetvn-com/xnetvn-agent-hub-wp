@@ -893,6 +893,7 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 		return () => dialog.removeEventListener( 'close', handleClose );
 	}, [] );
 
+	const empty = rows !== null && ! loading && error === '' && rows.length === 0;
 	const actionNeedsPassword = action !== null && action.kind === 'rotate' && action.key && action.key.tier_max === 'destructive';
 	const rotateMessage = sprintf(
 		/* translators: %s: key name. */
@@ -1400,9 +1401,10 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 			{
 				className: 'xnetvn-empty',
 				'data-empty': '',
-				hidden: ! ( rows !== null && ! loading && error === '' && rows.length === 0 ),
+				role: 'status',
 			},
-			__( 'No keys found.', 'xnetvn-agent-hub-wp' )
+			// The region stays on the page, so a new text in it is announced.
+			empty ? __( 'No keys found.', 'xnetvn-agent-hub-wp' ) : ''
 		),
 		renderFilters(),
 		renderTable(),

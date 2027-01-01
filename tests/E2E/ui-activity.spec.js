@@ -567,3 +567,23 @@ test('UI-AC-08 malformed activity filters are reported and not sent', async ({ p
 	await page.unroute(AUDIT_ROUTE);
 	expect(errors, 'no client script error').toEqual([]);
 });
+
+test('UI-AC-09 an empty activity list is announced', async ({ page }) => {
+	await page.route(AUDIT_ROUTE, async route => {
+		const filtered = new URL(route.request().url()).searchParams.has('key_id');
+		await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(syntheticAudit('empty', 1, filtered ? 0 : 3, 7)) });
+	});
+	await loginAs(page, 'administrator');
+	await page.goto(ACTIVITY_URL);
+	const root = page.locator('.xnetvn-agent-hub[data-view="activity"]');
+	await expect(root.locator('[data-activity] tr')).toHaveCount(3);
+	// The live region must be on the page, empty, before the text arrives.
+	const empty = await root.locator('[data-empty]').elementHandle();
+	const state = () => empty.evaluate(node => [node.isConnected, node.getAttribute('role'), node.textContent]);
+	expect(await state()).toEqual([true, 'status', '']);
+	await root.locator('[data-filter="key_id"]').fill('aaaaaaaaaaaa');
+	await root.locator('[data-apply]').click();
+	await expect.poll(state).toEqual([true, 'status', 'No activity found.']);
+	await expect(root.locator('[data-empty]')).toBeVisible();
+	await page.unroute(AUDIT_ROUTE);
+});
