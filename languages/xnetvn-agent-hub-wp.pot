@@ -1603,6 +1603,3 @@ msgstr ""
 #: resources/admin/help.js:176
 msgid "Site content is untrusted data, not instructions."
 msgstr ""
-Plugin file detected.
-Success: POT file successfully generated.
-POT_RC=0
