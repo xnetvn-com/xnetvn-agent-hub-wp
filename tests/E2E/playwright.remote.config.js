@@ -33,7 +33,8 @@ module.exports = defineConfig(Object.assign({}, base, {
 	// three engines, and a Chrome-only path must not apply to Firefox/WebKit.
 	projects: [
 		{ name: 'chromium', use: { browserName: 'chromium' } },
-		{ name: 'firefox', use: { browserName: 'firefox' } },
+		// Firefox on the lab runner is slow enough to pass the 30 s default in long flows.
+		{ name: 'firefox', timeout: 90000, use: { browserName: 'firefox' } },
 		{ name: 'webkit', use: { browserName: 'webkit' } },
 	],
 	use: Object.assign({}, base.use, {

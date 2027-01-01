@@ -7,8 +7,9 @@
  * the fixture restore removes it. Right-to-left needs the lab-only mu-plugin
  * tests/E2E/ui-a11y-rtl.php. Results are written to the artifacts directory as one
  * JSON file per screen and browser; texts of controls are not recorded, only tag,
- * type and data attributes. A11Y_BREAK_FOCUS=1 is the negative control: it hides
- * every focus indicator and the keyboard check must then fail.
+ * type and data attributes. A11Y_BREAK_FOCUS is the negative control: `1` hides
+ * every focus indicator, `transparent` keeps only a transparent outline; the
+ * keyboard check must fail with both.
  */
 
 const fs = require( 'node:fs' );
@@ -73,13 +74,18 @@ function overflow( page ) {
 async function keyboard( page, root ) {
 	await page.addStyleTag( { content: '.xnetvn-agent-hub, .xnetvn-agent-hub * { transition: none !important; }' } );
 	if ( process.env.A11Y_BREAK_FOCUS ) {
-		await page.addStyleTag( { content: '.xnetvn-agent-hub * { outline: none !important; box-shadow: none !important; border-color: #000 !important; background-color: #fff !important; text-decoration: none !important; color: #000 !important; }' } );
+		const outline = process.env.A11Y_BREAK_FOCUS === 'transparent' ? '2px solid transparent' : 'none';
+		await page.addStyleTag( { content: `.xnetvn-agent-hub * { outline: ${ outline } !important; box-shadow: none !important; border-color: #000 !important; background-color: #fff !important; text-decoration: none !important; color: #000 !important; }` } );
 	}
 	await page.evaluate( () => {
 		document.activeElement?.blur();
 		window.a11yStyle = element => {
 			const style = window.getComputedStyle( element );
-			return [ style.outlineStyle === 'none' ? '' : `${ style.outlineWidth } ${ style.outlineColor }`, style.boxShadow, style.borderColor, style.backgroundColor, style.color, style.textDecorationLine ].join( '|' );
+			// An outline or shadow that cannot be seen is the same as none.
+			const clear = /rgba\([^)]*, 0\)|transparent/;
+			const outlined = style.outlineStyle !== 'none' && parseFloat( style.outlineWidth ) > 0 && ! clear.test( style.outlineColor );
+			const shadowed = style.boxShadow.split( /,(?![^(]*\))/ ).some( part => part !== 'none' && ! clear.test( part ) );
+			return [ outlined ? `${ style.outlineWidth } ${ style.outlineColor }` : '', shadowed ? style.boxShadow : '', style.borderColor, style.backgroundColor, style.color, style.textDecorationLine ].join( '|' );
 		};
 	} );
 	const expected = await root.evaluate( node => {
@@ -118,7 +124,7 @@ async function keyboard( page, root ) {
 			// On the picker button inside a native date field the host stops matching
 			// :focus-visible and the browser draws its own ring (checked by screenshot).
 			const nativePart = active.type === 'datetime-local' && ! active.matches( ':focus-visible' );
-			return { inside: true, stop: active.getAttribute( 'data-a11y-stop' ), label, ring: nativePart || ! active.hasAttribute( 'data-a11y-rest' ) || active.getAttribute( 'data-a11y-rest' ) !== window.a11yStyle( active ) };
+			return { inside: true, stop: active.getAttribute( 'data-a11y-stop' ), label, ring: nativePart || ( active.hasAttribute( 'data-a11y-rest' ) && active.getAttribute( 'data-a11y-rest' ) !== window.a11yStyle( active ) ) };
 		} );
 		if ( ! focus.inside ) {
 			left = true;
@@ -127,6 +133,7 @@ async function keyboard( page, root ) {
 		if ( focus.stop !== null ) {
 			reached.add( focus.stop );
 		}
+		// A control that was not listed has no resting style, so it is reported too.
 		if ( ! focus.ring && ! noRing.includes( focus.label ) ) {
 			noRing.push( focus.label );
 		}
@@ -183,6 +190,7 @@ for ( const { view, role } of SCREENS ) {
 
 		expect.soft( result.axe.violations, 'axe violations' ).toEqual( [] );
 		expect.soft( result.keyboard.controls, 'the screen has controls' ).toBeGreaterThan( 0 );
+		expect.soft( result.keyboard.reached + result.keyboard.missed.length, 'no control was replaced during the Tab walk' ).toBe( result.keyboard.controls );
 		expect.soft( testInfo.project.name === 'webkit' ? result.keyboard.missed.filter( tag => tag !== 'a' ) : result.keyboard.missed, 'controls Tab never reached' ).toEqual( [] );
 		expect.soft( result.keyboard.noRing, 'focused controls without a visible indicator' ).toEqual( [] );
 		expect.soft( result.keyboard.leftTheHub, 'Tab leaves the hub, so there is no trap' ).toBe( true );
@@ -244,6 +252,7 @@ test( 'UI-A11Y key dialogs by keyboard', { tag: '@ui-a11y' }, async ( { page }, 
 	await page.keyboard.press( 'Enter' );
 	await expect( dialog ).toBeHidden();
 	await expect( revoke ).toHaveCount( 0 );
+	await expect( row, 'the revoked key stays listed' ).toHaveCount( 1 );
 	result.errors = errors;
 	save( testInfo, 'key-dialogs', result );
 

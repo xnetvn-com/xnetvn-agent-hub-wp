@@ -140,6 +140,7 @@ Mỗi hành vi UI trong [Tiêu Chuẩn UI/UX](standards/ui-ux-standards.md) ánh
 | UI-ST | `tests/E2E/ui-settings.spec.js` | Field nhóm kèm biên, mode ghi đè role, lỗi theo field từ `data.params` giữ giá trị đã nhập, không lặp giá trị, câu thùng rác, cảnh báo thay đổi chưa lưu, reflow/focus, từ chối quản trị. |
 | UI-HP | `tests/E2E/ui-help.spec.js` | Bốn bước hướng dẫn, sao chép endpoint, fallback khi clipboard bị từ chối, gỡ sự cố bằng bàn phím, reflow/focus/contrast. |
 | UI-NT | `tests/E2E/ui-notices.spec.js` | Thông báo môi trường kèm nguyên nhân và bước tiếp theo, chặn theo capability, reflow/focus/contrast. |
+| UI-A11Y | `tests/E2E/ui-a11y.spec.js` | Từng màn hình: axe WCAG 2.2 A/AA, thu phóng 200% và 400%, phải-sang-trái, đi hết bằng bàn phím, viền focus, hộp thoại khóa, lỗi console. Cần fixture giao diện và mu-plugin chỉ dùng trên lab ở dưới. |
 
 Hai file hỗ trợ `tests/E2E/admin.spec.js` (smoke admin và axe) và `tests/E2E/ui-artifacts.spec.js` (quét artifact dạng credential) không tính trong chín bộ UI trên.
 
@@ -250,6 +251,26 @@ RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/sc
 
 Thay tag `--grep` bằng bộ ở §2.7 (`UI-FX`, `UI-COM`, `UI-OV`, `UI-TL`, `UI-KY`, `UI-AC`, `UI-ST`, `UI-HP`, `UI-NT`). Bộ integration và HTTP dùng §2.2 và §2.6. Kiểm UI bao phủ viewport `390px`/`768px`/`1440px` và reflow `320px`, tiếng Anh và RTL, Unicode và tên dài, bàn phím, focus, nhãn, contrast, loading, empty, error, success và ca hết phiên hoặc mất quyền khi áp dụng.
 
+`UI-A11Y` nằm trong tập `ui-*.spec.js`, nên lệnh P13 bên dưới cần fixture giao diện và mu-plugin phải-sang-trái `tests/E2E/ui-a11y-rtl.php`. Các công cụ lab liên quan:
+
+```bash
+TOOLBOX=(python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" exec --dir "$PWD" toolbox --)
+"${TOOLBOX[@]}" cp /work/tests/E2E/ui-a11y-rtl.php /sites/wp69/wp-content/mu-plugins/xnetvn-a11y-rtl.php
+# ... run the suite with --grep UI-A11Y, then remove the copy:
+"${TOOLBOX[@]}" rm /sites/wp69/wp-content/mu-plugins/xnetvn-a11y-rtl.php
+
+# Queries, peak memory and server time with the plugin off and on (only deactivates)
+"${TOOLBOX[@]}" env XNETVN_RTL=1 python3 -I /work/tests/E2E/cost-on-off.py wp69
+
+# Temporary translation: build the PO, check it with msgfmt, install, then remove
+python3 -I tests/E2E/ui-i18n-po.py languages/xnetvn-agent-hub-wp.pot tests/E2E/zz-vi.po && msgfmt --check -o /dev/null tests/E2E/zz-vi.po
+"${TOOLBOX[@]}" bash /work/tests/E2E/ui-i18n-lab.sh wp69 install /work/tests/E2E/zz-vi.po
+# ... delete tests/E2E/zz-vi.po afterwards; never commit it
+"${TOOLBOX[@]}" bash /work/tests/E2E/ui-i18n-lab.sh wp69 remove
+```
+
+Trước 2027-01, các project Playwright `firefox` và `webkit` trong `playwright.remote.config.js` không khai báo `browserName` nên thực ra chạy Chromium: các bản ghi "ba trình duyệt" trước đây từ cấu hình này chỉ là bằng chứng cho Chromium.
+
 Bộ nghiệm thu P13 là `tests/E2E/admin.spec.js` cộng mọi file `tests/E2E/ui-*.spec.js`. Chạy không lọc tag, mỗi single-site một lượt:
 
 ```bash
@@ -342,7 +363,7 @@ Giới hạn của **một** lệnh `rtl.py exec` là 600 s, nên một phase d�
 
 ## 5. Mục Tiêu Đối Chiếu Kết Quả Quan Sát (Hồ Sơ Nghiệm Thu)
 
-`git diff --check` chỉ chứng minh whitespace; không bao giờ chứng minh runtime, hosted CI, real-client, host hay sẵn sàng production. Nghiệm thu toàn diện P13 đã chạy ngày 2026-11-04: 198/198 trên `wp69` và `wp71`, 6/6 trên network main và child, Chromium/Firefox/WebKit, không bỏ qua ca nào. Evidence: `.local/remote-test/20261104T102449Z` (`wp69`), `.local/remote-test/20261104T103736Z` (`wp71`), `.local/remote-test/20261104T105310Z` (network main), `.local/remote-test/20261104T105421Z` (network child). Bằng chứng này được ghi trên artifact đóng băng ngày 2026-11-04 trước các commit sau audit; revision hiện tại cần chạy lại P13.
+`git diff --check` chỉ chứng minh whitespace; không bao giờ chứng minh runtime, hosted CI, real-client, host hay sẵn sàng production. Nghiệm thu toàn diện P13 đã chạy ngày 2026-11-04: 198/198 trên `wp69` và `wp71`, 6/6 trên network main và child, Chromium/Firefox/WebKit, không bỏ qua ca nào. Evidence: `.local/remote-test/20261104T102449Z` (`wp69`), `.local/remote-test/20261104T103736Z` (`wp71`), `.local/remote-test/20261104T105310Z` (network main), `.local/remote-test/20261104T105421Z` (network child). Bằng chứng này được ghi trên artifact đóng băng ngày 2026-11-04 trước các commit sau audit; revision hiện tại cần chạy lại P13. Đính chính: cấu hình đó chạy mọi project bằng Chromium, nên bản ghi này chỉ là bằng chứng cho Chromium (xem §4.4).
 
 | Claim | Mục tiêu | Kết quả quan sát trong revision này |
 |---|---|---|

@@ -1,6 +1,6 @@
 <?php
 /**
- * Lab-only mu-plugin for run-cost.sh: append queries, peak memory and server time
+ * Lab-only mu-plugin for cost-on-off.py: append queries, peak memory and server time
  * of a marked request to a log. Copied to mu-plugins for the run and removed
  * afterwards. Never ship it.
  *

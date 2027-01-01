@@ -7,11 +7,13 @@ active. Installs cost-probe-mu-plugin.php for the run and removes it afterwards.
 Prints numbers only.
 """
 
+import fcntl
 import http.cookiejar
 import json
 import os
 import pathlib
 import shutil
+import signal
 import ssl
 import statistics
 import subprocess
@@ -50,8 +52,15 @@ def opener(login):
     return built
 
 
+# One run per site; a termination must still reach the cleanup below.
+lock = open("/work/.local/cost-on-off-" + site + ".lock", "w")
+fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(1))
 assert wp("plugin", "is-active", "xnetvn-agent-hub-wp") == ""
-post = urllib.parse.urlsplit(wp("post", "list", "--post_type=post", "--post_status=publish", "--posts_per_page=1", "--field=url"))
+url = wp("post", "list", "--post_type=post", "--post_status=publish", "--posts_per_page=1", "--field=url")
+if not url:
+    sys.exit("no published post to measure")
+post = urllib.parse.urlsplit(url)
 pages = {
     "front": ("/?", False),
     "post": (post.path + ("?" + post.query + "&" if post.query else "?"), False),
@@ -59,8 +68,8 @@ pages = {
     "rest": ("/index.php?rest_route=/wp/v2/posts&", False),
 }
 results = {}
-shutil.copy("/work/tests/E2E/cost-probe-mu-plugin.php", probe)
 try:
+    shutil.copy("/work/tests/E2E/cost-probe-mu-plugin.php", probe)
     for _ in range(ROUNDS):
         for state in ("off", "on"):
             wp("plugin", "deactivate" if state == "off" else "activate", "xnetvn-agent-hub-wp")
@@ -78,13 +87,16 @@ try:
                     assert status == "200" and int(loaded) == (state == "on"), (name, state, status, loaded)
                     results.setdefault(name, {}).setdefault(state, []).append((int(queries), int(memory), float(millis)))
 finally:
-    wp("plugin", "activate", "xnetvn-agent-hub-wp")
+    # Files first: a failed activation must not leave the probe behind.
     probe.unlink(missing_ok=True)
     log.unlink(missing_ok=True)
+    wp("plugin", "activate", "xnetvn-agent-hub-wp")
 
 report = {"site": site, "rounds": ROUNDS, "samples_per_round": SAMPLES, "pages": {}}
+assert sorted(results) == sorted(pages)
 for name, states in results.items():
     for state, rows in states.items():
+        assert len(rows) == ROUNDS * SAMPLES, (name, state, len(rows))
         queries, memory, millis = zip(*rows)
         quartiles = statistics.quantiles(millis, n=4)
         report["pages"].setdefault(name, {})[state] = {

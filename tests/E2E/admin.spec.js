@@ -4,13 +4,13 @@
 
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-const { installSecretCleanup } = require('./ui-helpers');
+const { installSecretCleanup, openLogin } = require('./ui-helpers');
 
 const ADMIN_LOGIN = process.env.XNETVN_TEST_LOGIN || 'admin';
 const EDITOR_LOGIN = process.env.XNETVN_TEST_EDITOR_LOGIN || 'xnetvn_ui_editor';
 
 async function signIn(page, login) {
-	await page.goto('/wp-login.php');
+	await openLogin(page);
 	await page.locator('#user_login').fill(login);
 	await page.locator('#user_pass').fill(process.env.XNETVN_TEST_PASSWORD || 'password');
 	await page.locator('#wp-submit').click();

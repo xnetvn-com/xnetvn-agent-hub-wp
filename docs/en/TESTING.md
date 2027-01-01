@@ -140,6 +140,7 @@ Each UI behavior in [UI/UX Standards](standards/ui-ux-standards.md) maps to one 
 | UI-ST | `tests/E2E/ui-settings.spec.js` | Grouped fields with bounds, role-override mode, field-keyed errors from `data.params` keeping the typed value, no-value echo, trash sentence, unsaved-changes warning, reflow/focus, management denial. |
 | UI-HP | `tests/E2E/ui-help.spec.js` | Four guided steps, endpoint copy, clipboard-denial fallback, keyboard troubleshooting, reflow/focus/contrast. |
 | UI-NT | `tests/E2E/ui-notices.spec.js` | Environment notice cause plus next step, capability gating, reflow/focus/contrast. |
+| UI-A11Y | `tests/E2E/ui-a11y.spec.js` | Per screen: axe WCAG 2.2 A/AA, 200% and 400% zoom, right-to-left, keyboard reachability, focus indicator, key dialogs, console errors. Needs the UI fixture and the lab-only mu-plugin below. |
 
 Supporting files `tests/E2E/admin.spec.js` (admin smoke plus axe) and `tests/E2E/ui-artifacts.spec.js` (credential-like artifact scan) are not counted in the nine UI suites above.
 
@@ -250,6 +251,26 @@ RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/sc
 
 Replace the `--grep` tag with the suite from §2.7 (`UI-FX`, `UI-COM`, `UI-OV`, `UI-TL`, `UI-KY`, `UI-AC`, `UI-ST`, `UI-HP`, `UI-NT`). Integration and HTTP suites use §2.2 and §2.6. UI checks cover viewports `390px`/`768px`/`1440px` and reflow `320px`, English plus RTL, Unicode and long names, keyboard, focus, labels, contrast, loading, empty, error, success, and expired-session or lost-permission cases where applicable.
 
+`UI-A11Y` is part of the `ui-*.spec.js` set, so the P13 command below needs the UI fixture and the right-to-left mu-plugin `tests/E2E/ui-a11y-rtl.php`. The related lab tools:
+
+```bash
+TOOLBOX=(python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" exec --dir "$PWD" toolbox --)
+"${TOOLBOX[@]}" cp /work/tests/E2E/ui-a11y-rtl.php /sites/wp69/wp-content/mu-plugins/xnetvn-a11y-rtl.php
+# ... run the suite with --grep UI-A11Y, then remove the copy:
+"${TOOLBOX[@]}" rm /sites/wp69/wp-content/mu-plugins/xnetvn-a11y-rtl.php
+
+# Queries, peak memory and server time with the plugin off and on (only deactivates)
+"${TOOLBOX[@]}" env XNETVN_RTL=1 python3 -I /work/tests/E2E/cost-on-off.py wp69
+
+# Temporary translation: build the PO, check it with msgfmt, install, then remove
+python3 -I tests/E2E/ui-i18n-po.py languages/xnetvn-agent-hub-wp.pot tests/E2E/zz-vi.po && msgfmt --check -o /dev/null tests/E2E/zz-vi.po
+"${TOOLBOX[@]}" bash /work/tests/E2E/ui-i18n-lab.sh wp69 install /work/tests/E2E/zz-vi.po
+# ... delete tests/E2E/zz-vi.po afterwards; never commit it
+"${TOOLBOX[@]}" bash /work/tests/E2E/ui-i18n-lab.sh wp69 remove
+```
+
+Before 2027-01 the Playwright projects `firefox` and `webkit` of `playwright.remote.config.js` had no `browserName` and ran in Chromium: earlier records of three browsers from this configuration are Chromium evidence only.
+
 The P13 acceptance suite is `tests/E2E/admin.spec.js` plus every `tests/E2E/ui-*.spec.js` file. Run it without a tag filter, once per single-site lab:
 
 ```bash
@@ -342,7 +363,7 @@ One `rtl.py exec` call is limited to 600 s, so a longer phase (for example the `
 
 ## 5. Target Versus Observed (Acceptance Record)
 
-`git diff --check` proves whitespace only; it never proves runtime, hosted CI, real-client, host or production readiness. P13 comprehensive acceptance ran on 2026-11-04: 198/198 on `wp69` and `wp71`, 6/6 on network main and child, Chromium/Firefox/WebKit, zero skips. Evidence: `.local/remote-test/20261104T102449Z` (`wp69`), `.local/remote-test/20261104T103736Z` (`wp71`), `.local/remote-test/20261104T105310Z` (network main), `.local/remote-test/20261104T105421Z` (network child). This evidence was recorded on the 2026-11-04 frozen artifact before the post-audit commits; the current revision requires a fresh P13 run.
+`git diff --check` proves whitespace only; it never proves runtime, hosted CI, real-client, host or production readiness. P13 comprehensive acceptance ran on 2026-11-04: 198/198 on `wp69` and `wp71`, 6/6 on network main and child, Chromium/Firefox/WebKit, zero skips. Evidence: `.local/remote-test/20261104T102449Z` (`wp69`), `.local/remote-test/20261104T103736Z` (`wp71`), `.local/remote-test/20261104T105310Z` (network main), `.local/remote-test/20261104T105421Z` (network child). This evidence was recorded on the 2026-11-04 frozen artifact before the post-audit commits; the current revision requires a fresh P13 run. Correction: that configuration ran every project in Chromium, so this record is Chromium evidence only (see §4.4).
 
 | Claim | Target | Observed in this revision |
 |---|---|---|
