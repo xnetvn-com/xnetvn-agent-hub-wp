@@ -39,6 +39,7 @@ Changes use Semantic Versioning and the Keep a Changelog format.
 - Store plugin data in two tables per site, keys and audit. Schema version 4 adds no `site_keys` table and no `principal_type`, `credential_ref` or `blog_id` audit column; a development site that ran version 3 keeps its unused table and columns until they are removed by hand.
 
 ### Fixed
+- The Keys, Activity, Tools, Settings and Help screens load under a translation that changes the menu title; before, they stayed empty.
 - The shipped translation template now references the enqueued admin bundle, so a translation made from it reaches the admin screens; before, their strings stayed in English.
 - The toolset check boxes of the key form keep the 25 px WordPress size on narrow screens and their rows no longer overlap (WCAG 2.2 target size).
 - Let duplicate-post copy a page. Before, every page was refused with invalid_params because the copied ping status needs trackbacks support, which pages do not have.

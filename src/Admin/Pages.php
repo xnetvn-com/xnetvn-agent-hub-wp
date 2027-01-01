@@ -191,9 +191,11 @@ final class Pages implements ServiceProvider {
 		if ( 'toplevel_page_xnetvn-agent-hub-wp' === $hook ) {
 			return 'overview';
 		}
-		$prefix = 'agent-hub_page_xnetvn-agent-hub-wp-';
-		if ( str_starts_with( $hook, $prefix ) ) {
-			$view = substr( $hook, strlen( $prefix ) );
+		// The text before "_page_" is the menu title, which a translation changes.
+		$marker = '_page_xnetvn-agent-hub-wp-';
+		$at     = strpos( $hook, $marker );
+		if ( false !== $at ) {
+			$view = substr( $hook, $at + strlen( $marker ) );
 			return isset( $this->titles()[ $view ] ) ? $view : null;
 		}
 		return null;

@@ -234,6 +234,19 @@ final class KeysPageTest extends TestCase {
 	}
 
 	/**
+	 * WordPress builds the hook prefix from the translated menu title, so any prefix
+	 * must still load the script of the view.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_translated_menu_hook_still_loads_the_view_script(): void {
+		$this->current = 9;
+		$this->pages()->assets( 'viet-agent-hub_page_xnetvn-agent-hub-wp-keys' );
+		self::assertArrayHasKey( 'xnetvnAgentHubConfig', $this->localized );
+	}
+
+	/**
 	 * The localized script payload carries no credential.
 	 *
 	 * @runInSeparateProcess
