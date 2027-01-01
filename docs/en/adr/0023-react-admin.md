@@ -129,7 +129,13 @@ the repository and records the actual numbers below.
    P09 the exclude list skips both `resources/admin/**/*.test.js` and the
    generated `assets` directory, so every live admin string is extracted from
    the `resources/admin/` sources and the built bundle is not scanned twice.
-   Example command (run in the spike, POT generated with 4 strings):
+   Amended 2027-01-01: `assets` is scanned again. WordPress finds the script
+   translation file by the path of the enqueued bundle, so a template without
+   `assets/admin/index.js` references left every admin screen untranslated.
+   Each string now references both its source and the bundle, and
+   `tests/Unit/Tooling/ScriptTranslationReferencesTest.php` fails otherwise.
+   The command below is the original spike command, kept as a record; the
+   current one is in `bin/make-pot.sh` (POT generated with 4 strings):
 
    ```bash
    wp i18n make-pot . languages/xnetvn-agent-hub-wp.pot \
@@ -271,14 +277,14 @@ under
 - The legacy admin script and stylesheet are deleted; the old minified pair
   and helper were already gone. `bin/verify-zip.sh` and the packaging fixture
   require the built files under `assets/admin/`, and `bin/make-pot.sh` excludes
-  the generated `assets` directory while `resources/admin/` stays scanned.
+  the generated `assets` directory while `resources/admin/` stays scanned. (Superseded 2027-01-01: see decision 6.)
 
 ## Consequences
 
 - P08 and P09 add the pins, the two overrides, the `build:admin`/`test:js`
   scripts and `bin/build-admin.mjs`; P09 removes the legacy admin script and
   stylesheet and adds the `assets` exclusion to `bin/make-pot.sh` after the
-  screens move.
+  screens move. (Superseded 2027-01-01: see decision 6.)
 - The admin bundle never bundles React or a library WordPress already
   provides; every WordPress package import maps to a `wp-*` handle listed in
   `assets/admin/<entry>.asset.php`.

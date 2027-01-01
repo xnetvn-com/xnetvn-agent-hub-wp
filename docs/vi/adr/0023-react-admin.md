@@ -129,6 +129,14 @@ P07 đo lại trong thư mục tạm ngoài kho và ghi số thực tế bên d�
    build không bị quét hai lần. Lệnh ví dụ (chạy trong spike, POT tạo với 4
    chuỗi):
 
+   Sửa đổi 2027-01-01: `assets` được quét trở lại. WordPress tìm tệp dịch
+   script theo đường dẫn của bundle được nạp, nên POT thiếu tham chiếu
+   `assets/admin/index.js` làm mọi màn hình quản trị không được dịch. Mỗi
+   chuỗi giờ tham chiếu cả nguồn và bundle, và
+   `tests/Unit/Tooling/ScriptTranslationReferencesTest.php` sẽ thất bại nếu
+   thiếu. Lệnh dưới đây là lệnh gốc của spike, giữ làm hồ sơ; lệnh hiện hành
+   nằm trong `bin/make-pot.sh`.
+
    ```bash
    wp i18n make-pot . languages/xnetvn-agent-hub-wp.pot \
      --slug=xnetvn-agent-hub-wp --domain=xnetvn-agent-hub-wp \
@@ -267,13 +275,13 @@ dưới
 - Script và stylesheet quản trị cũ bị xóa; cặp tệp thu nhỏ cũ và script phụ
   trợ đã bị xóa trước đó. `bin/verify-zip.sh` và fixture đóng gói yêu cầu các
   tệp đã build dưới `assets/admin/`, và `bin/make-pot.sh` loại trừ thư mục
-  sinh `assets` trong khi `resources/admin/` vẫn được quét.
+  sinh `assets` trong khi `resources/admin/` vẫn được quét. (Đã thay thế ngày 2027-01-01: xem quyết định 6.)
 
 ## Hệ quả
 
 - P08 và P09 thêm ghim, hai override, script `build:admin`/`test:js` và
   `bin/build-admin.mjs`; P09 xóa script và stylesheet quản trị cũ và thêm
-  loại trừ `assets` vào `bin/make-pot.sh` sau khi các màn hình chuyển xong.
+  loại trừ `assets` vào `bin/make-pot.sh` sau khi các màn hình chuyển xong. (Đã thay thế ngày 2027-01-01: xem quyết định 6.)
 - Bundle quản trị không bao giờ đóng gói React hay thư viện WordPress đã cung
   cấp; mỗi import gói WordPress ánh xạ một handle `wp-*` liệt kê trong
   `assets/admin/<entry>.asset.php`.

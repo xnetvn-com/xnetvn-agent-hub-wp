@@ -70,6 +70,14 @@ function overflow( page ) {
 	return page.evaluate( () => document.documentElement.scrollWidth - document.documentElement.clientWidth );
 }
 
+// axe lets a small target pass when it has enough space, so measure the check boxes too.
+function smallCheckboxes( root ) {
+	return root.evaluate( node => [ ...node.querySelectorAll( 'input[type="checkbox"]' ) ].filter( element => element.checkVisibility() ).map( element => {
+		const box = element.getBoundingClientRect();
+		return { value: element.value, width: Math.round( box.width * 10 ) / 10, height: Math.round( box.height * 10 ) / 10, names: element.getAttributeNames().filter( name => name.startsWith( 'data-' ) ) };
+	} ).filter( box => box.width < 24 || box.height < 24 ) );
+}
+
 /** Tab from the start of the hub and compare what got focus with what can take it. */
 async function keyboard( page, root ) {
 	await page.addStyleTag( { content: '.xnetvn-agent-hub, .xnetvn-agent-hub * { transition: none !important; }' } );
@@ -178,7 +186,7 @@ for ( const { view, role } of SCREENS ) {
 		for ( const [ name, size ] of Object.entries( ZOOMS ) ) {
 			await page.setViewportSize( size );
 			root = await open( page, view );
-			result[ name ] = { overflow: await overflow( page ), ...await axe( page, root ) };
+			result[ name ] = { overflow: await overflow( page ), small: await smallCheckboxes( root ), ...await axe( page, root ) };
 		}
 		await page.setViewportSize( BASE );
 		await context.addCookies( [ { name: 'xnetvn_a11y_rtl', value: '1', url: page.url() } ] );
@@ -197,6 +205,7 @@ for ( const { view, role } of SCREENS ) {
 		for ( const name of [ 'zoom-200', 'zoom-400', 'rtl' ] ) {
 			expect.soft( result[ name ].overflow, `${ name } horizontal overflow` ).toBeLessThanOrEqual( 1 );
 			expect.soft( result[ name ].violations, `${ name } axe violations` ).toEqual( [] );
+			expect.soft( result[ name ].small ?? [], `${ name } check boxes under 24 px` ).toEqual( [] );
 		}
 		expect.soft( errors, 'console and page errors' ).toEqual( [] );
 	} );
