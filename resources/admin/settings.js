@@ -9,7 +9,7 @@
 import { createElement as h, useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { config, request } from './client.js';
-import { splitListValue } from './helpers.js';
+import { focusableButtonProps, splitListValue } from './helpers.js';
 
 /** Draft key of the role list mode checkbox; never sent to the REST route. */
 export const ROLE_MODE_KEY = 'allowed_roles_override_mode';
@@ -561,9 +561,8 @@ export function Settings() {
 				'button',
 				{
 					type: 'button',
-					className: 'button button-primary',
+					...focusableButtonProps( 'button button-primary', saving ),
 					'data-save': '',
-					disabled: saving,
 					onClick: save,
 				},
 				__( 'Save settings', 'xnetvn-agent-hub-wp' )

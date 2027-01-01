@@ -531,3 +531,41 @@ test('UI-ST-09 a rejected save keeps other edits and ties the error to its field
 	expect(await readStored(page, watched)).toEqual(before);
 	await page.unroute(SETTINGS_ROUTE);
 });
+
+test('UI-ST-10 focus survives a save', async ({ page }) => {
+	await loginAs(page, 'administrator');
+	await page.goto(SETTINGS_URL);
+	const form = page.locator(SETTINGS_ROOT);
+	const button = form.locator('[data-save]');
+	await expect(button).toBeVisible();
+	let saves = 0;
+	let status = 200;
+	await page.route(SETTINGS_ROUTE, async route => {
+		if (!isPutRequest(route.request())) {
+			await route.fallback();
+			return;
+		}
+		saves += 1;
+		await new Promise(resolve => setTimeout(resolve, 1000));
+		if (status === 200) {
+			await route.continue();
+			return;
+		}
+		await route.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ code: 'unavailable', message: 'Unavailable', data: { status } }) });
+	});
+	for (status of [200, 503]) {
+		saves = 0;
+		const answered = page.waitForResponse(response => isPutRequest(response.request()));
+		await button.focus();
+		await page.keyboard.press('Enter');
+		await page.keyboard.press('Enter');
+		await expect(button).toHaveAttribute('aria-disabled', 'true');
+		await expect(button).toBeFocused();
+		expect((await answered).status()).toBe(status);
+		await expect(button).not.toHaveAttribute('aria-disabled', /.*/);
+		await expect(button).toBeFocused();
+		await expect(form.locator('[data-settings-error]')).toHaveCount(status === 200 ? 0 : 1);
+		expect(saves, 'two quick presses send one request').toBe(1);
+	}
+	await page.unroute(SETTINGS_ROUTE);
+});

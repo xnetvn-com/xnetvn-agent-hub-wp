@@ -1,4 +1,4 @@
-import { catalogToolsets, checklistState, filterTools, formatCleanup, formatFact, isCertainlyBadNetwork, matchesQuery, statusFacts } from './helpers.js';
+import { catalogToolsets, checklistState, filterTools, focusableButtonProps, formatCleanup, formatFact, isCertainlyBadNetwork, matchesQuery, statusFacts } from './helpers.js';
 
 const CATALOG = [
 	{ name: 'content/read-post', tool_name: 'read_post', label: 'Read post', description: 'Read a published post.', tier: 'read', toolset: 'content', visibility_cap: 'read' },
@@ -100,4 +100,9 @@ test( 'isCertainlyBadNetwork rejects only what the server surely rejects', () =>
 	for ( const good of [ '203.0.113.0/24', '0.0.0.0/0', '255.255.255.255/32', '2001:db8::/32', '::/0', '::ffff:203.0.113.0/120' ] ) {
 		expect( [ good, isCertainlyBadNetwork( good ) ] ).toEqual( [ good, false ] );
 	}
+} );
+
+test( 'focusableButtonProps marks an unavailable button without the native attribute', () => {
+	expect( focusableButtonProps( 'button', true ) ).toEqual( { className: 'button disabled', 'aria-disabled': true } );
+	expect( focusableButtonProps( 'button', false ) ).toEqual( { className: 'button', 'aria-disabled': undefined } );
 } );

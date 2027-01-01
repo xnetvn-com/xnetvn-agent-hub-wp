@@ -387,6 +387,14 @@
 		border-color: ButtonBorder;
 		color: ButtonText;
 	}
+	/*
+	 * The browser greys only a button with the native attribute, not one with
+	 * aria-disabled. The core states its colour for both with !important.
+	 */
+	.wp-core-ui .xnetvn-agent-hub .button.disabled {
+		border-color: GrayText !important;
+		color: GrayText !important;
+	}
 }
 
 /* Keys, activity, settings, tables, pagination and dialogs. */

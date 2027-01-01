@@ -10,7 +10,7 @@ import { createElement as h, useCallback, useEffect, useRef, useState } from '@w
 import { Modal } from '@wordpress/components';
 import { __, sprintf } from '@wordpress/i18n';
 import { announceMessage, config, isSessionError, request } from './client.js';
-import { buildKeysQuery, defaultKeyExpiry, fieldErrorProps, fieldErrorText, isCertainlyBadNetwork, isMalformedFilter, ownerErrorMessage, ownerFilterValue, splitListValue } from './helpers.js';
+import { buildKeysQuery, defaultKeyExpiry, fieldErrorProps, fieldErrorText, focusableButtonProps, isCertainlyBadNetwork, isMalformedFilter, ownerErrorMessage, ownerFilterValue, splitListValue } from './helpers.js';
 import { setRootBusy } from './shell.js';
 
 /** Rows per listing page. */
@@ -274,6 +274,8 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 	const actionRef = useRef( null );
 	const confirmRef = useRef( null );
 	const returnFocusRef = useRef( null );
+	const actionSentRef = useRef( false );
+	const tableRef = useRef( null );
 	const stateSelectRef = useRef( null );
 	const ownerInputRef = useRef( null );
 	const announceRef = useRef( announce );
@@ -704,6 +706,7 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 		const kind = operation.kind;
 		const keyRow = operation.key;
 		closeAction();
+		actionSentRef.current = true;
 		const data = kind === 'rotate' && needsPassword ? { current_password: password } : {};
 		runMutation( async () => {
 			try {
@@ -805,6 +808,24 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 			restoreFocus();
 		}
 	}, [ secret ] );
+
+	// Put the focus back after a confirmed rotate or revoke: its button was unavailable during the
+	// request and may be gone after the list reload, so wait for both.
+	useEffect( () => {
+		if ( pending || loading || ! actionSentRef.current ) {
+			return;
+		}
+		actionSentRef.current = false;
+		const active = document.activeElement;
+		if ( secretOpenRef.current || ( active && active !== document.body && ! active.disabled ) ) {
+			return;
+		}
+		const opener = returnFocusRef.current;
+		const target = opener && opener.isConnected && ! opener.disabled ? opener : tableRef.current;
+		if ( target ) {
+			target.focus();
+		}
+	}, [ pending, loading ] );
 
 	// Drop credentials from state and the page on pagehide and restored Back pages.
 	useEffect( () => {
@@ -1079,6 +1100,7 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 		'div',
 		{
 			className: 'xnetvn-table-wrap',
+			ref: tableRef,
 			tabIndex: 0,
 			role: 'region',
 			'aria-label': __( 'Agent Hub API keys', 'xnetvn-agent-hub-wp' ),
@@ -1121,7 +1143,7 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 		{ className: 'xnetvn-pagination', 'aria-label': __( 'Result pages', 'xnetvn-agent-hub-wp' ) },
 		h(
 			'button',
-			{ type: 'button', className: 'button', 'data-prev': '', disabled: loading || page <= 1, onClick: previousPage },
+			{ type: 'button', ...focusableButtonProps( 'button', loading || page <= 1 ), 'data-prev': '', onClick: previousPage },
 			__( 'Previous page', 'xnetvn-agent-hub-wp' )
 		),
 		' ',
@@ -1129,7 +1151,7 @@ export function Keys( { announce, standalone = false, allOwners = false, ownerId
 		' ',
 		h(
 			'button',
-			{ type: 'button', className: 'button', 'data-next': '', disabled: loading || page * PER_PAGE >= total, onClick: nextPage },
+			{ type: 'button', ...focusableButtonProps( 'button', loading || page * PER_PAGE >= total ), 'data-next': '', onClick: nextPage },
 			__( 'Next page', 'xnetvn-agent-hub-wp' )
 		)
 	);
