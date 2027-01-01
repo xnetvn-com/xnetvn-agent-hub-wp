@@ -104,8 +104,9 @@ async function keyboard( page, root ) {
 	await page.addStyleTag( { content: '.xnetvn-agent-hub, .xnetvn-agent-hub * { transition: none !important; }' } );
 	if ( process.env.A11Y_BREAK_FOCUS ) {
 		const outline = process.env.A11Y_BREAK_FOCUS === 'transparent' ? 'kept' : 'none';
-		// The transparent outline appears on focus only, like a broken focus style would.
-		const target = process.env.A11Y_BREAK_FOCUS === 'transparent' ? '.xnetvn-agent-hub *:focus { outline: 2px solid transparent !important; } .xnetvn-agent-hub *' : '.xnetvn-agent-hub *';
+		// The transparent outline appears on focus only, like a broken focus style would. It also
+		// covers the sibling backdrop on which WordPress components draw the ring of a select.
+		const target = process.env.A11Y_BREAK_FOCUS === 'transparent' ? '.xnetvn-agent-hub *:focus, .xnetvn-agent-hub *:focus ~ .components-input-control__backdrop { outline: 2px solid transparent !important; } .xnetvn-agent-hub *' : '.xnetvn-agent-hub *';
 		await page.addStyleTag( { content: `${ target } { ${ outline === 'none' ? 'outline: none !important;' : '' } box-shadow: none !important; border-color: #000 !important; background-color: #fff !important; text-decoration: none !important; color: #000 !important; }` } );
 	}
 	await page.evaluate( () => {
@@ -186,7 +187,8 @@ test.beforeEach( async ( { page, browserName }, testInfo ) => {
 	page.on( 'pageerror', error => errors.push( `pageerror ${ error.name }` ) );
 	// Core wp-admin turns on view transitions; Firefox reports a skipped one for a hidden
 	// document as an error. The plugin has no view transition code.
-	page.on( 'console', message => message.type() === 'error' && ! message.text().includes( 'Skipped ViewTransition due to document being hidden' ) && errors.push( `console ${ message.text().slice( 0, 120 ) }` ) );
+	const skippedTransition = message => browserName === 'firefox' && message.text().includes( 'Skipped ViewTransition due to document being hidden' );
+	page.on( 'console', message => message.type() === 'error' && ! skippedTransition( message ) && errors.push( `console ${ message.text().slice( 0, 120 ) }` ) );
 } );
 
 test.afterEach( async ( { page } ) => {
