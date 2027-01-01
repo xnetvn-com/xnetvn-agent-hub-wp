@@ -129,6 +129,14 @@ P07 đo lại trong thư mục tạm ngoài kho và ghi số thực tế bên d�
    build không bị quét hai lần. Lệnh ví dụ (chạy trong spike, POT tạo với 4
    chuỗi):
 
+   Sửa đổi 2027-01-01: `assets` được quét trở lại. WordPress tìm tệp dịch
+   script theo đường dẫn của bundle được nạp, nên POT thiếu tham chiếu
+   `assets/admin/index.js` làm mọi màn hình quản trị không được dịch. Mỗi
+   chuỗi giờ tham chiếu cả nguồn và bundle, và
+   `tests/Unit/Tooling/ScriptTranslationReferencesTest.php` sẽ thất bại nếu
+   thiếu. Lệnh dưới đây là lệnh gốc của spike, giữ làm hồ sơ; lệnh hiện hành
+   nằm trong `bin/make-pot.sh`.
+
    ```bash
    wp i18n make-pot . languages/xnetvn-agent-hub-wp.pot \
      --slug=xnetvn-agent-hub-wp --domain=xnetvn-agent-hub-wp \
