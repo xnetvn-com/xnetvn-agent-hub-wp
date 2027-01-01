@@ -275,13 +275,13 @@ dưới
 - Script và stylesheet quản trị cũ bị xóa; cặp tệp thu nhỏ cũ và script phụ
   trợ đã bị xóa trước đó. `bin/verify-zip.sh` và fixture đóng gói yêu cầu các
   tệp đã build dưới `assets/admin/`, và `bin/make-pot.sh` loại trừ thư mục
-  sinh `assets` trong khi `resources/admin/` vẫn được quét.
+  sinh `assets` trong khi `resources/admin/` vẫn được quét. (Đã thay thế ngày 2027-01-01: xem quyết định 6.)
 
 ## Hệ quả
 
 - P08 và P09 thêm ghim, hai override, script `build:admin`/`test:js` và
   `bin/build-admin.mjs`; P09 xóa script và stylesheet quản trị cũ và thêm
-  loại trừ `assets` vào `bin/make-pot.sh` sau khi các màn hình chuyển xong.
+  loại trừ `assets` vào `bin/make-pot.sh` sau khi các màn hình chuyển xong. (Đã thay thế ngày 2027-01-01: xem quyết định 6.)
 - Bundle quản trị không bao giờ đóng gói React hay thư viện WordPress đã cung
   cấp; mỗi import gói WordPress ánh xạ một handle `wp-*` liệt kê trong
   `assets/admin/<entry>.asset.php`.

@@ -602,6 +602,7 @@
 	.xnetvn-agent-hub .xnetvn-choice input[type="checkbox"],
 	.xnetvn-agent-hub .xnetvn-settings input[type="checkbox"] {
 		width: 1.5625rem;
+		flex-shrink: 0;
 	}
 	.xnetvn-agent-hub .xnetvn-choice {
 		min-height: 28px;

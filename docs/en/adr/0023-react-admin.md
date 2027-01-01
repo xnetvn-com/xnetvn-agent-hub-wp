@@ -277,14 +277,14 @@ under
 - The legacy admin script and stylesheet are deleted; the old minified pair
   and helper were already gone. `bin/verify-zip.sh` and the packaging fixture
   require the built files under `assets/admin/`, and `bin/make-pot.sh` excludes
-  the generated `assets` directory while `resources/admin/` stays scanned.
+  the generated `assets` directory while `resources/admin/` stays scanned. (Superseded 2027-01-01: see decision 6.)
 
 ## Consequences
 
 - P08 and P09 add the pins, the two overrides, the `build:admin`/`test:js`
   scripts and `bin/build-admin.mjs`; P09 removes the legacy admin script and
   stylesheet and adds the `assets` exclusion to `bin/make-pot.sh` after the
-  screens move.
+  screens move. (Superseded 2027-01-01: see decision 6.)
 - The admin bundle never bundles React or a library WordPress already
   provides; every WordPress package import maps to a `wp-*` handle listed in
   `assets/admin/<entry>.asset.php`.
