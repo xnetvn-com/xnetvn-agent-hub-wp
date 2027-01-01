@@ -100,14 +100,24 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 				}
 			}
 		}
+		// PHP files are compared by content. The mounted checkout holds gigabytes of other files, so
+		// those are compared by size and change times, which any write moves. The lab working folder
+		// of the checkout holds the logs of this very run; only its PHP files are watched.
 		$xnetvn_sk_files = array( ABSPATH . 'wp-config.php' => (string) hash_file( 'sha256', ABSPATH . 'wp-config.php' ) );
 		foreach ( array( 'plugins', 'themes', 'mu-plugins' ) as $xnetvn_sk_folder ) {
 			$xnetvn_sk_root = WP_CONTENT_DIR . '/' . $xnetvn_sk_folder;
 			if ( ! is_dir( $xnetvn_sk_root ) ) {
 				continue;
 			}
-			foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $xnetvn_sk_root, FilesystemIterator::SKIP_DOTS | FilesystemIterator::FOLLOW_SYMLINKS ) ) as $xnetvn_sk_file ) {
-				$xnetvn_sk_files[ $xnetvn_sk_file->getPathname() ] = (string) hash_file( 'sha256', $xnetvn_sk_file->getPathname() );
+			foreach ( new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $xnetvn_sk_root, FilesystemIterator::SKIP_DOTS ) ) as $xnetvn_sk_file ) {
+				$xnetvn_sk_path = $xnetvn_sk_file->getPathname();
+				$xnetvn_sk_code = 1 === preg_match( '/\.(php|phtml|phar)$/i', $xnetvn_sk_path );
+				if ( str_contains( $xnetvn_sk_path, '/xnetvn-agent-hub-wp/.local/' ) && ! $xnetvn_sk_code ) {
+					continue;
+				}
+				$xnetvn_sk_files[ $xnetvn_sk_path ] = $xnetvn_sk_code && $xnetvn_sk_file->isFile()
+					? (string) hash_file( 'sha256', $xnetvn_sk_path )
+					: implode( ':', array( $xnetvn_sk_file->getSize(), $xnetvn_sk_file->getMTime(), $xnetvn_sk_file->getCTime() ) );
 			}
 		}
 		ksort( $xnetvn_sk_files );
@@ -224,6 +234,7 @@ function xnetvn_sk_wp( string $target, string $url, string $action, string $valu
 	$command .= ( '' === $value ? '' : ' ' . escapeshellarg( $value ) ) . ' --use-include';
 	exec( $command, $output, $status );
 	if ( 0 !== $status ) {
+		// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Fixed action names in a command-line driver.
 		throw new RuntimeException( 'Fixture action failed: ' . $action );
 	}
 	$line = trim( implode( "\n", $output ) );
