@@ -26,6 +26,19 @@ const VIEWS = {
 };
 
 /**
+ * Open the login form and wait until WordPress has moved the focus to the user
+ * name. It does that 200 ms after load; typing before then can put the password
+ * into the visible user name field, and so into artifacts.
+ */
+async function openLogin(page) {
+	await page.goto('/wp-login.php');
+	// Without JavaScript the script is absent and nothing ever moves the focus.
+	if (await page.evaluate(() => typeof window.wp_attempt_focus === 'function')) {
+		await expect(page.locator('#user_login')).toBeFocused();
+	}
+}
+
+/**
  * Log in with an owned UI fixture actor. Only the login name travels in
  * assertions; the test-only password never leaves the password field.
  */
@@ -37,7 +50,7 @@ async function loginAs(page, role) {
 	if (!password) {
 		throw new Error('The test-only login password is unavailable.');
 	}
-	await page.goto('/wp-login.php');
+	await openLogin(page);
 	await page.locator('#user_login').fill(LOGINS[role]);
 	await page.locator('#user_pass').fill(password);
 	await page.locator('#wp-submit').click();
@@ -221,4 +234,4 @@ const A11Y_WIDTHS = [
 	{ width: 1440, height: 900 },
 ];
 
-module.exports = { LOGINS, loginAs, loginFresh, hubFor, installSecretCleanup, assertSafeArtifacts, isPutRequest, WCAG_TAGS, A11Y_WIDTHS };
+module.exports = { LOGINS, openLogin, loginAs, loginFresh, hubFor, installSecretCleanup, assertSafeArtifacts, isPutRequest, WCAG_TAGS, A11Y_WIDTHS };

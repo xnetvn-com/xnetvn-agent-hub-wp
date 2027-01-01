@@ -25,10 +25,14 @@ test.afterEach(async ({ page }) => {
 	await installSecretCleanup(page);
 });
 
-test('UI-OV-01 administrator follows getting started and copies the endpoint', async ({ page, context }) => {
+test('UI-OV-01 administrator follows getting started and copies the endpoint', async ({ page, context, browserName }) => {
 	const errors = [];
 	page.on('pageerror', error => errors.push(error.message));
-	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	// Only Chromium lets a test grant and read the clipboard.
+	const readsClipboard = browserName === 'chromium';
+	if (readsClipboard) {
+		await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	}
 	await loginAs(page, 'administrator');
 	const root = await hubFor(page, 'overview');
 	const steps = root.locator('[data-getting-started]');
@@ -54,8 +58,10 @@ test('UI-OV-01 administrator follows getting started and copies the endpoint', a
 	expect(endpointValue, 'endpoint value is the MCP route').toContain('/xnetvn-agent-hub-wp/mcp');
 	await root.locator('[data-copy-endpoint]').click();
 	await expect(root.locator('.xnetvn-status')).toContainText('Copied.');
-	const clipboardValue = await page.evaluate(() => navigator.clipboard.readText());
-	expect(clipboardValue, 'clipboard holds the endpoint, never a secret').toBe(endpointValue);
+	if (readsClipboard) {
+		const clipboardValue = await page.evaluate(() => navigator.clipboard.readText());
+		expect(clipboardValue, 'clipboard holds the endpoint, never a secret').toBe(endpointValue);
+	}
 	// The real /status response feeds both groups on a healthy site.
 	await expect(root.locator('[data-status-connection]')).toContainText('HTTPS');
 	await expect(root.locator('[data-status-site]')).toContainText('Registered abilities');
@@ -68,11 +74,8 @@ test('UI-OV-01 clipboard denial selects the endpoint without a script error', as
 	// Simulate an unavailable Clipboard API so the fallback path must select
 	// the readonly input instead of throwing.
 	await page.addInitScript(() => {
-		try {
-			delete window.navigator.clipboard;
-		} catch (deletionError) {
-			Object.defineProperty(window.navigator, 'clipboard', { value: undefined, configurable: true });
-		}
+		// The property lives on the prototype, so deleting it would change nothing.
+		Object.defineProperty(window.navigator, 'clipboard', { value: undefined, configurable: true });
 	});
 	await loginAs(page, 'administrator');
 	const root = await hubFor(page, 'overview');
@@ -200,6 +203,8 @@ test('UI-OV-03 header diagnostic reports presence only with a single request', a
 test('UI-OV-04 overview reflows, keeps keyboard focus and meets contrast at four widths', async ({ page }) => {
 	await loginAs(page, 'administrator');
 	for (const size of A11Y_WIDTHS) {
+		// axe opens a second page; Firefox does not finish a resize of a page in the background.
+		await page.bringToFront();
 		await page.setViewportSize(size);
 		const root = await hubFor(page, 'overview');
 		await expect(root.locator('[data-getting-started]'), `checklist at ${size.width}px`).toBeVisible();

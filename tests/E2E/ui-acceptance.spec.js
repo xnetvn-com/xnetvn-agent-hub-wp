@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-const { loginAs, loginFresh, LOGINS, hubFor, installSecretCleanup, assertSafeArtifacts, WCAG_TAGS, A11Y_WIDTHS } = require('./ui-helpers');
+const { openLogin, loginAs, loginFresh, LOGINS, hubFor, installSecretCleanup, assertSafeArtifacts, WCAG_TAGS, A11Y_WIDTHS } = require('./ui-helpers');
 const {
 	classifyTarget,
 	blogRestPath,
@@ -166,7 +166,7 @@ async function loginSuperAdmin(page) {
 	if (/wp-admin/.test(page.url())) {
 		await page.context().clearCookies();
 	}
-	await page.goto('/wp-login.php');
+	await openLogin(page);
 	await page.locator('#user_login').fill(SUPER_ADMIN_LOGIN);
 	await page.locator('#user_pass').fill(password);
 	await page.locator('#wp-submit').click();

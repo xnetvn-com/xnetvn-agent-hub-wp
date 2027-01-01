@@ -24,10 +24,14 @@ test.afterEach(async ({ page }) => {
 	await installSecretCleanup(page);
 });
 
-test('UI-HP-01 administrator follows the four guided steps and copies the endpoint', async ({ page, context }) => {
+test('UI-HP-01 administrator follows the four guided steps and copies the endpoint', async ({ page, context, browserName }) => {
 	const errors = [];
 	page.on('pageerror', error => errors.push(error.message));
-	await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	// Only Chromium lets a test grant and read the clipboard.
+	const readsClipboard = browserName === 'chromium';
+	if (readsClipboard) {
+		await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+	}
 	await loginAs(page, 'administrator');
 	const root = await hubFor(page, 'help');
 	const steps = root.locator('[data-help-steps]');
@@ -48,8 +52,10 @@ test('UI-HP-01 administrator follows the four guided steps and copies the endpoi
 	expect(endpointValue, 'endpoint value is the MCP route').toContain('/xnetvn-agent-hub-wp/mcp');
 	await root.locator('[data-copy-endpoint]').click();
 	await expect(root.locator('[data-help-status]')).toContainText('Copied.');
-	const clipboardValue = await page.evaluate(() => navigator.clipboard.readText());
-	expect(clipboardValue, 'clipboard holds the endpoint, never a secret').toBe(endpointValue);
+	if (readsClipboard) {
+		const clipboardValue = await page.evaluate(() => navigator.clipboard.readText());
+		expect(clipboardValue, 'clipboard holds the endpoint, never a secret').toBe(endpointValue);
+	}
 	const sample = await root.locator('[data-help-sample]').textContent();
 	expect(sample, 'sample names the key variable').toMatch(/MCP_API_KEY/);
 	expect(sample, 'sample never carries a value').not.toMatch(/xnv_[a-z2-7]{12}_[A-Za-z0-9_-]{43}/);
@@ -68,11 +74,8 @@ test('UI-HP-02 clipboard denial selects the endpoint without a script error', as
 	// Simulate an unavailable Clipboard API so the fallback path must select
 	// the readonly input instead of throwing.
 	await page.addInitScript(() => {
-		try {
-			delete window.navigator.clipboard;
-		} catch (deletionError) {
-			Object.defineProperty(window.navigator, 'clipboard', { value: undefined, configurable: true });
-		}
+		// The property lives on the prototype, so deleting it would change nothing.
+		Object.defineProperty(window.navigator, 'clipboard', { value: undefined, configurable: true });
 	});
 	await loginAs(page, 'administrator');
 	const root = await hubFor(page, 'help');
