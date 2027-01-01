@@ -338,7 +338,7 @@ test('UI-OV-07 overview announces loading until the status read settles', async 
 	expect(errors, 'no client script error').toEqual([]);
 });
 
-test('UI-OV-08 the account link opens the Users list', async ({ page }) => {
+test('UI-OV-09 the account link opens the Users list', async ({ page }) => {
 	await loginAs(page, 'administrator');
 	const root = await hubFor(page, 'overview');
 	await root.locator('[data-checklist-item="account"]').getByRole('link', { name: 'Users list', exact: true }).click();
