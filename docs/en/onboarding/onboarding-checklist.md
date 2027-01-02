@@ -23,7 +23,7 @@
 ### Days 4 - 5: Understand the Processing Flow & Run Test Cases
 - [ ] Run the Unit Tests: `composer test:unit`.
 - [ ] Open `src/Abilities/Packs/System/SystemPack.php` and learn how the 5 System Abilities are defined.
-- [ ] Create a test API key in the administration screen and use cURL/Postman to try calling the route `/wp-json/xnetvn-agent-hub-wp/mcp`.
+- [ ] Sign in with a test account that is not an administrator, create a test API key on its Profile page and use cURL/Postman to try calling the route `/wp-json/xnetvn-agent-hub-wp/mcp`.
 
 ---
 

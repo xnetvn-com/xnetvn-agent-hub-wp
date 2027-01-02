@@ -35,7 +35,7 @@ curl -i -X POST https://your-domain.com/wp-json/xnetvn-agent-hub-wp/mcp \
 
 # Kết quả mong đợi:
 # HTTP/1.1 200 OK
-# Phản hồi danh sách 5 tools của SystemPack
+# Phản hồi danh sách các công cụ trong phạm vi của khóa: luôn có 5 công cụ hệ thống, nhiều nhất 50
 ```
 
 ### SOP-03: Xử lý nghẽn bộ nhớ đệm hoặc lỗi bộ đếm Rate Limit

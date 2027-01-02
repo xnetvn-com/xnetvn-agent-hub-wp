@@ -6,7 +6,7 @@
 
 ## 1. Khung Tuân Thủ GDPR Trong Dự Án
 
-Quy chế GDPR đặt ra các yêu cầu khắt khe về việc thu thập, xử lý và lưu trữ dữ liệu cá nhân (Personal Data / PII). **xNetVN Agent Hub WP** được thiết kế để hỗ trợ các tổ chức triển khai đáp ứng 100% các nguyên tắc cốt lõi theo Điều 5 và các quyền của chủ thể dữ liệu theo Chương III của GDPR.
+Quy chế GDPR đặt ra các yêu cầu khắt khe về việc thu thập, xử lý và lưu trữ dữ liệu cá nhân (Personal Data / PII). **xNetVN Agent Hub WP** được thiết kế để hỗ trợ các tổ chức triển khai đáp ứng các nguyên tắc cốt lõi theo Điều 5 và các quyền của chủ thể dữ liệu theo Chương III của GDPR.
 
 ---
 

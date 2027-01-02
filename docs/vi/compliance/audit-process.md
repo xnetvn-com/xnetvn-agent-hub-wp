@@ -24,7 +24,7 @@
 
 ### Bước 2: Phân Tích Lưu Lượng & Tỷ Lệ Lỗi
 - Kiểm tra các bản ghi có trạng thái `outcome = 'denied'`:
-  - Phân tích nguyên nhân: Do hết hạn khóa, sai quyền hạn WordPress hay vượt quá trần rủi ro của site?
+  - Phân tích nguyên nhân: thiếu quyền WordPress, do phạm vi của khóa hay do trần rủi ro của site? Không có lý do nào được lưu cho `denied`. Khóa hết hạn hoặc đã bị thu hồi xuất hiện là `auth_failed`.
   - Kiểm tra xem có dấu hiệu tấn công thử mật khẩu/token từ một địa chỉ IP cụ thể không.
 
 ### Bước 3: Rà Soát Danh Sách Khóa Hoạt Động (Key Inventory Review)

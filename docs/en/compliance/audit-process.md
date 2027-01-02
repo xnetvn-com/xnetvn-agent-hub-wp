@@ -24,7 +24,7 @@
 
 ### Step 2: Analyze Traffic & Error Rates
 - Inspect records with `outcome = 'denied'`:
-  - Analyze the cause: Key expiry, incorrect WordPress permissions or exceeding the site's risk ceiling?
+  - Analyze the cause: a missing WordPress permission, the key scope or the site's risk ceiling? No reason is stored for `denied`. An expired or revoked key appears as `auth_failed`.
   - Check for signs of password/token guessing attacks from a particular IP address.
 
 ### Step 3: Key Inventory Review
