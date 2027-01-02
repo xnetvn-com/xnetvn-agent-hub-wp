@@ -95,7 +95,7 @@ RewriteRule ^ - [E=HTTP_AUTHORIZATION:%1]
 ### 3.3 Cấu Hình Reverse Proxy / CDN Tin Cậy (Cloudflare, AWS CloudFront)
 Khi website đặt sau CDN hoặc Proxy trung gian:
 1. Vào trang quản trị WordPress: **Agent Hub → Cài đặt**.
-2. Thêm danh sách IP của CDN/Proxy vào mục **"Dải IP Proxy Tin Cậy" (Trusted Proxy CIDRs)**.
+2. Thêm danh sách IP của CDN/Proxy vào mục **"Dải IP Proxy Tin Cậy" (Trusted proxy IP networks)**.
 3. Bật `X-Forwarded-Proto` làm tiêu đề proxy tin cậy. Đây là tiêu đề chuyển tiếp duy nhất plugin chấp nhận; `HTTP_CF_CONNECTING_IP` và `HTTP_X_FORWARDED_FOR` bị từ chối.
 4. Plugin chỉ chấp nhận xác nhận HTTPS khi yêu cầu đến từ dải IP proxy được cho phép. Plugin không lấy IP client từ header chuyển tiếp; nó dùng địa chỉ peer của socket.
 

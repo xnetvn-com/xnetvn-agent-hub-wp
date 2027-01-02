@@ -23,13 +23,13 @@
 - **Potential causes:**
   1. **TLS/HTTPS error:** The request is sent over an insecure HTTP connection.
   2. **Origin error:** The browser's `Origin` header is not in the `allowed_origins` allowlist or is `null`.
-  3. **Capability error:** The key owner lacks the corresponding WordPress capability (for example, an account with only `subscriber` permissions calls a post creation tool requiring `edit_posts`).
-  4. **Risk Tier error:** The tool requires `destructive`, but the API key or the site tier ceiling (`tier_ceiling`) allows only `read` or `write`.
+  3. **Server off:** The MCP server is switched off. This is the state of a new installation.
+  4. **Owner not eligible:** The key owner is an administrator, has an equivalent privilege, or lost the capability to use the plugin. A missing capability, tier or toolset for one tool is not a 403: the call answers HTTP 200 with the tool error `The tool is unavailable.`
   5. **IP restriction error:** The request comes from an IP address outside the CIDR range specified for the API key.
 - **Remedies:**
   - Ensure the client sends requests over HTTPS.
-  - Check the permissions of the WordPress account owning the key.
-  - Check the site risk ceiling configuration under **Agent Hub → Settings**.
+  - Check that the key owner is not an administrator and may still use the plugin.
+  - Check that **Enable the MCP server** is on and check the IP and origin lists under **Agent Hub → Settings**.
 
 ### 1.3 429 Too Many Requests (Rate limit exceeded)
 - **Symptoms:** The client receives HTTP `429 Too Many Requests` with a `Retry-After` header.
@@ -43,10 +43,10 @@
 ### 1.4 503 Service Unavailable (Service unavailable)
 - **Symptoms:** HTTP `503 Service Unavailable` response.
 - **Causes:**
-  - The `mcp-adapter` plugin dependency has not been activated or is disabled.
+  - The stored settings are invalid or cannot be read. A missing `mcp-adapter` is not a 503: the endpoint does not exist until a supported adapter is active.
   - The database is temporarily locked or Redis Cache is unreachable.
 - **Remedies:**
-  - Check whether `mcp-adapter` is activated on the Plugins page.
+  - Repair the invalid fields through `PUT /wp-json/xnetvn-agent-hub-wp/v1/settings`. When the endpoint does not exist, check that `mcp-adapter` 0.7.x is active.
   - Check MySQL and Redis connection status.
 
 ---
@@ -68,7 +68,7 @@ When connection issues occur between an AI Agent and WordPress, check the follow
           ▼
 [Step 3: Check the Activity log]
    └─► Open Agent Hub -> Activity.
-   └─► View recent requests, check the "Outcome" column and the Denied reason.
+   └─► View recent requests, check the "Ability" and "Outcome" columns. No reason is stored for `denied`.
           │
           ▼
 [Step 4: Check WordPress Error Logs (debug.log)]

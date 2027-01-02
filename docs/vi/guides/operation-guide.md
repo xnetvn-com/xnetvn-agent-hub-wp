@@ -15,8 +15,8 @@
 
 ### 1.2 Giám Sát Nhật Ký Kiểm Toán (Audit Trail)
 - Truy cập **Agent Hub → Activity (Nhật ký hoạt động)**:
-  - Lọc theo kết quả `denied` để phát hiện các nỗ lực xâm nhập hoặc token sai.
-  - Kiểm tra tần suất yêu cầu từ các IP lạ.
+  - Lọc theo kết quả `auth_failed` để tìm token sai, hết hạn hoặc đã bị thu hồi, và theo `denied` để tìm các công cụ mà khóa không được dùng.
+  - Kiểm tra tần suất yêu cầu theo từng người dùng và từng ability. Màn hình không hiển thị địa chỉ IP; địa chỉ IP được lưu trong bảng kiểm toán.
   - Đảm bảo tiến trình dọn dẹp nhật ký (`Retention`) hoạt động đều đặn để dung lượng bảng không vượt quá ngưỡng cho phép.
 
 ---

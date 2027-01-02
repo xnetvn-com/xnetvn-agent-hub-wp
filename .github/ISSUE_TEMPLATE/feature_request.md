@@ -22,8 +22,6 @@ assignees: ""
   - [ ] Blocks Pack
   - [ ] Media Pack
   - [ ] Comments Pack
-  - [ ] Appearance Pack
-  - [ ] Settings Pack
   - [ ] API key management / authentication
   - [ ] Audit log / GDPR
   - [ ] Other: ___________________
@@ -66,7 +64,6 @@ assignees: ""
   - [ ] `read` (Read-only)
   - [ ] `write` (Create or update)
   - [ ] `destructive` (Delete or destroy)
-  - [ ] `admin` (System configuration change)
 
 - **Minimum required WordPress capabilities:**
   _(e.g. `read`, `edit_posts`, `upload_files`, `manage_options`)_

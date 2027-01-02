@@ -17,7 +17,7 @@ Hệ thống cung cấp hai bề mặt API hoàn toàn độc lập với các m
 - Tuyến: /wp-json/xnetvn-agent-hub-wp/mcp          - Tuyến: /wp-json/xnetvn-agent-hub-wp/v1/*
 - Dành cho: AI Agents                              - Dành cho: Quản trị viên tại Dashboard WP
 - Xác thực: Bearer Token duy nhất                  - Xác thực: Cookie WP + wp_rest Nonce
-- Từ chối Cookie & Nonce (chống CSRF)              - Từ chối Bearer Token
+- Bỏ qua Cookie & Nonce (giảm nguy cơ CSRF)        - Từ chối Bearer Token
 ```
 
 ---
@@ -49,7 +49,7 @@ Hệ thống cung cấp hai bề mặt API hoàn toàn độc lập với các m
 ### 2.3 Quản Lý Cấp Độ Rủi Ro (Risk Tiers)
 Mọi công cụ phải thuộc đúng 1 trong 3 cấp độ:
 - `read`: Chỉ đọc dữ liệu không nhạy cảm (idempotent, an toàn).
-- `write`: Tạo hoặc cập nhật nội dung (có side-effect nhưng có thể khôi phục).
+- `write`: Tạo hoặc cập nhật nội dung, hoặc chuyển nội dung vào thùng rác (có side-effect nhưng có thể khôi phục).
 - `destructive`: Xóa vĩnh viễn dữ liệu (không thể hoàn tác).
 
 ---
@@ -68,6 +68,9 @@ Mọi công cụ phải thuộc đúng 1 trong 3 cấp độ:
   - `POST /wp-json/xnetvn-agent-hub-wp/v1/keys`: Tạo khóa API mới.
   - `POST /wp-json/xnetvn-agent-hub-wp/v1/keys/{id}/rotate`: Xoay vòng khóa API nguyên tử.
   - `DELETE /wp-json/xnetvn-agent-hub-wp/v1/keys/{id}`: Thu hồi khóa API.
+  - `PATCH /wp-json/xnetvn-agent-hub-wp/v1/keys/{id}`: Đổi tên khóa hoặc thu hẹp phạm vi của khóa.
+  - `GET /wp-json/xnetvn-agent-hub-wp/v1/tools`: Liệt kê danh mục công cụ cho màn hình Tools.
+  - `GET /wp-json/xnetvn-agent-hub-wp/v1/diagnostics/auth-header`: Báo cho biết header Authorization có tới được PHP hay không.
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/audit`: Truy vấn nhật ký kiểm toán có phân trang.
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/settings`: Lấy cấu hình toàn site.
   - `PUT /wp-json/xnetvn-agent-hub-wp/v1/settings`: Cập nhật các trường cấu hình site; yêu cầu được trộn với cấu hình hiện tại. Giá trị không hợp lệ trả `400 Bad Request` với `WP_Error` có `data.params` ánh xạ từng tên cài đặt lỗi sang thông báo tiếng Anh cố định và không bao giờ chứa giá trị đã gửi; không có gì được lưu. Sáu cài đặt dạng danh sách (`allowed_roles_override`, `allowed_origins`, `site_ip_allowlist`, `trusted_proxy_headers`, `trusted_proxy_cidrs`, `media_mime_denylist`) được phủ ở cả lớp schema và lớp service. Màn hình Settings đọc và lưu qua route này với cookie nonce và không bao giờ dùng `options.php`.
@@ -76,14 +79,13 @@ Mọi công cụ phải thuộc đúng 1 trong 3 cấp độ:
 ### 3.2 Quy Chuẩn Mã Phản Hồi HTTP (Status Codes)
 - `200 OK`: Yêu cầu thành công, có dữ liệu trả về.
 - `201 Created`: Tạo tài nguyên thành công (kèm dữ liệu tài nguyên mới).
-- `204 No Content`: Thao tác thành công, không có nội dung trả về.
 - `400 Bad Request`: Dữ liệu đầu vào sai cú pháp hoặc vi phạm schema; `PUT /settings` mang thông báo cố định theo từng field trong `data.params` và không bao giờ lặp lại giá trị đã gửi.
 - `401 Unauthorized`: Thiếu thông tin chứng thực hoặc chứng thực không hợp lệ.
 - `403 Forbidden`: Người dùng không có quyền hạn thực hiện hành động.
 - `404 Not Found`: Không tìm thấy tài nguyên tương ứng.
 - `429 Too Many Requests`: Vượt quá giới hạn tần suất yêu cầu.
 - `500 Internal Server Error`: Lỗi máy chủ không mong muốn (che giấu chi tiết lỗi nhạy cảm).
-- `503 Service Unavailable`: Dịch vụ tạm thời không khả dụng (ví dụ: thiếu plugin phụ thuộc).
+- `503 Service Unavailable`: Dịch vụ tạm thời không khả dụng (ví dụ: không đọc được cài đặt đã lưu hoặc nơi lưu khóa).
 
 ## MCP tool execution errors
 

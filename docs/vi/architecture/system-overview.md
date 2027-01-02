@@ -61,4 +61,4 @@ Hệ thống được tổ chức theo các phân hệ nghiệp vụ độc lậ
 
 ### 2.5 Phân Hệ Quản Trị & REST (`src/Rest/`, `src/Admin/`)
 - Cung cấp các endpoint REST API nội bộ bảo vệ bởi Cookie + Nonce phục vụ màn hình quản trị của WordPress.
-- Xây dựng giao diện trực quan tại trang **Hồ sơ người dùng** và **Agent Hub** tuân thủ chuẩn WCAG 2.2 AA.
+- Xây dựng giao diện trực quan tại trang **Hồ sơ người dùng** và **Agent Hub** được thiết kế theo WCAG 2.2 AA.

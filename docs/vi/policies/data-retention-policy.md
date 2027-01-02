@@ -16,7 +16,7 @@
 
 | Loại Dữ Liệu | Nơi Lưu Trữ | Thời Hạn Lưu Trữ Mặc Định | Cơ Chế Hủy Bỏ |
 |---|---|---|---|
-| **Khóa API Đang Hoạt Động** | `*_xnetvn_agent_hub_wp_keys` | Tối đa 365 ngày (hoặc theo ngày hết hạn `expires_at` do người dùng đặt) | Tự động hết hiệu lực khi đến ngày; thu hồi lập tức khi người dùng yêu cầu |
+| **Khóa API Đang Hoạt Động** | `*_xnetvn_agent_hub_wp_keys` | Đến ngày `expires_at`: mặc định 90 ngày, nhiều nhất bằng giới hạn của site (mặc định 365 ngày). Khóa `read` hoặc `write` tạo qua API quản trị có thể không có ngày hết hạn | Tự động hết hiệu lực khi đến ngày; thu hồi lập tức khi người dùng yêu cầu |
 | **Khóa API Đã Thu Hồi / Hết Hạn** | `*_xnetvn_agent_hub_wp_keys` | Giữ lại sau khi thu hồi/hết hạn | Chưa có cơ chế tự động dọn bảng khóa; bản ghi còn đến khi xóa dữ liệu cá nhân hoặc gỡ plugin |
 | **Nhật Ký Kiểm Toán (Audit Logs)** | `*_xnetvn_agent_hub_wp_audit` | **90 ngày** mặc định (validator chấp nhận 1 đến 4.194.304 ngày trong Cài đặt) | Tự động xóa theo lô nhỏ qua Cron hàng ngày |
 | **Bộ Đếm Giới Hạn Tần Suất** | `wp_options` / Redis Cache | 60 giây (theo cửa sổ trượt) | Hết hạn theo TTL, và được dọn bởi cron kiểm toán hàng ngày khi cũ hơn 3 phút |

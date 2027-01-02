@@ -27,7 +27,7 @@ The 50 ability names stay in the [ability catalog](../architecture/ability-catal
 - WordPress 6.9 or later and PHP 8.2 or later.
 - The official MCP Adapter 0.7.x active and xNetVN Agent Hub WP activated on the site.
 - HTTPS on the site; the MCP route is never used over plain HTTP.
-- A key created by a human in the WordPress admin, owned by a user that holds the capabilities the work needs. The agent cannot create, rotate or revoke a key.
+- A key created by a human in the WordPress admin, owned by a user that is not an administrator and holds the capabilities the work needs. The agent cannot create, rotate or revoke a key.
 
 ## Use it
 

@@ -95,7 +95,7 @@ docs/en/
 - **[architecture/plugin-check-notes.md](architecture/plugin-check-notes.md):** Plugin Check findings and dispositions.
 - **[security/http-acceptance.md](security/http-acceptance.md):** HTTP acceptance evidence.
 - **[security/threat-model.md](security/threat-model.md):** Threat model summary.
-- **[security/threat-modeling.md](security/threat-modeling.md):** Threat analysis using STRIDE and OWASP API Top 10.
+- **[security/threat-modeling.md](security/threat-modeling.md):** Pointer to the canonical threat model.
 - **[security/vulnerability-management.md](security/vulnerability-management.md):** Security vulnerability management and remediation process.
 - **[security/secure-coding-guide.md](security/secure-coding-guide.md):** Secure coding handbook to prevent WordPress vulnerabilities.
 

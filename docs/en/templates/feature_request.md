@@ -44,8 +44,6 @@ Example: FR_v1.2_2026-01-31_01_pdf-report-export
   - [ ] Blocks Pack
   - [ ] Media Pack
   - [ ] Comments Pack
-  - [ ] Appearance Pack
-  - [ ] Settings Pack
   - [ ] API key management / authentication
   - [ ] Audit log / GDPR
   - [ ] Other: ___________________

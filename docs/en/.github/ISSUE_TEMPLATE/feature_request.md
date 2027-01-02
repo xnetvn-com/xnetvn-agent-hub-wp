@@ -16,8 +16,6 @@
   - [ ] Blocks Pack
   - [ ] Media Pack
   - [ ] Comments Pack
-  - [ ] Appearance Pack
-  - [ ] Settings Pack
   - [ ] API Key Management / Authentication
   - [ ] Audit Logging / GDPR
   - [ ] Other: ___________________

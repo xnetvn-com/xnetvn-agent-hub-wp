@@ -2,6 +2,8 @@
 
 Status: execution authorized on 2026-10-08; acceptance remains open.
 
+Update (2026-12-26): ADR-0022 removed the media tool that fetched a URL. The media pack has 6 tools and the plugin makes no outbound HTTP request; the text here records the state of 2026-10-08.
+
 ## Goal and authority
 
 Implement the 19 content and 7 media tools in the 2026-10-08 feature request.

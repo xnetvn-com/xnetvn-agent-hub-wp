@@ -20,11 +20,11 @@
 ### Yêu Cầu 3: Bảo Vệ Dữ Liệu Được Lưu Trữ (Protect Stored Account Data)
 - Khóa bí mật API của người dùng không bao giờ được lưu trữ dưới dạng văn bản rõ (cleartext).
 - Sử dụng thuật toán băm mật mã học một chiều `HMAC-SHA256` kết hợp khóa Pepper độc lập.
-- Đường ống dữ liệu đầu ra (`OutputPipeline`) loại bỏ toàn bộ thông tin nhạy cảm trước khi gửi phản hồi cho AI Agent.
+- Đường ống dữ liệu đầu ra (`OutputPipeline`) loại bỏ các trường có tên nhạy cảm cố định trước khi gửi phản hồi cho AI Agent.
 
 ### Yêu Cầu 6: Phát Triển & Duy Trì Hệ Thống Phần Mềm An Toàn (Secure Systems and Software)
 - Mã nguồn được kiểm tra phân tích tĩnh ở cấp độ khắt khe nhất (PHPStan Level 8 không baseline).
-- Không có lỗi bảo mật trong danh mục OWASP Top 10 (chống SQL Injection, XSS, CSRF).
+- Thiết kế có các biện pháp chống SQL Injection, XSS và CSRF. Đây không phải lời khẳng định rằng không tồn tại lỗ hổng nào.
 - Mọi truy vấn cơ sở dữ liệu đều sử dụng kỹ thuật Prepared Statements có tham số hóa.
 
 ### Yêu Cầu 8: Xác Thực & Quản Lý Định Danh (Identification and Authentication)
@@ -33,5 +33,5 @@
 - Yêu cầu người dùng xác thực lại mật khẩu tài khoản khi phát hành khóa có quyền thao tác dữ liệu phá hủy (`destructive`).
 
 ### Yêu Cầu 10: Ghi Nhật Ký & Giám Sát Mọi Truy Cập Tài Nguyên (Log and Monitor Access)
-- Bảng nhật ký kiểm toán ghi lại toàn bộ hoạt động truy cập qua MCP: thời gian UTC, ID người dùng, ID khóa, hành động và địa chỉ IP của client.
+- Bảng nhật ký kiểm toán ghi lại các lời gọi công cụ và các lần xác thực thất bại, không ghi lần đăng nhập thành công mà không gọi công cụ: thời gian UTC, ID người dùng, ID khóa, hành động và địa chỉ IP của client.
 - Nhật ký kiểm toán được bảo vệ toàn vẹn và có cơ chế dọn dẹp định kỳ có kiểm soát.

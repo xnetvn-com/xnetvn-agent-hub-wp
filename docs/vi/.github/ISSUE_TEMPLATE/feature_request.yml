@@ -25,8 +25,6 @@ body:
         - Blocks Pack
         - Media Pack
         - Comments Pack
-        - Appearance Pack
-        - Settings Pack
         - Khác
     validations:
       required: true
@@ -38,7 +36,6 @@ body:
         - read (Chỉ đọc)
         - write (Tạo / Cập nhật)
         - destructive (Xóa vĩnh viễn)
-        - admin (Quản trị cấu hình)
     validations:
       required: true
   - type: textarea

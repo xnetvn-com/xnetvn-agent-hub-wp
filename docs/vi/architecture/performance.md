@@ -55,6 +55,8 @@ Tham chiếu chính thức đã xác minh ngày 2026-10-05: [cấu hình Redis O
 
 Ma trận HTTPS đã liệt kê đúng 31 tool (5 System, 19 Content, 7 Media), kiểm tra 26 giá trị openWorldHint mới và hoàn thành vòng đời bài viết/media ngoài DIR_TESTDATA. Hai mươi lần tools/list tuần tự, tái sử dụng kết nối, có 53.515 byte descriptor logic; trung vị toàn bộ HTTPS là 58,62245 ms, p95 là 66,233643 ms trên fixture WordPress 6.9 dùng chung, giới hạn 1 CPU/512 MiB. Đây là thời gian phía client quan sát, không phải thời gian riêng của policy hoặc điều phối server. Chưa đạt mục tiêu 50 ms cho toàn request (historical, <50 ms>). Không suy ra năng lực production; tải đồng thời, TLS lạnh, token hóa và các ca SSRF đầy đủ vẫn cần bằng chứng riêng.
 
+Cập nhật (2026-12-26): ADR-0022 đã gỡ công cụ media tải nội dung từ một URL. Pack media có 6 công cụ và plugin không gửi yêu cầu HTTP nào ra ngoài; nội dung ở đây ghi lại trạng thái ngày 2026-10-08.
+
 ## Descriptor Users thật — 2026-10-10
 
 Danh mục quản lý nay có năm mươi tool (5 System, 19 Content, 6 Media, 10 Comments, 9 Taxonomy, 1 Users); số lượng từng pack được contract và inventory test khẳng định. Các công cụ quản trị người dùng đã gỡ, nên định nghĩa users còn lại duy nhất là `get-my-profile`; ước tính năm mươi tool ở trên vẫn là baseline lập kế hoạch cho tới khi UM-157 đo lại kích thước byte và p50/p95 trên HTTPS thật cho 50 tool. Không công cụ nào đã triển khai đặt OpenWorldHint true; công cụ tải từ xa đã gỡ là nơi duy nhất dùng trường này.

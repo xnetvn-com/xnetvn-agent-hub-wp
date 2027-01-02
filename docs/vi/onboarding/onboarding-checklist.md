@@ -23,7 +23,7 @@
 ### Ngày 4 - 5: Tìm Hiểu Luồng Xử Lý & Chạy Thử Test Cases
 - [ ] Chạy bộ Unit Tests: `composer test:unit`.
 - [ ] Mở tệp `src/Abilities/Packs/System/SystemPack.php` và tìm hiểu cách 5 System Abilities được định nghĩa.
-- [ ] Tạo một khóa API thử nghiệm tại màn hình quản trị và dùng cURL/Postman gọi thử tuyến `/wp-json/xnetvn-agent-hub-wp/mcp`.
+- [ ] Đăng nhập bằng một tài khoản thử nghiệm không phải quản trị viên, tạo một khóa API thử nghiệm trên trang Hồ sơ (Profile) của tài khoản đó và dùng cURL/Postman gọi thử tuyến `/wp-json/xnetvn-agent-hub-wp/mcp`.
 
 ---
 

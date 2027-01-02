@@ -190,7 +190,7 @@ Read the full contract, the confirmation matrix and the reconciliation procedure
 |---|---|
 | 400 with `HeaderMismatch` or `UnsupportedProtocolVersionError` | A method header, `Mcp-Name` or protocol version disagrees with the body or the supported profile. |
 | 401 on every request | The key is missing, malformed, revoked or expired, or its owner was deleted. Stop and ask the human. |
-| 403 on one call | Origin, TLS or an IP denial, or the owner lacks the delegation capability. Do not retry with a cookie. |
+| 403 on one call | The server is switched off, an Origin, TLS or IP denial, or the key owner is an administrator or may no longer use the plugin. Do not retry with a cookie. |
 | 429 with `Retry-After` | The key budget is exhausted. Wait for the stated time; retry reads only. |
 | HTTP 200 with `isError` | A tool-level failure. Read the reason, reconcile and do not resend the mutation. |
 | Timeout, 5xx or `internal_error` | The outcome is unknown. Read the object before any retry. |

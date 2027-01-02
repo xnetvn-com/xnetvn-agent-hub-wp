@@ -16,7 +16,7 @@
 3. **Capability Intersection:**
    - A personal API key can never grant permissions beyond those of the user who owns it. There are no keys without an account.
 4. **Defense in Depth:**
-   - Each MCP request must pass 7 consecutive control stages: Route Matcher -> Transport/TLS Guard -> Origin Guard -> Authenticator (Token Parsing & HMAC) -> Rate Limiter -> Capability/Policy Engine -> Object-level Authorization.
+   - Each MCP request must pass 7 consecutive control stages: Route Matcher -> Origin Guard -> Transport/TLS Guard -> Authenticator (Token Parsing & HMAC) -> Rate Limiter -> Capability/Policy Engine -> Object-level Authorization.
 
 ---
 
@@ -75,8 +75,8 @@ The system commits to maintaining the following security boundaries absolutely i
 
 ### 3.1 Route Authentication Boundary (Exact Route Matching)
 - **MCP route (`/wp-json/xnetvn-agent-hub-wp/mcp`):**
-  - Accept only the `Authorization: Bearer` header; tokens use the `xnv_<key_id>_<secret>` format.
-  - Reject all requests using session Cookies, even with a valid `wp_rest` nonce. This completely prevents CSRF attacks through the user's browser.
+  - Accept only a Bearer token in the `Authorization` header or, while the setting `fallback_header_enabled` is on (the default), in `X-XNETVN-API-KEY`; tokens use the `xnv_<key_id>_<secret>` format.
+  - Ignore session Cookies, even with a valid `wp_rest` nonce: a request without a valid key is refused, so a browser session alone cannot call the route.
 - **Management REST routes (`/wp-json/xnetvn-agent-hub-wp/v1/*`):**
   - Accept only a logged-in WordPress user's session Cookie + a valid `wp_rest` nonce.
   - Reject authentication using a Bearer API Key.
@@ -109,11 +109,11 @@ For an Ability to execute, all conditions in the following matrix must hold simu
 $$\text{Allow} = \text{UserCap} \land (\text{AbilityTier} \le \text{KeyTierMax}) \land (\text{AbilityTier} \le \text{SiteCeiling}) \land \text{ToolsetEnabled} \land \text{ScopeAllow} \land \neg \text{ScopeDeny}$$
 
 Where:
-- **`UserCap`:** The WordPress user who owns the key must have the corresponding capability (for example, `edit_posts` for post creation, `manage_options` for configuration).
+- **`UserCap`:** The WordPress user who owns the key must have the corresponding capability (for example, `edit_posts` for post creation, `moderate_comments` for comment moderation).
 - **`RiskTier`:** Ability risk classification:
   - `read` (Level 1): Read non-sensitive data only.
-  - `write` (Level 2): Create or update content.
-  - `destructive` (Level 3): Permanently delete posts or delete categories.
+  - `write` (Level 2): Create or update content, or move it to the trash.
+  - `destructive` (Level 3): Permanently delete posts, media, comments or terms.
 - **`KeyTierMax`:** The maximum risk tier specified when creating an API key.
 - **`SiteCeiling`:** The maximum site-wide risk limit set by the system administrator in Settings (default: `write`).
 
@@ -124,7 +124,7 @@ Where:
 - All content returned from WordPress is considered **Untrusted Content Data**.
 - Data returned to AI Agents must pass through `OutputPipeline`:
   1. Remove internal metadata fields not declared in the Schema (`_links`, `_embedded`).
-  2. Hide all sensitive information (user passwords, hashes, application passwords, private keys).
+  2. Remove fields with fixed sensitive names (for example passwords, hashes, tokens, application passwords).
   3. Post formats: Support `rendered` (filtered through KSES), `excerpt` and `raw` (only with permission to edit the specific object).
   4. Revalidate the entire output structure against the published `outputSchema`. If the result does not match the schema or fails, the system returns a safe execution error instead of malformed data.
 

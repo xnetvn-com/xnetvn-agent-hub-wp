@@ -61,4 +61,4 @@ The system is organized into independent business subsystems that communicate th
 
 ### 2.5 Management and REST Subsystem (`src/Rest/`, `src/Admin/`)
 - Provide internal REST API endpoints protected by Cookie + Nonce for WordPress administration screens.
-- Build intuitive interfaces on the **User Profile** and **Agent Hub** pages conforming to WCAG 2.2 AA.
+- Build intuitive interfaces on the **User Profile** and **Agent Hub** pages designed for WCAG 2.2 AA.

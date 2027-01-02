@@ -47,7 +47,7 @@
 - By default, without Redis, the plugin uses the `wp_options` table with SQL statements to increment rate counters. This can create an I/O Bottleneck under heavy traffic.
 - By enabling Redis Persistent Object Cache:
   - Counter increments (`INCR`) are handled entirely in Redis RAM with microsecond latency.
-  - MySQL database I/O load is eliminated entirely for read-only requests or requests denied by rate limits.
+  - MySQL I/O is reduced, because rate counters stay in Redis. Each authenticated request still reads its key from MySQL.
 
 ### 3.2 Write Transaction Optimization and Database Throttling
 - **Throttling Last Used updates (`last_used_at`):**
@@ -58,5 +58,5 @@
 
 ### 3.3 Read/Write Splitting
 - For high-traffic systems, use solutions such as AWS Aurora MySQL or ProxySQL:
-  - Key authentication queries (`SELECT ... FROM *_keys WHERE key_id = ...`) can be distributed to Read Replicas (with minimal replication lag).
+  - Key authentication queries (`SELECT ... FROM *_keys WHERE key_id = ...`) must read from the primary: replication lag would delay a revocation.
   - Key creation and rotation transactions, and audit writes, are routed to the Primary Master.

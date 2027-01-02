@@ -92,7 +92,7 @@ final class CustomPack implements AbilityPack {
 ```
 
 ### Bước 2: Đăng ký Gói Công Cụ vào Registry
-Tại `Plugin.php` hoặc thông qua hook chuyên dụng:
+Các pack là phần nội bộ: không có hook nào để đăng ký pack của bên thứ ba. Một pack mới là một thay đổi của chính plugin này: đăng ký pack trong `src/Plugin.php` và thêm tên các công cụ của nó vào danh sách trong `src/Policy/SafeMcpEnvelope.php`:
 ```php
 $registry->add_pack( new CustomPack( new DefinitionFactory() ) );
 ```
@@ -119,7 +119,7 @@ $registry->add_pack( new CustomPack( new DefinitionFactory() ) );
 
 ## 4. Xử Lý Lỗi & Ngoại Lệ An Toàn
 
-- Mọi ngoại lệ bên trong Ability Handler phải được bắt và ánh xạ thành lỗi an toàn qua `ErrorMapper`.
+- Mọi ngoại lệ bên trong Ability Handler phải được bắt và ánh xạ thành lỗi an toàn qua `Abilities\ReasonMapper`.
 - Tuyệt đối không để lộ:
   - Chi tiết stack trace của PHP.
   - Câu lệnh SQL thô hoặc mã lỗi của MySQL.

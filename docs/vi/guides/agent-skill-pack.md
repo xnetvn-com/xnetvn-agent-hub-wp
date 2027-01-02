@@ -27,7 +27,7 @@ Gói kỹ năng công khai của xNetVN Agent Hub WP: một thư mục Markdown 
 - WordPress 6.9 trở lên và PHP 8.2 trở lên.
 - MCP Adapter chính thức 0.7.x đang hoạt động và xNetVN Agent Hub WP đã kích hoạt trên site.
 - HTTPS trên site; tuyến MCP không bao giờ dùng qua HTTP thường.
-- Khóa do người tạo trong trang quản trị WordPress, thuộc người dùng có các quyền mà công việc cần. Agent không thể tạo, xoay vòng hay thu hồi khóa.
+- Khóa do người tạo trong trang quản trị WordPress, thuộc người dùng không phải quản trị viên và có các quyền mà công việc cần. Agent không thể tạo, xoay vòng hay thu hồi khóa.
 
 ## Cách dùng
 

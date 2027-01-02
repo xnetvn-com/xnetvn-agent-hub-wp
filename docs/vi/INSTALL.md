@@ -28,7 +28,7 @@
 
 1. Tải tệp bản phát hành `xnetvn-agent-hub-wp-1.0.0.zip` từ trang Releases chính thức.
 2. Đăng nhập vào trang quản trị WordPress (`wp-admin`).
-3. Truy cập **Plugins → Add New Plugin → Upload Plugin**.
+3. Truy cập **Plugins → Add Plugin → Upload Plugin**.
 4. Chọn tệp `.zip` vừa tải về và nhấn **Install Now**.
 5. Nhấn **Activate Plugin**.
 
@@ -85,6 +85,8 @@ Nếu triển khai trên WordPress Multisite, schema sẽ tự động được 
 3. **Cấu hình Nguồn Gốc (Origin):**
    - Mặc định, plugin cho phép các client phi trình duyệt (không gửi header `Origin`).
    - Nếu kết nối qua Web Browser hoặc Web-based AI Tools, hãy thêm URL nguồn gốc vào danh sách tin cậy tại cài đặt.
+4. **Bật máy chủ:** bản cài mới có máy chủ MCP ở trạng thái tắt. Hãy bật **Enable the MCP server** tại menu **Agent Hub → Cài đặt**.
+5. **Tạo khóa:** đăng nhập bằng một tài khoản không phải quản trị viên, ví dụ một Editor, rồi tạo khóa trên trang **Hồ sơ (Profile)** của tài khoản đó. Quản trị viên không thể giữ khóa.
 
 ---
 

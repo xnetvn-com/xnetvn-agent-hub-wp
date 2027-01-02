@@ -4,7 +4,7 @@
 
 ---
 
-Dự án này sử dụng và phân phối kèm theo các thư viện mã nguồn mở bên thứ ba sau đây. Chúng tôi xin trân trọng ghi nhận và cảm ơn các tác giả cùng cộng đồng mã nguồn mở:
+Dự án này sử dụng các phần mềm mã nguồn mở bên thứ ba sau đây; không phần mềm nào trong số đó nằm trong tệp ZIP phát hành. Tệp ZIP có chứa autoloader do Composer tạo ra và các hàm trợ giúp module ngắn do esbuild thêm vào, cả hai theo giấy phép MIT. Chúng tôi xin trân trọng ghi nhận và cảm ơn các tác giả cùng cộng đồng mã nguồn mở:
 
 ---
 

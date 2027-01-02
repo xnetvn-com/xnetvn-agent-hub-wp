@@ -4,7 +4,7 @@ The core implements six private ability packs (50 tools), scoped authentication,
 
 ## Keys
 
-Create a key on its owner's Profile page. Creation/rotation return the token once; acknowledgement or Escape clears the dialog and reload never recovers it. Store it in the client's secret store. Existing keys can only become more restrictive; create a new key when adding permissions.
+Create a key on its owner's Profile page. Creation/rotation return the token once; only the button **I have saved the key** closes the dialog, Escape does not, and reload never recovers it. Store it in the client's secret store. Existing keys can only become more restrictive; create a new key when adding permissions.
 
 Management requires a logged-in WordPress cookie and its `wp_rest` nonce. Bearer keys and Application Password identity alone cannot substitute. Managers can list/revoke other owners' keys; rotation belongs to the owner. Destructive issuance checks the current password with a five-attempt minute budget. Quota-sensitive writes use a non-blocking, connection-bound database lock. Keys and named locks need one authoritative database primary; multi-primary/NDB behavior is unverified.
 
@@ -36,7 +36,7 @@ Persistent cache must provide shared atomic increments and fail on unavailable s
 
 ## Taxonomy operations
 
-Issue keys with the `taxonomy` toolset (add `content` when agents create posts before assigning terms). Daily work uses tier `write`; grant `destructive` only for term deletion. Contributors and Authors can create flat tags per core but cannot create hierarchical categories; Editors and Administrators manage all terms within their object permissions.
+Issue keys with the `taxonomy` toolset (add `content` when agents create posts before assigning terms). Daily work uses tier `write`; grant `destructive` only for term deletion. Contributors and Authors can create flat tags per core but cannot create hierarchical categories; Editors manage all terms within their object permissions. Administrators cannot hold a key.
 
 Enabling `show_in_rest` for a legacy taxonomy also exposes its public term-reading route to unauthenticated site visitors; enable it only when term names are non-sensitive. Assignment uses direct core functions: it does not change post_modified, does not send save_post and does not create revisions, though term counts and relationship hooks still run. Term counts cover published posts only; zero does not prove unused. Deletion is permanent: children are reparented, relationships removed and term meta deleted, so preview with dry_run first.
 

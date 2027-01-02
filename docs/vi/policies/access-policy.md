@@ -21,7 +21,7 @@ Plugin định nghĩa hai quyền hạn động (Dynamic Meta Capabilities) dự
 
 | Quyền Hạn Của Plugin | Quyền WordPress Tương Ứng | Nhóm Người Dùng Áp Dụng | Ý Nghĩa Kỹ Thuật |
 |---|---|---|---|
-| `use_xnetvn_agent_hub_wp` | Kế thừa từ `edit_posts` (hoặc cấu hình ghi đè) | Author, Editor, Administrator | Cho phép người dùng tạo, xem và quản lý các khóa API của **chính mình**, đồng thời sử dụng các khóa đó để gọi MCP Server. |
+| `use_xnetvn_agent_hub_wp` | Kế thừa từ `edit_posts` (hoặc cấu hình ghi đè) | Contributor, Author, Editor (quản trị viên hoặc tài khoản có đặc quyền tương đương không thể giữ hay dùng khóa) | Cho phép người dùng tạo, xem và quản lý các khóa API của **chính mình**, đồng thời sử dụng các khóa đó để gọi MCP Server. |
 | `manage_xnetvn_agent_hub_wp` | Kế thừa từ `manage_options` (hoặc Super Admin trên Multisite) | Administrator, Super Admin | Cho phép xem danh sách khóa của toàn bộ người dùng, thu hồi khóa của người khác, xem toàn bộ nhật ký kiểm toán và chỉnh sửa cấu hình toàn site. |
 
 ---
@@ -35,7 +35,7 @@ Plugin định nghĩa hai quyền hạn động (Dynamic Meta Capabilities) dự
 - **Quản trị viên (Site Administrator):**
   - Có quyền xem danh sách khóa toàn site (nhưng không thể xem secret).
   - Có quyền **Thu hồi (Revoke)** bất kỳ khóa nào của bất kỳ người dùng nào nếu nghi ngờ bị lộ hoặc vi phạm chính sách bảo mật.
-  - Có quyền cấu hình trần rủi ro của site (`tier_ceiling`) và danh sách các Toolsets được kích hoạt trên hệ thống.
+  - Có quyền cấu hình trần rủi ro của site (`tier_ceiling`). Toolset được chọn theo từng khóa; không có danh sách toolset chung cho toàn site.
 
 ---
 

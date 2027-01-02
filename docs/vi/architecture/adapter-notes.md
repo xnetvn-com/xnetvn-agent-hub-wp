@@ -35,6 +35,8 @@ ngoài ServerGateway. Xem tests/E2E/content-media-matrix.php và
 infra/remote/run-content-media.sh.
 ADR-0003 được chấp nhận dựa trên đăng ký riêng tư 0.7.0 đã cài, nguồn theo phiên bản, khảo sát tuyến/header HTTP và Inspector STDIO thực tế ở chế độ cũ/hiện đại. HTTP khóa sản phẩm và client bổ sung vẫn là cửa nghiệm thu M1 riêng. Adapter hiện có ngoài khoảng đã xác minh phải để plugin tải được trong khi đóng khởi động MCP. Mu-plugin tạm ở root/thư mục con đã xóa; cấu hình thư mục con dùng một lần đã được loại khỏi web root được phục vụ.
 
+Cập nhật (2026-12-26): ADR-0022 đã gỡ công cụ media tải nội dung từ một URL. Pack media có 6 công cụ và plugin không gửi yêu cầu HTTP nào ra ngoài; nội dung ở đây ghi lại trạng thái ngày 2026-10-08.
+
 Nguồn chính thức:
 - https://wordpress.org/plugins/mcp-adapter/
 - https://downloads.wordpress.org/plugin/mcp-adapter.0.7.0.zip

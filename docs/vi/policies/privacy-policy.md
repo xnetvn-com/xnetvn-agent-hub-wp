@@ -9,9 +9,10 @@
 Hệ thống tuân thủ nguyên tắc chỉ thu thập và xử lý lượng dữ liệu tối thiểu cần thiết để đảm bảo tính năng vận hành an toàn của máy chủ MCP:
 - **Dữ liệu được lưu trữ:**
   - Định danh người dùng WordPress (`user_id`).
-  - Định danh công khai của khóa API (`key_id`), tên gợi nhớ do người dùng đặt, thời gian tạo, thời gian hết hạn và thời gian sử dụng gần nhất.
+  - Định danh công khai của khóa API (`key_id`), tên gợi nhớ do người dùng đặt, thời gian tạo, thời gian hết hạn và thời gian sử dụng gần nhất, địa chỉ IP lúc tạo khóa, cùng địa chỉ IP và User-Agent của lần sử dụng gần nhất.
   - Chuỗi băm mật mã học `HMAC-SHA256` của khóa API (tuyệt đối không lưu khóa thô).
   - Nhật ký kiểm toán: Địa chỉ IP (hỗ trợ che dấu), User-Agent, tên công cụ được gọi, kết quả và tên các tham số cấp cao nhất.
+  - Tùy chọn nhận thông báo của chủ sở hữu khóa. Thông báo về khóa được gửi tới địa chỉ e-mail của chủ sở hữu bằng hàm gửi thư của WordPress.
 - **Dữ liệu không bao giờ thu thập hoặc lưu trữ:**
   - Không lưu giá trị của các tham số được truyền vào (ví dụ: nội dung văn bản, câu lệnh prompt).
   - Không lưu mật khẩu hoặc khóa API thô.

@@ -6,7 +6,7 @@
 
 ## 1. The Project's GDPR Compliance Framework
 
-GDPR imposes strict requirements on the collection, processing and storage of personal data (Personal Data / PII). **xNetVN Agent Hub WP** is designed to help deploying organizations meet 100% of the core principles under Article 5 and data subject rights under Chapter III of GDPR.
+GDPR imposes strict requirements on the collection, processing and storage of personal data (Personal Data / PII). **xNetVN Agent Hub WP** is designed to help deploying organizations support the core principles under Article 5 and data subject rights under Chapter III of GDPR.
 
 ---
 

@@ -47,7 +47,7 @@
 - Mặc định, nếu không có Redis, plugin sử dụng bảng `wp_options` với các câu lệnh SQL để tăng bộ đếm tần suất. Điều này có thể tạo ra điểm nghẽn cổ chai (I/O Bottleneck) khi lưu lượng lớn.
 - Bằng cách kích hoạt Redis Persistent Object Cache:
   - Các phép tăng bộ đếm `INCR` được xử lý hoàn toàn trong RAM của Redis với độ trễ micro-giây.
-  - Loại bỏ hoàn toàn tải I/O trên cơ sở dữ liệu MySQL đối với các yêu cầu chỉ đọc hoặc bị từ chối rate limit.
+  - Giảm tải I/O trên MySQL, vì bộ đếm tần suất nằm trong Redis. Mỗi yêu cầu đã xác thực vẫn đọc khóa của nó từ MySQL.
 
 ### 3.2 Tối Ưu Hóa Giao Dịch Ghi & Thắt Nút Cơ Sở Dữ Liệu
 - **Thắt nút cập nhật Lần cuối sử dụng (`last_used_at`):**
@@ -58,5 +58,5 @@
 
 ### 3.3 Phân Tách Cụm Đọc/Ghi (Read/Write Splitting)
 - Đối với hệ thống có lưu lượng lớn, sử dụng giải pháp như AWS Aurora MySQL hoặc ProxySQL:
-  - Các truy vấn xác thực khóa (`SELECT ... FROM *_keys WHERE key_id = ...`) có thể phân phối đến các Read Replicas (với độ trễ sao chép tối thiểu).
+  - Các truy vấn xác thực khóa (`SELECT ... FROM *_keys WHERE key_id = ...`) phải đọc từ máy chủ chính (primary): độ trễ sao chép sẽ làm việc thu hồi khóa có hiệu lực chậm.
   - Các giao dịch tạo khóa, xoay vòng khóa và ghi audit được chuyển đến Primary Master.

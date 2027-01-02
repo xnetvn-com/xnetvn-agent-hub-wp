@@ -95,7 +95,7 @@ RewriteRule ^ - [E=HTTP_AUTHORIZATION:%1]
 ### 3.3 Trusted Reverse Proxy / CDN Configuration (Cloudflare, AWS CloudFront)
 When a website is behind a CDN or intermediary Proxy:
 1. Open the WordPress administration page: **Agent Hub → Settings**.
-2. Add CDN/Proxy IP addresses to **"Trusted Proxy CIDRs"**.
+2. Add CDN/Proxy IP addresses to **"Trusted proxy IP networks"**.
 3. Enable `X-Forwarded-Proto` as the trusted proxy header. This is the only forwarded header the plugin accepts; `HTTP_CF_CONNECTING_IP` and `HTTP_X_FORWARDED_FOR` are rejected.
 4. The plugin accepts the HTTPS assertion only when the request comes from an allowed proxy IP range. It never takes the client IP from a forwarded header; it uses the socket peer address.
 

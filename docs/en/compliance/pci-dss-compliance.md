@@ -20,11 +20,11 @@
 ### Requirement 3: Protect Stored Account Data
 - Users' API secrets are never stored in cleartext.
 - Use the one-way cryptographic hashing algorithm `HMAC-SHA256` with an independent Pepper key.
-- The output pipeline (`OutputPipeline`) removes all sensitive information before sending responses to AI Agents.
+- The output pipeline (`OutputPipeline`) removes fields with fixed sensitive names before sending responses to AI Agents.
 
 ### Requirement 6: Develop & Maintain Secure Systems and Software
 - Source code undergoes static analysis at the strictest level (PHPStan Level 8 without a baseline).
-- There are no security vulnerabilities in the OWASP Top 10 categories (protection against SQL Injection, XSS, CSRF).
+- The design includes controls against SQL injection, XSS and CSRF. This is not a statement that no vulnerability exists.
 - Every database query uses parameterized Prepared Statements.
 
 ### Requirement 8: Identification and Authentication
@@ -33,5 +33,5 @@
 - Require users to reauthenticate with their account password when issuing keys with destructive data permissions (`destructive`).
 
 ### Requirement 10: Log and Monitor Access to Resources
-- The audit log table records all MCP access activity: UTC time, user ID, key ID, action and client IP address.
+- The audit log table records tool calls and failed authentication, not a successful sign-in without a tool call: UTC time, user ID, key ID, action and client IP address.
 - Audit log integrity is protected, with controlled periodic cleanup.

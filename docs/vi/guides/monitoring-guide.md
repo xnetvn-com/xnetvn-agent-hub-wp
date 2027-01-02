@@ -6,7 +6,7 @@
 
 ## 1. Các Chỉ Số Giám Sát Cốt Lõi (Key Metrics to Monitor)
 
-Hệ thống cung cấp các chỉ số kỹ thuật quan trọng phục vụ tích hợp vào Prometheus, Grafana, Datadog hoặc ELK Stack:
+Plugin không có endpoint xuất chỉ số. Hãy thu thập các tín hiệu dưới đây từ nhật ký của máy chủ web, PHP và cơ sở dữ liệu, ví dụ bằng Prometheus, Grafana, Datadog hoặc ELK Stack:
 
 | Nhóm Chỉ Số | Tên Chỉ Số | Ngưỡng Cảnh Báo Bình Thường | Ngưỡng Cảnh Báo Nguy Hiểm (Alert) |
 |---|---|---|---|

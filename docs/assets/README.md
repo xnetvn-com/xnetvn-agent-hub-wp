@@ -16,4 +16,4 @@ The README top banner renders the two SVGs (`README.md:6-7`), so the PNG is not 
 
 The PNG is not part of the release ZIP, because `bin/build-zip.sh:15` stages an allowlist that excludes `docs/` and `.distignore:19` lists `docs`.
 
-Whenever the displayed content of `banner-light.svg` changes, regenerate `banner-light.png` from `banner-light.svg` at 1280x640 in the same change and re-upload it through the manual social-preview step. No regeneration script exists in the repository at the base.
+Whenever the displayed content of `banner-light.svg` changes, regenerate `banner-light.png` from `banner-light.svg` at 1280x640 in the same change and re-upload it through the manual social-preview step. Regenerate it with `docs/listing/banner.spec.ts` on the shared lab; the header of that file shows the command.

@@ -49,7 +49,7 @@ Lưu dưới dạng mảng JSON hoặc serialize với các trường khóa:
 | `media_pixels_max` | `int` | `40000000` |
 | `media_mime_denylist` | `array` | `[]` |
 
-Option WordPress không autoload lưu mảng PHP. Các mặc định trên lấy từ WpSiteSettings::DEFAULTS. Bản cài mới không lưu option cài đặt và xuất bản với máy chủ tắt cùng trần `write`; quản trị viên bật máy chủ và chọn trần trong Agent Hub Settings. Toolset của khóa lấy từ registry; không có option enabled_toolsets. Khoảng media: byte base64 1024..8388608; điểm ảnh 1000000..100000000. Danh sách MIME chỉ thu hẹp. Plugin không tự gửi yêu cầu HTTP nào ra ngoài. Đây là ngân sách đề xuất, không phải năng lực production đã đo.
+Option WordPress không autoload lưu mảng PHP. Các mặc định trên lấy từ WpSiteSettings::DEFAULTS. Bản cài mới có máy chủ tắt cùng trần `write`; option được lưu với các mặc định này ở lần đầu tải một trang quản trị; quản trị viên bật máy chủ và chọn trần trong Agent Hub Settings. Toolset của khóa lấy từ registry; không có option enabled_toolsets. Khoảng media: byte base64 1024..8388608; điểm ảnh 1000000..100000000. Danh sách MIME chỉ thu hẹp. Plugin không tự gửi yêu cầu HTTP nào ra ngoài. Đây là ngân sách đề xuất, không phải năng lực production đã đo.
 
 ### 2.2 Khóa Bí Mật Pepper (`xnetvn_agent_hub_wp_pepper`)
 - **Giá Trị:** Chuỗi nhị phân 32 byte sinh ngẫu nhiên bằng `random_bytes(32)`.

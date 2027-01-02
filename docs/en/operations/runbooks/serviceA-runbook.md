@@ -35,7 +35,7 @@ curl -i -X POST https://your-domain.com/wp-json/xnetvn-agent-hub-wp/mcp \
 
 # Expected result:
 # HTTP/1.1 200 OK
-# Response listing the 5 SystemPack tools
+# Response listing the tools in the scope of the key: always the 5 system tools, at most 50
 ```
 
 ### SOP-03: Handle Cache Congestion or Rate Limit Counter Errors
