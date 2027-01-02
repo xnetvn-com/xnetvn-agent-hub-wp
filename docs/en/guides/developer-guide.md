@@ -95,7 +95,7 @@ final class CustomPack implements AbilityPack {
 
 ### Step 2: Register the Tool Pack in the Registry
 
-In `Plugin.php` or through a dedicated hook:
+Packs are internal: no hook registers a third-party pack. A new pack is a change of this plugin: register it in `src/Plugin.php` and add its tool names to the list in `src/Policy/SafeMcpEnvelope.php`:
 
 ```php
 $registry->add_pack( new CustomPack( new DefinitionFactory() ) );
@@ -123,7 +123,7 @@ $registry->add_pack( new CustomPack( new DefinitionFactory() ) );
 
 ## 4. Safe Error and Exception Handling
 
-- Every exception inside an Ability Handler must be caught and mapped to a safe error through `ErrorMapper`.
+- Every exception inside an Ability Handler must be caught and mapped to a safe error through `Abilities\ReasonMapper`.
 - Never expose:
   - PHP stack trace details.
   - Raw SQL statements or MySQL error codes.

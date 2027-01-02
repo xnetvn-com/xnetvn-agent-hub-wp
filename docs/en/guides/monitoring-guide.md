@@ -6,7 +6,7 @@
 
 ## 1. Key Metrics to Monitor
 
-The system provides important technical metrics for integration with Prometheus, Grafana, Datadog, or the ELK Stack:
+The plugin has no metrics endpoint. Collect these signals from the web server, PHP and database logs, for example with Prometheus, Grafana, Datadog or the ELK Stack:
 
 | Metric Group | Metric Name | Normal Threshold | Danger Threshold (Alert) |
 |---|---|---|---|

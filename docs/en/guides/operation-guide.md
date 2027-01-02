@@ -15,8 +15,8 @@
 
 ### 1.2 Audit Trail Monitoring
 - Visit **Agent Hub → Activity**:
-  - Filter by the `denied` outcome to identify intrusion attempts or incorrect tokens.
-  - Check request frequency from unfamiliar IP addresses.
+  - Filter by the `auth_failed` outcome to find wrong, expired or revoked tokens, and by `denied` to find tools that a key may not use.
+  - Check the request frequency per user and ability. The screen does not show IP addresses; they are stored in the audit table.
   - Ensure that the log cleanup process (`Retention`) runs regularly so that table size stays within the permitted threshold.
 
 ---
