@@ -50,7 +50,7 @@
 
 An MCP client gives an AI agent hands. The hard part is not connecting it; it is keeping those hands inside the permissions of the person who asked for the work, and being able to prove afterwards what happened. A shared token with broad rights is easy to set up and impossible to defend.
 
-xNetVN Agent Hub WP adds that control layer to WordPress 6.9 and later. Every personal key belongs to one WordPress user and can only narrow what that user may already do. The owner's capabilities are rechecked on every request, and each call can be reviewed in an audit log.
+xNetVN Agent Hub WP adds that control layer to WordPress 6.9 and later. Every personal key belongs to one WordPress user and can only narrow what that user may already do. The owner's capabilities are rechecked on every request, and each call can be reviewed in an audit log. Administrators cannot hold a key.
 
 - **Capability intersection, not a parallel permission system**: a call passes only when the owner's core capability, the key tier and toolsets, the site ceiling, the allow/deny lists and the authenticated transport all agree (`src/Policy/Policy.php`).
 - **Split authentication**: the MCP route accepts bearer keys only; key management accepts a login cookie plus a REST nonce only, and a cookie identity never substitutes for a key (`src/Rest/ManagementGate.php`).
@@ -69,13 +69,13 @@ xNetVN Agent Hub WP adds that control layer to WordPress 6.9 and later. Every pe
 
 ## Demo
 
-<img src=".wordpress-org/screenshot-1.png" alt="Agent Hub overview screen with the MCP endpoint, a connection check and key shortcuts" width="720">
+<img src=".wordpress-org/screenshot-1.png" alt="Agent Hub overview screen with the MCP endpoint, the getting started checklist and the connection status" width="720">
 
 **From a fresh install to a first authenticated call in a few minutes.** The screens below show the key lifecycle, the activity log and the access settings; the **[project wiki][wiki]** walks through every screen.
 
 | Keys | Activity | Access settings |
 |---|---|---|
-| <img src=".wordpress-org/screenshot-4.png" alt="Keys screen filtered by state and owner with rotate and revoke actions" width="300"> | <img src=".wordpress-org/screenshot-6.png" alt="Activity screen listing each request with user, ability, outcome and transport" width="300"> | <img src=".wordpress-org/screenshot-8.png" alt="Access settings with the site risk ceiling and connection options" width="300"> |
+| <img src=".wordpress-org/screenshot-4.png" alt="Keys screen with state and owner filters and revoke actions" width="300"> | <img src=".wordpress-org/screenshot-6.png" alt="Activity screen listing tool calls and refused sign-ins with user, ability, outcome and transport" width="300"> | <img src=".wordpress-org/screenshot-8.png" alt="Access settings with the site risk ceiling and connection options" width="300"> |
 
 ## How It Works
 
@@ -109,7 +109,7 @@ Expected result: `composer build` writes `dist/xnetvn-agent-hub-wp-1.0.0.zip`, a
 <summary><strong>From a locally built ZIP</strong></summary>
 
 1. Build the ZIP from a checkout with `composer build` (written to `dist/`).
-2. In WordPress, open **Plugins → Add New Plugin → Upload Plugin**, choose the ZIP and select **Install Now**.
+2. In WordPress, open **Plugins → Add Plugin → Upload Plugin**, choose the ZIP and select **Install Now**.
 3. Activate the plugin, then activate the official MCP Adapter `0.7.x` to enable MCP (**[installation guide][install]**).
 
 </details>
@@ -145,9 +145,10 @@ Both orders work. The plugin does not declare a hard `Requires Plugins` header: 
 
 ## Usage
 
-1. Open **Users → Profile** and create a key with the lowest tier and the toolsets your client needs. Copy the key now: it is shown once.
-2. Point the client at the site's MCP endpoint and send the key as a bearer token.
-3. Confirm the first call, then watch it in **Agent Hub → Activity**.
+1. As an administrator, open **Agent Hub → Settings**, turn on **Enable the MCP server** and save. A new installation ships with the server off.
+2. Sign in with an account that is not an administrator, for example an Editor. Administrators and accounts with equivalent privileges cannot hold a key. Open **Profile** and create a key with the lowest tier and the toolsets your client needs. Copy the key now: it is shown once.
+3. Point the client at the site's MCP endpoint and send the key as a bearer token.
+4. Confirm the first call, then watch it in **Agent Hub → Activity**.
 
 ```bash
 curl -sS https://example.com/wp-json/xnetvn-agent-hub-wp/mcp \
@@ -230,7 +231,7 @@ Any client that can send a bearer token in the `Authorization` header **and** sp
 <details>
 <summary><strong>What happens to my data when I uninstall?</strong></summary>
 
-By default, deleting the plugin drops its keys and activity tables and removes its options and scheduled events. Turn off **Delete plugin data when uninstalled** before deleting the plugin if you want to keep that data. Content, media and terms created by agents are never deleted.
+By default, deleting the plugin drops its keys and activity tables and removes its options, scheduled events and notification preferences. Turn off **Delete plugin data when uninstalled** before deleting the plugin if you want to keep that data. Content, media and terms created by agents are never deleted.
 
 </details>
 
@@ -238,7 +239,7 @@ By default, deleting the plugin drops its keys and activity tables and removes i
 
 ## Roadmap & Changelog
 
-The content, taxonomy, media, comments, users and system packs are implemented. Blocks, appearance, settings, plugins and maintenance remain planned. Status per milestone is tracked in the **[roadmap][roadmap]**, every released change is recorded in **[CHANGELOG.md][changelog]**, and every ability is listed in the **[catalog][catalog]**.
+The content, taxonomy, media, comments, users and system packs are implemented. The blocks pack remains planned. Site administration tools are not planned. Status per milestone is tracked in the **[roadmap][roadmap]**, every released change is recorded in **[CHANGELOG.md][changelog]**, and every ability is listed in the **[catalog][catalog]**.
 
 ## Join Our Community
 

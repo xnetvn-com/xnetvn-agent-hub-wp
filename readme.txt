@@ -16,9 +16,9 @@ xNetVN Agent Hub WP gives an AI agent a reviewed set of WordPress tools without 
 
 = What you can do =
 
-* **Hand an agent a real, limited identity.** Effective permission is the intersection of the user's capabilities, the key scope, the site ceiling and the selected toolsets. Revoking the key or changing the role applies on the next request.
+* **Hand an agent a real, limited identity.** Effective permission is the intersection of the user's capabilities, the key scope, the site ceiling and the selected toolsets. Revoking the key or changing the role applies on the next request. Administrators cannot hold a key.
 * **Choose tools one group at a time.** 50 reviewed abilities in six toolsets: content, taxonomy, media, comments, users and system. System is always on; the others are opt-in, and individual abilities can be denied.
-* **Keep risky work behind a higher tier.** Abilities are read, write or destructive. A new install ships with the server off and a write ceiling; an administrator enables it, and a destructive key asks for the account password.
+* **Keep risky work behind a higher tier.** Abilities are read, write or destructive; write includes moving posts and comments to the trash. A new install ships with the server off and a write ceiling; an administrator enables it, and a destructive key asks for the account password.
 * **See and account for what happened.** Activity lists time, user, ability, outcome and transport, with filters for owner, key, ability, outcome and date range; rows are kept 90 days by default. A personal data exporter and eraser cover the owner's keys, activity and preferences.
 * **Keep credentials out of reach.** A key is shown once; only an HMAC-SHA256 hash keyed with a separate random per-site pepper is stored. The MCP route takes bearer keys only; management routes take a cookie with a REST nonce.
 * **Bound abuse and control media.** Per-key and per-IP limits, a response cap, IP and origin allowlists and a TLS requirement run first. Media upload accepts bounded base64 data with byte, pixel and MIME limits, and the plugin makes no outbound HTTP request.
@@ -26,17 +26,17 @@ xNetVN Agent Hub WP gives an AI agent a reviewed set of WordPress tools without 
 = Compatibility =
 
 * WordPress 6.9 or later, PHP 8.2 or later.
-* Single-site and Multisite suites target WordPress 6.9 and 7.1.2.
+* Single-site and Multisite suites run on WordPress 6.9 and 7.2.
 * English readme; a translation template ships in languages/. No accessibility or performance claim is made.
 * The official MCP Adapter 0.7.x (0.7.0 or later, below 0.8.0), active to use MCP. The plugin can be activated without it; MCP stays disabled with an admin notice.
 * Clients that send a bearer token; OAuth is not implemented. Client gate covers MCP Inspector 2.9.0 and FastMCP Slim 4.0.11 CLI, not desktop GUIs.
 
 = Privacy, security and your data =
 
-* **Privacy:** Keys, activity, settings and the pepper stay in your database. No telemetry and no vendor service.
+* **Privacy:** Keys, activity, settings and the pepper stay in your database. No telemetry and no vendor service. Key owners get e-mail about their keys through WordPress; the site or the owner can turn it off.
 * **Security:** Report vulnerabilities to security@xnetvn.net; never include secrets in a public issue. No bug bounty.
-* **Uninstall:** "Delete plugin data when uninstalled" is on by default and removes keys, activity, site options, events and notification preferences. The plugin writes no role and no per-user option, so uninstall leaves nothing of the plugin behind. Turn it off first to keep the site data.
-* **Source code:** https://github.com/xnetvn-com/xnetvn-agent-hub-wp
+* **Uninstall:** "Delete plugin data when uninstalled" is on by default and removes keys, activity, site options, events and notification preferences. The plugin creates no role. Turn it off first to keep the site data.
+* **Source code:** https://github.com/xnetvn-com/xnetvn-agent-hub-wp. The readable JavaScript is in resources/admin/; the built file is in assets/admin/.
 
 = For developers =
 
@@ -45,24 +45,33 @@ xNetVN Agent Hub WP gives an AI agent a reviewed set of WordPress tools without 
 
 = Credits =
 
-* Uses the official MCP Adapter by WordPress.org (GPL-2.0-or-later) and the WordPress Abilities API; banner and icon are bundled with the plugin and use no third-party logo or bundled font.
+* Uses the official MCP Adapter by WordPress.org (GPL-2.0-or-later) and the WordPress Abilities API. The banner and icon of the directory page use no third-party logo.
 
 == External services ==
 
-The plugin has no vendor service and contacts none on its own. It makes no outbound HTTP request; media upload accepts bounded base64 data only. The WordPress core oEmbed request made while core renders post content through REST is a core feature and is not initiated by the plugin.
+The plugin has no vendor service and contacts none on its own. It makes no outbound HTTP request; media upload accepts bounded base64 data only. Notification e-mail to key owners is sent with the WordPress mail function (wp_mail). The WordPress core oEmbed request made while core renders post content through REST is a core feature and is not initiated by the plugin.
 
 == Installation ==
 
 = Automatic installation =
 
-1. In your dashboard, go to Plugins > Add New Plugin and search for "xNetVN Agent Hub WP".
+1. In your dashboard, go to Plugins > Add Plugin and search for "xNetVN Agent Hub WP".
 2. Select Install Now, then Activate.
 
 = Manual installation =
 
 1. Download the plugin zip from WordPress.org.
-2. Go to Plugins > Add New Plugin > Upload Plugin, choose the zip and select Install Now.
+2. Go to Plugins > Add Plugin > Upload Plugin, choose the zip and select Install Now.
 3. Activate the plugin.
+
+= First steps =
+
+1. Install and activate the official MCP Adapter 0.7.x.
+2. Under Agent Hub > Settings, turn on "Enable the MCP server" and save.
+3. Administrators cannot hold a key. Under Users > Add User, create an account with fewer permissions, for example an Editor, and log in with it.
+4. On the Profile page of that account, create a key and copy it. It is shown once.
+5. In your client, set the endpoint https://your-site/wp-json/xnetvn-agent-hub-wp/mcp and the header "Authorization: Bearer your_api_key". HTTPS is required.
+6. Ask the client to call the tool xnetvn-get-session-info.
 
 == Frequently Asked Questions ==
 
@@ -72,7 +81,7 @@ Yes, to use MCP. Install and activate the official MCP Adapter 0.7.x from https:
 
 = Which WordPress and PHP versions do I need? =
 
-WordPress 6.9 or later and PHP 8.2 or later. The maintained single-site and Multisite suites target WordPress 6.9 and 7.1.2.
+WordPress 6.9 or later and PHP 8.2 or later. The test suites run on WordPress 6.9 and 7.2.
 
 = Does this plugin make my site public? =
 
@@ -96,7 +105,7 @@ Yes. Settings and data are per site. Network-wide deactivation clears scheduled 
 
 = What happens to my data when I uninstall? =
 
-Deleting the plugin removes its own data by default: keys and activity tables are dropped, its site options and events are deleted, and notification preferences are removed. No plugin role or per-user option stays. Content, media and terms created by agents are not deleted.
+Deleting the plugin removes its own data by default: keys and activity tables are dropped, its site options and events are deleted, and notification preferences are removed. Content, media and terms created by agents are not deleted.
 
 = Why do I get a 401 response? =
 
@@ -104,7 +113,7 @@ The key is missing, expired or revoked, or the web server strips the Authorizati
 
 = Why do I get a 403 or 429 response? =
 
-A 403 is a request refused before the ability ran: non-HTTPS, an Origin outside the allowlist, a missing capability, a tier or scope above the key, or an IP outside an allowlist. A 429 means a per-minute limit; wait for Retry-After and retry reads only.
+A 403 means that the server is off, the request is not HTTPS, the Origin or IP address is not allowed, or the account may not use a key. A missing capability, tier or toolset is not a 403: the tool answers "The tool is unavailable." A 429 means a per-minute limit; wait for Retry-After and retry reads only.
 
 = Where can I get help? =
 
@@ -112,13 +121,13 @@ User guide: https://github.com/xnetvn-com/xnetvn-agent-hub-wp/blob/main/docs/use
 
 == Screenshots ==
 
-1. Overview - start here: create a key, copy the endpoint, check the connection.
-2. Your profile - create a key with the lowest tier and toolsets the client needs.
+1. Overview - follow the checklist, copy the endpoint, check the connection.
+2. Profile of an Editor - create a key with the lowest tier and toolsets the client needs.
 3. The new key is shown once - copy it into the client secret store now.
-4. Keys - filter by state and owner, then revoke or rotate without touching other users.
+4. Keys - filter by state and owner, then revoke any key; only its owner can rotate it.
 5. Tools - see which reviewed abilities a key can reach, with tier and toolset.
-6. Activity - every request with user, ability, outcome and transport.
-7. Activity filtered - see which calls were refused and by which ability.
+6. Activity - tool calls and refused sign-ins with user, ability, outcome and transport.
+7. Activity filtered - see which calls were refused and for which ability.
 8. Settings: Access - decide who may connect and the highest risk a key can request.
 9. Settings: Media - bound data uploads, size and MIME types.
 10. Help - connect a client, read the common failures, revoke in an emergency.

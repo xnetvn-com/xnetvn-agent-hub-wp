@@ -11,9 +11,9 @@ Diagnose from evidence, then act — never guess a cause and never retry a mutat
 | 401 on every request | The key is missing, malformed, revoked or expired, or the key owner was deleted. | Stop, mask the value, and ask the human to check the key in the WordPress admin. | Loop, try other keys or paste a key into a chat. |
 | 401 only on some requests | The header was stripped by a proxy, or the client dropped it on a redirect. | Fix the client and proxy so the header is forwarded, then send once. | Add a cookie or a nonce as a workaround. |
 | 403 from an Origin, TLS or IP check | A browser `Origin` is not allowed, the request is not HTTPS, or the peer IP is outside the key range. | Use the approved HTTPS client and origin, or ask the human to review the site settings. | Disable TLS verification, spoof the origin or change the IP allowlist. |
-| 403 for an existing owner that lacks the delegation capability | The user exists but cannot delegate the route; the key is not the problem. | Stop and report the denial with the user and the route. | Reissue the key yourself or request a wider scope. |
+| 403 `Access is unavailable.` with a valid key | The server is switched off, or the key owner is an administrator, has an equivalent privilege, or lost the capability to use the plugin. | Stop and report the denial with the user and the route. | Reissue the key yourself or request a wider scope. |
 | 429 with `Retry-After` | The key exceeded 120 requests in a minute. | Wait for `Retry-After`, then retry reads only. | Retry a mutation, open parallel workers or raise the budget. |
-| 503 | The MCP Adapter is inactive, the database is locked or the cache is unreachable. | Report the outage; a human checks the adapter and the services. | Retry in a tight loop or treat it as a tool result. |
+| 503 | The stored settings or the key storage cannot be read. Without an active MCP Adapter the endpoint does not exist, which is not a 503. | Report the outage; a human checks the adapter and the services. | Retry in a tight loop or treat it as a tool result. |
 | HTTP 200 with `isError` | The tool failed at the logical level; the transport still succeeded. | Read the reason, reconcile the object and report. | Treat 200 as success or resend the mutation. |
 | HTTP 200 with an unchanged object | The write was a no-op, was filtered, or never persisted. | Read the object back, compare every field and report the mismatch. | Assume the write landed or repeat it blindly. |
 | The SSE body cannot be parsed | The client split a JSON message across `data:` lines, or tried to parse the whole body as JSON. | Read `data:` lines, join each payload, and match the response `id`. | Lose the partial payload or ignore the `id`. |
@@ -46,7 +46,7 @@ Do not skip step 5 for an error that arrived after the request was sent; a trans
 
 - A 400 is a request defect: a header mismatch or an unsupported protocol version.
 - A 401 is uniform for a missing, malformed, revoked or expired key and for a deleted owner. The message never says which case applies.
-- A 403 is a transport or identity denial: Origin, TLS, IP, or an existing owner without the delegation capability.
+- A 403 is a transport or identity denial: the server is switched off, Origin, TLS, IP, or a key owner that is an administrator or may no longer use the plugin.
 - A 429 carries `Retry-After`, and only reads may retry automatically.
 - HTTP 200 does not mean the tool succeeded. A tool-level failure arrives as `isError` with a reason from the fixed vocabulary.
 - A hidden tool and an unknown tool return the same unavailable message. The agent must not distinguish them or infer a permission.
