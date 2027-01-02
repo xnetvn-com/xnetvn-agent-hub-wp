@@ -142,7 +142,7 @@ Each UI behavior in [UI/UX Standards](standards/ui-ux-standards.md) maps to one 
 | UI-NT | `tests/E2E/ui-notices.spec.js` | Environment notice cause plus next step, capability gating, reflow/focus/contrast. |
 | UI-A11Y | `tests/E2E/ui-a11y.spec.js` | Per screen: axe WCAG 2.2 A/AA, 200% and 400% zoom, right-to-left, keyboard reachability, focus indicator, key dialogs, console errors. Needs the UI fixture and the lab-only mu-plugin below. |
 
-Supporting files `tests/E2E/admin.spec.js` (admin smoke plus axe) and `tests/E2E/ui-artifacts.spec.js` (credential-like artifact scan) are not counted in the nine UI suites above.
+Supporting files `tests/E2E/admin.spec.js` (admin smoke plus axe) and `tests/E2E/ui-artifacts.spec.js` (credential-like artifact scan) are not counted in the ten UI suites above.
 
 ### 2.8 MCP Role and SEO Acceptance Campaign
 
@@ -249,7 +249,7 @@ composer test:http
 RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test --config=tests/E2E/playwright.remote.config.js --grep UI-OV'
 ```
 
-Replace the `--grep` tag with the suite from §2.7 (`UI-FX`, `UI-COM`, `UI-OV`, `UI-TL`, `UI-KY`, `UI-AC`, `UI-ST`, `UI-HP`, `UI-NT`). Integration and HTTP suites use §2.2 and §2.6. UI checks cover viewports `390px`/`768px`/`1440px` and reflow `320px`, English plus RTL, Unicode and long names, keyboard, focus, labels, contrast, loading, empty, error, success, and expired-session or lost-permission cases where applicable.
+Replace the `--grep` tag with the suite from §2.7 (`UI-FX`, `UI-COM`, `UI-OV`, `UI-TL`, `UI-KY`, `UI-AC`, `UI-ST`, `UI-HP`, `UI-NT`, `UI-A11Y`). Integration and HTTP suites use §2.2 and §2.6. UI checks cover viewports `390px`/`768px`/`1440px` and reflow `320px`, English plus RTL, Unicode and long names, keyboard, focus, labels, contrast, loading, empty, error, success, and expired-session or lost-permission cases where applicable.
 
 `UI-A11Y` is part of the `ui-*.spec.js` set, so the P13 command below needs the UI fixture and the right-to-left mu-plugin `tests/E2E/ui-a11y-rtl.php`. The related lab tools:
 
@@ -265,6 +265,8 @@ TOOLBOX=(python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl
 # Temporary translation: build the PO, check it with msgfmt, install, then remove
 python3 -I tests/E2E/ui-i18n-po.py languages/xnetvn-agent-hub-wp.pot tests/E2E/zz-vi.po && msgfmt --check -o /dev/null tests/E2E/zz-vi.po
 "${TOOLBOX[@]}" bash /work/tests/E2E/ui-i18n-lab.sh wp69 install /work/tests/E2E/zz-vi.po
+# With the translation installed, run the two translated tests. They are skipped without UI_TRANSLATED=1; other UI tests expect English
+RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && UI_TRANSLATED=1 npx playwright test tests/E2E/ui-tools.spec.js tests/E2E/ui-settings.spec.js --config=tests/E2E/playwright.remote.config.js --grep "UI-TL-09|UI-ST-12"'
 # ... delete tests/E2E/zz-vi.po afterwards; never commit it
 "${TOOLBOX[@]}" bash /work/tests/E2E/ui-i18n-lab.sh wp69 remove
 ```

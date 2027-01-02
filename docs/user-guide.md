@@ -186,7 +186,7 @@ If you let an AI agent work through the MCP server, the public [AI agent skill p
 | 403 forbidden (from a tool) | The key owner lacks the WordPress capability, or the tier or scope is too low | Lower the request scope or grant the capability the owner actually needs |
 | 429 Too many requests | The key or the IP address exceeded a per-minute limit | Wait for `Retry-After`, then retry reads only |
 | 503 Server configuration is unavailable | Stored settings are invalid or unreadable | Re-save Settings; check the database if it repeats |
-| The settings were not saved. Check the highlighted fields and try again | A field failed server-side validation | Fix the field that shows the error and save again; the message never repeats your value |
+| Nothing was saved. Correct the marked fields and save again | A field failed server-side validation | Fix the field that shows the error and save again; your other changes stay on the page and the message never repeats your value |
 | 503 Access is unavailable | The MCP server is disabled or stored settings are unreadable | Check Settings > Access and enable the server, or re-save invalid stored settings |
 
 ## Uninstall and your data

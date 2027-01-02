@@ -6,7 +6,7 @@ import { Button } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { announceMessage, config, copyReadonlyValue, isSessionError, request } from './client.js';
 import { checklistState, formatCleanup, formatFact, statusFacts } from './helpers.js';
-import { pageUrl, profileUrl, setRootBusy } from './shell.js';
+import { pageUrl, setRootBusy } from './shell.js';
 
 /** Copy for the five checklist items with their real state. */
 const CHECKLIST = {
@@ -22,8 +22,8 @@ const CHECKLIST = {
 	},
 	account: {
 		title: __( 'Editor account', 'xnetvn-agent-hub-wp' ),
-		open: __( 'An account with fewer permissions can hold a key. Open its <a>profile</a> page.', 'xnetvn-agent-hub-wp' ),
-		done: __( 'An account with fewer permissions can hold a key. Open its <a>profile</a> page.', 'xnetvn-agent-hub-wp' ),
+		open: __( 'An account with fewer permissions can hold a key. Find it in the <a>Users list</a>, then sign in with that account and create the key on its own profile page.', 'xnetvn-agent-hub-wp' ),
+		done: __( 'An account with fewer permissions can hold a key. Find it in the <a>Users list</a>, then sign in with that account and create the key on its own profile page.', 'xnetvn-agent-hub-wp' ),
 	},
 	key: {
 		title: __( 'Key', 'xnetvn-agent-hub-wp' ),
@@ -37,9 +37,9 @@ const CHECKLIST = {
 	},
 };
 
-/** Link targets used by the whole-sentence checklist strings. */
+/** Link targets used by the whole-sentence checklist strings; the Users list is empty without the capability. */
 const CHECKLIST_LINKS = {
-	account: profileUrl(),
+	account: typeof config.usersUrl === 'string' ? config.usersUrl : '',
 	key: pageUrl( 'keys' ),
 	application: pageUrl( 'help' ),
 };
@@ -56,8 +56,10 @@ function checklistItem( state ) {
 		? __( 'Done', 'xnetvn-agent-hub-wp' )
 		: __( 'Open', 'xnetvn-agent-hub-wp' );
 	const text = state.done ? copy.done : copy.open;
-	const description = CHECKLIST_LINKS[ state.id ]
-		? createInterpolateElement( text, { a: h( 'a', { href: CHECKLIST_LINKS[ state.id ] } ) } )
+	const target = CHECKLIST_LINKS[ state.id ];
+	// Without a target the marked words stay plain text, so no raw tag is shown.
+	const description = text.includes( '<a>' )
+		? createInterpolateElement( text, { a: target ? h( 'a', { href: target } ) : h( 'span' ) } )
 		: text;
 	const children = [
 		h( 'span', { key: 'state', className: 'xnetvn-step-state' }, label ),

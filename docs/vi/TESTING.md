@@ -142,7 +142,7 @@ Mỗi hành vi UI trong [Tiêu Chuẩn UI/UX](standards/ui-ux-standards.md) ánh
 | UI-NT | `tests/E2E/ui-notices.spec.js` | Thông báo môi trường kèm nguyên nhân và bước tiếp theo, chặn theo capability, reflow/focus/contrast. |
 | UI-A11Y | `tests/E2E/ui-a11y.spec.js` | Từng màn hình: axe WCAG 2.2 A/AA, thu phóng 200% và 400%, phải-sang-trái, đi hết bằng bàn phím, viền focus, hộp thoại khóa, lỗi console. Cần fixture giao diện và mu-plugin chỉ dùng trên lab ở dưới. |
 
-Hai file hỗ trợ `tests/E2E/admin.spec.js` (smoke admin và axe) và `tests/E2E/ui-artifacts.spec.js` (quét artifact dạng credential) không tính trong chín bộ UI trên.
+Hai file hỗ trợ `tests/E2E/admin.spec.js` (smoke admin và axe) và `tests/E2E/ui-artifacts.spec.js` (quét artifact dạng credential) không tính trong mười bộ UI trên.
 
 ### 2.8 Chiến Dịch Nghiệm Thu MCP Theo Vai Trò Và Nội Dung SEO
 
@@ -249,7 +249,7 @@ composer test:http
 RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && npx playwright test --config=tests/E2E/playwright.remote.config.js --grep UI-OV'
 ```
 
-Thay tag `--grep` bằng bộ ở §2.7 (`UI-FX`, `UI-COM`, `UI-OV`, `UI-TL`, `UI-KY`, `UI-AC`, `UI-ST`, `UI-HP`, `UI-NT`). Bộ integration và HTTP dùng §2.2 và §2.6. Kiểm UI bao phủ viewport `390px`/`768px`/`1440px` và reflow `320px`, tiếng Anh và RTL, Unicode và tên dài, bàn phím, focus, nhãn, contrast, loading, empty, error, success và ca hết phiên hoặc mất quyền khi áp dụng.
+Thay tag `--grep` bằng bộ ở §2.7 (`UI-FX`, `UI-COM`, `UI-OV`, `UI-TL`, `UI-KY`, `UI-AC`, `UI-ST`, `UI-HP`, `UI-NT`, `UI-A11Y`). Bộ integration và HTTP dùng §2.2 và §2.6. Kiểm UI bao phủ viewport `390px`/`768px`/`1440px` và reflow `320px`, tiếng Anh và RTL, Unicode và tên dài, bàn phím, focus, nhãn, contrast, loading, empty, error, success và ca hết phiên hoặc mất quyền khi áp dụng.
 
 `UI-A11Y` nằm trong tập `ui-*.spec.js`, nên lệnh P13 bên dưới cần fixture giao diện và mu-plugin phải-sang-trái `tests/E2E/ui-a11y-rtl.php`. Các công cụ lab liên quan:
 
@@ -265,6 +265,8 @@ TOOLBOX=(python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl
 # Temporary translation: build the PO, check it with msgfmt, install, then remove
 python3 -I tests/E2E/ui-i18n-po.py languages/xnetvn-agent-hub-wp.pot tests/E2E/zz-vi.po && msgfmt --check -o /dev/null tests/E2E/zz-vi.po
 "${TOOLBOX[@]}" bash /work/tests/E2E/ui-i18n-lab.sh wp69 install /work/tests/E2E/zz-vi.po
+# Khi đã cài bản dịch, chạy hai ca kiểm thử bản dịch. Thiếu UI_TRANSLATED=1 thì chúng bị bỏ qua; các ca giao diện khác chờ chữ tiếng Anh
+RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && UI_TRANSLATED=1 npx playwright test tests/E2E/ui-tools.spec.js tests/E2E/ui-settings.spec.js --config=tests/E2E/playwright.remote.config.js --grep "UI-TL-09|UI-ST-12"'
 # ... delete tests/E2E/zz-vi.po afterwards; never commit it
 "${TOOLBOX[@]}" bash /work/tests/E2E/ui-i18n-lab.sh wp69 remove
 ```

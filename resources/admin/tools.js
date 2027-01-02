@@ -33,9 +33,9 @@ function toolArticle( item ) {
 	return h(
 		'article',
 		{ key: item.name },
-		h( 'h2', null, item.label ),
+		h( 'h2', { lang: 'en' }, item.label ),
 		h( 'code', null, item.name ),
-		h( 'p', null, item.description ),
+		h( 'p', { lang: 'en' }, item.description ),
 		// translators: 1: risk tier explanation, 2: toolset name.
 		h( 'p', null, sprintf( __( 'Risk tier: %1$s. Toolset: %2$s.', 'xnetvn-agent-hub-wp' ), tierText, item.toolset ) ),
 		h(

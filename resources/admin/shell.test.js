@@ -30,6 +30,8 @@ const CATALOG = [
 	{ name: 'media/delete-asset', tool_name: 'delete_asset', label: 'Delete media', description: 'Permanently delete media.', tier: 'destructive', toolset: 'media', visibility_cap: 'delete_posts' },
 ];
 
+const ACCOUNT_SENTENCE = 'An account with fewer permissions can hold a key. Find it in the Users list, then sign in with that account and create the key on its own profile page.';
+
 /**
  * Let React commit effects, promises and state updates.
  *
@@ -83,6 +85,7 @@ beforeEach( () => {
 		userId: 1,
 		adminUrl: 'http://example.test/wp-admin/',
 		endpoint: 'http://example.test/wp-json/xnetvn-agent-hub-wp/mcp',
+		usersUrl: 'http://example.test/wp-admin/users.php',
 	};
 	respondWith();
 } );
@@ -113,14 +116,25 @@ test( 'overview renders the shell, five checklist items and status facts', async
 	for ( const id of [ 'adapter', 'server', 'account', 'key', 'application' ] ) {
 		expect( root.querySelector( `[data-checklist-item="${ id }"]` ).getAttribute( 'data-state' ) ).toBe( 'done' );
 	}
-	expect( root.querySelector( '[data-checklist-item="account"]' ).textContent ).toContain( 'Open its profile page.' );
-	expect( root.querySelector( '[data-checklist-item="account"] a' ).textContent ).toBe( 'profile' );
+	expect( root.querySelector( '[data-checklist-item="account"]' ).textContent ).toContain( ACCOUNT_SENTENCE );
+	expect( root.querySelector( '[data-checklist-item="account"] a' ).textContent ).toBe( 'Users list' );
+	expect( root.querySelector( '[data-checklist-item="account"] a' ).getAttribute( 'href' ) ).toMatch( /\/users\.php$/ );
 	expect( root.querySelector( '[data-checklist-item="key"]' ).textContent ).toContain( 'Manage keys on the Keys page.' );
 	expect( root.querySelector( '[data-checklist-item="application"]' ).textContent ).toContain( 'Read the Help page.' );
 	expect( root.querySelector( '[data-status-connection]' ).textContent ).toContain( 'HTTPS' );
 	expect( root.querySelector( '[data-status-site]' ).textContent ).toContain( 'Registered abilities' );
 	expect( root.querySelector( '#xnetvn-endpoint' ).value ).toContain( '/xnetvn-agent-hub-wp/mcp' );
 	expect( root.getAttribute( 'aria-busy' ) ).toBe( 'false' );
+} );
+
+test( 'overview shows the account sentence without a link when the user cannot list users', async () => {
+	window.xnetvnAgentHubConfig.usersUrl = '';
+	mount( 'overview' );
+	await settle();
+	const item = document.querySelector( '[data-checklist-item="account"]' );
+	expect( item.textContent ).toContain( ACCOUNT_SENTENCE );
+	expect( item.textContent ).not.toContain( '<a>' );
+	expect( item.querySelector( 'a' ) ).toBeNull();
 } );
 
 test( 'overview shows open checklist items and connection help when not ready', async () => {
@@ -210,6 +224,12 @@ test( 'tools renders accessible filters, the catalog count and collapsed details
 	expect( root.querySelector( '#xnetvn-tool-tier option[value="admin"]' ) ).toBeNull();
 	expect( root.querySelector( '[data-tools] article details' ).open ).toBe( false );
 	expect( root.querySelector( '[data-tools] article code' ).textContent ).toBe( 'content/publish-post' );
+	for ( const article of root.querySelectorAll( '[data-tools] article' ) ) {
+		const [ description, risk ] = article.querySelectorAll( ':scope > p' );
+		expect( article.querySelector( 'h2' ).getAttribute( 'lang' ) ).toBe( 'en' );
+		expect( description.getAttribute( 'lang' ) ).toBe( 'en' );
+		expect( risk.hasAttribute( 'lang' ) ).toBe( false );
+	}
 	expect( root.querySelector( '[data-tools-no-results]' ).hidden ).toBe( true );
 } );
 

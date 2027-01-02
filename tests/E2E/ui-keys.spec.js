@@ -813,3 +813,293 @@ test('UI-KY-13 the profile create form shows the default expiry min(90, max_key_
 	await expect(hub.locator('[data-default-expiry]')).toContainText(`Keys expire after ${expected} days by default`);
 	await expect(hub.locator('[data-default-expiry]')).toContainText(`the longest allowed lifetime is ${maxDays} days`);
 });
+
+/** One visible field error: exact text, link to its control and optionally the focus. */
+async function expectFieldError(root, control, id, text, { focused = true } = {}) {
+	await expect(root.locator(`#${id}`)).toHaveText(text);
+	await expect(root.locator(`#${id}`)).toHaveAttribute('role', 'alert');
+	await expect(control).toHaveAttribute('aria-invalid', 'true');
+	expect((await control.getAttribute('aria-describedby') || '').split(' ')).toContain(id);
+	if (focused) {
+		await expect(control).toBeFocused();
+	}
+}
+
+/** No field error is left and the control is not marked. */
+async function expectNoFieldError(root, control, id) {
+	await expect(root.locator(`#${id}`)).toHaveCount(0);
+	await expect(control).not.toHaveAttribute('aria-invalid', /.*/);
+	expect((await control.getAttribute('aria-describedby') || '').split(' ')).not.toContain(id);
+}
+
+test('UI-KY-14 key errors name the password, the limit and the network', async ({ page }) => {
+	const IP_TEXT = 'Enter one network per line with its prefix length, for example 203.0.113.0/24.';
+	const PASSWORD_TEXT = 'The current password is not correct. Enter it again.';
+	let posts = 0;
+	page.on('request', request => {
+		if (request.method() === 'POST' && request.url().includes('/v1/keys')) {
+			posts += 1;
+		}
+	});
+	await loginAs(page, 'editor');
+	await page.goto('/wp-admin/profile.php');
+	const root = page.locator('.xnetvn-agent-hub[data-view="keys"]');
+	await expect(root).toBeVisible();
+	const name = root.locator('[data-field="name"]');
+	const tier = root.locator('[data-field="tier_max"]');
+	const password = root.locator('[data-field="current_password"]');
+	const network = root.locator('[data-field="ip_allowlist"]');
+	const create = root.locator('[data-create]');
+	const status = root.locator('.xnetvn-status');
+
+	// The browser answers these without a request.
+	for (const value of ['', '   ']) {
+		await name.fill(value);
+		await create.click();
+		await expectFieldError(root, name, 'xnetvn-key-name-error', 'Enter a key name.');
+	}
+	await name.fill('UI-KY errors');
+	await expectNoFieldError(root, name, 'xnetvn-key-name-error');
+	await root.locator('[data-group-advanced] summary').click();
+	await network.fill('203.0.113.0/24\nnot-a-network');
+	await root.locator('[data-group-advanced] summary').click();
+	await expect(network).toBeHidden();
+	await create.click();
+	await expect(network).toBeVisible();
+	await expectFieldError(root, network, 'xnetvn-key-ip-error', IP_TEXT);
+	expect((await network.getAttribute('aria-describedby')).split(' ')).toContain('xnetvn-ip-help');
+	await network.fill('');
+	await expectNoFieldError(root, network, 'xnetvn-key-ip-error');
+	expect(posts).toBe(0);
+
+	// The real server refuses a wrong password.
+	await tier.selectOption('destructive');
+	await password.fill('deliberately-wrong');
+	const refused = page.waitForResponse(response => response.request().method() === 'POST' && response.url().includes('/v1/keys'));
+	await create.click();
+	expect((await refused).status()).toBe(403);
+	await expectFieldError(root, password, 'xnetvn-key-password-error', PASSWORD_TEXT);
+	expect(await password.evaluate(node => node.value.length)).toBe(0);
+	await expect(status).toHaveText('');
+	await password.press('a');
+	await expectNoFieldError(root, password, 'xnetvn-key-password-error');
+	expect(posts).toBe(1);
+
+	// The remaining answers are synthetic.
+	const ownerId = await myId(page);
+	let answer = { status: 403, code: 'xnetvn_agent_hub_wp_reauthentication_required' };
+	await page.route('**/xnetvn-agent-hub-wp/v1/keys**', async route => {
+		const list = route.request().method() === 'GET';
+		await route.fulfill({
+			status: list ? 200 : answer.status,
+			headers: { 'Content-Type': 'application/json', 'X-WP-Total': '1' },
+			body: JSON.stringify(list ? syntheticRows('UI-KY errors', 1, ownerId) : { code: answer.code, message: 'Refused', data: { status: answer.status } }),
+		});
+	});
+	await page.reload();
+	await name.fill('UI-KY errors');
+	await tier.selectOption('destructive');
+	await password.fill('deliberately-wrong');
+	await create.click();
+	await expectFieldError(root, password, 'xnetvn-key-password-error', PASSWORD_TEXT);
+	await tier.selectOption('read');
+	await expect(root.locator('#xnetvn-key-password-error')).toHaveCount(0);
+
+	answer = { status: 429, code: 'xnetvn_agent_hub_wp_rate_limited' };
+	await create.click();
+	await expect(status).toHaveText('Too many attempts. Wait two minutes and try again.');
+	answer = { status: 409, code: 'xnetvn_agent_hub_wp_key_limit' };
+	await create.click();
+	await expect(status).toHaveText('This account already has the highest number of active keys allowed. Revoke a key first.');
+	answer = { status: 400, code: 'xnetvn_agent_hub_wp_invalid_key' };
+	await create.click();
+	await expect(status).toHaveText('The key was not created. Check the key name, the expiry and the blocked abilities.');
+	await expect(root.locator('.xnetvn-field-error')).toHaveCount(0);
+	await root.locator('[data-group-advanced] summary').click();
+	await network.fill('203.0.113.0/24');
+	await create.click();
+	await expectFieldError(root, network, 'xnetvn-key-ip-error', IP_TEXT);
+	await expect(status).toHaveText('');
+
+	answer = { status: 403, code: 'xnetvn_agent_hub_wp_reauthentication_required' };
+	await root.locator('[data-keys] tr').first().getByRole('button', { name: 'Rotate key' }).click();
+	await root.locator('[data-action-dialog]').getByRole('button', { name: 'Confirm', exact: true }).click();
+	await expect(status).toHaveText('The key was not rotated because the current password is not correct. Choose Rotate key to try again.');
+	answer = { status: 403, code: 'xnetvn_agent_hub_wp_forbidden' };
+	await network.fill('');
+	await create.click();
+	await expect(status).toHaveText('Your session may have expired. Reload the page and log in again.');
+	await page.unroute('**/xnetvn-agent-hub-wp/v1/keys**');
+});
+
+test('UI-KY-15 a malformed owner filter is reported and not sent', async ({ page }) => {
+	const OWNER_TEXT = 'Enter a whole number of 1 or more.';
+	let reads = 0;
+	page.on('request', request => {
+		if (request.method() === 'GET' && request.url().includes('/v1/keys')) {
+			reads += 1;
+		}
+	});
+	await loginAs(page, 'administrator');
+	await page.goto(KEYS_URL);
+	const root = page.locator('.xnetvn-agent-hub[data-view="keys"]');
+	const rows = root.locator('[data-keys] tr');
+	await expect(rows.nth(1)).toBeVisible();
+	const shown = await rows.count();
+	const owner = root.locator('[data-filter="owner"]');
+	const state = root.locator('[data-filter="state"]');
+	const baseline = reads;
+	for (const value of ['-5', '0', '1.5']) {
+		await owner.fill(value);
+		await expectNoFieldError(root, owner, 'xnetvn-key-owner-error');
+		await root.locator('[data-apply]').click();
+		await expectFieldError(root, owner, 'xnetvn-key-owner-error', OWNER_TEXT);
+	}
+	// A half-typed number reads as an empty string, so only validity.badInput shows it.
+	await owner.fill('');
+	await owner.pressSequentially('-');
+	if (await owner.evaluate(node => node.validity.badInput)) {
+		await root.locator('[data-apply]').click();
+		await expectFieldError(root, owner, 'xnetvn-key-owner-error', OWNER_TEXT);
+	}
+	await owner.fill('-5');
+	await state.focus();
+	await state.selectOption('revoked');
+	await expectFieldError(root, owner, 'xnetvn-key-owner-error', OWNER_TEXT, { focused: false });
+	await expect(state).toBeFocused();
+	await page.waitForTimeout(400);
+	expect(reads, 'a malformed filter sends no request').toBe(baseline);
+	expect(await rows.count(), 'the rows stay').toBe(shown);
+
+	const cleared = page.waitForRequest(request => request.method() === 'GET' && request.url().includes('/v1/keys'));
+	await root.locator('[data-clear]').click();
+	const query = new URL((await cleared).url()).searchParams;
+	expect([query.get('all'), query.get('state'), query.get('user_id')]).toEqual(['true', 'all', null]);
+	await expectNoFieldError(root, owner, 'xnetvn-key-owner-error');
+	expect(await owner.evaluate(node => [node.value, node.validity.badInput])).toEqual(['', false]);
+	expect(reads).toBe(baseline + 1);
+});
+
+/** What one element, held since before an action, now shows: [still on the page, role, text]. */
+function liveState(handle) {
+	return handle.evaluate(node => [node.isConnected, node.getAttribute('role'), node.textContent]);
+}
+
+test('UI-KY-16 an empty key list is announced', async ({ page }) => {
+	await loginAs(page, 'administrator');
+	await page.goto(KEYS_URL);
+	const root = page.locator('.xnetvn-agent-hub[data-view="keys"]');
+	await expect(root.locator('[data-keys] tr').nth(1)).toBeVisible();
+	// The live region must be on the page, empty, before the text arrives.
+	const empty = await root.locator('[data-empty]').elementHandle();
+	expect(await liveState(empty)).toEqual([true, 'status', '']);
+	await root.locator('[data-filter="owner"]').fill('999999');
+	await root.locator('[data-apply]').click();
+	await expect.poll(() => liveState(empty)).toEqual([true, 'status', 'No keys found.']);
+	await expect(root.locator('[data-empty]')).toBeVisible();
+
+	// The same result again is a new text change: cleared while loading, then written.
+	await page.route('**/xnetvn-agent-hub-wp/v1/keys*', async route => {
+		await new Promise(resolve => setTimeout(resolve, 1000));
+		await route.continue();
+	});
+	await root.locator('[data-apply]').click();
+	await expect(root.locator('[data-loading]')).toBeVisible();
+	expect(await liveState(empty)).toEqual([true, 'status', '']);
+	await expect.poll(() => liveState(empty)).toEqual([true, 'status', 'No keys found.']);
+	await page.unroute('**/xnetvn-agent-hub-wp/v1/keys*');
+});
+
+test('UI-KY-17 focus survives revoke, a refused rotate and paging', async ({ page }) => {
+	test.slow();
+	await loginAs(page, 'editor');
+	await page.goto('/wp-admin/profile.php');
+	const ownerId = await myId(page);
+	const keys = syntheticRows('UI-KY focus kept', 25, ownerId);
+	let reads = 0;
+	let loseAnswer = false;
+	await page.route('**/xnetvn-agent-hub-wp/v1/keys**', async route => {
+		const request = route.request();
+		const url = new URL(request.url());
+		const removal = request.method() === 'DELETE' || request.headers()['x-http-method-override'] === 'DELETE';
+		if (request.method() === 'GET') {
+			reads += 1;
+		}
+		await new Promise(resolve => setTimeout(resolve, 1000));
+		if (removal) {
+			const id = Number(url.pathname.split('/').pop());
+			keys.find(entry => entry.id === id).status = 'revoked';
+			await (loseAnswer ? route.abort('failed') : route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+			return;
+		}
+		if (request.method() !== 'GET') {
+			await route.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ code: 'xnetvn_agent_hub_wp_rate_limited', message: 'Refused', data: { status: 429 } }) });
+			return;
+		}
+		const wanted = Number(url.searchParams.get('page') || '1');
+		await route.fulfill({
+			status: 200,
+			headers: { 'Content-Type': 'application/json', 'X-WP-Total': String(keys.length) },
+			body: JSON.stringify(keys.slice((wanted - 1) * 20, wanted * 20)),
+		});
+	});
+	await page.reload();
+	const root = page.locator('.xnetvn-agent-hub[data-view="keys"]');
+	const region = root.getByRole('region', { name: 'Agent Hub API keys', exact: true });
+	const row = index => root.locator('[data-keys] tr').nth(index);
+	await expect(row(0)).toContainText('UI-KY focus kept row 0');
+	const settled = () => expect(root).toHaveAttribute('aria-busy', 'false');
+	/** Open the dialog of one row and confirm it, by keyboard only. */
+	const confirm = async (index, name) => {
+		await row(index).getByRole('button', { name }).focus();
+		await page.keyboard.press('Enter');
+		await expect(root.locator('[data-confirm]')).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(root).toHaveAttribute('aria-busy', 'true');
+	};
+
+	// The button that opened the dialog is gone after a revoke.
+	await confirm(0, 'Revoke key');
+	await expect(row(0).getByRole('button')).toHaveCount(0);
+	await settled();
+	await expect(region).toBeFocused();
+
+	// The same when the answer is lost and only the reload shows the revoked key.
+	loseAnswer = true;
+	await confirm(1, 'Revoke key');
+	await expect(row(1).getByRole('button')).toHaveCount(0);
+	await settled();
+	await expect(region).toBeFocused();
+	loseAnswer = false;
+
+	// A user who has moved on keeps the focus.
+	await confirm(2, 'Revoke key');
+	await root.locator('[data-field="name"]').focus();
+	await expect(row(2).getByRole('button')).toHaveCount(0);
+	await settled();
+	await expect(root.locator('[data-field="name"]')).toBeFocused();
+
+	await confirm(3, 'Rotate key');
+	await settled();
+	await expect(row(3).getByRole('button', { name: 'Rotate key' })).toBeFocused();
+
+	/** Press one paging button and press it again while it loads and once it is unavailable. */
+	const turn = async (button, label) => {
+		const baseline = reads;
+		await button.focus();
+		await page.keyboard.press('Enter');
+		await expect(root.locator('[data-loading]')).toBeVisible();
+		await expect(button).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(root.locator('[data-page]')).toHaveText(label);
+		await settled();
+		await expect(button).toBeFocused();
+		await expect(button).toHaveAttribute('aria-disabled', 'true');
+		await page.keyboard.press('Enter');
+		await page.waitForTimeout(400);
+		expect(reads, 'an unavailable button sends no request').toBe(baseline + 1);
+	};
+	await turn(root.locator('[data-next]'), 'Page 2');
+	await turn(root.locator('[data-prev]'), 'Page 1');
+	await page.unroute('**/xnetvn-agent-hub-wp/v1/keys**');
+});

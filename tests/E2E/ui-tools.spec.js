@@ -18,6 +18,7 @@ const { loginAs, hubFor, installSecretCleanup, assertSafeArtifacts, WCAG_TAGS, A
  */
 
 const ARTIFACTS_DIR = process.env.RTL_ARTIFACTS_DIR;
+const TRANSLATED = process.env.UI_TRANSLATED === '1';
 
 const CATALOG = [
 	{ name: 'content/read-post', tool_name: 'read_post', label: 'Read post', description: 'Read a published post.', tier: 'read', toolset: 'content', visibility_cap: 'read' },
@@ -298,4 +299,31 @@ test('UI-TL-07 tools announce loading until the catalog read settles', async ({ 
 	await expect(root, 'settled after load').toHaveAttribute('aria-busy', 'false');
 	await expect(root.locator('[data-tools] article')).toHaveCount(5);
 	expect(errors, 'no client script error').toEqual([]);
+});
+
+test('UI-TL-08 tool titles and descriptions are marked as English', async ({ page }) => {
+	await loginAs(page, 'administrator');
+	const root = await hubFor(page, 'tools');
+	const articles = root.locator('[data-tools] article');
+	await expect(articles.first()).toBeVisible();
+	const marks = await articles.evaluateAll(nodes => nodes.map(node => {
+		const [description, risk] = node.querySelectorAll(':scope > p');
+		return [node.querySelector('h2').getAttribute('lang'), description.getAttribute('lang'), risk.getAttribute('lang')];
+	}));
+	expect(marks.length).toBeGreaterThan(0);
+	// The risk sentence is translated, so it keeps the language of the page.
+	expect(marks.filter(([title, description, risk]) => title !== 'en' || description !== 'en' || risk !== null)).toEqual([]);
+});
+
+test('UI-TL-09 text marked as English is not translated', async ({ page }) => {
+	test.skip(!TRANSLATED, 'needs the temporary translation, see docs/en/TESTING.md section 4.4');
+	await loginAs(page, 'administrator');
+	const root = await hubFor(page, 'tools');
+	const marked = root.locator('[data-tools] article [lang="en"]');
+	await expect(marked.first()).toBeVisible();
+	// Both halves of the translation are loaded: the menu comes from PHP, the button from the script.
+	await expect(page.locator('#toplevel_page_xnetvn-agent-hub-wp .wp-menu-name')).toHaveText(/^Việt /);
+	await expect(root.locator('[data-clear]')).toHaveText(/^Việt /);
+	const texts = await marked.allTextContents();
+	expect(texts.filter(text => text.trim().startsWith('Việt'))).toEqual([]);
 });

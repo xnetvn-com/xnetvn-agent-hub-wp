@@ -234,4 +234,4 @@ const A11Y_WIDTHS = [
 	{ width: 1440, height: 900 },
 ];
 
-module.exports = { LOGINS, openLogin, loginAs, loginFresh, hubFor, installSecretCleanup, assertSafeArtifacts, isPutRequest, WCAG_TAGS, A11Y_WIDTHS };
+module.exports = { LOGINS, VIEWS, openLogin, loginAs, loginFresh, hubFor, installSecretCleanup, assertSafeArtifacts, isPutRequest, WCAG_TAGS, A11Y_WIDTHS };

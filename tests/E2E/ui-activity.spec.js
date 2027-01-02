@@ -484,3 +484,164 @@ test('UI-AC-07 non-managers cannot open the activity screen or request its listi
 	await page.unroute(AUDIT_ROUTE);
 	expect(errors, 'no client script error').toEqual([]);
 });
+
+test('UI-AC-08 malformed activity filters are reported and not sent', async ({ page }) => {
+	const errors = [];
+	page.on('pageerror', error => errors.push(error.message));
+	const seen = [];
+	await page.route(AUDIT_ROUTE, async route => {
+		seen.push(new URL(route.request().url()).searchParams);
+		await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(syntheticAudit('malformed', 1, 41, 7)) });
+	});
+	await loginAs(page, 'administrator');
+	await page.goto(ACTIVITY_URL);
+	const root = page.locator('.xnetvn-agent-hub[data-view="activity"]');
+	const rows = root.locator('[data-activity] tr');
+	await expect(rows).toHaveCount(20);
+	const baseline = seen.length;
+	const field = name => root.locator(`[data-filter="${name}"]`);
+	const apply = root.locator('[data-apply]');
+	const shows = async (name, id, text) => {
+		await expect(root.locator(`#${id}`)).toHaveText(text);
+		await expect(root.locator(`#${id}`)).toHaveAttribute('role', 'alert');
+		await expect(field(name)).toHaveAttribute('aria-invalid', 'true');
+		expect((await field(name).getAttribute('aria-describedby') || '').split(' ')).toContain(id);
+	};
+	const clean = async (name, id) => {
+		await expect(root.locator(`#${id}`)).toHaveCount(0);
+		await expect(field(name)).not.toHaveAttribute('aria-invalid', /.*/);
+	};
+	const cases = [
+		['owner', 'xnetvn-activity-owner-error', '-5', 'Enter a whole number of 1 or more.'],
+		['key_id', 'xnetvn-activity-key-error', 'BADKEY', 'Enter the 12 characters of the key ID: letters a to z and digits 2 to 7.'],
+		['ability', 'xnetvn-activity-ability-error', 'get posts', 'Enter the full tool name, for example xnetvn/get-post.'],
+	];
+	for (const [name, , value] of cases) {
+		await field(name).fill(value);
+	}
+	// Each round shows every wrong field, focuses the first one and then corrects it.
+	for (let index = 0; index < cases.length; index += 1) {
+		await apply.click();
+		for (const [name, id, , text] of cases.slice(index)) {
+			await shows(name, id, text);
+		}
+		await expect(field(cases[index][0])).toBeFocused();
+		await expect(root.locator('.xnetvn-status')).toHaveText('');
+		if (index < cases.length - 1) {
+			await field(cases[index][0]).fill('');
+			await clean(cases[index][0], cases[index][1]);
+		}
+	}
+	// A select that changes reports the wrong field but keeps the focus.
+	await field('outcome').focus();
+	await field('outcome').selectOption('denied');
+	await shows('ability', cases[2][1], cases[2][3]);
+	await expect(field('outcome')).toBeFocused();
+
+	// A half-typed date reads as an empty string, so only validity.badInput shows it.
+	await field('ability').fill('');
+	for (const [name, id] of [['after', 'xnetvn-activity-after-error'], ['before', 'xnetvn-activity-before-error']]) {
+		await field(name).focus();
+		await page.keyboard.type('10');
+		if (await field(name).evaluate(node => node.validity.badInput)) {
+			await apply.click();
+			await shows(name, id, 'Enter a complete date and time.');
+			await field(name).fill('2026-10-01T10:00');
+			await clean(name, id);
+		}
+		await field(name).fill('');
+	}
+	await field('owner').fill('-5');
+	await apply.click();
+	await shows('owner', cases[0][1], cases[0][3]);
+	await page.waitForTimeout(400);
+	expect(seen.length, 'a malformed filter sends no request').toBe(baseline);
+	await expect(rows).toHaveCount(20);
+
+	await root.locator('[data-clear]').click();
+	await expect.poll(() => seen.length).toBe(baseline + 1);
+	const { _locale, ...query } = Object.fromEntries(seen[baseline].entries());
+	expect(query).toEqual({ page: '1', per_page: '20', all: 'true' });
+	await expect(root.locator('.xnetvn-field-error')).toHaveCount(0);
+	await expect(root.locator('[aria-invalid]')).toHaveCount(0);
+	await page.unroute(AUDIT_ROUTE);
+	expect(errors, 'no client script error').toEqual([]);
+});
+
+test('UI-AC-09 an empty activity list is announced', async ({ page }) => {
+	await page.route(AUDIT_ROUTE, async route => {
+		const filtered = new URL(route.request().url()).searchParams.has('key_id');
+		await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(syntheticAudit('empty', 1, filtered ? 0 : 3, 7)) });
+	});
+	await loginAs(page, 'administrator');
+	await page.goto(ACTIVITY_URL);
+	const root = page.locator('.xnetvn-agent-hub[data-view="activity"]');
+	await expect(root.locator('[data-activity] tr')).toHaveCount(3);
+	// The live region must be on the page, empty, before the text arrives.
+	const empty = await root.locator('[data-empty]').elementHandle();
+	const state = () => empty.evaluate(node => [node.isConnected, node.getAttribute('role'), node.textContent]);
+	expect(await state()).toEqual([true, 'status', '']);
+	await root.locator('[data-filter="key_id"]').fill('aaaaaaaaaaaa');
+	await root.locator('[data-apply]').click();
+	await expect.poll(state).toEqual([true, 'status', 'No activity found.']);
+	await expect(root.locator('[data-empty]')).toBeVisible();
+	await page.unroute(AUDIT_ROUTE);
+});
+
+test('UI-AC-10 focus survives paging', async ({ page, browserName }) => {
+	let reads = 0;
+	await page.route(AUDIT_ROUTE, async route => {
+		reads += 1;
+		await new Promise(resolve => setTimeout(resolve, 1000));
+		await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(syntheticAudit('focus', Number(new URL(route.request().url()).searchParams.get('page')), 25, 7)) });
+	});
+	await loginAs(page, 'administrator');
+	await page.goto(ACTIVITY_URL);
+	const root = page.locator('.xnetvn-agent-hub[data-view="activity"]');
+	await expect(root.locator('[data-activity] tr')).toHaveCount(20);
+	for (const [button, label] of [[root.locator('[data-next]'), 'Page 2'], [root.locator('[data-prev]'), 'Page 1']]) {
+		const baseline = reads;
+		await button.focus();
+		await page.keyboard.press('Enter');
+		await expect(root.locator('[data-loading]')).toBeVisible();
+		await expect(button).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(root.locator('[data-page]')).toHaveText(label);
+		await expect(root).toHaveAttribute('aria-busy', 'false');
+		await expect(button).toBeFocused();
+		await expect(button).toHaveAttribute('aria-disabled', 'true');
+		await page.keyboard.press('Enter');
+		await page.waitForTimeout(400);
+		expect(reads, 'an unavailable button sends no request').toBe(baseline + 1);
+	}
+
+	// An unavailable button looks like a button with the native attribute. In forced colours each
+	// browser paints the box of a native button in its own way, so only the grey text is compared;
+	// WebKit matches the media query but has no forced palette, so there is nothing to compare.
+	for (const forcedColors of browserName === 'webkit' ? ['none'] : ['none', 'active']) {
+		await page.emulateMedia({ forcedColors });
+		const looks = await root.locator('.xnetvn-pagination').evaluate((nav, textOnly) => [...document.querySelectorAll('[data-prev]')].concat(['button', 'button button-primary']).map(source => {
+			const shown = typeof source === 'string' ? document.createElement('button') : source;
+			if (typeof source === 'string') {
+				shown.className = `${source} disabled`;
+				shown.setAttribute('aria-disabled', 'true');
+				nav.append(shown);
+			}
+			shown.blur();
+			const native = document.createElement('button');
+			native.className = shown.className.replace(' disabled', '');
+			native.disabled = true;
+			nav.append(native);
+			const look = node => {
+				node.style.transition = 'none';
+				const style = window.getComputedStyle(node);
+				return textOnly ? style.color : [style.color, style.backgroundColor, style.borderTopColor, style.boxShadow, style.textShadow, style.cursor, style.opacity].join(' | ');
+			};
+			return [look(shown), look(native)];
+		}), forcedColors === 'active');
+		for (const [shown, native] of looks) {
+			expect(shown, `forced colours: ${forcedColors}`).toBe(native);
+		}
+	}
+	await page.unroute(AUDIT_ROUTE);
+});

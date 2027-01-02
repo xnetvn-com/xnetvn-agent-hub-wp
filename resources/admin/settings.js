@@ -9,7 +9,7 @@
 import { createElement as h, useCallback, useEffect, useMemo, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { config, request } from './client.js';
-import { splitListValue } from './helpers.js';
+import { focusableButtonProps, splitListValue } from './helpers.js';
 
 /** Draft key of the role list mode checkbox; never sent to the REST route. */
 export const ROLE_MODE_KEY = 'allowed_roles_override_mode';
@@ -158,7 +158,30 @@ export function settingsDirty( groups, drafts, stored ) {
 }
 
 /**
- * Read fixed field-keyed validation messages from a REST error payload.
+ * Translate one fixed English message of PUT /settings. The known texts are
+ * those of WpSiteSettings::validated_field(); any other text, such as a schema
+ * message of WordPress, gives one general sentence and is never repeated.
+ *
+ * @param {string} message Message from the REST answer.
+ * @return {string} Translated message.
+ */
+function serverFieldMessage( message ) {
+	const known = {
+		'Invalid allowed origin.': __( 'Invalid allowed origin.', 'xnetvn-agent-hub-wp' ),
+		'Invalid IP constraint.': __( 'Invalid IP constraint.', 'xnetvn-agent-hub-wp' ),
+		'Invalid MIME restriction.': __( 'Invalid MIME restriction.', 'xnetvn-agent-hub-wp' ),
+		'Unknown WordPress role.': __( 'Unknown WordPress role.', 'xnetvn-agent-hub-wp' ),
+		'Unsupported trusted proxy header.': __( 'Unsupported trusted proxy header.', 'xnetvn-agent-hub-wp' ),
+		'Invalid list item.': __( 'Invalid list item.', 'xnetvn-agent-hub-wp' ),
+		'Invalid list setting.': __( 'Invalid list setting.', 'xnetvn-agent-hub-wp' ),
+	};
+	return Object.prototype.hasOwnProperty.call( known, message )
+		? known[ message ]
+		: __( 'The server did not accept this value. Check its format, its length and the number of entries, and save again.', 'xnetvn-agent-hub-wp' );
+}
+
+/**
+ * Read translated validation messages from a REST error payload.
  *
  * @param {any}                 error   Rejected request value.
  * @param {Array<string>}       allowed Known setting names.
@@ -171,7 +194,7 @@ export function readSettingsErrorParams( error, allowed ) {
 	if ( params ) {
 		Object.keys( params ).forEach( field => {
 			if ( allowed.includes( field ) && typeof params[ field ] === 'string' && params[ field ] !== '' ) {
-				result[ field ] = params[ field ];
+				result[ field ] = serverFieldMessage( params[ field ] );
 			}
 		} );
 	}
@@ -227,17 +250,27 @@ function unknownResultMessage() {
  * @return {string} Translated sentence.
  */
 function invalidSaveMessage() {
-	return __( 'The settings were not saved. Check the highlighted fields and try again.', 'xnetvn-agent-hub-wp' );
+	return __( 'The settings were not saved, and the server did not say which setting is wrong. Check your changes and try again.', 'xnetvn-agent-hub-wp' );
+}
+
+/**
+ * Fixed copy above the fields when the server rejected named settings.
+ *
+ * @return {string} Translated sentence.
+ */
+function rejectedSaveMessage() {
+	return __( 'Nothing was saved. Correct the marked fields and save again. Your other changes are still on this page.', 'xnetvn-agent-hub-wp' );
 }
 
 /**
  * Render one field error message.
  *
+ * @param {string} name    Setting name, used for the id that the control refers to.
  * @param {string} message Fixed safe error message.
  * @return {Object} Alert paragraph.
  */
-function fieldErrorNode( message ) {
-	return h( 'p', { className: 'xnetvn-field-error', 'data-field-error': '', role: 'alert', tabIndex: -1 }, message );
+function fieldErrorNode( name, message ) {
+	return h( 'p', { className: 'xnetvn-field-error', id: `xnetvn-error-${ name }`, 'data-field-error': '', role: 'alert', tabIndex: -1 }, message );
 }
 
 /**
@@ -255,8 +288,6 @@ export function Settings() {
 	const [ saving, setSaving ] = useState( false );
 	const rootRef = useRef( null );
 	const savingRef = useRef( false );
-	const storedRef = useRef( stored );
-	storedRef.current = stored;
 	const dirty = useMemo( () => settingsDirty( groups, drafts, stored ), [ groups, drafts, stored ] );
 	const dirtyRef = useRef( dirty );
 	dirtyRef.current = dirty;
@@ -318,28 +349,16 @@ export function Settings() {
 	}, [] );
 
 	/**
-	 * Show field-keyed errors, keep the typed values of rejected fields and
-	 * reset every other field to its last stored value.
+	 * Show field-keyed errors and keep every typed value. The stored values do
+	 * not change, so the screen stays unsaved and still warns before leaving.
 	 *
 	 * @param {Object} params Fixed messages keyed by setting name.
 	 */
 	const applyServerErrors = useCallback( params => {
-		const errorFields = Object.keys( params );
-		const previous = draftsRef.current;
-		const rebuilt = draftsFromSettings( groups, storedRef.current );
-		errorFields.forEach( fieldName => {
-			if ( fieldName === 'allowed_roles_override' ) {
-				rebuilt.allowed_roles_override = previous.allowed_roles_override;
-				rebuilt[ ROLE_MODE_KEY ] = previous[ ROLE_MODE_KEY ];
-			} else if ( fieldName in previous ) {
-				rebuilt[ fieldName ] = previous[ fieldName ];
-			}
-		} );
 		setFieldErrors( params );
-		setGeneralError( '' );
-		setDrafts( rebuilt );
-		focusField( errorFields[ 0 ] );
-	}, [ groups, focusField ] );
+		setGeneralError( rejectedSaveMessage() );
+		focusField( Object.keys( params )[ 0 ] );
+	}, [ focusField ] );
 	const draftsRef = useRef( drafts );
 	draftsRef.current = drafts;
 
@@ -403,12 +422,18 @@ export function Settings() {
 		const id = `xnetvn-setting-${ name }`;
 		const helpId = `xnetvn-help-${ name }`;
 		const warningId = `xnetvn-warning-${ name }`;
-		const describedBy = field.warning ? `${ helpId } ${ warningId }` : helpId;
 		const error = fieldErrors[ name ];
+		const describedBy = [
+			helpId,
+			field.warning ? warningId : '',
+			name === 'tier_ceiling' ? 'xnetvn-tier-trash' : '',
+			error ? `xnetvn-error-${ name }` : '',
+		].filter( Boolean ).join( ' ' );
+		const invalid = error ? true : undefined;
 		const warningNode = field.warning
 			? h( 'p', { className: 'xnetvn-warning', id: warningId }, field.warning )
 			: null;
-		const errorNode = error ? fieldErrorNode( error ) : null;
+		const errorNode = error ? fieldErrorNode( name, error ) : null;
 
 		if ( type === 'boolean' ) {
 			return h(
@@ -421,6 +446,7 @@ export function Settings() {
 						checked: drafts[ name ] === true,
 						onChange: event => changeDraft( name, event.target.checked ),
 						'aria-describedby': describedBy,
+						'aria-invalid': invalid,
 					} ),
 					h( 'label', { htmlFor: id }, field.label )
 				),
@@ -444,6 +470,7 @@ export function Settings() {
 					required: true,
 					onChange: event => changeDraft( name, event.target.value ),
 					'aria-describedby': describedBy,
+					'aria-invalid': invalid,
 				} ),
 				h( 'p', { className: 'xnetvn-help', id: helpId }, field.help ),
 				warningNode,
@@ -461,7 +488,8 @@ export function Settings() {
 					id,
 					value: typeof drafts[ name ] === 'string' ? drafts[ name ] : '',
 					onChange: event => changeDraft( name, event.target.value ),
-					'aria-describedby': name === 'tier_ceiling' ? `${ describedBy } xnetvn-tier-trash` : describedBy,
+					'aria-describedby': describedBy,
+					'aria-invalid': invalid,
 				},
 				options.map( option => h( 'option', { key: option, value: option }, option ) )
 			);
@@ -486,6 +514,7 @@ export function Settings() {
 			spellCheck: false,
 			onChange: event => changeDraft( name, event.target.value ),
 			'aria-describedby': describedBy,
+			'aria-invalid': invalid,
 		} );
 		if ( name === 'allowed_roles_override' ) {
 			const modeId = `xnetvn-setting-${ ROLE_MODE_KEY }`;
@@ -555,9 +584,8 @@ export function Settings() {
 				'button',
 				{
 					type: 'button',
-					className: 'button button-primary',
+					...focusableButtonProps( 'button button-primary', saving ),
 					'data-save': '',
-					disabled: saving,
 					onClick: save,
 				},
 				__( 'Save settings', 'xnetvn-agent-hub-wp' )

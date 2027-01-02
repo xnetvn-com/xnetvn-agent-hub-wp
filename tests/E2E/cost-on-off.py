@@ -88,9 +88,11 @@ try:
                     results.setdefault(name, {}).setdefault(state, []).append((int(queries), int(memory), float(millis)))
 finally:
     # Files first: a failed activation must not leave the probe behind.
-    probe.unlink(missing_ok=True)
-    log.unlink(missing_ok=True)
-    wp("plugin", "activate", "xnetvn-agent-hub-wp")
+    try:
+        probe.unlink(missing_ok=True)
+        log.unlink(missing_ok=True)
+    finally:
+        wp("plugin", "activate", "xnetvn-agent-hub-wp")
 
 report = {"site": site, "rounds": ROUNDS, "samples_per_round": SAMPLES, "pages": {}}
 assert sorted(results) == sorted(pages)

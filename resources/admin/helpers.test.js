@@ -1,4 +1,4 @@
-import { catalogToolsets, checklistState, filterTools, formatCleanup, formatFact, matchesQuery, statusFacts } from './helpers.js';
+import { catalogToolsets, checklistState, filterTools, focusableButtonProps, formatCleanup, formatFact, isCertainlyBadNetwork, matchesQuery, statusFacts } from './helpers.js';
 
 const CATALOG = [
 	{ name: 'content/read-post', tool_name: 'read_post', label: 'Read post', description: 'Read a published post.', tier: 'read', toolset: 'content', visibility_cap: 'read' },
@@ -91,4 +91,18 @@ test( 'filterTools combines text, toolset and risk filters and sorts by name', (
 	expect( filterTools( CATALOG, 'zzz', 'all', 'all' ) ).toEqual( [] );
 	expect( matchesQuery( CATALOG[ 2 ], 'img' ) ).toBe( true );
 	expect( catalogToolsets( CATALOG ) ).toEqual( [ 'content', 'media', 'system', 'users' ] );
+} );
+
+test( 'isCertainlyBadNetwork rejects only what the server surely rejects', () => {
+	for ( const bad of [ 'not-a-network', '203.0.113.0', '203.0.113.0/33', '203.0.113.256/24', '203.0.113.01/24', '203.0.113/24', '203.0.113.0/024', '2001:db8::/129', '2001:db8::zz/32' ] ) {
+		expect( [ bad, isCertainlyBadNetwork( bad ) ] ).toEqual( [ bad, true ] );
+	}
+	for ( const good of [ '203.0.113.0/24', '0.0.0.0/0', '255.255.255.255/32', '2001:db8::/32', '::/0', '::ffff:203.0.113.0/120' ] ) {
+		expect( [ good, isCertainlyBadNetwork( good ) ] ).toEqual( [ good, false ] );
+	}
+} );
+
+test( 'focusableButtonProps marks an unavailable button without the native attribute', () => {
+	expect( focusableButtonProps( 'button', true ) ).toEqual( { className: 'button disabled', 'aria-disabled': true } );
+	expect( focusableButtonProps( 'button', false ) ).toEqual( { className: 'button', 'aria-disabled': undefined } );
 } );
