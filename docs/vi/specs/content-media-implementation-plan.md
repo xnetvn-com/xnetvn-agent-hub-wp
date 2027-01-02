@@ -2,6 +2,8 @@
 
 Trạng thái: được duyệt triển khai ngày 2026-10-08; nghiệm thu đầy đủ vẫn mở. Bản tiếng Anh cùng đường dẫn là kế hoạch kỹ thuật chuẩn và sổ bằng chứng.
 
+Cập nhật (2026-12-26): ADR-0022 đã gỡ công cụ media tải nội dung từ một URL. Pack media có 6 công cụ và plugin không gửi yêu cầu HTTP nào ra ngoài; nội dung ở đây ghi lại trạng thái ngày 2026-10-08.
+
 ## Mục tiêu và thẩm quyền
 
 Triển khai 19 tool Content và 7 tool Media trong phiếu yêu cầu ngày 2026-10-08. Chủ dự án đã duyệt rõ E-01 đến E-08 và cho phép bắt đầu triển khai trước khi M1 được nghiệm thu độc lập. Cổng bảo mật vẫn bắt buộc trước phát hành. Hợp nhất các roadmap; không khôi phục phiếu M2 tiếng Việt cũ. Không commit, push, merge hoặc publish khi chưa có cho phép riêng.

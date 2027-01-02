@@ -55,6 +55,8 @@ Official references verified 2026-10-05: [Redis Object Cache configuration and u
 
 The real HTTPS Content/Media matrix listed exactly 31 tools (5 System, 19 Content, 7 Media), validated all 26 new openWorldHint values and completed the post/media lifecycle outside DIR_TESTDATA. Twenty sequential, bounded, connection-reused tools/list responses contained 53,515 logical descriptor bytes; median complete HTTPS latency was 58.62245ms and p95 was 66.233643ms on the shared one-CPU/512MiB WordPress 6.9 fixture. These are complete client-observed HTTP timings, not isolated policy or server dispatch timings. The complete-request 50 ms target was not met (historical, <50 ms>). Samples are not a production capacity claim, and controlled load, cold TLS, tokenizer size and expanded SSRF acceptance remain separate evidence.
 
+Update (2026-12-26): ADR-0022 removed the media tool that fetched a URL. The media pack has 6 tools and the plugin makes no outbound HTTP request; the text here records the state of 2026-10-08.
+
 ## Real Users descriptors — 2026-10-10
 
 The managed inventory is now fifty tools (5 System, 19 Content, 6 Media, 10 Comments, 9 Taxonomy, 1 Users); per-pack counts are asserted by contract and inventory tests. The user administration tools were removed, so the single remaining users definition is `get-my-profile`; the fifty-tool estimate above stays the planning baseline until UM-157 re-measures byte size and p50/p95 on real HTTPS for 50 tools. No implemented tool sets OpenWorldHint true; the removed remote download was its only user.

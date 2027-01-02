@@ -59,40 +59,7 @@ Six ability packs are implemented: system (5), content (19), taxonomy (9), media
 | xnetvn/bulk-moderate-comments | write | comments | moderate_comments | Direct | M3 | Implemented; acceptance pending |
 | xnetvn/delete-comment | destructive | comments | moderate_comments | Direct | M3 | Implemented; acceptance pending |
 | xnetvn/purge-comments | destructive | comments | moderate_comments | Direct | M3 | Implemented; acceptance pending |
-| xnetvn/list-themes | read | appearance | edit_theme_options | REST | M4 | Planned |
-| xnetvn/get-active-theme | read | appearance | edit_theme_options | Direct | M4 | Planned |
-| xnetvn/list-menus | read | appearance | edit_theme_options | REST | M4 | Planned |
-| xnetvn/get-menu | read | appearance | edit_theme_options | REST | M4 | Planned |
-| xnetvn/create-menu | write | appearance | edit_theme_options | REST | M4 | Planned |
-| xnetvn/update-menu | write | appearance | edit_theme_options | REST | M4 | Planned |
-| xnetvn/delete-menu | destructive | appearance | edit_theme_options | REST | M4 | Planned |
-| xnetvn/list-menu-locations | read | appearance | edit_theme_options | REST | M4 | Planned |
-| xnetvn/assign-menu-location | write | appearance | edit_theme_options | Direct | M4 | Planned |
-| xnetvn/list-sidebars | read | appearance | edit_theme_options | REST | M4 | Planned |
-| xnetvn/list-widgets | read | appearance | edit_theme_options | REST | M4 | Planned |
-| xnetvn/update-widget | write | appearance | edit_theme_options | REST | M4 | Planned |
-| xnetvn/list-templates | read | appearance | edit_theme_options | REST | M4 | Planned |
-| xnetvn/get-template | read | appearance | edit_theme_options | REST | M4 | Planned |
-| xnetvn/update-template | write | appearance | edit_theme_options | REST | M4 | Planned |
-| xnetvn/get-global-styles | read | appearance | edit_theme_options | REST | M4 | Planned |
-| xnetvn/update-global-styles | write | appearance | edit_theme_options | REST | M4 | Planned |
-| xnetvn/list-patterns | read | appearance | edit_theme_options | REST | M4 | Planned |
-| xnetvn/create-pattern | write | appearance | edit_theme_options | REST | M4 | Planned |
-| xnetvn/delete-pattern | destructive | appearance | edit_theme_options | REST | M4 | Planned |
-| xnetvn/get-custom-css | read | appearance | edit_theme_options | Direct | M4 | Planned |
-| xnetvn/update-custom-css | write | appearance | edit_theme_options | Direct | M4 | Planned |
-| xnetvn/get-settings | read | settings | manage_options | REST | M4 | Planned |
-| xnetvn/update-settings | write | settings | manage_options | REST | M4 | Planned |
-| xnetvn/flush-rewrite-rules | write | settings | manage_options | Direct | M4 | Planned |
 | xnetvn/get-my-profile | read | users | read | REST | M5 | Implemented; acceptance pending |
-| xnetvn/list-plugins | read | plugins | activate_plugins | REST | M5 | Planned |
-| xnetvn/get-plugin | read | plugins | activate_plugins | REST | M5 | Planned |
-| xnetvn/search-plugin-directory | read | plugins | activate_plugins | Direct | M5 | Planned |
-| xnetvn/get-site-health | read | maintenance | manage_options | REST | M5 | Planned |
-| xnetvn/list-cron-events | read | maintenance | manage_options | Direct | M5 | Planned |
-| xnetvn/check-updates | read | maintenance | manage_options | Direct | M5 | Planned |
-| xnetvn/flush-cache | write | maintenance | manage_options | Direct | M5 | Planned |
-| xnetvn/run-cron-event | write | maintenance | manage_options | Direct | M5 | Planned |
 
 Network abilities and optional M7 integrations require separate complete specifications; this catalog does not invent those tool contracts.
 
@@ -107,45 +74,45 @@ Inventory was read from the official WordPress 6.9 distribution on 2026-10-04. T
 | abilities-v1-run | Excluded: private MCP server is the only agent surface |
 | application-passwords | Permanently excluded: secret/credential administration |
 | attachments | media (M3) |
-| autosaves | Deferred to M4 specification: editor revision/autosave helpers |
+| autosaves | Not planned: editor revision/autosave helpers |
 | block-directory | Excluded: editor helpers, remote-fetch or export/ZIP surfaces |
 | block-pattern-categories | blocks (M2) |
 | block-patterns | blocks (M2) |
 | block-renderer | blocks (M2) |
 | block-types | blocks (M2) |
-| blocks | appearance (M4) |
+| blocks | Not planned: reusable blocks |
 | comments | comments (M3) |
 | edit-site-export | Excluded: editor helpers, remote-fetch or export/ZIP surfaces |
-| font-collections | Deferred to M4 specification: font lifecycle requires explicit validation/permission scope |
-| font-faces | Deferred to M4 specification: font lifecycle requires explicit validation/permission scope |
-| font-families | Deferred to M4 specification: font lifecycle requires explicit validation/permission scope |
-| global-styles | appearance (M4) |
-| global-styles-revisions | Deferred to M4 specification: editor revision/autosave helpers |
-| menu-items | appearance (M4) |
-| menu-locations | appearance (M4) |
-| menus | appearance (M4) |
+| font-collections | Not planned: font lifecycle requires explicit validation/permission scope |
+| font-faces | Not planned: font lifecycle requires explicit validation/permission scope |
+| font-families | Not planned: font lifecycle requires explicit validation/permission scope |
+| global-styles | Not planned: no site administration tool is offered |
+| global-styles-revisions | Not planned: editor revision/autosave helpers |
+| menu-items | Not planned: no site administration tool is offered |
+| menu-locations | Not planned: no site administration tool is offered |
+| menus | Not planned: no site administration tool is offered |
 | navigation-fallback | Excluded: editor helpers, remote-fetch or export/ZIP surfaces |
 | pattern-directory | Excluded: editor helpers, remote-fetch or export/ZIP surfaces |
-| plugins | plugins (M5) |
+| plugins | Not planned: no site administration tool is offered |
 | post-statuses | content (M2) |
 | post-types | content (M2) |
 | posts | content (M2) |
 | revisions | content (M2) |
 | search | search-content (M2) |
-| settings | settings (M4) |
-| sidebars | appearance (M4) |
-| site-health | maintenance (M5) |
+| settings | Not planned: no site administration tool is offered |
+| sidebars | Not planned: no site administration tool is offered |
+| site-health | Not planned: no site administration tool is offered |
 | taxonomies | taxonomy (M2) |
-| template-autosaves | Deferred to M4 specification: editor revision/autosave helpers |
-| template-revisions | Deferred to M4 specification: editor revision/autosave helpers |
-| templates | appearance (M4) |
+| template-autosaves | Not planned: editor revision/autosave helpers |
+| template-revisions | Not planned: editor revision/autosave helpers |
+| templates | Not planned: no site administration tool is offered |
 | terms | taxonomy (M2) |
-| themes | appearance (M4) |
+| themes | Not planned: no site administration tool is offered |
 | url-details | Excluded: editor helpers, remote-fetch or export/ZIP surfaces |
 | users | users (M5) |
-| widget-types | appearance (M4) |
-| widgets | appearance (M4) |
+| widget-types | Not planned: no site administration tool is offered |
+| widgets | Not planned: no site administration tool is offered |
 
-`icons`, `icon-collections` and `view-config` are not present in this WordPress 6.9 endpoint directory; reassess when increasing the minimum WordPress version. `wp_navigation`, WXR import and site icon/logo have no dedicated controller here; their inclusion or exclusion requires an M4/M5 specification decision. Application Passwords are excluded even if their controller lives outside this directory.
+`icons`, `icon-collections` and `view-config` are not present in this WordPress 6.9 endpoint directory; reassess when increasing the minimum WordPress version. `wp_navigation`, WXR import and site icon/logo have no dedicated controller here; they are not planned. Application Passwords are excluded even if their controller lives outside this directory.
 
 Source: [official WordPress 6.9 distribution](https://wordpress.org/wordpress-6.9.zip), [REST API handbook](https://developer.wordpress.org/rest-api/).

@@ -35,6 +35,8 @@ versions; no adapter-specific workaround outside ServerGateway was needed.
 See tests/E2E/content-media-matrix.php and infra/remote/run-content-media.sh.
 ADR-0003 is Accepted based on installed 0.7.0 private-registration, versioned source, HTTP route/header probes and real Inspector STDIO legacy/modern operation. Product-key HTTP and additional clients remain separate M1 acceptance gates. Existing adapters outside the verified range must leave the plugin loadable while closing MCP boot. Temporary root/subdirectory mu-plugins were removed; the disposable subdirectory configuration was retired from the served web root.
 
+Update (2026-12-26): ADR-0022 removed the media tool that fetched a URL. The media pack has 6 tools and the plugin makes no outbound HTTP request; the text here records the state of 2026-10-08.
+
 Official sources:
 - https://wordpress.org/plugins/mcp-adapter/
 - https://downloads.wordpress.org/plugin/mcp-adapter.0.7.0.zip

@@ -59,40 +59,7 @@ Sáu pack ability đã được triển khai: system (5), content (19), taxonomy
 | xnetvn/bulk-moderate-comments | write | comments | moderate_comments | Trực tiếp | M3 | Đã hiện thực; chờ nghiệm thu |
 | xnetvn/delete-comment | destructive | comments | moderate_comments | Trực tiếp | M3 | Đã hiện thực; chờ nghiệm thu |
 | xnetvn/purge-comments | destructive | comments | moderate_comments | Trực tiếp | M3 | Đã hiện thực; chờ nghiệm thu |
-| xnetvn/list-themes | read | appearance | edit_theme_options | REST | M4 | Đã lên kế hoạch |
-| xnetvn/get-active-theme | read | appearance | edit_theme_options | Trực tiếp | M4 | Đã lên kế hoạch |
-| xnetvn/list-menus | read | appearance | edit_theme_options | REST | M4 | Đã lên kế hoạch |
-| xnetvn/get-menu | read | appearance | edit_theme_options | REST | M4 | Đã lên kế hoạch |
-| xnetvn/create-menu | write | appearance | edit_theme_options | REST | M4 | Đã lên kế hoạch |
-| xnetvn/update-menu | write | appearance | edit_theme_options | REST | M4 | Đã lên kế hoạch |
-| xnetvn/delete-menu | destructive | appearance | edit_theme_options | REST | M4 | Đã lên kế hoạch |
-| xnetvn/list-menu-locations | read | appearance | edit_theme_options | REST | M4 | Đã lên kế hoạch |
-| xnetvn/assign-menu-location | write | appearance | edit_theme_options | Trực tiếp | M4 | Đã lên kế hoạch |
-| xnetvn/list-sidebars | read | appearance | edit_theme_options | REST | M4 | Đã lên kế hoạch |
-| xnetvn/list-widgets | read | appearance | edit_theme_options | REST | M4 | Đã lên kế hoạch |
-| xnetvn/update-widget | write | appearance | edit_theme_options | REST | M4 | Đã lên kế hoạch |
-| xnetvn/list-templates | read | appearance | edit_theme_options | REST | M4 | Đã lên kế hoạch |
-| xnetvn/get-template | read | appearance | edit_theme_options | REST | M4 | Đã lên kế hoạch |
-| xnetvn/update-template | write | appearance | edit_theme_options | REST | M4 | Đã lên kế hoạch |
-| xnetvn/get-global-styles | read | appearance | edit_theme_options | REST | M4 | Đã lên kế hoạch |
-| xnetvn/update-global-styles | write | appearance | edit_theme_options | REST | M4 | Đã lên kế hoạch |
-| xnetvn/list-patterns | read | appearance | edit_theme_options | REST | M4 | Đã lên kế hoạch |
-| xnetvn/create-pattern | write | appearance | edit_theme_options | REST | M4 | Đã lên kế hoạch |
-| xnetvn/delete-pattern | destructive | appearance | edit_theme_options | REST | M4 | Đã lên kế hoạch |
-| xnetvn/get-custom-css | read | appearance | edit_theme_options | Trực tiếp | M4 | Đã lên kế hoạch |
-| xnetvn/update-custom-css | write | appearance | edit_theme_options | Trực tiếp | M4 | Đã lên kế hoạch |
-| xnetvn/get-settings | read | settings | manage_options | REST | M4 | Đã lên kế hoạch |
-| xnetvn/update-settings | write | settings | manage_options | REST | M4 | Đã lên kế hoạch |
-| xnetvn/flush-rewrite-rules | write | settings | manage_options | Trực tiếp | M4 | Đã lên kế hoạch |
 | xnetvn/get-my-profile | read | users | read | REST | M5 | Đã làm; chờ nghiệm thu |
-| xnetvn/list-plugins | read | plugins | activate_plugins | REST | M5 | Đã lên kế hoạch |
-| xnetvn/get-plugin | read | plugins | activate_plugins | REST | M5 | Đã lên kế hoạch |
-| xnetvn/search-plugin-directory | read | plugins | activate_plugins | Trực tiếp | M5 | Đã lên kế hoạch |
-| xnetvn/get-site-health | read | maintenance | manage_options | REST | M5 | Đã lên kế hoạch |
-| xnetvn/list-cron-events | read | maintenance | manage_options | Trực tiếp | M5 | Đã lên kế hoạch |
-| xnetvn/check-updates | read | maintenance | manage_options | Trực tiếp | M5 | Đã lên kế hoạch |
-| xnetvn/flush-cache | write | maintenance | manage_options | Trực tiếp | M5 | Đã lên kế hoạch |
-| xnetvn/run-cron-event | write | maintenance | manage_options | Trực tiếp | M5 | Đã lên kế hoạch |
 
 Ability network và tích hợp M7 tùy chọn cần đặc tả đầy đủ riêng; danh mục này không tự đặt ra hợp đồng cho các công cụ đó.
 
@@ -107,45 +74,45 @@ Danh mục được đọc từ bản phân phối WordPress 6.9 chính thức n
 | abilities-v1-run | Loại trừ: máy chủ MCP riêng tư là bề mặt duy nhất dành cho agent |
 | application-passwords | Loại trừ vĩnh viễn: quản trị bí mật/thông tin xác thực |
 | attachments | media (M3) |
-| autosaves | Hoãn đến đặc tả M4: công cụ hỗ trợ revision/autosave của trình biên tập |
+| autosaves | Không có kế hoạch: công cụ hỗ trợ revision/autosave của trình biên tập |
 | block-directory | Loại trừ: công cụ hỗ trợ trình biên tập, bề mặt tải từ xa hoặc export/ZIP |
 | block-pattern-categories | blocks (M2) |
 | block-patterns | blocks (M2) |
 | block-renderer | blocks (M2) |
 | block-types | blocks (M2) |
-| blocks | appearance (M4) |
+| blocks | Không có kế hoạch: khối dùng lại (reusable block) |
 | comments | comments (M3) |
 | edit-site-export | Loại trừ: công cụ hỗ trợ trình biên tập, bề mặt tải từ xa hoặc export/ZIP |
-| font-collections | Hoãn đến đặc tả M4: vòng đời font cần phạm vi xác thực dữ liệu/quyền rõ ràng |
-| font-faces | Hoãn đến đặc tả M4: vòng đời font cần phạm vi xác thực dữ liệu/quyền rõ ràng |
-| font-families | Hoãn đến đặc tả M4: vòng đời font cần phạm vi xác thực dữ liệu/quyền rõ ràng |
-| global-styles | appearance (M4) |
-| global-styles-revisions | Hoãn đến đặc tả M4: công cụ hỗ trợ revision/autosave của trình biên tập |
-| menu-items | appearance (M4) |
-| menu-locations | appearance (M4) |
-| menus | appearance (M4) |
+| font-collections | Không có kế hoạch: vòng đời font cần phạm vi xác thực dữ liệu/quyền rõ ràng |
+| font-faces | Không có kế hoạch: vòng đời font cần phạm vi xác thực dữ liệu/quyền rõ ràng |
+| font-families | Không có kế hoạch: vòng đời font cần phạm vi xác thực dữ liệu/quyền rõ ràng |
+| global-styles | Không có kế hoạch: không cung cấp công cụ quản trị site |
+| global-styles-revisions | Không có kế hoạch: công cụ hỗ trợ revision/autosave của trình biên tập |
+| menu-items | Không có kế hoạch: không cung cấp công cụ quản trị site |
+| menu-locations | Không có kế hoạch: không cung cấp công cụ quản trị site |
+| menus | Không có kế hoạch: không cung cấp công cụ quản trị site |
 | navigation-fallback | Loại trừ: công cụ hỗ trợ trình biên tập, bề mặt tải từ xa hoặc export/ZIP |
 | pattern-directory | Loại trừ: công cụ hỗ trợ trình biên tập, bề mặt tải từ xa hoặc export/ZIP |
-| plugins | plugins (M5) |
+| plugins | Không có kế hoạch: không cung cấp công cụ quản trị site |
 | post-statuses | content (M2) |
 | post-types | content (M2) |
 | posts | content (M2) |
 | revisions | content (M2) |
 | search | search-content (M2) |
-| settings | settings (M4) |
-| sidebars | appearance (M4) |
-| site-health | maintenance (M5) |
+| settings | Không có kế hoạch: không cung cấp công cụ quản trị site |
+| sidebars | Không có kế hoạch: không cung cấp công cụ quản trị site |
+| site-health | Không có kế hoạch: không cung cấp công cụ quản trị site |
 | taxonomies | taxonomy (M2) |
-| template-autosaves | Hoãn đến đặc tả M4: công cụ hỗ trợ revision/autosave của trình biên tập |
-| template-revisions | Hoãn đến đặc tả M4: công cụ hỗ trợ revision/autosave của trình biên tập |
-| templates | appearance (M4) |
+| template-autosaves | Không có kế hoạch: công cụ hỗ trợ revision/autosave của trình biên tập |
+| template-revisions | Không có kế hoạch: công cụ hỗ trợ revision/autosave của trình biên tập |
+| templates | Không có kế hoạch: không cung cấp công cụ quản trị site |
 | terms | taxonomy (M2) |
-| themes | appearance (M4) |
+| themes | Không có kế hoạch: không cung cấp công cụ quản trị site |
 | url-details | Loại trừ: công cụ hỗ trợ trình biên tập, bề mặt tải từ xa hoặc export/ZIP |
 | users | users (M5) |
-| widget-types | appearance (M4) |
-| widgets | appearance (M4) |
+| widget-types | Không có kế hoạch: không cung cấp công cụ quản trị site |
+| widgets | Không có kế hoạch: không cung cấp công cụ quản trị site |
 
-`icons`, `icon-collections` và `view-config` không có trong thư mục endpoint WordPress 6.9 này; đánh giá lại khi nâng phiên bản WordPress tối thiểu. `wp_navigation`, nhập WXR và icon/logo site không có controller chuyên biệt ở đây; quyết định đưa vào hoặc loại trừ cần đặc tả M4/M5. Application Passwords bị loại dù controller của chúng nằm ngoài thư mục này.
+`icons`, `icon-collections` và `view-config` không có trong thư mục endpoint WordPress 6.9 này; đánh giá lại khi nâng phiên bản WordPress tối thiểu. `wp_navigation`, nhập WXR và icon/logo site không có controller chuyên biệt ở đây; không có kế hoạch đưa chúng vào. Application Passwords bị loại dù controller của chúng nằm ngoài thư mục này.
 
 Nguồn: [bản phân phối WordPress 6.9 chính thức](https://wordpress.org/wordpress-6.9.zip), [sổ tay REST API](https://developer.wordpress.org/rest-api/).

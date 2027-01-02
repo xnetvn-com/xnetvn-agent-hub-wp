@@ -8,7 +8,6 @@ Triển khai theo từng bước. Một cột mốc chỉ hoàn tất sau khi c�
 | M1 | Khóa người dùng, xác thực khớp chính xác tuyến, chính sách, ability riêng tư, facade MCP, kiểm toán và quản trị | N-01–N-35; hai client MCP thực tế; kiểm thử quyền vai trò/đối tượng |
 | M2 | Nội dung, taxonomy và block | Hợp đồng pack nghiêm ngặt; phân quyền đối tượng REST thực tế |
 | M3 | Media và bình luận | Giới hạn MIME/base64 và kiểm thử quyền kiểm duyệt |
-| M4 | Giao diện và cài đặt | Danh sách cho phép, cài đặt quản trị nhạy cảm, tài liệu loại trừ công cụ hỗ trợ trình biên tập |
 | M5 | Người dùng (1 tool đọc hồ sơ đã làm, ADR-0018 và ADR-0021) | Rà soát bảo mật độc lập; không lộ công cụ ghi người dùng, vai trò, plugin, theme hay cài đặt |
 | M6 | Resource/prompt, CLI, network, xác nhận, bản dịch, khả năng tiếp cận | Tương đương giữa các tầng truyền tải, cô lập theo site và bằng chứng tiếp cận trên trình duyệt |
 | M7 | OAuth (ADR-0007) và các tích hợp tùy chọn, gồm SDK cho Python và TypeScript; chuẩn bị phát hành | Kiểm thử ranh giới tin cậy OAuth và hợp đồng theo từng tích hợp |
@@ -86,17 +85,6 @@ Xây dựng một nền tảng MCP Server tiêu chuẩn vàng cho toàn bộ h�
   - Đọc, lọc và lấy bình luận (`list-comments`, `get-comment`).
   - Tạo, trả lời và sửa bình luận (`create-comment`, `reply-comment`, `update-comment`).
   - Kiểm duyệt bình luận (duyệt, spam, thùng rác, xóa vĩnh viễn, kiểm duyệt hàng loạt).
-
----
-
-### Cột Mốc 4: Giao Diện, Cài Đặt & Mở Rộng Hệ Thống (M4 - Appearance & Settings) — [KẾ HOẠCH 📅]
-- [ ] Triển khai `AppearancePack`:
-  - Quản lý Themes, Menus, Menu Locations, Widgets, Sidebars.
-  - Quản lý Block Templates, Template Parts, Global Styles và Custom CSS.
-- [ ] Triển khai `SettingsPack`:
-  - Đọc và cập nhật các tùy chọn website theo danh sách trắng được bảo vệ bởi quyền `manage_options`.
-- [ ] OAuth 2.0 Authorization Server được hoãn tới M7 theo ADR-0007.
-- [ ] SDK tích hợp cho Python và TypeScript.
 
 ## Content and media implementation authority (2026-10-08)
 

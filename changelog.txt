@@ -45,6 +45,7 @@
 * Confirm that a plugin option is really missing before its default value is used or a first value is created, and ask for a complete replacement when the stored settings contain an unknown field.
 
 = 1.0.0 =
+These entries record the state of 2026-11-04, before the first public release. The user administration tools and HTTPS media fetching were removed and the administration screens were rebuilt after that date; see the unreleased changes, ADR-0021 and ADR-0022.
 * Private twelve-tool Users pack with Admin protection zone, assignable-role guard, capability-less banned role with snapshot and session termination, owner-only profile tools, explicit-role creation with random passwords, safe error vocabulary and deny-only user filters.
 * Private nine-tool Taxonomy pack with managed-taxonomy resolution, hierarchical parent guards, default-term protection, dry-run deletion, int-only direct assignment with default refill and trash guard, bulk creation/assignment caps and registered-only term meta.
 * Private ten-tool Comments pack with per-comment object permissions, direct core moderation preserving author network identity, default review-held creation, forced KSES, two-step permanent deletion and cutoff-bounded spam/trash purge.

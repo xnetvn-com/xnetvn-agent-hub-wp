@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) 
 
 ## [1.0.0] - 2026-11-04
 
+These entries record the state of 2026-11-04, before the first public release. The user administration tools and HTTPS media fetching were removed and the administration screens were rebuilt after that date; see the unreleased changes, ADR-0021 and ADR-0022.
+
 ### Added
 - Private twelve-tool Users pack with Admin protection zone, assignable-role guard, capability-less banned role with snapshot and session termination, owner-only profile tools, explicit-role creation with random passwords, safe error vocabulary and deny-only user filters.
 - Private nine-tool Taxonomy pack with managed-taxonomy resolution, hierarchical parent guards, default-term protection, dry-run deletion, int-only direct assignment with default refill and trash guard, bulk creation/assignment caps and registered-only term meta.

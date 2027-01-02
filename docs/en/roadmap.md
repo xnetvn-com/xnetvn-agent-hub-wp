@@ -8,7 +8,6 @@ The implementation is incremental. A milestone is complete only after its accept
 | M1 | User keys, exact-route auth, policy, private abilities, MCP facade, audit and admin | N-01–N-35; two real MCP clients; role/object permission tests |
 | M2 | Content, taxonomy and blocks | Strict pack contracts; real REST object authorization |
 | M3 | Media and comments | MIME/base64 limits and moderation permission tests |
-| M4 | Appearance and settings | Allowlists, sensitive admin settings, documented editor-helper exclusions |
 | M5 | Users (1 profile-read tool implemented, ADR-0018 and ADR-0021) | Independent security review; no user, role, plugin, theme or settings writer is exposed |
 | M6 | Resources/prompts, CLI, network, confirmation, translation, accessibility | Transport parity, per-site isolation and browser accessibility evidence |
 | M7 | OAuth (ADR-0007) and optional integrations, including SDKs for Python and TypeScript; release preparation | OAuth trust-boundary tests and integration-specific contracts |
@@ -86,17 +85,6 @@ Build a gold-standard MCP Server platform for the entire WordPress ecosystem, en
   - Read, filter and retrieve comments (`list-comments`, `get-comment`).
   - Create, reply to and edit comments (`create-comment`, `reply-comment`, `update-comment`).
   - Moderate comments (approve, spam, trash, permanently delete, bulk moderation).
-
----
-
-### Milestone 4: Appearance, Settings & System Extensions (M4 - Appearance & Settings) — [PLANNED 📅]
-- [ ] Implement `AppearancePack`:
-  - Manage Themes, Menus, Menu Locations, Widgets, Sidebars.
-  - Manage Block Templates, Template Parts, Global Styles and Custom CSS.
-- [ ] Implement `SettingsPack`:
-  - Read and update allowlisted website options protected by `manage_options`.
-- [ ] OAuth 2.0 Authorization Server is deferred to M7 under ADR-0007.
-- [ ] Integration SDKs for Python and TypeScript.
 
 ## Content and media implementation authority (2026-10-08)
 

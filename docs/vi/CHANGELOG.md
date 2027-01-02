@@ -9,6 +9,8 @@ Tất cả các thay đổi đáng chú ý của dự án **xNetVN Agent Hub WP*
 
 ## [1.0.0] - 2026-11-04
 
+Các mục này ghi lại trạng thái ngày 2026-11-04, trước bản phát hành công khai đầu tiên. Các công cụ quản trị người dùng và việc tải media qua HTTPS đã được gỡ bỏ, và các màn hình quản trị đã được xây dựng lại sau ngày đó; xem các thay đổi chưa phát hành, ADR-0021 và ADR-0022.
+
 ### Đã thêm (Added)
 - **Bộ công cụ người dùng (12 tools, toolset `users`):** vùng bảo vệ Admin, chặn vai trò gán được, vai trò `banned` không quyền kèm bản chụp và hủy phiên, công cụ hồ sơ chính chủ, tạo tài khoản đúng một vai trò với mật khẩu ngẫu nhiên, mã lỗi an toàn và bộ lọc chỉ-từ-chối.
 - **Bộ công cụ taxonomy (9 tools, toolset `taxonomy`):** phân giải taxonomy quản lý được, chặn cha-con vòng, bảo vệ term mặc định, xóa thử dry_run, gán trực tiếp chỉ ID nguyên có lấp mặc định và chặn bài rác, tạo/gán hàng loạt giới hạn và term meta chỉ khóa đã đăng ký.

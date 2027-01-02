@@ -44,8 +44,6 @@ Ví dụ: FR_v1.2_2026-01-31_01_xuat-bao-cao-pdf
   - [ ] Blocks Pack
   - [ ] Media Pack
   - [ ] Comments Pack
-  - [ ] Appearance Pack
-  - [ ] Settings Pack
   - [ ] Quản lý Khóa API / Xác thực
   - [ ] Nhật ký Kiểm toán / GDPR
   - [ ] Khác: ___________________

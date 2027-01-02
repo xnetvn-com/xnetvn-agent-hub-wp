@@ -16,8 +16,6 @@
   - [ ] Blocks Pack
   - [ ] Media Pack
   - [ ] Comments Pack
-  - [ ] Appearance Pack
-  - [ ] Settings Pack
   - [ ] Quản lý Khóa API / Xác thực
   - [ ] Nhật ký Kiểm toán / GDPR
   - [ ] Khác: ___________________
