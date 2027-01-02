@@ -224,12 +224,16 @@ test('capture listing screenshots', async ({ page }) => {
 	await bring(page, '.xnetvn-table-wrap');
 	await shot(page, 6);
 
-	// 7. Activity filtered to denials, after the filtered render settles.
+	// 7. Activity filtered to the denials of the demo Editor, so no row of another
+	// test run on the shared site is in the picture.
+	await page.locator('#xnetvn-activity-owner').fill(String(ownerId));
 	await page.locator('#xnetvn-activity-outcome').selectOption('denied');
-	await expect(page.locator('[data-activity] .xnetvn-outcome-success')).toHaveCount(0);
-	await expect(page.locator('[data-activity] .xnetvn-outcome-denied').first()).toBeVisible();
+	await page.locator('[data-apply]').click();
+	await expect(page.locator('[data-activity] tr')).toHaveCount(3);
+	await expect(page.locator('[data-activity] .xnetvn-outcome-denied')).toHaveCount(3);
 	await expect(page.locator('[data-loading]')).toBeHidden();
-	await bring(page, '.xnetvn-table-wrap');
+	await page.locator('[data-apply]').blur();
+	await bring(page, '.xnetvn-activity-filters', 48);
 	await shot(page, 7);
 
 	// 8. Settings: Access group.
