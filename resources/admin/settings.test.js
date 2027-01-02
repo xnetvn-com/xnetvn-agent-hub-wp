@@ -8,6 +8,7 @@ import {
 	settingsDirty,
 	validateSettingsDrafts,
 } from './settings.js';
+import { resetLocaleData, setLocaleData } from '@wordpress/i18n';
 
 const GROUPS = [
 	{
@@ -88,4 +89,32 @@ test( 'field-keyed server errors keep fixed messages only for known fields', () 
 	const fields = readSettingsErrorParams( error, [ 'allowed_origins', 'empty' ] );
 	expect( fields ).toEqual( { allowed_origins: 'Invalid allowed origin.' } );
 	expect( readSettingsErrorParams( { data: { status: 503 } }, [ 'allowed_origins' ] ) ).toEqual( {} );
+} );
+
+test( 'known server messages are shown translated', () => {
+	const known = [
+		'Invalid allowed origin.',
+		'Invalid IP constraint.',
+		'Invalid MIME restriction.',
+		'Unknown WordPress role.',
+		'Unsupported trusted proxy header.',
+		'Invalid list item.',
+		'Invalid list setting.',
+	];
+	setLocaleData( Object.fromEntries( known.map( text => [ text, [ `Việt ${ text }` ] ] ) ), 'xnetvn-agent-hub-wp' );
+	try {
+		known.forEach( text => {
+			expect( readSettingsErrorParams( { data: { status: 400, params: { allowed_origins: text } } }, [ 'allowed_origins' ] ) ).toEqual( { allowed_origins: `Việt ${ text }` } );
+		} );
+	} finally {
+		resetLocaleData( {}, 'xnetvn-agent-hub-wp' );
+	}
+} );
+
+test( 'an unknown server message gives the fixed fallback and is never repeated', () => {
+	[ 'allowed_origins[0] must be at most 191 characters long.', 'constructor' ].forEach( text => {
+		expect( readSettingsErrorParams( { data: { status: 400, params: { allowed_origins: text } } }, [ 'allowed_origins' ] ) ).toEqual( {
+			allowed_origins: 'The server did not accept this value. Check its format, its length and the number of entries, and save again.',
+		} );
+	} );
 } );
