@@ -67,7 +67,7 @@ function xnetvn_listing_purge(): void {
 		$wpdb->delete( $wpdb->prefix . 'xnetvn_agent_hub_wp_audit', array( 'request_id' => $request_id ), array( '%s' ) );
 	}
 	// Also find marked users directly, so a lost or partially written ledger
-	// cannot leave sealed fixture accounts behind.
+	// cannot leave fixture accounts behind.
 	$marked = get_users(
 		array(
 			'fields'   => 'ID',
@@ -99,6 +99,22 @@ function xnetvn_listing_purge(): void {
 }
 
 /**
+ * Read the login password of the demo users from the lab environment.
+ *
+ * @return string
+ */
+function xnetvn_listing_password(): string {
+	foreach ( array( 'XNETVN_TEST_PASSWORD', 'RTL_ADMIN_PASSWORD' ) as $name ) {
+		$value = getenv( $name );
+		if ( is_string( $value ) && '' !== $value ) {
+			return $value;
+		}
+	}
+	// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Fixed CLI-only message.
+	throw new RuntimeException( 'The lab test password is unavailable.' );
+}
+
+/**
  * Create one marked demo user and return its ID.
  *
  * @param string $login Login.
@@ -107,12 +123,13 @@ function xnetvn_listing_purge(): void {
  * @return int
  */
 function xnetvn_listing_user( string $login, string $role, string $name ): int {
-	$user = get_user_by( 'login', $login );
+	$password = xnetvn_listing_password();
+	$user     = get_user_by( 'login', $login );
 	if ( false === $user ) {
 		$id = wp_insert_user(
 			array(
 				'user_login'   => $login,
-				'user_pass'    => wp_generate_password( 40, true, true ),
+				'user_pass'    => $password,
 				'user_email'   => $login . '@example.test',
 				'display_name' => $name,
 				'first_name'   => $name,
@@ -138,6 +155,7 @@ function xnetvn_listing_user( string $login, string $role, string $name ): int {
 			'first_name'   => $name,
 		)
 	);
+	wp_set_password( $password, $user->ID );
 	return (int) $user->ID;
 }
 
@@ -157,7 +175,8 @@ if ( false === $admin || ! in_array( 'administrator', (array) $admin->roles, tru
 	// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Fixed CLI-only message.
 	throw new RuntimeException( 'The lab administrator account is unavailable.' );
 }
-$owner_id  = (int) $admin->ID;
+$admin_id  = (int) $admin->ID;
+$author_id = xnetvn_listing_user( 'xnetvn_demo_author', 'author', 'Site Author' );
 $editor_id = xnetvn_listing_user( 'xnetvn_demo_editor', 'editor', 'Content Editor' );
 $clock     = new SystemClock();
 $keys      = new WpdbKeyRepository( $wpdb, $clock );
@@ -166,13 +185,13 @@ $generator = new KeyGenerator();
 
 $definitions = array(
 	array( 'Content editor', $editor_id, RiskTier::Write, array( 'system', 'content', 'taxonomy' ), '+30 days' ),
-	array( 'Weekly export', $owner_id, RiskTier::Read, array( 'system', 'content' ), '+90 days' ),
+	array( 'Weekly export', $author_id, RiskTier::Read, array( 'system', 'content' ), '+90 days' ),
 	array( 'Media import', $editor_id, RiskTier::Write, array( 'system', 'media' ), '+7 days' ),
-	array( 'Legacy reports', $owner_id, RiskTier::Read, array( 'system', 'content' ), '+30 days' ),
+	array( 'Legacy reports', $author_id, RiskTier::Read, array( 'system', 'content' ), '+30 days' ),
 	array( 'Publishing bot', $editor_id, RiskTier::Write, array( 'system', 'content', 'comments' ), '-1 day' ),
 );
 
-$ledger = array( 'blogname' => (string) get_option( 'blogname' ), 'keys' => array(), 'audit' => array(), 'users' => array( $editor_id ) );
+$ledger = array( 'blogname' => (string) get_option( 'blogname' ), 'keys' => array(), 'audit' => array(), 'users' => array( $editor_id, $author_id ) );
 update_option( 'blogname', 'Agent Hub Demo' );
 // Persist the owned ledger before the first mutation so an interrupted seed can
 // still be purged.
@@ -195,44 +214,46 @@ foreach ( $definitions as $index => $definition ) {
 	$stored[ $index ] = $key->key_id->value;
 }
 
-$keys->revoke( $ledger['keys'][3], $owner_id, 'listing_fixture_rotated' );
+$keys->revoke( $ledger['keys'][3], $admin_id, 'listing_fixture_rotated' );
 $keys->touch_last_used( $ledger['keys'][0], '203.0.113.21', 'MCP client' );
 $keys->touch_last_used( $ledger['keys'][1], '203.0.113.22', 'MCP client' );
 $keys->touch_last_used( $ledger['keys'][2], '203.0.113.23', 'MCP client' );
 
 $rows = array(
-	array( 3, 0, 0, 'xnetvn/get-session-info', 'success', '', array() ),
-	array( 6, 0, 0, 'xnetvn/list-posts', 'success', '', array( 'status', 'fields' ) ),
-	array( 9, 0, 0, 'xnetvn/get-post', 'success', '', array( 'id', 'fields' ) ),
-	array( 12, 0, 0, 'xnetvn/update-post', 'success', '', array( 'id', 'title', 'status' ) ),
-	array( 15, 0, 0, 'xnetvn/set-featured-media', 'success', '', array( 'id', 'media_id' ) ),
-	array( 18, 0, 2, 'xnetvn/upload-media-from-data', 'success', '', array( 'filename', 'mime_type' ) ),
-	array( 22, 0, 0, 'xnetvn/create-post', 'success', '', array( 'title', 'content', 'status' ) ),
-	array( 26, 0, 0, 'xnetvn/assign-post-terms', 'success', '', array( 'id', 'taxonomy', 'terms' ) ),
-	array( 30, 0, 0, 'xnetvn/moderate-comment', 'denied', 'forbidden', array( 'id', 'status' ) ),
-	array( 34, 0, 0, 'xnetvn/delete-comment', 'denied', 'forbidden', array( 'id' ) ),
-	array( 38, 0, 0, 'xnetvn/trash-post', 'denied', 'forbidden', array( 'id' ) ),
-	array( 42, 0, 2, 'xnetvn/list-media', 'success', '', array( 'fields' ) ),
-	array( 47, 1, 1, 'xnetvn/get-post', 'success', '', array( 'id' ) ),
-	array( 52, 1, 1, 'xnetvn/search-content', 'success', '', array( 'query', 'fields' ) ),
-	array( 58, 1, 1, 'xnetvn/update-post', 'denied', 'forbidden', array( 'id', 'status' ) ),
-	array( 63, 3, 3, 'xnetvn/get-post', 'auth_failed', 'revoked', array( 'id' ) ),
-	array( 70, 0, 0, 'xnetvn/get-post', 'success', '', array( 'id', 'fields' ) ),
-	array( 85, 0, 0, 'xnetvn/discover-abilities', 'success', '', array( 'toolset', 'tier' ) ),
+	array( 3, 0, 0, 'xnetvn/get-session-info', 'success', null, array() ),
+	array( 6, 0, 0, 'xnetvn/list-posts', 'success', null, array( 'status', 'fields' ) ),
+	array( 9, 0, 0, 'xnetvn/get-post', 'success', null, array( 'id', 'fields' ) ),
+	array( 12, 0, 0, 'xnetvn/update-post', 'success', null, array( 'id', 'title', 'status' ) ),
+	array( 15, 0, 0, 'xnetvn/set-featured-media', 'success', null, array( 'id', 'media_id' ) ),
+	array( 18, 0, 2, 'xnetvn/upload-media-from-data', 'success', null, array( 'filename', 'mime_type' ) ),
+	array( 22, 0, 0, 'xnetvn/create-post', 'success', null, array( 'title', 'content', 'status' ) ),
+	array( 26, 0, 0, 'xnetvn/assign-post-terms', 'success', null, array( 'id', 'taxonomy', 'terms' ) ),
+	array( 30, 0, 0, 'xnetvn/moderate-comment', 'denied', null, array( 'id', 'status' ) ),
+	array( 34, 0, 0, 'xnetvn/delete-comment', 'denied', null, array( 'id' ) ),
+	array( 38, 0, 0, 'xnetvn/delete-post', 'denied', null, array( 'id' ) ),
+	array( 42, 0, 2, 'xnetvn/list-media', 'success', null, array( 'fields' ) ),
+	array( 47, 1, 1, 'xnetvn/get-post', 'success', null, array( 'id' ) ),
+	array( 52, 1, 1, 'xnetvn/search-content', 'success', null, array( 'query', 'fields' ) ),
+	array( 58, 1, 1, 'xnetvn/update-post', 'denied', null, array( 'id', 'status' ) ),
+	array( 63, 3, 3, null, 'auth_failed', 'revoked', array() ),
+	array( 70, 0, 0, 'xnetvn/get-post', 'success', null, array( 'id', 'fields' ) ),
+	array( 85, 0, 0, 'xnetvn/discover-abilities', 'success', null, array( 'toolset' ) ),
 );
 
 $events = array();
-foreach ( $rows as $row ) {
+// The Activity screen lists the newest row ID first, so the oldest event goes in first.
+foreach ( array_reverse( $rows ) as $row ) {
 	list( $minutes, $owner, $key_index, $ability, $outcome, $error, $arguments ) = $row;
+	$failed            = 'auth_failed' === $outcome;
 	$request_id       = substr( bin2hex( random_bytes( 16 ) ), 0, 16 );
 	$ledger['audit'][] = $request_id;
 	$events[]          = array(
 		'occurred_at' => gmdate( 'Y-m-d H:i:s', time() - ( $minutes * MINUTE_IN_SECONDS ) ),
 		'request_id'  => $request_id,
-		'key_id'      => $stored[ $key_index ],
-		'user_id'     => 0 === $owner ? $editor_id : $owner_id,
+		'key_id'      => $failed ? null : $stored[ $key_index ],
+		'user_id'     => $failed ? null : ( 0 === $owner ? $editor_id : $author_id ),
 		'transport'   => 'http',
-		'mcp_method'  => 'tools/call',
+		'mcp_method'  => $failed ? null : 'tools/call',
 		'ability'     => $ability,
 		'outcome'     => $outcome,
 		'error_code'  => $error,
