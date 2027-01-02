@@ -95,7 +95,7 @@ docs/vi/
 - **[architecture/plugin-check-notes.md](architecture/plugin-check-notes.md):** Kết quả Plugin Check và cách xử lý.
 - **[security/http-acceptance.md](security/http-acceptance.md):** Bằng chứng nghiệm thu HTTP.
 - **[security/threat-model.md](security/threat-model.md):** Tóm tắt mô hình mối đe dọa.
-- **[security/threat-modeling.md](security/threat-modeling.md):** Phân tích mối đe dọa theo mô hình STRIDE và OWASP API Top 10.
+- **[security/threat-modeling.md](security/threat-modeling.md):** Trang dẫn tới mô hình mối đe dọa chính thức.
 - **[security/vulnerability-management.md](security/vulnerability-management.md):** Quy trình quản lý và khắc phục lỗ hổng bảo mật.
 - **[security/secure-coding-guide.md](security/secure-coding-guide.md):** Cẩm nang lập trình an toàn phòng chống lỗ hổng WordPress.
 

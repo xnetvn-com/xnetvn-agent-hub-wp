@@ -28,7 +28,7 @@
 
 1. Download `xnetvn-agent-hub-wp-1.0.0.zip` from the official Releases page.
 2. Log in to WordPress administration (`wp-admin`).
-3. Open **Plugins → Add New Plugin → Upload Plugin**.
+3. Open **Plugins → Add Plugin → Upload Plugin**.
 4. Select the downloaded `.zip` file and click **Install Now**.
 5. Click **Activate Plugin**.
 
@@ -85,6 +85,8 @@ On WordPress Multisite, the schema is automatically created separately for each 
 3. **Configure Origin:**
    - By default, the plugin allows non-browser clients (that send no `Origin` header).
    - For Web Browser or Web-based AI Tools connections, add the origin URL to the trusted list in settings.
+4. **Enable the server:** a new installation ships with the MCP server off. Turn on **Enable the MCP server** under **Agent Hub → Settings**.
+5. **Create a key:** sign in with an account that is not an administrator, for example an Editor, and create the key on its **Profile** page. Administrators cannot hold a key.
 
 ---
 

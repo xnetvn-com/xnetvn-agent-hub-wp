@@ -33,7 +33,7 @@ As AI Agent models (such as Claude Desktop, Cursor, OpenAI Agents, etc.) develop
 - Prevent AI from interfering with source code or server infrastructure.
 - Control permissions precisely according to each actual WordPress account.
 - Record a transparent audit trail, respecting personal data privacy (GDPR/CCPA).
-- Completely prevent Prompt Injection, sensitive data leaks and denial-of-service (DoS) attacks.
+- Reduce the risk of prompt injection, sensitive data leaks and denial-of-service (DoS) attacks.
 
 **xNetVN Agent Hub WP** is designed around Clean Architecture and Hexagonal Architecture, operates through the official WordPress MCP adapter (`mcp-adapter`) and provides Abilities classified by Risk Tiers and Toolsets.
 
@@ -49,7 +49,7 @@ As AI Agent models (such as Claude Desktop, Cursor, OpenAI Agents, etc.) develop
   - Actual Agent permissions are the intersection: $\text{User Permissions} \cap \text{Key Scope} \cap \text{Site Ceiling} \cap \text{Toolset}$
   - Risk Tiers: `read` < `write` < `destructive` (the default site ceiling is `write`, and a new install ships disabled).
 - **Route & Authentication Separation (Transport Separation):**
-  - MCP route (`/wp-json/xnetvn-agent-hub-wp/mcp`): Accepts only Bearer Tokens, rejects all Cookies.
+  - MCP route (`/wp-json/xnetvn-agent-hub-wp/mcp`): Accepts only Bearer Tokens and ignores Cookies.
   - Management REST routes (`/wp-json/xnetvn-agent-hub-wp/v1/*`): Accept only a valid login Cookie + `wp_rest` nonce.
 - **Sliding Window Rate Limiting:**
   - Limit of 120 requests/minute per API key.
@@ -159,8 +159,8 @@ See [Installation Documentation (INSTALL.md)](INSTALL.md) for detailed instructi
 
 ## 🔑 API Key Management (API Keys)
 
-1. Log in to WordPress administration with an account having `edit_posts` or higher permissions.
-2. Navigate to your **Profile** or **Agent Hub → Keys**.
+1. As an administrator, turn on **Enable the MCP server** under **Agent Hub → Settings**. Then log in with an account that has `edit_posts` and is not an administrator: administrators cannot hold a key.
+2. Open your **Profile** page.
 3. Click **Create key**:
    - Give the key a memorable name.
    - Select the maximum risk tier (`read`, `write`, `destructive`).

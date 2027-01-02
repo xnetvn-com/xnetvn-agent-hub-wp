@@ -23,13 +23,13 @@
 - **Nguyên nhân tiềm ẩn:**
   1. **Lỗi TLS/HTTPS:** Yêu cầu được gửi qua kết nối HTTP không an toàn.
   2. **Lỗi Origin:** Header `Origin` gửi từ trình duyệt không nằm trong danh sách trắng `allowed_origins` hoặc gửi `null`.
-  3. **Lỗi Quyền hạn (Capability):** Tài khoản sở hữu khóa không có quyền WordPress tương ứng (ví dụ: tài khoản chỉ có quyền `subscriber` nhưng gọi công cụ tạo bài viết yêu cầu `edit_posts`).
-  4. **Lỗi Cấp độ Rủi ro (Risk Tier):** Công cụ yêu cầu quyền `destructive` nhưng khóa API hoặc trần cấp rủi ro của site (`tier_ceiling`) chỉ cho phép mức `read` hoặc `write`.
+  3. **Máy chủ đang tắt:** Máy chủ MCP bị tắt. Đây là trạng thái của một bản cài mới.
+  4. **Chủ sở hữu không đủ điều kiện:** Chủ sở hữu khóa là quản trị viên, có đặc quyền tương đương, hoặc đã mất quyền sử dụng plugin. Thiếu quyền WordPress, cấp rủi ro hoặc toolset cho một công cụ không phải là lỗi 403: lời gọi trả về HTTP 200 kèm lỗi công cụ `The tool is unavailable.`
   5. **Lỗi Giới hạn IP:** Yêu cầu đến từ địa chỉ IP không nằm trong dải CIDR được chỉ định cho khóa API.
 - **Biện pháp xử lý:**
   - Đảm bảo client gửi yêu cầu qua giao thức HTTPS.
-  - Kiểm tra quyền hạn của tài khoản WordPress sở hữu khóa.
-  - Kiểm tra cấu hình trần rủi ro của site trong **Agent Hub → Cài đặt**.
+  - Kiểm tra để chắc rằng chủ sở hữu khóa không phải quản trị viên và vẫn được phép sử dụng plugin.
+  - Kiểm tra **Enable the MCP server** đã bật, rồi kiểm tra danh sách IP và danh sách origin trong **Agent Hub → Cài đặt**.
 
 ### 1.3 Lỗi 429 Too Many Requests (Vượt quá giới hạn tần suất)
 - **Triệu chứng:** Client nhận phản hồi HTTP `429 Too Many Requests` kèm tiêu đề `Retry-After`.
@@ -43,10 +43,10 @@
 ### 1.4 Lỗi 503 Service Unavailable (Dịch vụ không khả dụng)
 - **Triệu chứng:** Phản hồi HTTP `503 Service Unavailable`.
 - **Nguyên nhân:**
-  - Plugin phụ thuộc `mcp-adapter` chưa được kích hoạt hoặc bị vô hiệu hóa.
+  - Cài đặt đã lưu không hợp lệ hoặc không đọc được. Thiếu `mcp-adapter` không gây lỗi 503: endpoint không tồn tại cho đến khi có một adapter được hỗ trợ đang hoạt động.
   - Cơ sở dữ liệu tạm thời bị khóa hoặc không kết nối được tới Redis Cache.
 - **Biện pháp xử lý:**
-  - Kiểm tra xem plugin `mcp-adapter` đã được kích hoạt trong trang Plugins chưa.
+  - Sửa các trường không hợp lệ qua `PUT /wp-json/xnetvn-agent-hub-wp/v1/settings`. Khi endpoint không tồn tại, hãy kiểm tra `mcp-adapter` 0.7.x đang hoạt động.
   - Kiểm tra trạng thái kết nối MySQL và Redis.
 
 ---
@@ -68,7 +68,7 @@ Khi gặp sự cố kết nối giữa AI Agent và WordPress, hãy thực hiệ
           ▼
 [Bước 3: Kiểm tra nhật ký hoạt động (Activity)]
    └─► Truy cập menu Agent Hub -> Activity (Nhật ký hoạt động).
-   └─► Xem các yêu cầu gần nhất, kiểm tra cột "Kết quả" (Outcome) và lý do từ chối (Denied reason).
+   └─► Xem các yêu cầu gần nhất, kiểm tra cột "Công cụ" (Ability) và cột "Kết quả" (Outcome). Không có lý do nào được lưu cho `denied`.
           │
           ▼
 [Bước 4: Kiểm tra Nhật ký Lỗi WordPress (debug.log)]

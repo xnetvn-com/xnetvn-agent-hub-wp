@@ -4,7 +4,7 @@ Lõi triển khai sáu pack ability riêng tư (50 tool), xác thực có scope,
 
 ## Khóa
 
-Tạo khóa trên trang Profile của chủ sở hữu. Tạo/luân chuyển trả token một lần; xác nhận hoặc Escape xóa hộp thoại và tải lại không bao giờ khôi phục được token. Lưu trong kho bí mật của client. Khóa hiện có chỉ có thể bị hạn chế hơn; tạo khóa mới khi thêm quyền.
+Tạo khóa trên trang Profile của chủ sở hữu. Tạo/luân chuyển trả token một lần; chỉ nút **I have saved the key** đóng hộp thoại, phím Escape thì không, và tải lại không bao giờ khôi phục được token. Lưu trong kho bí mật của client. Khóa hiện có chỉ có thể bị hạn chế hơn; tạo khóa mới khi thêm quyền.
 
 Quản lý cần cookie WordPress đã đăng nhập và nonce `wp_rest` tương ứng. Chỉ khóa bearer hoặc danh tính Application Password không thể thay thế. Người quản lý có thể liệt kê/thu hồi khóa của chủ sở hữu khác; luân chuyển thuộc chủ sở hữu. Cấp Destructive kiểm tra mật khẩu hiện tại với ngân sách năm lần thử mỗi phút. Thao tác ghi nhạy cảm với quota dùng khóa cơ sở dữ liệu không chặn, ràng buộc kết nối. Khóa API và named lock cần một database primary có thẩm quyền; hành vi multi-primary/NDB chưa được xác minh.
 
@@ -36,7 +36,7 @@ Cache bền vững phải cung cấp tăng nguyên tử dùng chung và thất b
 
 ## Vận hành taxonomy
 
-Cấp khóa với toolset `taxonomy` (thêm `content` khi agent tạo bài rồi gán term). Việc hằng ngày dùng tier `write`; chỉ cấp `destructive` khi cho xóa term. Contributor/Author tạo được thẻ phẳng theo core nhưng không tạo được danh mục phân cấp; Editor/Administrator quản lý mọi term trong quyền đối tượng của mình.
+Cấp khóa với toolset `taxonomy` (thêm `content` khi agent tạo bài rồi gán term). Việc hằng ngày dùng tier `write`; chỉ cấp `destructive` khi cho xóa term. Contributor/Author tạo được thẻ phẳng theo core nhưng không tạo được danh mục phân cấp; Editor quản lý mọi term trong quyền đối tượng của mình. Quản trị viên không thể giữ khóa.
 
 Bật `show_in_rest` cho taxonomy cũ cũng mở route đọc term công khai cho khách chưa đăng nhập; chỉ bật khi tên term không nhạy cảm. Gán dùng hàm lõi trực tiếp: không đổi post_modified, không gửi save_post, không tạo revision, nhưng số đếm và hook quan hệ vẫn chạy. Count chỉ đếm bài đã xuất bản; bằng 0 không chứng minh không ai dùng. Xóa là vĩnh viễn: con được nâng lên, quan hệ bị gỡ, meta bị xóa, nên xem trước bằng dry_run.
 

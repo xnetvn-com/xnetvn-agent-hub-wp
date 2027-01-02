@@ -49,7 +49,7 @@ Stored as a non-autoloaded WordPress option array with these fields:
 | `media_pixels_max` | `int` | `40000000` |
 | `media_mime_denylist` | `array` | `[]` |
 
-The non-autoloaded WordPress option stores a PHP array, not a separate JSON document. These defaults come from WpSiteSettings::DEFAULTS. A fresh installation stores no settings option and ships with the server disabled and a `write` ceiling; an administrator enables the server and chooses the ceiling under Agent Hub Settings. Key toolsets are selected from the private registry, not an enabled_toolsets site option. Numeric media ranges: data bytes 1024..8388608; pixels 1000000..100000000. MIME denylist can only remove approved types. The plugin makes no outbound HTTP request. Limits are provisional budgets, not measured production capacity.
+The non-autoloaded WordPress option stores a PHP array, not a separate JSON document. These defaults come from WpSiteSettings::DEFAULTS. A fresh installation ships with the server disabled and a `write` ceiling; the option is stored with these defaults at the first load of an administration page; an administrator enables the server and chooses the ceiling under Agent Hub Settings. Key toolsets are selected from the private registry, not an enabled_toolsets site option. Numeric media ranges: data bytes 1024..8388608; pixels 1000000..100000000. MIME denylist can only remove approved types. The plugin makes no outbound HTTP request. Limits are provisional budgets, not measured production capacity.
 
 ### 2.2 Secret Pepper (`xnetvn_agent_hub_wp_pepper`)
 - **Value:** A 32-byte binary string randomly generated using `random_bytes(32)`.

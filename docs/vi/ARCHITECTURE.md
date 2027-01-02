@@ -16,7 +16,7 @@
 3. **Phân Quyền Giao Thoa (Capability Intersection):**
    - Khóa API cá nhân không bao giờ có thể cấp quyền vượt quá quyền hạn của chính người dùng sở hữu khóa đó. Không có khóa nào không thuộc về một tài khoản.
 4. **Phòng Thủ Đa Tầng (Defense in Depth):**
-   - Mỗi yêu cầu MCP phải vượt qua 7 vòng kiểm soát liên tiếp: Route Matcher -> Transport/TLS Guard -> Origin Guard -> Authenticator (Token Parsing & HMAC) -> Rate Limiter -> Capability/Policy Engine -> Object-level Authorization.
+   - Mỗi yêu cầu MCP phải vượt qua 7 vòng kiểm soát liên tiếp: Route Matcher -> Origin Guard -> Transport/TLS Guard -> Authenticator (Token Parsing & HMAC) -> Rate Limiter -> Capability/Policy Engine -> Object-level Authorization.
 
 ---
 
@@ -75,8 +75,8 @@ Hệ thống cam kết duy trì tuyệt đối các ranh giới bảo mật sau 
 
 ### 3.1 Ranh Giới Xác Thực Tuyến Đường (Exact Route Matching)
 - **Tuyến MCP (`/wp-json/xnetvn-agent-hub-wp/mcp`):**
-  - Chỉ chấp nhận header `Authorization: Bearer`; token có dạng `xnv_<key_id>_<secret>`.
-  - Từ chối mọi yêu cầu sử dụng Cookie session, ngay cả khi có `wp_rest` nonce hợp lệ. Điều này ngăn chặn hoàn toàn tấn công CSRF thông qua trình duyệt người dùng.
+  - Chỉ chấp nhận Bearer token trong header `Authorization` hoặc, khi cài đặt `fallback_header_enabled` đang bật (mặc định), trong `X-XNETVN-API-KEY`; token có dạng `xnv_<key_id>_<secret>`.
+  - Bỏ qua Cookie session, ngay cả khi có `wp_rest` nonce hợp lệ: yêu cầu không có khóa hợp lệ bị từ chối, nên chỉ riêng phiên trình duyệt không thể gọi tuyến này.
 - **Tuyến Quản Trị REST (`/wp-json/xnetvn-agent-hub-wp/v1/*`):**
   - Chỉ chấp nhận Cookie phiên người dùng đăng nhập WordPress + `wp_rest` nonce hợp lệ.
   - Từ chối xác thực bằng Bearer API Key.
@@ -109,11 +109,11 @@ Hệ thống cam kết duy trì tuyệt đối các ranh giới bảo mật sau 
 $$\text{Allow} = \text{UserCap} \land (\text{AbilityTier} \le \text{KeyTierMax}) \land (\text{AbilityTier} \le \text{SiteCeiling}) \land \text{ToolsetEnabled} \land \text{ScopeAllow} \land \neg \text{ScopeDeny}$$
 
 Trong đó:
-- **`UserCap`:** Người dùng WordPress sở hữu khóa phải có quyền tương ứng (ví dụ: `edit_posts` cho việc tạo bài, `manage_options` cho việc cấu hình).
+- **`UserCap`:** Người dùng WordPress sở hữu khóa phải có quyền tương ứng (ví dụ: `edit_posts` cho việc tạo bài, `moderate_comments` cho việc kiểm duyệt bình luận).
 - **`RiskTier`:** Phân loại rủi ro của Ability:
   - `read` (Cấp 1): Chỉ đọc dữ liệu không nhạy cảm.
-  - `write` (Cấp 2): Tạo hoặc cập nhật nội dung.
-  - `destructive` (Cấp 3): Xóa bài viết vĩnh viễn, xóa chuyên mục.
+  - `write` (Cấp 2): Tạo hoặc cập nhật nội dung, hoặc chuyển nội dung vào thùng rác.
+  - `destructive` (Cấp 3): Xóa vĩnh viễn bài viết, media, bình luận hoặc term.
 - **`KeyTierMax`:** Cấp độ rủi ro tối đa được chỉ định khi tạo khóa API.
 - **`SiteCeiling`:** Giới hạn rủi ro tối đa toàn site do Quản trị viên hệ thống thiết lập trong Cài đặt (mặc định: `write`).
 
@@ -124,7 +124,7 @@ Trong đó:
 - Tất cả nội dung trả về từ WordPress được xem là **Dữ liệu Không Tin Cậy (Untrusted Content Data)**.
 - Dữ liệu trả về cho AI Agent bắt buộc phải đi qua `OutputPipeline`:
   1. Loại bỏ các trường siêu dữ liệu nội bộ không khai báo trong Schema (`_links`, `_embedded`).
-  2. Ẩn toàn bộ thông tin nhạy cảm (mật khẩu người dùng, hash, application passwords, private keys).
+  2. Loại bỏ các trường có tên nhạy cảm cố định (ví dụ mật khẩu, hash, token, application passwords).
   3. Định dạng bài viết: Hỗ trợ `rendered` (đã qua lọc KSES), `excerpt` và `raw` (chỉ khi có quyền chỉnh sửa đối tượng cụ thể).
   4. Xác thực lại toàn bộ cấu trúc đầu ra theo đúng `outputSchema` đã công bố. Nếu kết quả không khớp schema hoặc bị lỗi, hệ thống trả về lỗi thực thi an toàn thay vì trả về dữ liệu sai cấu trúc.
 

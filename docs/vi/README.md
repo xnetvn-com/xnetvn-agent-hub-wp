@@ -33,7 +33,7 @@ Trong bối cảnh các mô hình AI Agent (như Claude Desktop, Cursor, OpenAI 
 - Không cho phép AI can thiệp vào mã nguồn hoặc hạ tầng máy chủ.
 - Kiểm soát quyền hạn chính xác theo từng tài khoản WordPress thực tế.
 - Ghi vết kiểm toán (audit trail) minh bạch, tuân thủ quyền riêng tư dữ liệu cá nhân (GDPR/CCPA).
-- Ngăn chặn triệt để Prompt Injection, rò rỉ dữ liệu nhạy cảm và tấn công từ chối dịch vụ (DoS).
+- Giảm rủi ro Prompt Injection, rò rỉ dữ liệu nhạy cảm và tấn công từ chối dịch vụ (DoS).
 
 **xNetVN Agent Hub WP** được thiết kế dựa trên Clean Architecture và Hexagonal Architecture, vận hành thông qua adapter MCP chính thức của WordPress (`mcp-adapter`), cung cấp các Abilities được phân loại theo cấp độ rủi ro (Risk Tiers) và bộ công cụ (Toolsets).
 
@@ -49,7 +49,7 @@ Trong bối cảnh các mô hình AI Agent (như Claude Desktop, Cursor, OpenAI 
   - Quyền hạn thực tế của Agent là phép giao: $\text{Quyền User} \cap \text{Phạm vi Key} \cap \text{Trần Site} \cap \text{Toolset}$
   - Các cấp độ rủi ro (Risk Tiers): `read` < `write` < `destructive` (mặc định trần site là `write`, và bản cài mới xuất bản ở trạng thái tắt).
 - **Tách Biệt Tuyến Đường & Cơ Chế Xác Thực (Transport Separation):**
-  - Tuyến MCP (`/wp-json/xnetvn-agent-hub-wp/mcp`): Chỉ chấp nhận Bearer Token, từ chối mọi Cookie.
+  - Tuyến MCP (`/wp-json/xnetvn-agent-hub-wp/mcp`): Chỉ chấp nhận Bearer Token và bỏ qua Cookie.
   - Tuyến Quản trị REST (`/wp-json/xnetvn-agent-hub-wp/v1/*`): Chỉ chấp nhận Cookie đăng nhập hợp lệ + `wp_rest` nonce.
 - **Giới Hạn Tần Suất Trượt (Sliding Window Rate Limiting):**
   - Giới hạn 120 yêu cầu/phút trên mỗi khóa API.
@@ -159,8 +159,8 @@ Xem hướng dẫn chi tiết tại [Tài Liệu Cài Đặt (INSTALL.md)](INSTA
 
 ## 🔑 Quản Lý Khóa API (API Keys)
 
-1. Đăng nhập vào trang quản trị WordPress với tài khoản có quyền `edit_posts` trở lên.
-2. Điều hướng tới **Hồ sơ (Profile)** của bạn hoặc menu **Agent Hub → Keys (Khóa)**.
+1. Dùng tài khoản quản trị viên bật **Enable the MCP server** tại **Agent Hub → Settings**. Sau đó đăng nhập bằng một tài khoản có quyền `edit_posts` và không phải quản trị viên: quản trị viên không thể giữ khóa.
+2. Mở trang **Hồ sơ (Profile)** của bạn.
 3. Nhấn **Create key (Tạo khóa)**:
    - Đặt tên gợi nhớ cho khóa.
    - Chọn cấp độ rủi ro tối đa (`read`, `write`, `destructive`).
