@@ -265,6 +265,8 @@ TOOLBOX=(python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl
 # Temporary translation: build the PO, check it with msgfmt, install, then remove
 python3 -I tests/E2E/ui-i18n-po.py languages/xnetvn-agent-hub-wp.pot tests/E2E/zz-vi.po && msgfmt --check -o /dev/null tests/E2E/zz-vi.po
 "${TOOLBOX[@]}" bash /work/tests/E2E/ui-i18n-lab.sh wp69 install /work/tests/E2E/zz-vi.po
+# With the translation installed, run the two translated tests. They are skipped without UI_TRANSLATED=1; other UI tests expect English
+RTL_AGENT="$USER" python3 -I -B "$HOME/.agents/skills/lc-udev-remote-test-lab/scripts/rtl.py" e2e --dir "$PWD" --base-url "$UI_BASE_URL" -- sh -c 'npm ci --ignore-scripts --no-audit --no-fund && UI_TRANSLATED=1 npx playwright test tests/E2E/ui-tools.spec.js tests/E2E/ui-settings.spec.js --config=tests/E2E/playwright.remote.config.js --grep "UI-TL-09|UI-ST-12"'
 # ... delete tests/E2E/zz-vi.po afterwards; never commit it
 "${TOOLBOX[@]}" bash /work/tests/E2E/ui-i18n-lab.sh wp69 remove
 ```

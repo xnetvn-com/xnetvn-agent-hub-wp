@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2027-01-01T18:43:16+00:00\n"
+"POT-Creation-Date: 2027-01-02T05:33:37+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: xnetvn-agent-hub-wp\n"
@@ -37,26 +37,6 @@ msgstr ""
 #. Author URI of the plugin
 #: xnetvn-agent-hub-wp.php
 msgid "https://xnetvn.com/"
-msgstr ""
-
-#: src/Abilities/Packs/System/SystemPack.php:129
-msgid "Session permissions"
-msgstr ""
-
-#: src/Abilities/Packs/System/SystemPack.php:130
-msgid "Site information"
-msgstr ""
-
-#: src/Abilities/Packs/System/SystemPack.php:166
-msgid "Discover permitted abilities"
-msgstr ""
-
-#: src/Abilities/Packs/System/SystemPack.php:204
-msgid "Permitted ability details"
-msgstr ""
-
-#: src/Abilities/Packs/System/SystemPack.php:216
-msgid "Execute a permitted ability"
 msgstr ""
 
 #: src/Abilities/Registry.php:135
