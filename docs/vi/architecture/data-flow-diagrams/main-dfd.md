@@ -23,7 +23,7 @@ sequenceDiagram
     Client->>Guard: HTTP POST /wp-json/xnetvn-agent-hub-wp/mcp (Bearer Token)
     Guard->>Guard: Kiểm tra HTTPS & Tiêu đề Origin
     alt Không thỏa mãn Guard
-        Guard-->>Client: Phản hồi 403 Forbidden / 400 Bad Request
+        Guard-->>Client: Phản hồi 403 Forbidden
     else Guard Hợp Lệ
         Guard->>Auth: Chuyển tiếp yêu cầu
         Auth->>Auth: Phân tích cú pháp Token xnv_<key_id>_<secret>
@@ -35,7 +35,7 @@ sequenceDiagram
             Auth->>Gateway: Khởi tạo AuthContext an toàn
             Gateway->>Policy: Kiểm tra quyền giao thoa (UserCap ∩ KeyTier ∩ SiteCeiling)
             alt Quyền hạn bị từ chối
-                Policy-->>Client: Phản hồi Tool Execution Error (Permission Denied)
+                Policy-->>Client: Phản hồi HTTP 200 với isError (The tool is unavailable.)
             else Quyền hạn hợp lệ
                 Policy->>Ability: Thực thi Handler nội bộ (rest_do_request)
                 Ability->>Pipeline: Trả về kết quả thô
@@ -55,7 +55,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Admin as Quản Trị Viên (Browser)
+    actor Admin as Chủ Sở Hữu Khóa (Browser)
     participant REST as KeysController (REST API)
     participant Lock as WpOwnerLock (MySQL GET_LOCK)
     participant Service as KeyService
@@ -72,7 +72,7 @@ sequenceDiagram
         Service->>DB: SELECT khóa cũ FOR UPDATE
         Service->>Service: Sinh khóa mới xnv_<new_id>_<secret> & Tính HMAC
         Service->>DB: INSERT khóa mới vào bảng *_keys
-        Service->>DB: UPDATE khóa cũ đặt expires_at = NOW() + 24 giờ
+        Service->>DB: UPDATE khóa cũ đặt expires_at = NOW() + thời gian ân hạn (mặc định 24 giờ), không muộn hơn hạn cũ
         Service->>DB: COMMIT TRANSACTION
         Service->>Lock: Giải phóng khóa độc quyền người dùng
         Service-->>Admin: Trả về khóa mới (Secret chỉ hiển thị 1 lần duy nhất)

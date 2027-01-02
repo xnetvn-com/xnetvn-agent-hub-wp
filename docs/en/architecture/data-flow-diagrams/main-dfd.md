@@ -23,7 +23,7 @@ sequenceDiagram
     Client->>Guard: HTTP POST /wp-json/xnetvn-agent-hub-wp/mcp (Bearer Token)
     Guard->>Guard: Check HTTPS & Origin Header
     alt Guard Requirements Not Met
-        Guard-->>Client: Return 403 Forbidden / 400 Bad Request
+        Guard-->>Client: Return 403 Forbidden
     else Guard Valid
         Guard->>Auth: Forward request
         Auth->>Auth: Parse Token xnv_<key_id>_<secret>
@@ -35,7 +35,7 @@ sequenceDiagram
             Auth->>Gateway: Initialize safe AuthContext
             Gateway->>Policy: Check intersected permissions (UserCap ∩ KeyTier ∩ SiteCeiling)
             alt Permission Denied
-                Policy-->>Client: Return Tool Execution Error (Permission Denied)
+                Policy-->>Client: Return HTTP 200 with isError (The tool is unavailable.)
             else Permission Valid
                 Policy->>Ability: Execute internal Handler (rest_do_request)
                 Ability->>Pipeline: Return raw result
@@ -55,7 +55,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Admin as Administrator (Browser)
+    actor Admin as Key Owner (Browser)
     participant REST as KeysController (REST API)
     participant Lock as WpOwnerLock (MySQL GET_LOCK)
     participant Service as KeyService
@@ -72,7 +72,7 @@ sequenceDiagram
         Service->>DB: SELECT old key FOR UPDATE
         Service->>Service: Generate new key xnv_<new_id>_<secret> & Calculate HMAC
         Service->>DB: INSERT new key into *_keys table
-        Service->>DB: UPDATE old key with expires_at = NOW() + 24 hours
+        Service->>DB: UPDATE old key with expires_at = NOW() + grace period (24 hours by default), never later than the old expiry
         Service->>DB: COMMIT TRANSACTION
         Service->>Lock: Release exclusive user lock
         Service-->>Admin: Return new key (Secret shown only 1 time)
