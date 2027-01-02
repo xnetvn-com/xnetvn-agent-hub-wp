@@ -17,7 +17,7 @@ The system provides two completely independent API surfaces with different purpo
 - Route: /wp-json/xnetvn-agent-hub-wp/mcp          - Route: /wp-json/xnetvn-agent-hub-wp/v1/*
 - For: AI Agents                                  - For: Administrators in the WP Dashboard
 - Authentication: Bearer Token only              - Authentication: WP Cookie + wp_rest Nonce
-- Reject Cookie & Nonce (CSRF prevention)         - Reject Bearer Token
+- Ignore Cookie & Nonce (lower CSRF risk)         - Reject Bearer Token
 ```
 
 ---
@@ -47,9 +47,9 @@ The system provides two completely independent API surfaces with different purpo
   - A value declared as `object` is returned as a JSON object even when it is empty (`{}`). `OutputPipeline` ensures this for every pack, so a projection needs no cast.
 
 ### 2.3 Risk Tier Management (Risk Tiers)
-Every tool must belong to exactly 1 of 4 tiers:
+Every tool must belong to exactly 1 of 3 tiers:
 - `read`: Read only non-sensitive data (idempotent, safe).
-- `write`: Create or update content (side effects, but recoverable).
+- `write`: Create or update content, or move it to the trash (side effects, but recoverable).
 - `destructive`: Permanently delete data (irreversible).
 
 ---
@@ -68,6 +68,9 @@ Every tool must belong to exactly 1 of 4 tiers:
   - `POST /wp-json/xnetvn-agent-hub-wp/v1/keys`: Create an API key.
   - `POST /wp-json/xnetvn-agent-hub-wp/v1/keys/{id}/rotate`: Atomically rotate an API key.
   - `DELETE /wp-json/xnetvn-agent-hub-wp/v1/keys/{id}`: Revoke an API key.
+  - `PATCH /wp-json/xnetvn-agent-hub-wp/v1/keys/{id}`: Rename a key or narrow its scope.
+  - `GET /wp-json/xnetvn-agent-hub-wp/v1/tools`: List the tool catalog for the Tools screen.
+  - `GET /wp-json/xnetvn-agent-hub-wp/v1/diagnostics/auth-header`: Report whether the Authorization header reaches PHP.
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/audit`: Query paginated audit logs.
   - `GET /wp-json/xnetvn-agent-hub-wp/v1/settings`: Get site-wide configuration.
   - `PUT /wp-json/xnetvn-agent-hub-wp/v1/settings`: Update site configuration fields; the request is merged with the current settings. Invalid values answer `400 Bad Request` with a `WP_Error` whose `data.params` maps each invalid setting name to a fixed English message and never contains the submitted value; nothing is stored. The six list settings (`allowed_roles_override`, `allowed_origins`, `site_ip_allowlist`, `trusted_proxy_headers`, `trusted_proxy_cidrs`, `media_mime_denylist`) are covered at both the schema and service layers. The Settings screen reads and saves through this route with the cookie nonce and never uses `options.php`.
@@ -76,14 +79,13 @@ Every tool must belong to exactly 1 of 4 tiers:
 ### 3.2 HTTP Response Status Code Standards (Status Codes)
 - `200 OK`: Successful request with returned data.
 - `201 Created`: Resource created successfully (with the new resource data).
-- `204 No Content`: Successful operation with no returned content.
 - `400 Bad Request`: Input has invalid syntax or violates the schema; `PUT /settings` carries fixed field-keyed messages in `data.params` and never echoes submitted values.
 - `401 Unauthorized`: Missing or invalid credentials.
 - `403 Forbidden`: The user lacks permission for the action.
 - `404 Not Found`: The corresponding resource was not found.
 - `429 Too Many Requests`: Request rate limit exceeded.
 - `500 Internal Server Error`: Unexpected server error (sensitive error details hidden).
-- `503 Service Unavailable`: Service temporarily unavailable (e.g. a required plugin is missing).
+- `503 Service Unavailable`: Service temporarily unavailable (e.g. stored settings or the key storage cannot be read).
 
 ## MCP tool execution errors
 

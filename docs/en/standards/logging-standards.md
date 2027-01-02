@@ -27,10 +27,10 @@ Every audit record created must include all of the following standard structured
 | `id` | `BIGINT UNSIGNED` | Auto-incrementing record primary key. |
 | `occurred_at` | `DATETIME` | UTC event time; indexed for retention and queries. |
 | `request_id` | `CHAR(16)` | Bounded per-request identifier for correlation. |
-| `key_id` | `CHAR(12)` | Public key identifier, or `null` when authentication fails before parsing. |
+| `key_id` | `CHAR(12)` | Public key identifier, or `null` when authentication fails. |
 | `user_id` | `BIGINT UNSIGNED` | WordPress user ID, or `null` when no key owner was identified. |
 | `transport` | `VARCHAR(8)` | Transport label recorded for the request. |
-| `protocol_version` | `VARCHAR(16)` | MCP protocol version when supplied. |
+| `protocol_version` | `VARCHAR(16)` | Reserved; always `null` in version 1.0.0. |
 | `mcp_method` | `VARCHAR(40)` | MCP method such as `tools/call`. |
 | `ability` | `VARCHAR(191)` | Canonical ability name for a tool call. |
 | `outcome` | `VARCHAR(16)` | `success`, `error`, `denied`, `invalid_input`, `auth_failed` or `rate_limited`. |
@@ -44,7 +44,7 @@ Every audit record created must include all of the following standard structured
 
 ## 3. Buffered Asynchronous Writes
 
-- To avoid degrading AI Agent response latency, audit events are temporarily held in the PHP process's internal buffer (`RequestScope`).
+- To avoid degrading AI Agent response latency, audit events are temporarily held in the PHP process's internal buffer (`AuditLogger`).
 - HTTP requests execute one bulk database table write (`INSERT`) at the end of the WordPress lifecycle (`shutdown` hook). STDIO sessions buffer at most 1,000 audit events and write a full batch of at most 1,000 rows before processing the next STDIO message or appending beyond capacity. At shutdown, one bulk `INSERT` writes the remaining non-empty buffer, including an exactly full 1,000-event batch when no later message arrived; an empty buffer executes no `INSERT`. With healthy persistence, STDIO events are not dropped because the buffer reached capacity, and write-failure handling remains unchanged.
 - If the write fails, the plugin fires the `xnetvn_agent_hub_wp_audit_unavailable` action and omits the record. It does not write a PHP `error_log` entry and does not fail the client response.
 

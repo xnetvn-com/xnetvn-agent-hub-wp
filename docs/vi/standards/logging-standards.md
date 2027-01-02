@@ -27,10 +27,10 @@ Mỗi bản ghi kiểm toán được tạo ra phải chứa đầy đủ các t
 | `id` | `BIGINT UNSIGNED` | Khóa chính tự tăng của bản ghi. |
 | `occurred_at` | `DATETIME` | Thời điểm sự kiện theo UTC; có chỉ mục cho lưu trữ và truy vấn. |
 | `request_id` | `CHAR(16)` | Định danh yêu cầu có giới hạn để tương quan. |
-| `key_id` | `CHAR(12)` | Định danh công khai của khóa, hoặc `null` khi xác thực thất bại trước khi phân tích. |
+| `key_id` | `CHAR(12)` | Định danh công khai của khóa, hoặc `null` khi xác thực thất bại. |
 | `user_id` | `BIGINT UNSIGNED` | ID người dùng WordPress, hoặc `null` khi chưa xác định được chủ khóa. |
 | `transport` | `VARCHAR(8)` | Nhãn transport ghi cho yêu cầu. |
-| `protocol_version` | `VARCHAR(16)` | Phiên bản giao thức MCP khi có. |
+| `protocol_version` | `VARCHAR(16)` | Dành sẵn; luôn là `null` trong phiên bản 1.0.0. |
 | `mcp_method` | `VARCHAR(40)` | Phương thức MCP như `tools/call`. |
 | `ability` | `VARCHAR(191)` | Tên ability chuẩn của lời gọi công cụ. |
 | `outcome` | `VARCHAR(16)` | `success`, `error`, `denied`, `invalid_input`, `auth_failed` hoặc `rate_limited`. |
@@ -44,7 +44,7 @@ Mỗi bản ghi kiểm toán được tạo ra phải chứa đầy đủ các t
 
 ## 3. Cơ Chế Ghi Bất Đồng Bộ (Buffered Asynchronous Writes)
 
-- Để không làm suy giảm thời gian phản hồi (latency) của AI Agent, các sự kiện kiểm toán được lưu tạm thời trong bộ nhớ đệm nội bộ của tiến trình PHP (`RequestScope`).
+- Để không làm suy giảm thời gian phản hồi (latency) của AI Agent, các sự kiện kiểm toán được lưu tạm thời trong bộ nhớ đệm nội bộ của tiến trình PHP (`AuditLogger`).
 - Yêu cầu HTTP thực thi một thao tác ghi hàng loạt (`INSERT`) vào bảng cơ sở dữ liệu tại sự kiện kết thúc vòng đời của WordPress (`shutdown` hook). Phiên STDIO đệm tối đa 1.000 sự kiện kiểm toán và ghi một lô đầy đủ tối đa 1.000 dòng trước khi xử lý thông điệp STDIO kế tiếp hoặc trước khi thêm vượt quá sức chứa. Tại shutdown, một `INSERT` hàng loạt ghi bộ đệm còn lại không rỗng, kể cả lô đầy đủ 1.000 sự kiện khi không có thông điệp nào sau đó; bộ đệm rỗng không thực thi `INSERT`. Khi lưu trữ khỏe mạnh, sự kiện STDIO không bị bỏ vì bộ đệm đạt sức chứa, và cách xử lý khi ghi thất bại giữ nguyên.
 - Nếu ghi thất bại, plugin kích hoạt action `xnetvn_agent_hub_wp_audit_unavailable` và bỏ bản ghi. Plugin không ghi vào `error_log` của PHP và không làm hỏng phản hồi cho client.
 
