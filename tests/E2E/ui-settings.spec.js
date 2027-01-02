@@ -17,6 +17,7 @@ const SETTINGS_URL = '/wp-admin/admin.php?page=xnetvn-agent-hub-wp-settings';
 const SETTINGS_ROUTE = /\/wp-json\/xnetvn-agent-hub-wp\/v1\/settings(?:\?|$)/;
 const SETTINGS_ROOT = '.xnetvn-agent-hub[data-view="settings"]';
 const ARTIFACTS_DIR = process.env.RTL_ARTIFACTS_DIR;
+const TRANSLATED = process.env.UI_TRANSLATED === '1';
 
 const GROUP_TITLES = ['Access', 'Network', 'Limits', 'Audit and data', 'Notifications', 'Media'];
 
@@ -568,4 +569,21 @@ test('UI-ST-10 focus survives a save', async ({ page }) => {
 		expect(saves, 'two quick presses send one request').toBe(1);
 	}
 	await page.unroute(SETTINGS_ROUTE);
+});
+
+test('UI-ST-12 a rejected setting shows a translated message', async ({ page }) => {
+	test.skip(!TRANSLATED, 'needs the temporary translation, see docs/en/TESTING.md section 4.4');
+	await loginAs(page, 'administrator');
+	await page.goto(SETTINGS_URL);
+	const form = page.locator(SETTINGS_ROOT);
+	const origins = form.locator('#xnetvn-setting-allowed_origins');
+	await origins.fill('example.com');
+	const answered = page.waitForResponse(response => isPutRequest(response.request()) && SETTINGS_ROUTE.test(response.url()));
+	await form.locator('[data-save]').click();
+	const response = await answered;
+	expect(response.status()).toBe(400);
+	// The API keeps its fixed English message; only the screen translates it.
+	expect((await response.json()).data.params.allowed_origins).toBe('Invalid allowed origin.');
+	await expect(form.locator('#xnetvn-error-allowed_origins')).toHaveText('Việt Invalid allowed origin.');
+	expect((await origins.getAttribute('aria-describedby')).split(' ')).toContain('xnetvn-error-allowed_origins');
 });

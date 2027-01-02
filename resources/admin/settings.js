@@ -158,7 +158,30 @@ export function settingsDirty( groups, drafts, stored ) {
 }
 
 /**
- * Read fixed field-keyed validation messages from a REST error payload.
+ * Translate one fixed English message of PUT /settings. The known texts are
+ * those of WpSiteSettings::validated_field(); any other text, such as a schema
+ * message of WordPress, gives one general sentence and is never repeated.
+ *
+ * @param {string} message Message from the REST answer.
+ * @return {string} Translated message.
+ */
+function serverFieldMessage( message ) {
+	const known = {
+		'Invalid allowed origin.': __( 'Invalid allowed origin.', 'xnetvn-agent-hub-wp' ),
+		'Invalid IP constraint.': __( 'Invalid IP constraint.', 'xnetvn-agent-hub-wp' ),
+		'Invalid MIME restriction.': __( 'Invalid MIME restriction.', 'xnetvn-agent-hub-wp' ),
+		'Unknown WordPress role.': __( 'Unknown WordPress role.', 'xnetvn-agent-hub-wp' ),
+		'Unsupported trusted proxy header.': __( 'Unsupported trusted proxy header.', 'xnetvn-agent-hub-wp' ),
+		'Invalid list item.': __( 'Invalid list item.', 'xnetvn-agent-hub-wp' ),
+		'Invalid list setting.': __( 'Invalid list setting.', 'xnetvn-agent-hub-wp' ),
+	};
+	return Object.prototype.hasOwnProperty.call( known, message )
+		? known[ message ]
+		: __( 'The server did not accept this value. Check its format, its length and the number of entries, and save again.', 'xnetvn-agent-hub-wp' );
+}
+
+/**
+ * Read translated validation messages from a REST error payload.
  *
  * @param {any}                 error   Rejected request value.
  * @param {Array<string>}       allowed Known setting names.
@@ -171,7 +194,7 @@ export function readSettingsErrorParams( error, allowed ) {
 	if ( params ) {
 		Object.keys( params ).forEach( field => {
 			if ( allowed.includes( field ) && typeof params[ field ] === 'string' && params[ field ] !== '' ) {
-				result[ field ] = params[ field ];
+				result[ field ] = serverFieldMessage( params[ field ] );
 			}
 		} );
 	}
