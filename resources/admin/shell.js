@@ -24,11 +24,6 @@ export function pageUrl( slug ) {
 	return `${ adminBase() }admin.php?page=${ page }`;
 }
 
-/** Build the profile URL. */
-export function profileUrl() {
-	return `${ adminBase() }profile.php`;
-}
-
 /**
  * The six shell sections in display order.
  *

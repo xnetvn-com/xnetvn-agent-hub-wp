@@ -37,9 +37,9 @@ test('UI-HP-01 administrator follows the four guided steps and copies the endpoi
 	const steps = root.locator('[data-help-steps]');
 	await expect(steps).toBeVisible();
 	expect(await steps.locator(':scope > li').count()).toBe(4);
-	const profileHref = await steps.locator('a[href$="profile.php"]').first().getAttribute('href');
-	expect(profileHref, 'profile link target').toMatch(/profile\.php$/);
-	expect(profileHref, 'profile link carries no credential').not.toMatch(/nonce|token|key=/i);
+	const usersHref = await steps.locator('li').first().locator('a').getAttribute('href');
+	expect(usersHref, 'users list link target').toMatch(/\/users\.php$/);
+	expect(usersHref, 'users list link carries no credential').not.toMatch(/nonce|token|key=/i);
 	const keysHref = await steps.locator(`a[href*="${KEYS_SUFFIX}"]`).first().getAttribute('href');
 	expect(keysHref, 'keys link target').toContain(KEYS_SUFFIX);
 	const overviewHref = await steps.locator('a[href$="page=xnetvn-agent-hub-wp"]').first().getAttribute('href');
@@ -102,9 +102,9 @@ test('UI-HP-03 troubleshooting opens by keyboard and separates management from M
 	const root = await hubFor(page, 'help');
 	const expectations = {
 		401: [/reload/i, /MCP|Bearer/i],
-		403: [/capabilit|nonce/i, /scope|MCP/i],
+		403: [/capabilit|nonce/i, /HTTPS/, /The tool is unavailable\./],
 		429: [/wait|minute|limit/i, /retr/i],
-		503: [/later|status|service/i, /read|MCP/i],
+		503: [/later/i, /stored settings/i, /MCP/i],
 	};
 	for (const [code, patterns] of Object.entries(expectations)) {
 		const issue = root.locator(`[data-help-issue="${code}"]`);

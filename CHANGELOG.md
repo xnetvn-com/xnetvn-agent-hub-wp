@@ -39,6 +39,7 @@ Changes use Semantic Versioning and the Keep a Changelog format.
 - Store plugin data in two tables per site, keys and audit. Schema version 4 adds no `site_keys` table and no `principal_type`, `credential_ref` or `blog_id` audit column; a development site that ran version 3 keeps its unused table and columns until they are removed by hand.
 
 ### Fixed
+- The Overview and Help screens name the right account for a key and the real causes of 403 and 503.
 - Errors of rejected settings follow the language of the page instead of the English text of the API (WCAG 2.2 SC 3.1.2).
 - Keep the titles of the five system tools in English under a translation, as the Tools screen marks them (WCAG 2.2 SC 3.1.2).
 - The keyboard focus is no longer lost after an action: it stays on the button after a page change or a save, and after a key is revoked or a rotation is refused it goes to the button that opened the dialog or to the key table (WCAG 2.2 SC 2.4.3). Before, no control had it afterwards.
