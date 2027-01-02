@@ -9,9 +9,10 @@
 The system follows the principle of collecting and processing only the minimum data necessary to ensure secure MCP server operation:
 - **Stored Data:**
   - WordPress user identifier (`user_id`).
-  - Public API key identifier (`key_id`), user-defined memorable name, creation time, expiry time and last-used time.
+  - Public API key identifier (`key_id`), user-defined memorable name, creation time, expiry time and last-used time, the IP address at creation, and the IP address and User-Agent of the last use.
   - The API key's cryptographic `HMAC-SHA256` hash (raw keys are never stored).
   - Audit logs: IP address (masking supported), User-Agent, called tool name, outcome and top-level argument names.
+  - Notification preference of the key owner. Notices about a key are sent to the owner's e-mail address with the WordPress mail function.
 - **Data Never Collected or Stored:**
   - Argument values are not stored (e.g. text content, prompts).
   - Passwords or raw API keys are not stored.

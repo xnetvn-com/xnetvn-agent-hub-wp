@@ -21,7 +21,7 @@ The plugin defines two Dynamic Meta Capabilities based on WordPress core capabil
 
 | Plugin Capability | Corresponding WordPress Capability | Applicable User Groups | Technical Meaning |
 |---|---|---|---|
-| `use_xnetvn_agent_hub_wp` | Inherited from `edit_posts` (or an override configuration) | Author, Editor, Administrator | Allows users to create, view and manage **their own** API keys and use those keys to call the MCP Server. |
+| `use_xnetvn_agent_hub_wp` | Inherited from `edit_posts` (or an override configuration) | Contributor, Author, Editor (an administrator or an account with an equivalent privilege cannot hold or use a key) | Allows users to create, view and manage **their own** API keys and use those keys to call the MCP Server. |
 | `manage_xnetvn_agent_hub_wp` | Inherited from `manage_options` (or Super Admin on Multisite) | Administrator, Super Admin | Allows viewing all users' keys, revoking other users' keys, viewing all audit logs and modifying site-wide settings. |
 
 ---
@@ -35,7 +35,7 @@ The plugin defines two Dynamic Meta Capabilities based on WordPress core capabil
 - **Site Administrator:**
   - May view the site-wide key list (but cannot view secrets).
   - May **Revoke** any key belonging to any user if exposure or a security policy violation is suspected.
-  - May configure the site's risk ceiling (`tier_ceiling`) and the list of Toolsets enabled on the system.
+  - May configure the site's risk ceiling (`tier_ceiling`). Toolsets are chosen per key; there is no site-wide toolset list.
 
 ---
 
