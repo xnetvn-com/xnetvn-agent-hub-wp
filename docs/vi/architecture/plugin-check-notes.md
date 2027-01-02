@@ -41,7 +41,7 @@ Nguồn chính thức, đã xác minh ngày 2026-10-04:
 
 ## Plugin Check 2.2.0 và WordPress 7.2
 
-Ngày 2026-12-17, API thông tin plugin chính thức của WordPress.org báo cáo phiên bản `2.2.0`, `requires` `6.3`, `tested` `7.0.9`, `requires_php` `7.4`, và URL tải xuống https://downloads.wordpress.org/plugin/plugin-check.2.2.0.zip; URL tải xuống trả về HTTP 200. Ghim bộ kiểm tra gói trong lab tại `infra/remote/check-package.sh` nay yêu cầu phiên bản 2.2.0 và từ chối mọi phiên bản khác. Các bản ghi Plugin Check 2.1.0 có ngày ở trên vẫn là lịch sử của các lần chạy đó, và chưa ghi nhận lần chạy gói nào dưới 2.2.0.
+Ngày 2026-12-17, API thông tin plugin chính thức của WordPress.org báo cáo phiên bản `2.2.0`, `requires` `6.3`, `tested` `7.0.9`, `requires_php` `7.4`, và URL tải xuống https://downloads.wordpress.org/plugin/plugin-check.2.2.0.zip; URL tải xuống trả về HTTP 200. Ghim bộ kiểm tra gói trong lab tại `infra/remote/check-package.sh` nay yêu cầu phiên bản 2.2.0 và từ chối mọi phiên bản khác. Các bản ghi Plugin Check 2.1.0 có ngày ở trên vẫn là lịch sử của các lần chạy đó. Mục "Cảnh báo ghi nhận ngày 2027-01-02" ghi lần chạy gói đầu tiên dưới 2.2.0.
 
 Tương thích WordPress 7.2 đã được chứng minh trước khi đặt `Tested up to: 7.2`. Ngày 2026-12-17, trên commit main đóng băng `6d11fc5c7fa78218047b9553fc3f81c08b20de8e`, bộ kiểm thử tích hợp đạt với `XNETVN_TEST_MULTISITE=0` (531 kiểm thử, 11483 khẳng định, 20 bỏ qua) và `XNETVN_TEST_MULTISITE=1` (531 kiểm thử, 11660 khẳng định, 1 bỏ qua); cả hai lần chạy thoát 0 và `wp core version` in `7.2` trước và sau mỗi lần chạy.
 
@@ -55,7 +55,23 @@ Nguồn chính thức, đã xác minh ngày 2026-12-17:
 
 Plugin Check 2.2.0 chỉ bật các kiểm tra lúc chạy khi `plugin check` đứng ngay sau `wp` trên dòng lệnh; nếu có tùy chọn đứng trước, các kiểm tra đó bị bỏ qua mà không có thông báo. Bộ chạy đặt tùy chọn ở cuối và trước hết yêu cầu một kiểm tra lúc chạy, lệnh này thất bại khi kiểm tra lúc chạy bị tắt. Các lần chạy trước của script này trên lab đặt tùy chọn ở đầu, nên theo mã nguồn của bộ kiểm tra chúng chỉ bao phủ kiểm tra tĩnh.
 
-Danh sách cảnh báo ban đầu để trống. Chưa ghi nhận lần chạy gói nào dưới 2.2.0 với cách đánh giá này.
+Danh sách cảnh báo để trống ở lần chạy đầu, nên lần chạy đó bị từ chối đúng như dự kiến. Các nhóm của nó được đối chiếu với mã nguồn rồi mới đưa vào danh sách, mỗi nhóm kèm một lý do.
+
+## Cảnh báo ghi nhận ngày 2027-01-02
+
+Ngày 2027-01-02, ZIP phát hành dựng từ commit `df587e1a45a4deecaf3b99b66fb7e05067e8664f` (sha256 `affb48224d19528aee1e528256bb6b64ba6e22057db3663c74ab19afc2135de4`) được kiểm tra bằng Plugin Check 2.2.0, gồm kiểm tra tĩnh và kiểm tra lúc chạy, trên WordPress 6.9 và WordPress 7.2. Cả hai lần chạy báo 0 lỗi và cùng 25 cảnh báo trong 17 nhóm. Các kiểm tra lúc chạy không thêm cảnh báo nào.
+
+| Phát hiện | Số lượng | Cách xử lý |
+|---|---|---|
+| `WordPress.Security.ValidatedSanitizedInput` thiếu unslash/sanitize | 11 | `AuditLogger.php` 2, `Authenticator.php` 3, `HeaderExtractor.php` 2, `KeyService.php` 2, `RouteGate.php` 2. Địa chỉ IP và Origin được xác thực, user agent được giới hạn và che, còn thông tin xác thực được so sánh chính xác. |
+| `WordPress.DB.*` trong `uninstall.php` | 8 | Ba câu lệnh đã chuẩn bị bị tính là truy vấn trực tiếp và không cache; hai phát hiện còn lại là việc xóa bảng và một truy vấn user meta có giới hạn. |
+| Lượt đọc cơ sở dữ liệu trong `src/Persistence/StoredOption.php` | 2 | Một lượt đọc đã chuẩn bị xác nhận option thật sự không có. |
+| `WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude` | 1 | Dương tính giả: một thuộc tính schema trong `TaxonomySchemas.php`, không phải tham số truy vấn. |
+| `trademarked_term` | 3 | `wp` trong tên plugin (tệp chính và readme) và trong slug. |
+
+Thông báo `trademarked_term` nói rằng hoàn toàn không được dùng `wp`, trong khi mã nguồn của chính bộ kiểm tra đó liệt kê `wp` là được phép kèm cảnh báo và chỉ báo ở mức cảnh báo. Tên và slug giữ nguyên như chủ sở hữu đã duyệt. Người rà soát thư mục plugin sẽ quyết định, và bản ghi này không dự đoán câu trả lời của họ.
+
+Các mục chính xác nằm trong `infra/remote/plugin-check-allowed-warnings.json`. Lần chạy này không phải phê duyệt của WordPress.org.
 
 ## Danh tính của yêu cầu MCP
 

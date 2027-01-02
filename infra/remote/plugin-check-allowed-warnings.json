@@ -1,3 +1,106 @@
 {
-  "warnings": []
+	"warnings": [
+		{
+			"file": "readme.txt",
+			"code": "trademarked_term",
+			"count": 1,
+			"reason": "The owner-approved product name contains the term wp. The checker source lists wp as allowed with a warning. The directory reviewers decide on the name."
+		},
+		{
+			"file": "src/Abilities/Packs/Taxonomy/TaxonomySchemas.php",
+			"code": "WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude",
+			"count": 1,
+			"reason": "False positive: the array key exclude is a property of an input schema, limited to 100 term IDs. It is not an argument of get_posts()."
+		},
+		{
+			"file": "src/Audit/AuditLogger.php",
+			"code": "WordPress.Security.ValidatedSanitizedInput.MissingUnslash",
+			"count": 2,
+			"reason": "REMOTE_ADDR is kept only when it is a valid IP address, which has no character that slashes change. HTTP_USER_AGENT is cut to 512 bytes and then passed to wp_unslash(). Both are log data and are not used for authorization."
+		},
+		{
+			"file": "src/Auth/Authenticator.php",
+			"code": "WordPress.Security.ValidatedSanitizedInput.InputNotSanitized",
+			"count": 2,
+			"reason": "RequestMetadata::user_agent() limits the length, redacts credentials and removes control characters. REMOTE_ADDR is used only after FILTER_VALIDATE_IP accepts it."
+		},
+		{
+			"file": "src/Auth/Authenticator.php",
+			"code": "WordPress.Security.ValidatedSanitizedInput.MissingUnslash",
+			"count": 1,
+			"reason": "REMOTE_ADDR is used only after FILTER_VALIDATE_IP accepts it. A valid IP address has no character that slashes change."
+		},
+		{
+			"file": "src/Auth/HeaderExtractor.php",
+			"code": "WordPress.Security.ValidatedSanitizedInput.InputNotSanitized",
+			"count": 1,
+			"reason": "The credential header must be compared exactly, because a rewritten credential could match another value. bearer() accepts only the Bearer form, and the key format and hash are verified later."
+		},
+		{
+			"file": "src/Auth/HeaderExtractor.php",
+			"code": "WordPress.Security.ValidatedSanitizedInput.MissingUnslash",
+			"count": 1,
+			"reason": "A valid key has no quote, backslash or null byte, so slashes never change it. A header with such a character stays invalid and is refused."
+		},
+		{
+			"file": "src/Auth/KeyService.php",
+			"code": "WordPress.Security.ValidatedSanitizedInput.MissingUnslash",
+			"count": 2,
+			"reason": "RequestMetadata::ip() returns null for everything that is not a valid IP address. The value is stored with the key as metadata and is not used for authorization."
+		},
+		{
+			"file": "src/Http/RouteGate.php",
+			"code": "WordPress.Security.ValidatedSanitizedInput.InputNotSanitized",
+			"count": 1,
+			"reason": "OriginGuard::normalize() accepts only a plain http or https origin and compares it with the allowed list. Any other value is refused with status 403."
+		},
+		{
+			"file": "src/Http/RouteGate.php",
+			"code": "WordPress.Security.ValidatedSanitizedInput.MissingUnslash",
+			"count": 1,
+			"reason": "A valid origin has no quote, backslash or null byte. A slashed value does not pass OriginGuard::normalize() and is refused."
+		},
+		{
+			"file": "src/Persistence/StoredOption.php",
+			"code": "PluginCheck.Security.DirectDB.UnescapedDBParameter",
+			"count": 1,
+			"reason": "The statement comes from PreparedSql::make(), which binds the table name and the option name with wpdb::prepare() and throws when preparation fails."
+		},
+		{
+			"file": "src/Persistence/StoredOption.php",
+			"code": "WordPress.DB.DirectDatabaseQuery.DirectQuery",
+			"count": 1,
+			"reason": "The read must ask the database itself: it confirms that an option is really missing when the cached answer may be wrong. It runs only when get_option() finds no value."
+		},
+		{
+			"file": "uninstall.php",
+			"code": "WordPress.DB.DirectDatabaseQuery.DirectQuery",
+			"count": 3,
+			"reason": "Uninstall reads the stored choice, drops the two plugin tables and lists the plugin options. WordPress has no function for these steps. All three statements are prepared."
+		},
+		{
+			"file": "uninstall.php",
+			"code": "WordPress.DB.DirectDatabaseQuery.NoCaching",
+			"count": 3,
+			"reason": "Uninstall runs once and deletes the data. A cached answer could keep data or delete it against the stored choice."
+		},
+		{
+			"file": "uninstall.php",
+			"code": "WordPress.DB.DirectDatabaseQuery.SchemaChange",
+			"count": 1,
+			"reason": "Uninstall must drop the two tables that the plugin created. The prefix is validated and the name is bound with %i."
+		},
+		{
+			"file": "uninstall.php",
+			"code": "WordPress.DB.SlowDBQuery.slow_db_query_meta_key",
+			"count": 1,
+			"reason": "Uninstall finds the users with the notification setting of the plugin in batches of 100. This runs once and not on a normal request."
+		},
+		{
+			"file": "xnetvn-agent-hub-wp.php",
+			"code": "trademarked_term",
+			"count": 2,
+			"reason": "The owner-approved product name and slug contain the term wp after the own brand xnetvn. The checker source lists wp as allowed with a warning. The directory reviewers decide on the name."
+		}
+	]
 }
