@@ -7,11 +7,11 @@ The implementation is incremental. A milestone is complete only after its accept
 | M0 | Bootstrap, tooling, packaging, CI and architecture | Unit/integration/lint/static/Plugin Check/ZIP gates |
 | M1 | User keys, exact-route auth, policy, private abilities, MCP facade, audit and admin | N-01–N-35; two real MCP clients; role/object permission tests |
 | M2 | Content, taxonomy and blocks | Strict pack contracts; real REST object authorization |
-| M3 | Media and comments | SSRF/DNS/MIME/base64 limits and moderation permission tests |
+| M3 | Media and comments | MIME/base64 limits and moderation permission tests |
 | M4 | Appearance and settings | Allowlists, sensitive admin settings, documented editor-helper exclusions |
-| M5 | Users (1 profile-read tool implemented, ADR-0018 and ADR-0021), plugins and maintenance | Independent security review and core upgrader restrictions; no user, role, plugin, theme or settings writer is exposed |
+| M5 | Users (1 profile-read tool implemented, ADR-0018 and ADR-0021) | Independent security review; no user, role, plugin, theme or settings writer is exposed |
 | M6 | Resources/prompts, CLI, network, confirmation, translation, accessibility | Transport parity, per-site isolation and browser accessibility evidence |
-| M7 | OAuth and optional integrations; release preparation | OAuth trust-boundary tests and integration-specific contracts |
+| M7 | OAuth (ADR-0007) and optional integrations, including SDKs for Python and TypeScript; release preparation | OAuth trust-boundary tests and integration-specific contracts |
 
 The stable 1.0 gate requires clean Plugin Check, no outstanding critical security findings, Domain/Auth/Policy coverage >=90%, overall coverage >=80%, complete docs, measured performance and three real MCP clients. Performance targets are unverified until measured: auth/policy median <5 ms with object cache; about 60 tools listed <50 ms; additional memory <8 MB/request.
 
@@ -27,15 +27,15 @@ OAuth and cloud connectors remain outside phase-one authentication. Publishing t
 
 ## 📍 Long-Term Vision
 
-Build a gold-standard MCP Server platform for the entire WordPress ecosystem, enabling AI Agents to perform all administration, content creation, SEO optimization, media processing and operational automation tasks safely, transparently and with Horizontal Scaling to serve billions of requests per day.
+Build a gold-standard MCP Server platform for the entire WordPress ecosystem, enabling AI Agents to perform content creation, SEO optimization, media processing and comment moderation tasks safely, transparently and with Horizontal Scaling to serve billions of requests per day.
 
 ---
 
 ## 🎯 Detailed Development Milestones
 
 ```
-[M1: Core Foundation]  ──►  [M2: Content & Taxonomy]  ──►  [M3: Media & Comments]  ──►  [M4: Appearance & Site]
-     (Implemented; acceptance pending)   (Current; blocks pending)   (Implemented; acceptance pending)   (Planned)
+[M1: Core Foundation]  ──►  [M2: Content & Taxonomy]  ──►  [M3: Media & Comments]
+     (Implemented; acceptance pending)   (Current; blocks pending)   (Implemented; acceptance pending)
 ```
 
 ---
@@ -53,13 +53,13 @@ Build a gold-standard MCP Server platform for the entire WordPress ecosystem, en
 - [x] Integrate sensitive output data filtering (`OutputPipeline`).
 - [x] Asynchronous audit logging (`AuditLogger`) and periodic cleanup (`Retention`).
 - [x] Integrate WordPress GDPR personal data export and erasure.
-- [x] Admin Pages & user Profile key management interfaces meeting WCAG 2.2 AA.
+- [x] Admin Pages & user Profile key management interfaces designed for WCAG 2.2 AA.
 
 ---
 
 ### Milestone 2: Content, Taxonomy & Blocks (M2 - Content, Taxonomy, Blocks) — [IN PROGRESS 🔄]
-- [ ] Build the `RestBackedAbility` helper for safe internal calls through `rest_do_request()`.
-- [x] Implement `ContentPack` (20 abilities; acceptance pending):
+- [x] Build the `RestBackedAbility` helper for safe internal calls through `rest_do_request()`.
+- [x] Implement `ContentPack` (19 abilities; acceptance pending):
   - List post types and statuses (`list-post-types`, `list-post-statuses`).
   - Read, search and filter post lists (`list-posts`, `get-post`, `search-content`).
   - Create, update, trash, restore and permanently delete posts (`create-post`, `update-post`, `trash-post`, `restore-post`, `delete-post`).
