@@ -158,6 +158,7 @@ test( 'overview shows open checklist items and connection help when not ready', 
 	expect( root.querySelector( '.xnetvn-server-state' ).textContent ).toBe( 'Server is disabled.' );
 	expect( root.querySelector( '[data-connection-help]' ).hidden ).toBe( false );
 	expect( root.querySelector( '[data-status-connection]' ).textContent ).toContain( 'Unavailable' );
+	expect( document.querySelector( '[data-checklist-item="key"]' ).textContent ).toContain( 'On the profile page of an account with fewer permissions, create a key. It then appears on the Keys page.' );
 } );
 
 test( 'overview copies the endpoint and announces the fallback without a script error', async () => {
@@ -254,8 +255,11 @@ test( 'help renders four steps, the endpoint sample and troubleshooting without 
 	expect( root.querySelector( 'h1' ).textContent ).toBe( 'Help' );
 	expect( root.querySelectorAll( '[data-help-steps] > li' ) ).toHaveLength( 4 );
 	const stepText = [...root.querySelectorAll( '[data-help-steps] > li' )].map( item => item.textContent );
-	expect( stepText[0] ).toContain( 'On your profile, create a key' );
-	expect( stepText[2] ).toContain( 'Manage scopes and revocation on the Keys page.' );
+	expect( stepText[0] ).toContain( 'Administrators cannot hold a key.' );
+	expect( root.querySelector( '[data-help-steps] > li:first-child a' ).getAttribute( 'href' ) ).toMatch( /\/users\.php$/ );
+	expect( stepText[2] ).toContain( 'Review and revoke keys on the Keys page.' );
+	expect( root.querySelector( '[data-help-issue="403"]' ).textContent ).toContain( 'the tool answers "The tool is unavailable."' );
+	expect( root.querySelector( '[data-help-issue="503"]' ).textContent ).not.toContain( 'upstream' );
 	expect( stepText[3] ).toContain( 'read the Connection on Overview and match the failure below in Troubleshooting.' );
 	expect( root.querySelector( '.xnetvn-help-guide' ).textContent ).toContain( 'Revoke an affected key on the Keys page.' );
 	expect( root.querySelector( '#xnetvn-help-endpoint' ).value ).toContain( '/xnetvn-agent-hub-wp/mcp' );

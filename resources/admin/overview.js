@@ -27,7 +27,7 @@ const CHECKLIST = {
 	},
 	key: {
 		title: __( 'Key', 'xnetvn-agent-hub-wp' ),
-		open: __( 'Create an active key on the <a>Keys</a> page.', 'xnetvn-agent-hub-wp' ),
+		open: __( 'On the profile page of an account with fewer permissions, create a key. It then appears on the <a>Keys</a> page.', 'xnetvn-agent-hub-wp' ),
 		done: __( 'An active key exists. Manage keys on the <a>Keys</a> page.', 'xnetvn-agent-hub-wp' ),
 	},
 	application: {

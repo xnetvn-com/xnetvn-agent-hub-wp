@@ -8,7 +8,7 @@ import { createElement as h, createInterpolateElement, useEffect, useRef, useSta
 import { Button } from '@wordpress/components';
 import { __ } from '@wordpress/i18n';
 import { announceMessage, config, copyReadonlyValue } from './client.js';
-import { pageUrl, profileUrl, setRootBusy } from './shell.js';
+import { pageUrl, setRootBusy } from './shell.js';
 
 /**
  * Render one troubleshooting disclosure.
@@ -43,6 +43,7 @@ export function Help( { status } ) {
 	}, [ status.loading ] );
 
 	const endpoint = typeof config.endpoint === 'string' ? config.endpoint : '';
+	const usersUrl = typeof config.usersUrl === 'string' ? config.usersUrl : '';
 	const sample = [
 		__( 'MCP_ENDPOINT=https://example.invalid/wp-json/xnetvn-agent-hub-wp/mcp', 'xnetvn-agent-hub-wp' ),
 		__( 'Authorization: Bearer $MCP_API_KEY', 'xnetvn-agent-hub-wp' ),
@@ -70,8 +71,8 @@ export function Help( { status } ) {
 				'li',
 				null,
 				createInterpolateElement(
-					__( 'On your <a>profile</a>, create a key with the lowest tier and toolsets you need. Scopes only narrow what your WordPress permissions already allow.', 'xnetvn-agent-hub-wp' ),
-					{ a: h( 'a', { href: profileUrl() } ) }
+					__( 'Administrators cannot hold a key. Choose or add an account with fewer permissions in the <a>Users list</a>, sign in with it and create a key on its own profile page, with the lowest tier and toolsets you need. Scopes only narrow what the WordPress permissions of that account already allow.', 'xnetvn-agent-hub-wp' ),
+					{ a: usersUrl ? h( 'a', { href: usersUrl } ) : h( 'span' ) }
 				)
 			),
 			h(
@@ -83,7 +84,7 @@ export function Help( { status } ) {
 				'li',
 				null,
 				createInterpolateElement(
-					__( 'Configure your client with the MCP endpoint below and send the key in the Authorization header as a Bearer token, for example from the MCP_API_KEY environment variable. Manage scopes and revocation on the <a>Keys</a> page.', 'xnetvn-agent-hub-wp' ),
+					__( 'Configure your client with the MCP endpoint below and send the key in the Authorization header as a Bearer token, for example from the MCP_API_KEY environment variable. Review and revoke keys on the <a>Keys</a> page.', 'xnetvn-agent-hub-wp' ),
 					{ a: h( 'a', { href: pageUrl( 'keys' ) } ) }
 				)
 			),
@@ -146,9 +147,9 @@ export function Help( { status } ) {
 		),
 		issue(
 			'403',
-			__( '403 Forbidden: a capability or nonce check refused the request', 'xnetvn-agent-hub-wp' ),
+			__( '403 Forbidden: the request is not allowed', 'xnetvn-agent-hub-wp' ),
 			__( 'In this admin area, the nonce expired or your role lost the capability. Reload the page, log in again and retry the read once.', 'xnetvn-agent-hub-wp' ),
-			__( 'For MCP calls, the key scope or the owner WordPress permissions deny the ability. Every request rechecks the current capabilities, so narrowing a scope never grants access.', 'xnetvn-agent-hub-wp' )
+			__( 'For MCP calls, the MCP endpoint is turned off, the connection is not HTTPS, the Origin or IP address is not allowed, or the key owner may not use a key, for example because the account became an administrator. A missing permission, tier or toolset is not a 403: the tool answers "The tool is unavailable."', 'xnetvn-agent-hub-wp' )
 		),
 		issue(
 			'429',
@@ -159,7 +160,7 @@ export function Help( { status } ) {
 		issue(
 			'503',
 			__( '503 Service unavailable: try the read again later', 'xnetvn-agent-hub-wp' ),
-			__( 'The service or an upstream dependency is unavailable. Check the Connection on Overview, then retry the read later.', 'xnetvn-agent-hub-wp' ),
+			__( 'The stored settings or the key storage cannot be read. Check the Connection on Overview, open Settings to see whether the stored settings are invalid, then retry the read later.', 'xnetvn-agent-hub-wp' ),
 			__( 'MCP keys stay valid through an outage; a new key is not required.', 'xnetvn-agent-hub-wp' )
 		),
 		h( 'h2', null, __( 'Emergency revocation', 'xnetvn-agent-hub-wp' ) ),

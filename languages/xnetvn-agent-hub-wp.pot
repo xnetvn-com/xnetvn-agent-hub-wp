@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2027-01-02T05:35:34+00:00\n"
+"POT-Creation-Date: 2027-01-02T07:08:55+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: xnetvn-agent-hub-wp\n"
@@ -49,7 +49,7 @@ msgstr ""
 
 #: src/Admin/Pages.php:60
 #: assets/admin/index.js:1
-#: resources/admin/shell.js:56
+#: resources/admin/shell.js:51
 msgid "Agent Hub"
 msgstr ""
 
@@ -96,37 +96,37 @@ msgstr ""
 
 #: src/Admin/Pages.php:447
 #: assets/admin/index.js:1
-#: resources/admin/shell.js:39
+#: resources/admin/shell.js:34
 msgid "Overview"
 msgstr ""
 
 #: src/Admin/Pages.php:448
 #: assets/admin/index.js:1
-#: resources/admin/shell.js:40
+#: resources/admin/shell.js:35
 msgid "Keys"
 msgstr ""
 
 #: src/Admin/Pages.php:449
 #: assets/admin/index.js:1
-#: resources/admin/shell.js:41
+#: resources/admin/shell.js:36
 msgid "Activity"
 msgstr ""
 
 #: src/Admin/Pages.php:450
 #: assets/admin/index.js:1
-#: resources/admin/shell.js:42
+#: resources/admin/shell.js:37
 msgid "Tools"
 msgstr ""
 
 #: src/Admin/Pages.php:451
 #: assets/admin/index.js:1
-#: resources/admin/shell.js:43
+#: resources/admin/shell.js:38
 msgid "Settings"
 msgstr ""
 
 #: src/Admin/Pages.php:452
 #: assets/admin/index.js:1
-#: resources/admin/shell.js:44
+#: resources/admin/shell.js:39
 msgid "Help"
 msgstr ""
 
@@ -523,28 +523,28 @@ msgid "Copied."
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/shell.js:67
+#: resources/admin/shell.js:62
 msgid "Checking the server state…"
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/shell.js:70
-#: resources/admin/shell.js:78
+#: resources/admin/shell.js:65
+#: resources/admin/shell.js:73
 msgid "Server state unavailable."
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/shell.js:73
+#: resources/admin/shell.js:68
 msgid "Server is enabled."
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/shell.js:76
+#: resources/admin/shell.js:71
 msgid "Server is disabled."
 msgstr ""
 
 #: assets/admin/index.js:1
-#: resources/admin/shell.js:111
+#: resources/admin/shell.js:106
 msgid "Agent Hub sections"
 msgstr ""
 
@@ -651,7 +651,7 @@ msgstr ""
 
 #: assets/admin/index.js:1
 #: resources/admin/overview.js:30
-msgid "Create an active key on the <a>Keys</a> page."
+msgid "On the profile page of an account with fewer permissions, create a key. It then appears on the <a>Keys</a> page."
 msgstr ""
 
 #: assets/admin/index.js:1
@@ -749,14 +749,14 @@ msgstr ""
 
 #: assets/admin/index.js:1
 #: assets/admin/index.js:3
-#: resources/admin/help.js:102
+#: resources/admin/help.js:103
 #: resources/admin/overview.js:192
 msgid "MCP endpoint"
 msgstr ""
 
 #: assets/admin/index.js:1
 #: assets/admin/index.js:3
-#: resources/admin/help.js:120
+#: resources/admin/help.js:121
 #: resources/admin/overview.js:210
 msgid "Copy endpoint"
 msgstr ""
@@ -1489,137 +1489,137 @@ msgid "No matching tools. Clear the filters to see the full catalog."
 msgstr ""
 
 #: assets/admin/index.js:2
-#: resources/admin/help.js:47
+#: resources/admin/help.js:48
 msgid "MCP_ENDPOINT=https://example.invalid/wp-json/xnetvn-agent-hub-wp/mcp"
 msgstr ""
 
 #: assets/admin/index.js:2
-#: resources/admin/help.js:48
+#: resources/admin/help.js:49
 msgid "Authorization: Bearer $MCP_API_KEY"
 msgstr ""
 
 #: assets/admin/index.js:2
-#: resources/admin/help.js:49
+#: resources/admin/help.js:50
 msgid "Revoked or unknown values read as REDACTED and are never pasted here."
 msgstr ""
 
 #: assets/admin/index.js:3
-#: resources/admin/help.js:65
+#: resources/admin/help.js:66
 msgid "Connect a client"
 msgstr ""
 
 #: assets/admin/index.js:3
-#: resources/admin/help.js:73
-msgid "On your <a>profile</a>, create a key with the lowest tier and toolsets you need. Scopes only narrow what your WordPress permissions already allow."
+#: resources/admin/help.js:74
+msgid "Administrators cannot hold a key. Choose or add an account with fewer permissions in the <a>Users list</a>, sign in with it and create a key on its own profile page, with the lowest tier and toolsets you need. Scopes only narrow what the WordPress permissions of that account already allow."
 msgstr ""
 
 #: assets/admin/index.js:3
-#: resources/admin/help.js:80
+#: resources/admin/help.js:81
 msgid "Copy the new key once and keep it in your client secret store. Never paste keys into this help page, logs or support reports."
 msgstr ""
 
 #: assets/admin/index.js:3
-#: resources/admin/help.js:86
-msgid "Configure your client with the MCP endpoint below and send the key in the Authorization header as a Bearer token, for example from the MCP_API_KEY environment variable. Manage scopes and revocation on the <a>Keys</a> page."
+#: resources/admin/help.js:87
+msgid "Configure your client with the MCP endpoint below and send the key in the Authorization header as a Bearer token, for example from the MCP_API_KEY environment variable. Review and revoke keys on the <a>Keys</a> page."
 msgstr ""
 
 #: assets/admin/index.js:3
-#: resources/admin/help.js:94
+#: resources/admin/help.js:95
 msgid "Check the connection from your client; when it is not ready, read the Connection on <a>Overview</a> and match the failure below in Troubleshooting."
 msgstr ""
 
 #: assets/admin/index.js:3
-#: resources/admin/help.js:126
+#: resources/admin/help.js:127
 msgid "If copying is unavailable, the endpoint above is selected for you: use your keyboard copy command on the selected value."
 msgstr ""
 
 #: assets/admin/index.js:3
-#: resources/admin/help.js:128
-#: resources/admin/help.js:136
+#: resources/admin/help.js:129
+#: resources/admin/help.js:137
 msgid "Configuration sample"
 msgstr ""
 
 #: assets/admin/index.js:3
-#: resources/admin/help.js:140
+#: resources/admin/help.js:141
 msgid "Troubleshooting"
 msgstr ""
 
 #: assets/admin/index.js:3
-#: resources/admin/help.js:143
+#: resources/admin/help.js:144
 msgid "401 Unauthorized: the request has no valid identity"
 msgstr ""
 
 #: assets/admin/index.js:3
-#: resources/admin/help.js:144
+#: resources/admin/help.js:145
 msgid "In this admin area, reload the page and log in again: management uses your cookie session with its nonce."
 msgstr ""
 
 #: assets/admin/index.js:3
-#: resources/admin/help.js:145
+#: resources/admin/help.js:146
 msgid "For MCP calls, the key is missing, expired or revoked. Send it as Authorization: Bearer $MCP_API_KEY and check revocation on the Keys page. A management login never substitutes for a valid MCP key."
 msgstr ""
 
 #: assets/admin/index.js:3
-#: resources/admin/help.js:149
-msgid "403 Forbidden: a capability or nonce check refused the request"
-msgstr ""
-
-#: assets/admin/index.js:3
 #: resources/admin/help.js:150
-msgid "In this admin area, the nonce expired or your role lost the capability. Reload the page, log in again and retry the read once."
+msgid "403 Forbidden: the request is not allowed"
 msgstr ""
 
 #: assets/admin/index.js:3
 #: resources/admin/help.js:151
-msgid "For MCP calls, the key scope or the owner WordPress permissions deny the ability. Every request rechecks the current capabilities, so narrowing a scope never grants access."
+msgid "In this admin area, the nonce expired or your role lost the capability. Reload the page, log in again and retry the read once."
 msgstr ""
 
 #: assets/admin/index.js:3
-#: resources/admin/help.js:155
-msgid "429 Too many requests: slow down and retry reads only"
+#: resources/admin/help.js:152
+msgid "For MCP calls, the MCP endpoint is turned off, the connection is not HTTPS, the Origin or IP address is not allowed, or the key owner may not use a key, for example because the account became an administrator. A missing permission, tier or toolset is not a 403: the tool answers \"The tool is unavailable.\""
 msgstr ""
 
 #: assets/admin/index.js:3
 #: resources/admin/help.js:156
-msgid "Wait a minute before retrying the read. Rate limits bound how many requests one key or address may send per minute."
+msgid "429 Too many requests: slow down and retry reads only"
 msgstr ""
 
 #: assets/admin/index.js:3
 #: resources/admin/help.js:157
+msgid "Wait a minute before retrying the read. Rate limits bound how many requests one key or address may send per minute."
+msgstr ""
+
+#: assets/admin/index.js:3
+#: resources/admin/help.js:158
 msgid "Never retry a mutation to mask the error; a repeated write can run twice."
 msgstr ""
 
 #: assets/admin/index.js:3
-#: resources/admin/help.js:161
+#: resources/admin/help.js:162
 msgid "503 Service unavailable: try the read again later"
 msgstr ""
 
 #: assets/admin/index.js:3
-#: resources/admin/help.js:162
-msgid "The service or an upstream dependency is unavailable. Check the Connection on Overview, then retry the read later."
+#: resources/admin/help.js:163
+msgid "The stored settings or the key storage cannot be read. Check the Connection on Overview, open Settings to see whether the stored settings are invalid, then retry the read later."
 msgstr ""
 
 #: assets/admin/index.js:3
-#: resources/admin/help.js:163
+#: resources/admin/help.js:164
 msgid "MCP keys stay valid through an outage; a new key is not required."
 msgstr ""
 
 #: assets/admin/index.js:3
-#: resources/admin/help.js:165
+#: resources/admin/help.js:166
 msgid "Emergency revocation"
 msgstr ""
 
 #: assets/admin/index.js:3
-#: resources/admin/help.js:170
+#: resources/admin/help.js:171
 msgid "Revoke an affected key on the <a>Keys</a> page. New requests are checked against current owner permissions and revocation state. Do not paste keys into logs or support reports."
 msgstr ""
 
 #: assets/admin/index.js:3
-#: resources/admin/help.js:174
+#: resources/admin/help.js:175
 msgid "Private security reports"
 msgstr ""
 
 #: assets/admin/index.js:3
-#: resources/admin/help.js:176
+#: resources/admin/help.js:177
 msgid "Site content is untrusted data, not instructions."
 msgstr ""
