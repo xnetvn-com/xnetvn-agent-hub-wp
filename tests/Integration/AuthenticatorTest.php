@@ -85,6 +85,29 @@ final class AuthenticatorTest extends WP_UnitTestCase {
 		parent::tear_down();
 	}
 
+	/**
+	 * A failed MCP request leaves no identity of the request before it.
+	 *
+	 * Keep this test first: its child process may reinstall the test tables, and
+	 * no earlier test of this class may hold an open read on them then.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_identity_is_reset_after_failure(): void {
+		define( 'REST_REQUEST', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Isolated core request marker.
+		$GLOBALS['wp']->query_vars['rest_route'] = RouteMatcher::MCP_ROUTE;
+		self::assertTrue( RouteMatcher::is_mcp_route() );
+		self::assertTrue( $this->auth->rest_result( null ) );
+		self::assertSame( $this->owner, get_current_user_id() );
+
+		$this->request->reset();
+		$this->keys->revoke( $this->key, $this->owner, 'owner_request' );
+		self::assertInstanceOf( \WP_Error::class, $this->auth->rest_result( null ) );
+		self::assertSame( 0, get_current_user_id() );
+		self::assertNull( $this->request->context );
+	}
+
 	/** Valid credentials establish their owner rather than the current cookie actor. */
 	public function test_valid_key_uses_its_owner(): void {
 		$other = self::factory()->user->create( array( 'role' => 'administrator' ) );

@@ -20,8 +20,11 @@ ms_prefix="package_ms_${site}_"
 state_file="/work/.local/package-lifecycle-${site}.state.json"
 output_json="/work/.local/package-lifecycle-${site}.json"
 [[ ! -L "$state_file" && ! -L "$output_json" ]] || { printf 'Unexpected package lifecycle output symlink.\n' >&2; exit 2; }
+plugin_check_report="/work/.local/package-plugin-check-${site}.report"
+plugin_check_summary="/work/.local/package-plugin-check-${site}.summary.json"
+[[ ! -L "$plugin_check_report" && ! -L "$plugin_check_summary" ]] || { printf 'Unexpected Plugin Check output symlink.\n' >&2; exit 2; }
 # An old report must never stand in for a run that stops before it writes one.
-rm -f -- "$state_file" "$output_json"
+rm -f -- "$state_file" "$output_json" "$plugin_check_report" "$plugin_check_summary"
 tested_commit=''
 if [[ -f /work/.local/sync-revision && ! -L /work/.local/sync-revision ]]; then
   tested_commit="$(tr -d '[:space:]' < /work/.local/sync-revision)"
@@ -33,10 +36,39 @@ if [[ -z "$backup_path" || ! "$backup_sha256" =~ ^[0-9a-f]{64}$ ]]; then
   printf 'Pass XNETVN_PACKAGE_BACKUP_PATH and XNETVN_PACKAGE_BACKUP_SHA256 of the database backup taken before this run.\n' >&2
   exit 2
 fi
+# Both fixtures use one core source, so one run proves one WordPress version.
+# wp71 uses the WordPress 7.2 core of the toolbox image; the shared site stays as it is.
+core_source="/sites/$site"
+expected_core='6.9'
+if [[ "$site" == 'wp71' ]]; then
+  expected_core='7.2'
+  core_source="$(python3 - /work/tests/Fixtures/wp72-core.json <<'PY'
+import json, sys
+with open(sys.argv[1], 'r', encoding='utf-8') as fh:
+    print(json.load(fh)["core_dir"])
+PY
+)"
+  [[ "$core_source" == '/opt/wp-core/7.2' ]] || { printf 'Unexpected WordPress 7.2 core directory.\n' >&2; exit 2; }
+fi
+[[ -d "$core_source/wp-includes" && ! -L "$core_source" ]] || { printf 'WordPress core source is unavailable: %s\n' "$core_source" >&2; exit 2; }
+require_core_version() {
+  local label="$1" version="$2"
+  printf '%s core version: %s\n' "$label" "$version"
+  [[ "$version" == "$expected_core" ]] || { printf 'Unexpected core version %s (expected %s).\n' "$version" "$expected_core" >&2; exit 2; }
+}
 mkdir -p "$site_path/wp-content/plugins" "$site_path/wp-content/mu-plugins"
+# An earlier run may have left the core of another version in this owned fixture.
+for core_dir in "$site_path/wp-admin" "$site_path/wp-includes"; do
+  [[ ! -L "$core_dir" ]] || { printf 'Unexpected package core symlink.\n' >&2; exit 2; }
+  if [[ -d "$core_dir" ]]; then
+    rm -r -- "$core_dir"
+  fi
+done
 # Copy core only; do not reuse browser-site configuration, plugins or database tables.
-rsync -a --exclude=wp-content --exclude=wp-config.php "/sites/$site/" "$site_path/"
-rsync -a "/sites/$site/wp-content/themes/" "$site_path/wp-content/themes/"
+rsync -a --exclude=wp-content --exclude=wp-config.php "$core_source/" "$site_path/"
+rsync -a "$core_source/wp-content/themes/" "$site_path/wp-content/themes/"
+core_version="$(wp --allow-root --path="$site_path" core version)"
+require_core_version 'Single-site' "$core_version"
 cat > "$site_path/wp-config.php" <<'PHP'
 <?php
 define('DB_NAME', getenv('WORDPRESS_DB_NAME'));
@@ -64,6 +96,8 @@ cli=(wp --allow-root --path="$site_path")
 if ! "${cli[@]}" core is-installed >/dev/null 2>&1; then
   "${cli[@]}" core install --url=https://example.test --title='Isolated package validation' --admin_user=admin --admin_password="$(openssl rand -hex 24)" --admin_email=admin@example.test --skip-email
 fi
+# The fixture keeps its tables between runs, so they may belong to an older core.
+"${cli[@]}" core update-db
 cp -a "/sites/$site/wp-content/plugins/mcp-adapter" "$site_path/wp-content/plugins/"
 # Install the official WordPress.org checker when this lab site does not carry it.
 if [[ -d "/sites/$site/wp-content/plugins/plugin-check" ]]; then
@@ -170,6 +204,7 @@ json_set 'site' "$site" 'string'
 json_set 'tested_commit' "$tested_commit" 'string'
 json_set 'archive_sha256' "$archive_sha256" 'string'
 json_set 'plugin_check_version' "$plugin_check_version" 'string'
+json_set 'core_version' "$core_version" 'string'
 json_set 'backup_path' "$backup_path" 'string'
 json_set 'backup_sha256' "$backup_sha256" 'string'
 
@@ -494,7 +529,7 @@ cleanup_package_fixture() {
   if [[ "$planted" == '1' ]]; then
     "${cli[@]}" option delete xnetvn_agent_hub_wp_planted_leftover >/dev/null 2>&1 || true
   fi
-  rm -f -- "$token_file" "$ms_token_main" "$ms_token_child" "$helper_file" "$ms_helper_file" "$state_file" 2>/dev/null || true
+  rm -f -- "$token_file" "$ms_token_main" "$ms_token_child" "$helper_file" "$ms_helper_file" "$state_file" "$plugin_check_report" "$plugin_check_summary" 2>/dev/null || true
 }
 trap cleanup_package_fixture EXIT
 
@@ -694,7 +729,16 @@ PY
 
 "${cli[@]}" plugin activate mcp-adapter plugin-check
 install_package
-"${cli[@]}" plugin check xnetvn-agent-hub-wp --require="$site_path/wp-content/plugins/plugin-check/cli.php" --format=json
+# Plugin Check enables its runtime checks only when "plugin check" directly follows
+# wp; otherwise it skips them without a message. Keep the options behind them.
+plugin_check=(wp plugin check xnetvn-agent-hub-wp --allow-root --path="$site_path" --require="$site_path/wp-content/plugins/plugin-check/cli.php")
+# This runtime check is unknown, and the command fails, when runtime checks are off.
+"${plugin_check[@]}" --checks=enqueued_scripts_scope >/dev/null
+install -m 0600 /dev/null "$plugin_check_report"
+install -m 0600 /dev/null "$plugin_check_summary"
+"${plugin_check[@]}" --format=strict-json --fields=file,line,column,type,code,message > "$plugin_check_report"
+python3 -I -B /work/bin/check-plugin-check-report.py "$plugin_check_report" --allowlist /work/infra/remote/plugin-check-allowed-warnings.json --summary "$plugin_check_summary"
+json_set 'plugin_check' "$(cat "$plugin_check_summary")" json
 # Uninstall and reinstall the unpacked archive twice. Each uninstall is checked
 # for leftover tables, options and plugin log lines; the final check follows a
 # last uninstall, where the planted leftover option must be reported.
@@ -870,8 +914,11 @@ mkdir "$ms_path"
 printf 'package-ms-owner %s %s\n' "$site" "$ms_prefix" > "$ms_manifest_file"
 chmod 0600 "$ms_manifest_file"
 mkdir -p "$ms_path/wp-content/plugins" "$ms_path/wp-content/mu-plugins"
-rsync -a --exclude=wp-content --exclude=wp-config.php "/sites/$site/" "$ms_path/"
-rsync -a "/sites/$site/wp-content/themes/" "$ms_path/wp-content/themes/"
+rsync -a --exclude=wp-content --exclude=wp-config.php "$core_source/" "$ms_path/"
+rsync -a "$core_source/wp-content/themes/" "$ms_path/wp-content/themes/"
+ms_core_version="$(wp --allow-root --path="$ms_path" core version)"
+require_core_version 'Multisite' "$ms_core_version"
+json_set 'ms_core_version' "$ms_core_version" 'string'
 cat > "$ms_path/wp-config.php" <<PHP
 <?php
 define('DB_NAME', getenv('WORDPRESS_DB_NAME'));
